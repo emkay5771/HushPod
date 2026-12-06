@@ -359,6 +359,7 @@ class AutoMuteAnalyzer(
                 val allSegments = ArrayList<Segment>()
                 var chunkIdx = 0
                 var lastTranscribePct = 5
+                val totalDurSec = AudioDecoder.probeDurationSec(audioFile.absolutePath).coerceAtLeast(1.0)
                 try {
                     setStage("Transcribing speech (Whisper)")
                     val info = AudioDecoder.decode(
@@ -370,6 +371,7 @@ class AutoMuteAnalyzer(
                             if (shouldAbort()) throw CancellationException("Analysis cancelled")
                             val idx = chunkIdx++
                             val saved = checkpoints[idx]
+                            val chunkDurSec = chunkPcm.durationSeconds.coerceAtLeast(1.0)
                             if (saved != null) {
                                 val cWords = json.decodeFromString<List<Word>>(saved.wordsJson)
                                 val cSegs = json.decodeFromString<List<Segment>>(saved.segmentsJson)
@@ -378,7 +380,18 @@ class AutoMuteAnalyzer(
                                 val out = transcriber.transcribe(
                                     pcm = chunkPcm,
                                     vadModelPath = vadModelStr,
-                                    shouldAbort = shouldAbort
+                                    shouldAbort = shouldAbort,
+                                    onProgress = { subPct ->
+                                        val estSec = chunkStartSec + (chunkDurSec * subPct.coerceIn(0, 100) / 100.0)
+                                        val frac = (estSec / totalDurSec).toFloat().coerceIn(0f, 1f)
+                                        val pct = maxOf(lastTranscribePct, (5 + (frac * 54f).toInt()).coerceIn(5, 59))
+                                        if (pct > lastTranscribePct) {
+                                            lastTranscribePct = pct
+                                            kotlinx.coroutines.runBlocking {
+                                                writeStatus(pct, "Transcribing speech ($pct%)", ReadinessBadge.ANALYZING, force = false)
+                                            }
+                                        }
+                                    }
                                 )
                                 mergeChunkOutput(chunkStartSec, out.words, out.segments, allWords, allSegments)
                                 kotlinx.coroutines.runBlocking {
@@ -393,12 +406,22 @@ class AutoMuteAnalyzer(
                                     )
                                 }
                             }
+                            val endFrac = ((chunkStartSec + chunkDurSec) / totalDurSec).toFloat().coerceIn(0f, 1f)
+                            val endPct = maxOf(lastTranscribePct, (5 + (endFrac * 54f).toInt()).coerceIn(5, 59))
+                            if (endPct > lastTranscribePct) {
+                                lastTranscribePct = endPct
+                                kotlinx.coroutines.runBlocking {
+                                    writeStatus(endPct, "Transcribing speech ($endPct%)", ReadinessBadge.ANALYZING, force = false)
+                                }
+                            }
                         },
                         onProgress = { fraction ->
                             val pct = maxOf(lastTranscribePct, (5 + (fraction * 54f).toInt()).coerceIn(5, 59))
                             if (pct > lastTranscribePct) {
                                 lastTranscribePct = pct
-                                onProgress(AnalysisProgress(pct, "Transcribing speech ($pct%)", ReadinessBadge.ANALYZING))
+                                kotlinx.coroutines.runBlocking {
+                                    writeStatus(pct, "Transcribing speech ($pct%)", ReadinessBadge.ANALYZING, force = false)
+                                }
                             }
                         }
                     )
@@ -468,7 +491,9 @@ class AutoMuteAnalyzer(
                 val pct = (70 + (fraction * 19f).toInt()).coerceIn(70, 89)
                 if (pct > lastEmbedPct) {
                     lastEmbedPct = pct
-                    onProgress(AnalysisProgress(pct, "Scanning for ads ($pct%)", ReadinessBadge.WORD_MUTE_READY))
+                    kotlinx.coroutines.runBlocking {
+                        writeStatus(pct, "Scanning for ads ($pct%)", ReadinessBadge.WORD_MUTE_READY, force = false)
+                    }
                 }
             }
             peakRssMb = maxOf(peakRssMb, currentRssMb())

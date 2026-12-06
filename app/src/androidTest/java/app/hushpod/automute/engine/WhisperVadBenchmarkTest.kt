@@ -1,0 +1,119 @@
+package app.hushpod.automute.engine
+
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class WhisperVadBenchmarkTest {
+    @Test
+    fun benchmarkVadAndTranscribe60s() {
+        val wav = File("/data/local/tmp/bench_60s.m4a")
+        val vad = File("/data/local/tmp/ggml-silero-v5.1.2.bin")
+        val model = File("/data/local/tmp/ggml-base.en-q5_1.bin")
+        assumeTrue("Benchmark files must exist in /data/local/tmp", wav.exists() && vad.exists() && model.exists())
+
+        val pcm = PcmBuffer(16_000 * 65)
+        try {
+            val tDec0 = System.nanoTime()
+            AudioDecoder.decode(path = wav.absolutePath, frames = null, pcm16k = pcm)
+            val decodeMs = (System.nanoTime() - tDec0) / 1_000_000L
+            assertTrue("Decoded PCM should not be empty", pcm.size > 16_000 * 10)
+
+            val tVad0 = System.nanoTime()
+            val spans = VadDetector.detectSpeech(vad.absolutePath, pcm, threads = 4)
+            val vadMs = (System.nanoTime() - tVad0) / 1_000_000L
+
+            // 1. DTW (default) + cached single-threaded VAD
+            val tLoad0 = System.nanoTime()
+            val dtwTranscriber = Transcriber(model.absolutePath, threads = 4, useDtw = true, useFlashAttn = false)
+            val loadMs = (System.nanoTime() - tLoad0) / 1_000_000L
+            var progressCallbacks = 0
+            val dtwMs: Long
+            val dtwOut: TranscriptionOutput
+            try {
+                val t0 = System.nanoTime()
+                dtwOut = dtwTranscriber.transcribe(pcm, vadModelPath = vad.absolutePath) { progressCallbacks++ }
+                dtwMs = (System.nanoTime() - t0) / 1_000_000L
+            } finally {
+                dtwTranscriber.close()
+            }
+
+            // 2. Flash Attention (no DTW) + cached single-threaded VAD
+            val faTranscriber = Transcriber(model.absolutePath, threads = 4, useDtw = false, useFlashAttn = true)
+            val faMs: Long
+            val faOut: TranscriptionOutput
+            try {
+                val t0 = System.nanoTime()
+                faOut = faTranscriber.transcribe(pcm, vadModelPath = vad.absolutePath)
+                faMs = (System.nanoTime() - t0) / 1_000_000L
+            } finally {
+                faTranscriber.close()
+            }
+
+            val durSec = pcm.durationSeconds
+            val summary = "BENCH_RESULT durSec=${"%.1f".format(durSec)} decodeMs=$decodeMs vadMs=$vadMs vadSpans=${spans.size} " +
+                "loadMs=$loadMs dtwMs=$dtwMs dtwRtfx=${"%.1f".format(durSec / (dtwMs / 1000.0))} dtwWords=${dtwOut.words.size} progressCbs=$progressCallbacks " +
+                "faMs=$faMs faRtfx=${"%.1f".format(durSec / (faMs / 1000.0))} faWords=${faOut.words.size}"
+            Log.i("HushCastBench", summary)
+            println(summary)
+
+            assertTrue("VAD should finish in <10s, took ${vadMs}ms", vadMs < 10_000)
+            assertTrue("DTW transcription should produce words", dtwOut.words.isNotEmpty())
+            assertTrue("Progress callbacks should fire", progressCallbacks > 0)
+            assertTrue("FlashAttn transcription should produce words", faOut.words.isNotEmpty())
+        } finally {
+            pcm.close()
+        }
+    }
+
+    @Test
+    fun benchmarkRealPodcastEpisode() {
+        val mp3 = File("/data/local/tmp/real_podcast.mp3")
+        val vad = File("/data/local/tmp/ggml-silero-v5.1.2.bin")
+        val model = File("/data/local/tmp/ggml-base.en-q5_1.bin")
+        assumeTrue("Real podcast files must exist in /data/local/tmp", mp3.exists() && vad.exists() && model.exists())
+
+        val durSec = AudioDecoder.probeDurationSec(mp3.absolutePath)
+        val transcriber = Transcriber(model.absolutePath, threads = 4, useDtw = true, useFlashAttn = false)
+        val extractor = FrameExtractor()
+        var chunks = 0
+        var totalWords = 0
+        var firstChunkMs = 0L
+        var progressUpdates = 0
+        val t0 = System.nanoTime()
+        try {
+            AudioDecoder.decode(
+                path = mp3.absolutePath,
+                frames = extractor,
+                pcm16k = null,
+                onPcmChunk = { _, chunkPcm ->
+                    val out = transcriber.transcribe(chunkPcm, vadModelPath = vad.absolutePath) {
+                        progressUpdates++
+                    }
+                    chunks++
+                    totalWords += out.words.size
+                    if (chunks == 1) {
+                        firstChunkMs = (System.nanoTime() - t0) / 1_000_000L
+                    }
+                }
+            )
+            extractor.finish()
+        } finally {
+            transcriber.close()
+        }
+        val totalMs = (System.nanoTime() - t0) / 1_000_000L
+        val rtfx = durSec / (totalMs / 1000.0)
+        val summary = "PODCAST_BENCH durSec=${"%.1f".format(durSec)} chunks=$chunks firstChunkMs=$firstChunkMs " +
+            "totalMs=$totalMs rtfx=${"%.1f".format(rtfx)} words=$totalWords progressUpdates=$progressUpdates"
+        Log.i("HushCastBench", summary)
+        println(summary)
+
+        assertTrue("First chunk should finish in <15s, took ${firstChunkMs}ms", firstChunkMs < 15_000)
+        assertTrue("Full podcast should produce >1000 words, got $totalWords", totalWords > 1000)
+    }
+}

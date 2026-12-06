@@ -27,6 +27,30 @@ void quiet_log(ggml_log_level level, const char * text, void *) {
     (void) level; (void) text;
 }
 
+struct WhisperHandle {
+    whisper_context * ctx = nullptr;
+    whisper_vad_context * vad_ctx = nullptr;
+    std::string vad_path;
+};
+
+struct VadSpanMap {
+    float filtered_start;
+    float filtered_end;
+    float orig_start;
+};
+
+static float map_vad_time(float t_filtered, const std::vector<VadSpanMap> & spans) {
+    if (spans.empty()) return t_filtered;
+    for (const auto & s : spans) {
+        if (t_filtered <= s.filtered_end) {
+            const float local = std::max(0.0f, t_filtered - s.filtered_start);
+            return s.orig_start + local;
+        }
+    }
+    const auto & last = spans.back();
+    return last.orig_start + std::max(0.0f, t_filtered - last.filtered_start);
+}
+
 }  // namespace
 
 extern "C" JNIEXPORT jlong JNICALL
@@ -47,7 +71,7 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_load(
         fail(env, "could not load the whisper model");
         return 0;
     }
-    return reinterpret_cast<jlong>(ctx);
+    return reinterpret_cast<jlong>(new WhisperHandle{ctx, nullptr, ""});
 }
 
 // The audio buffer (PcmBuffer): 16 kHz mono float32 in native memory, off the Java heap.
@@ -141,7 +165,8 @@ extern "C" JNIEXPORT jobjectArray JNICALL
 Java_app_hushpod_automute_nativebridge_WhisperJni_transcribeRange(
         JNIEnv * env, jclass, jlong h, jlong pcm, jint startSample, jint endSample,
         jint threads, jstring jlang, jint beam_size, jstring jvadPath, jobject jcb) {
-    auto * ctx = reinterpret_cast<whisper_context *>(h);
+    auto * handle = reinterpret_cast<WhisperHandle *>(h);
+    auto * ctx = handle ? handle->ctx : nullptr;
     auto * audio = reinterpret_cast<std::vector<float> *>(pcm);
     if (!ctx || !audio) {
         fail(env, "whisper not initialized");
@@ -171,12 +196,80 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_transcribeRange(
     p.print_timestamps = false;
     p.print_special = false;
 
-    if (vadPath && *vadPath) {
-        p.vad = true;
-        p.vad_model_path = vadPath;
-        p.vad_params = whisper_vad_default_params();
-        p.vad_params.threshold = 0.35f;
-        p.vad_params.min_silence_duration_ms = 1000;
+    // Run Silero VAD with n_threads = 1 using a cached context to avoid whisper_full()'s
+    // hardcoded n_thread = 4 thread-spawn storm (5,625 tiny 32ms graph computes per 180s chunk).
+    std::vector<float> filtered_samples;
+    std::vector<VadSpanMap> vad_spans;
+    const float * run_samples = samples;
+    int run_n_samples = n_samples;
+    bool used_external_vad = false;
+
+    if (vadPath && *vadPath && n_samples > 0) {
+        if (!handle->vad_ctx || handle->vad_path != vadPath) {
+            if (handle->vad_ctx) {
+                whisper_vad_free(handle->vad_ctx);
+                handle->vad_ctx = nullptr;
+            }
+            whisper_vad_context_params vcp = whisper_vad_default_context_params();
+            vcp.n_threads = 1;
+            vcp.use_gpu = false;
+            handle->vad_ctx = whisper_vad_init_from_file_with_params(vadPath, vcp);
+            handle->vad_path = handle->vad_ctx ? vadPath : "";
+        }
+        if (handle->vad_ctx) {
+            whisper_vad_params vp = whisper_vad_default_params();
+            vp.threshold = 0.35f;
+            vp.min_silence_duration_ms = 1000;
+            whisper_vad_segments * segs = whisper_vad_segments_from_samples(
+                handle->vad_ctx, vp, samples, n_samples);
+            if (segs) {
+                const int n_vad = whisper_vad_segments_n_segments(segs);
+                const int overlap_samples = (int) (vp.samples_overlap * 16000.0f);
+                const int pad_silence = 1600; // 0.1s between segments
+                int total_needed = 0;
+                std::vector<std::pair<int, int>> ranges;
+                ranges.reserve((size_t) n_vad);
+                for (int i = 0; i < n_vad; i++) {
+                    int s_start = std::max(0, (int) (whisper_vad_segments_get_segment_t0(segs, i) * 160.0f));
+                    int s_end = (int) (whisper_vad_segments_get_segment_t1(segs, i) * 160.0f);
+                    if (i < n_vad - 1) s_end += overlap_samples;
+                    s_end = std::min(s_end, n_samples);
+                    if (s_end > s_start) {
+                        ranges.emplace_back(s_start, s_end);
+                        total_needed += (s_end - s_start);
+                    }
+                }
+                whisper_vad_free_segments(segs);
+                used_external_vad = true;
+                if (ranges.empty()) {
+                    env->ReleaseStringUTFChars(jlang, lang);
+                    env->ReleaseStringUTFChars(jvadPath, vadPath);
+                    jfloatArray emptyTimes = env->NewFloatArray(0);
+                    jclass bytes_class = env->FindClass("[B");
+                    jobjectArray emptyWords = env->NewObjectArray(0, bytes_class, nullptr);
+                    jobjectArray emptyResult = env->NewObjectArray(2, env->FindClass("java/lang/Object"), nullptr);
+                    env->SetObjectArrayElement(emptyResult, 0, emptyTimes);
+                    env->SetObjectArrayElement(emptyResult, 1, emptyWords);
+                    return emptyResult;
+                }
+                if (ranges.size() > 1) total_needed += (int) (ranges.size() - 1) * pad_silence;
+                filtered_samples.reserve((size_t) total_needed);
+                vad_spans.reserve(ranges.size());
+                for (size_t i = 0; i < ranges.size(); i++) {
+                    const int s_start = ranges[i].first;
+                    const int s_end = ranges[i].second;
+                    const float f_start = filtered_samples.size() / 16000.0f;
+                    filtered_samples.insert(filtered_samples.end(), samples + s_start, samples + s_end);
+                    const float f_end = filtered_samples.size() / 16000.0f;
+                    vad_spans.push_back({f_start, f_end, s_start / 16000.0f});
+                    if (i + 1 < ranges.size()) {
+                        filtered_samples.insert(filtered_samples.end(), (size_t) pad_silence, 0.0f);
+                    }
+                }
+                run_samples = filtered_samples.data();
+                run_n_samples = (int) filtered_samples.size();
+            }
+        }
     }
 
     WhisperProgressCtx pctx;
@@ -205,7 +298,7 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_transcribeRange(
         }
     }
 
-    const int rc = whisper_full(ctx, p, samples, n_samples);
+    const int rc = whisper_full(ctx, p, run_samples, run_n_samples);
     env->ReleaseStringUTFChars(jlang, lang);
     if (vadPath) env->ReleaseStringUTFChars(jvadPath, vadPath);
     if (pctx.aborted) {
@@ -230,13 +323,10 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_transcribeRange(
             if (d.id >= eot) continue;
             const char * text = whisper_full_get_token_text(ctx, s, t);
             if (!text || !*text) continue;
-            // Use whisper_full_get_token_t0/t1 to map back to original audio timeline (A1),
-            // and shift DTW timestamp by the same VAD offset so DTW stays aligned (A2).
-            const int64_t mapped_t0 = whisper_full_get_token_t0(ctx, s, t);
-            const int64_t mapped_t1 = whisper_full_get_token_t1(ctx, s, t);
-            const int64_t vad_shift = mapped_t0 - d.t0;
-            const float tok_t0 = (d.t_dtw >= 0) ? ((d.t_dtw + vad_shift) / 100.0f) : (mapped_t0 / 100.0f);
-            const float tok_t1 = (mapped_t1 >= mapped_t0) ? (mapped_t1 / 100.0f) : tok_t0 + 0.05f;
+            const float raw_t0 = (d.t_dtw >= 0) ? (d.t_dtw / 100.0f) : (d.t0 / 100.0f);
+            const float raw_t1 = (d.t1 >= d.t0) ? (d.t1 / 100.0f) : (raw_t0 + 0.05f);
+            const float tok_t0 = used_external_vad ? map_vad_time(raw_t0, vad_spans) : raw_t0;
+            const float tok_t1 = used_external_vad ? std::max(tok_t0 + 0.01f, map_vad_time(raw_t1, vad_spans)) : raw_t1;
             if (text[0] == ' ' || cur.empty()) {
                 if (!cur.empty()) {
                     times.insert(times.end(), {(float) s, offset_sec + t0, offset_sec + t1});
@@ -279,7 +369,9 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_vadDetectSpeech(
     whisper_log_set(quiet_log, nullptr);
     const char * vadPath = env->GetStringUTFChars(jvadPath, nullptr);
     whisper_vad_context_params vcp = whisper_vad_default_context_params();
-    vcp.n_threads = threads;
+    // Silero VAD processes 512-sample (32ms) frames; multi-threading causes severe thread-spawn overhead.
+    (void) threads;
+    vcp.n_threads = 1;
     vcp.use_gpu = false;
     whisper_vad_context * vctx = whisper_vad_init_from_file_with_params(vadPath, vcp);
     env->ReleaseStringUTFChars(jvadPath, vadPath);
@@ -316,7 +408,11 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_vadDetectSpeech(
 
 extern "C" JNIEXPORT void JNICALL
 Java_app_hushpod_automute_nativebridge_WhisperJni_free(JNIEnv *, jclass, jlong h) {
-    whisper_free(reinterpret_cast<whisper_context *>(h));
+    auto * handle = reinterpret_cast<WhisperHandle *>(h);
+    if (!handle) return;
+    if (handle->vad_ctx) whisper_vad_free(handle->vad_ctx);
+    if (handle->ctx) whisper_free(handle->ctx);
+    delete handle;
 }
 
 // ---------- Native NEON Polyphase Resampler ----------

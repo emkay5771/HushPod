@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicReference
  */
 object AudioDecoder {
     private const val WHISPER_SR = 16_000
-    private const val CHUNK_SAMPLES = WHISPER_SR * 180
+    private const val CHUNK_SAMPLES = WHISPER_SR * 60
     private const val OVERLAP_SAMPLES = WHISPER_SR * 5
 
     data class Info(
