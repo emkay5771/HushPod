@@ -1,3 +1,19 @@
+# HushPod v1.0.7
+
+## Performance
+- **Massive on-device transcription speedup (20–40x faster)**: Fixed a thread-spawn storm in `whisper.cpp`'s Silero VAD integration where 4 threads were being spawned and joined on every 32ms frame (~16,875 thread creations per 3-minute chunk). Silero VAD now runs single-threaded with a cached context across chunks.
+- **Faster startup & progressive word-muting**: Reduced transcription chunk size from 180s to 60s and added progressive per-chunk word-muting so word muting becomes active within seconds while maintaining full DTW timestamp accuracy.
+
+## Improvements
+- **4-phase Live Activity progress**: Updated the on-device analysis notification to use Android 16's 4-segment `ProgressStyle` with color-coded phases and milestone points (Prepare & Load, Transcribe & Word-Mute, Scan for Ads, Sponsors & Chapters), matching the cloud pipeline.
+- **Seamless model upgrades & cleanup**: Model downloads now verify expected file sizes and SHA-256 checksums on existing files (so same-filename updates like `ad_tagger.onnx` upgrade automatically) and automatically prune retired model files and stale `.part` leftovers.
+- **Pipeline update prompt**: Added a clear "Pipeline update required" callout in the player HushPod sheet when on-device AI models have not been downloaded yet.
+
+## Fixes
+- **In-app progress sync**: Fixed a bug where the in-app HushPod sheet stayed frozen at `5% / Loading Whisper` while the notification chip advanced, and wired Whisper's internal per-segment progress callbacks for smooth progress tracking.
+
+---
+
 # HushPod v1.0.6
 
 ## Fixes
