@@ -220,10 +220,11 @@ fun PlayerHushCastSheet(
                     }
                 }
                 ReadinessBadge.NOT_PROCESSED -> {
-                    val modelsReady = remember(context) {
-                        app.hushpod.automute.engine.ModelManager(context).areWordMuteModelsReady()
+                    val needsPipelineUpdate = remember(context) {
+                        !app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context) &&
+                            app.hushpod.automute.engine.ModelManager(context).hasOutdatedOrIncompleteModels()
                     }
-                    if (!modelsReady) {
+                    if (needsPipelineUpdate) {
                         androidx.compose.material3.Surface(
                             color = MaterialTheme.colorScheme.secondaryContainer,
                             shape = MaterialTheme.shapes.medium,

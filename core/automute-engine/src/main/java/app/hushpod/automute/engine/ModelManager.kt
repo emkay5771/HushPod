@@ -59,6 +59,17 @@ class ModelManager(private val context: Context) {
 
     fun areAllModelsReady(): Boolean = areWordMuteModelsReady() && areAdModelsReady()
 
+    /**
+     * True only when the user has previously downloaded on-device models (including legacy or
+     * outdated model files) that are no longer complete/current — never true for brand-new users.
+     */
+    fun hasOutdatedOrIncompleteModels(): Boolean {
+        if (areWordMuteModelsReady()) return false
+        val dir = File(context.noBackupFilesDir, "hushcast_models")
+        if (!dir.exists()) return false
+        return dir.listFiles()?.any { it.isFile && it.length() > 0L } == true
+    }
+
     fun totalDownloadedBytes(): Long {
         val p = getPaths()
         return listOf(p.whisperBaseEn, p.whisperTinyEn, p.sileroVad, p.qwenEmbedder, p.adTagger)
