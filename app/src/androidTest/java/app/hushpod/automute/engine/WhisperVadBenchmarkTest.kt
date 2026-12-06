@@ -116,4 +116,173 @@ class WhisperVadBenchmarkTest {
         assertTrue("First chunk should finish in <15s, took ${firstChunkMs}ms", firstChunkMs < 15_000)
         assertTrue("Full podcast should produce >1000 words, got $totalWords", totalWords > 1000)
     }
+
+    @Test
+    fun benchmarkPhase2Comparison() {
+        val mp3 = File("/data/local/tmp/real_podcast.mp3")
+        val vad = File("/data/local/tmp/ggml-silero-v5.1.2.bin")
+        val model = File("/data/local/tmp/ggml-base.en-q5_1.bin")
+        assumeTrue("Real podcast files must exist in /data/local/tmp", mp3.exists() && vad.exists() && model.exists())
+
+        // Decode first 300s (5 min) of real podcast once for apples-to-apples comparison
+        val pcm5m = AudioDecoder.decodeRange(mp3.absolutePath, 0.0, 300.0)
+        try {
+            val durSec = pcm5m.durationSeconds
+
+            fun runConfig(label: String, threads: Int, useDtw: Boolean, useFlashAttn: Boolean): Pair<Long, List<Word>> {
+                val t = Transcriber(model.absolutePath, threads = threads, useDtw = useDtw, useFlashAttn = useFlashAttn)
+                val t0 = System.nanoTime()
+                val out = try {
+                    t.transcribe(pcm5m, vadModelPath = vad.absolutePath)
+                } finally {
+                    t.close()
+                }
+                val ms = (System.nanoTime() - t0) / 1_000_000L
+                val rtfx = durSec / (ms / 1000.0)
+                Log.i("HushCastBench", "PHASE2 config=$label durSec=${"%.1f".format(durSec)} ms=$ms rtfx=${"%.1f".format(rtfx)} words=${out.words.size}")
+                return ms to out.words
+            }
+
+            val (dtw4Ms, dtwWords) = runConfig("dtw_4t", threads = 4, useDtw = true, useFlashAttn = false)
+            val (fa4Ms, faWords) = runConfig("flash_4t", threads = 4, useDtw = false, useFlashAttn = true)
+            val (dtw2Ms, _) = runConfig("dtw_2t", threads = 2, useDtw = true, useFlashAttn = false)
+            val (fa2Ms, _) = runConfig("flash_2t", threads = 2, useDtw = false, useFlashAttn = true)
+
+            // Compare word-start timestamp agreement between DTW and FlashAttn on matching words
+            val deltasMs = ArrayList<Long>()
+            var j = 0
+            for (dw in dtwWords) {
+                val norm = dw.text.trim().lowercase()
+                if (norm.length < 3) continue
+                for (k in j until minOf(j + 8, faWords.size)) {
+                    if (faWords[k].text.trim().lowercase() == norm) {
+                        deltasMs.add(kotlin.math.abs(((dw.start - faWords[k].start) * 1000.0).toLong()))
+                        j = k + 1
+                        break
+                    }
+                }
+            }
+            deltasMs.sort()
+            val p50 = if (deltasMs.isNotEmpty()) deltasMs[deltasMs.size / 2] else -1L
+            val p95 = if (deltasMs.isNotEmpty()) deltasMs[(deltasMs.size * 95) / 100] else -1L
+            Log.i(
+                "HushCastBench",
+                "PHASE2_SUMMARY dtw4Ms=$dtw4Ms fa4Ms=$fa4Ms speedup4t=${"%.2f".format(dtw4Ms.toDouble() / fa4Ms)}x " +
+                    "dtw2Ms=$dtw2Ms fa2Ms=$fa2Ms matchedWords=${deltasMs.size} tsDeltaP50Ms=$p50 tsDeltaP95Ms=$p95"
+            )
+            assertTrue("Should match >200 words between DTW and FlashAttn", deltasMs.size > 200)
+        } finally {
+            pcm5m.close()
+        }
+    }
+
+    @Test
+    fun benchmarkGtaViEpisode() {
+        val mp3 = File("/data/local/tmp/gta_vi_episode.mp3")
+        val vad = File("/data/local/tmp/ggml-silero-v5.1.2.bin")
+        val model = File("/data/local/tmp/ggml-base.en-q5_1.bin")
+        assumeTrue("GTA VI files must exist in /data/local/tmp", mp3.exists() && vad.exists() && model.exists())
+
+        val durSec = AudioDecoder.probeDurationSec(mp3.absolutePath)
+
+        // 1. Phase 1 baseline: DTW (4 threads), 60s chunks, cached single-threaded VAD
+        val dtwTranscriber = Transcriber(model.absolutePath, threads = 4, useDtw = true, useFlashAttn = false)
+        val dtwExtractor = FrameExtractor()
+        var dtwChunks = 0
+        var dtwFirstChunkMs = 0L
+        var dtwWords = 0
+        val tDtw0 = System.nanoTime()
+        try {
+            AudioDecoder.decode(
+                path = mp3.absolutePath,
+                frames = dtwExtractor,
+                pcm16k = null,
+                onPcmChunk = { _, chunkPcm ->
+                    val out = dtwTranscriber.transcribe(chunkPcm, vadModelPath = vad.absolutePath)
+                    dtwChunks++
+                    dtwWords += out.words.size
+                    if (dtwChunks == 1) dtwFirstChunkMs = (System.nanoTime() - tDtw0) / 1_000_000L
+                }
+            )
+            dtwExtractor.finish()
+        } finally {
+            dtwTranscriber.close()
+        }
+        val dtwTotalMs = (System.nanoTime() - tDtw0) / 1_000_000L
+
+        // 2. Phase 2 recommended: Flash Attention (4 threads) + progressive per-chunk word matching + selective DTW on matched windows
+        val faTranscriber = Transcriber(model.absolutePath, threads = 4, useDtw = false, useFlashAttn = true)
+        val faExtractor = FrameExtractor()
+        var faChunks = 0
+        var faFirstChunkMs = 0L
+        var faWords = 0
+        val matchedSpansSec = ArrayList<Pair<Double, Double>>()
+        val sampleRules = setOf("fuck", "fucking", "shit", "damn", "hell", "bitch", "ass")
+        val tFa0 = System.nanoTime()
+        try {
+            AudioDecoder.decode(
+                path = mp3.absolutePath,
+                frames = faExtractor,
+                pcm16k = null,
+                onPcmChunk = { chunkStartSec, chunkPcm ->
+                    val out = faTranscriber.transcribe(chunkPcm, vadModelPath = vad.absolutePath)
+                    faChunks++
+                    faWords += out.words.size
+                    // Progressive per-chunk word matching
+                    for (w in out.words) {
+                        val norm = w.text.trim().lowercase().trim { !it.isLetter() }
+                        if (norm in sampleRules) {
+                            matchedSpansSec.add((chunkStartSec + w.start) to (chunkStartSec + w.end))
+                        }
+                    }
+                    if (faChunks == 1) faFirstChunkMs = (System.nanoTime() - tFa0) / 1_000_000L
+                }
+            )
+            faExtractor.finish()
+        } finally {
+            faTranscriber.close()
+        }
+        val faTranscribeMs = (System.nanoTime() - tFa0) / 1_000_000L
+
+        // Selective DTW re-alignment ONLY on matched word windows (+/- 2.5s)
+        val tRealign0 = System.nanoTime()
+        var realignedWindows = 0
+        if (matchedSpansSec.isNotEmpty()) {
+            val realignTranscriber = Transcriber(model.absolutePath, threads = 4, useDtw = true, useFlashAttn = false)
+            try {
+                // Merge nearby matches within 5s into one window
+                val merged = ArrayList<Pair<Double, Double>>()
+                for ((s, e) in matchedSpansSec.sortedBy { it.first }) {
+                    val ws = (s - 2.5).coerceAtLeast(0.0)
+                    val we = (e + 2.5).coerceAtMost(durSec)
+                    if (merged.isNotEmpty() && ws <= merged.last().second) {
+                        merged[merged.lastIndex] = merged.last().first to maxOf(merged.last().second, we)
+                    } else {
+                        merged.add(ws to we)
+                    }
+                }
+                for ((ws, we) in merged) {
+                    val clip = AudioDecoder.decodeRange(mp3.absolutePath, ws, we)
+                    try {
+                        realignTranscriber.transcribe(clip, vadModelPath = null)
+                        realignedWindows++
+                    } finally {
+                        clip.close()
+                    }
+                }
+            } finally {
+                realignTranscriber.close()
+            }
+        }
+        val realignMs = (System.nanoTime() - tRealign0) / 1_000_000L
+        val phase2TotalMs = faTranscribeMs + realignMs
+
+        val summary = "GTA_VI_BENCH durSec=${"%.1f".format(durSec)} " +
+            "p1_dtwChunks=$dtwChunks p1_firstChunkMs=$dtwFirstChunkMs p1_totalMs=$dtwTotalMs p1_rtfx=${"%.1f".format(durSec / (dtwTotalMs / 1000.0))} p1_words=$dtwWords " +
+            "p2_faChunks=$faChunks p2_firstChunkMs=$faFirstChunkMs p2_faMs=$faTranscribeMs p2_matchedWords=${matchedSpansSec.size} p2_realignWindows=$realignedWindows p2_realignMs=$realignMs p2_totalMs=$phase2TotalMs p2_rtfx=${"%.1f".format(durSec / (phase2TotalMs / 1000.0))} p2_words=$faWords " +
+            "speedup=${"%.2f".format(dtwTotalMs.toDouble() / phase2TotalMs)}x"
+        Log.i("HushCastBench", summary)
+        println(summary)
+        assertTrue("GTA VI episode should produce >3000 words", faWords > 3000)
+    }
 }

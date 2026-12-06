@@ -80,14 +80,15 @@ class ModelManager(private val context: Context) {
         shouldAbort: () -> Boolean = { false },
         onProgress: (ModelDownloadProgress) -> Unit = {}
     ): ModelPaths {
-        cleanupLegacyUnquantizedModels()
+        pruneUnknownModelFiles()
         val p = getPaths()
         if (HushCastPrefs.isFastModelEnabled(context)) {
             Downloads.fetch(
                 Transcriber.TINY_EN_URL,
                 p.whisperTinyEn,
                 Transcriber.TINY_EN_SHA256,
-                shouldAbort
+                shouldAbort,
+                expectedSize = Transcriber.TINY_EN_SIZE
             ) { done, total ->
                 onProgress(ModelDownloadProgress("Whisper tiny.en q5_1 (31 MB)", done, total))
             }
@@ -96,7 +97,8 @@ class ModelManager(private val context: Context) {
                 Transcriber.BASE_EN_URL,
                 p.whisperBaseEn,
                 Transcriber.BASE_EN_SHA256,
-                shouldAbort
+                shouldAbort,
+                expectedSize = Transcriber.BASE_EN_SIZE
             ) { done, total ->
                 onProgress(ModelDownloadProgress("Whisper base.en q5_1 (57 MB)", done, total))
             }
@@ -105,7 +107,9 @@ class ModelManager(private val context: Context) {
             Transcriber.SILERO_VAD_URL,
             p.sileroVad,
             Transcriber.SILERO_VAD_SHA256,
-            shouldAbort
+            shouldAbort,
+            expectedSize = Transcriber.SILERO_VAD_SIZE,
+            verifyExistingSha = true
         ) { done, total ->
             onProgress(ModelDownloadProgress("Silero VAD (1 MB)", done, total))
         }
@@ -139,7 +143,8 @@ class ModelManager(private val context: Context) {
                 Tagger.TAGGER_URL,
                 p.adTagger,
                 Tagger.TAGGER_SHA256,
-                shouldAbort
+                shouldAbort,
+                verifyExistingSha = true
             ) { done, total ->
                 onProgress(ModelDownloadProgress("Ad Tagger ONNX (12 MB)", done, total))
             }
@@ -147,7 +152,8 @@ class ModelManager(private val context: Context) {
                 Embedder.MODEL_URL,
                 p.qwenEmbedder,
                 Embedder.MODEL_SHA256,
-                shouldAbort
+                shouldAbort,
+                expectedSize = Embedder.MODEL_SIZE
             ) { done, total ->
                 onProgress(ModelDownloadProgress("Qwen3 Embedder Q4 (376 MB)", done, total))
             }
@@ -159,10 +165,22 @@ class ModelManager(private val context: Context) {
         modelsDir.deleteRecursively()
     }
 
-    private fun cleanupLegacyUnquantizedModels() {
-        listOf("ggml-base.en.bin", "Qwen3-Embedding-0.6B-Q8_0.gguf").forEach { oldName ->
-            val oldFile = File(modelsDir, oldName)
-            if (oldFile.exists()) oldFile.delete()
+    /**
+     * Deletes retired/unknown model files and stale .part files from [modelsDir] while preserving
+     * active models and their in-progress resumable .part files.
+     */
+    private fun pruneUnknownModelFiles() {
+        val p = getPaths()
+        val keepNames = buildSet {
+            listOf(p.whisperBaseEn, p.whisperTinyEn, p.sileroVad, p.qwenEmbedder, p.adTagger).forEach { f ->
+                add(f.name)
+                add(f.name + ".part")
+            }
+        }
+        modelsDir.listFiles()?.forEach { file ->
+            if (file.isFile && file.name !in keepNames) {
+                file.delete()
+            }
         }
     }
 }

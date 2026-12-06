@@ -217,11 +217,25 @@ class EpisodeAnalysisWorker(
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cancelIntent)
 
         if (Build.VERSION.SDK_INT >= 36) {
-            builder.setStyle(
-                NotificationCompat.ProgressStyle()
-                    .setProgress(clamped)
-                    .setProgressIndeterminate(clamped == 0)
-            )
+            val style = NotificationCompat.ProgressStyle()
+                .setProgress(clamped)
+                .setProgressIndeterminate(clamped == 0)
+                .setProgressSegments(
+                    listOf(
+                        NotificationCompat.ProgressStyle.Segment(5).setColor(0xFF5C6BC0.toInt()),
+                        NotificationCompat.ProgressStyle.Segment(55).setColor(0xFF26A69A.toInt()),
+                        NotificationCompat.ProgressStyle.Segment(30).setColor(0xFFFFA726.toInt()),
+                        NotificationCompat.ProgressStyle.Segment(10).setColor(0xFF66BB6A.toInt()),
+                    )
+                )
+                .setProgressPoints(
+                    listOf(
+                        NotificationCompat.ProgressStyle.Point(5).setColor(0xFF5C6BC0.toInt()),
+                        NotificationCompat.ProgressStyle.Point(60).setColor(0xFF26A69A.toInt()),
+                        NotificationCompat.ProgressStyle.Point(90).setColor(0xFFFFA726.toInt()),
+                    )
+                )
+            builder.setStyle(style)
         }
 
         val notification = builder.build()

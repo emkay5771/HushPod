@@ -359,6 +359,10 @@ class AutoMuteAnalyzer(
                 val allSegments = ArrayList<Segment>()
                 var chunkIdx = 0
                 var lastTranscribePct = 5
+                var lastProgressiveMuteCount = -1
+                val allowProgressiveMutes = existingStatusSnapshot?.badge != ReadinessBadge.READY.name
+                val progressiveRules = if (allowProgressiveMutes) dao.effectiveRules(context, episodeId) else emptyList()
+                val progressiveRulesById = progressiveRules.associateBy { it.id }
                 val totalDurSec = AudioDecoder.probeDurationSec(audioFile.absolutePath).coerceAtLeast(1.0)
                 try {
                     setStage("Transcribing speech (Whisper)")
@@ -404,6 +408,30 @@ class AutoMuteAnalyzer(
                                             segmentsJson = json.encodeToString(out.segments)
                                         )
                                     )
+                                }
+                            }
+                            // Progressive per-chunk word-muting: publish matched mute segments as each chunk finishes
+                            // so live playback gets word-muting within seconds without waiting for 100% completion.
+                            if (allowProgressiveMutes && progressiveRules.isNotEmpty() && allWords.isNotEmpty()) {
+                                val windows = WordMatcher.matchWords(allWords, progressiveRules, prePadMs, postPadMs, defaultActionMode)
+                                if (windows.size != lastProgressiveMuteCount) {
+                                    lastProgressiveMuteCount = windows.size
+                                    val muteEntities = windows.map { w ->
+                                        val isDefaultRule = progressiveRulesById[w.ruleId]?.useDefaultMode == true
+                                        MuteSegmentEntity(
+                                            fileSha256 = sha256,
+                                            episodeId = episodeId,
+                                            startMs = w.startMs,
+                                            endMs = w.endMs,
+                                            word = w.word,
+                                            ruleId = w.ruleId,
+                                            actionMode = if (isDefaultRule) "DEFAULT" else w.actionMode.name,
+                                            enabled = w.enabled
+                                        )
+                                    }
+                                    kotlinx.coroutines.runBlocking {
+                                        dao.replaceMuteSegmentsAndClearOtherHashes(episodeId, sha256, muteEntities)
+                                    }
                                 }
                             }
                             val endFrac = ((chunkStartSec + chunkDurSec) / totalDurSec).toFloat().coerceIn(0f, 1f)

@@ -220,13 +220,39 @@ fun PlayerHushCastSheet(
                     }
                 }
                 ReadinessBadge.NOT_PROCESSED -> {
-                    Button(
-                        onClick = { hideThen(onProcessNow) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (isDownloaded) "Process episode" else "Download & process")
+                    val modelsReady = remember(context) {
+                        app.hushpod.automute.engine.ModelManager(context).areWordMuteModelsReady()
+                    }
+                    if (!modelsReady) {
+                        androidx.compose.material3.Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Text(
+                                    text = "Pipeline update required",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "Download the updated on-device AI models in Settings → HushPod to enable episode processing.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+                    } else {
+                        Button(
+                            onClick = { hideThen(onProcessNow) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (isDownloaded) "Process episode" else "Download & process")
+                        }
                     }
                 }
                 ReadinessBadge.READY, ReadinessBadge.WORD_MUTE_READY -> {

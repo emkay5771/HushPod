@@ -18,15 +18,40 @@ object Downloads {
         dest: File,
         sha256: String? = null,
         shouldAbort: () -> Boolean = { false },
+        expectedSize: Long? = null,
+        verifyExistingSha: Boolean = false,
         progress: (Long, Long) -> Unit = { _, _ -> }
     ): File {
-        if (dest.exists() && dest.length() > 0L) return dest
+        fun isValidExisting(): Boolean {
+            if (!dest.exists() || dest.length() <= 0L) return false
+            if (expectedSize != null && dest.length() != expectedSize) return false
+            if (verifyExistingSha && !sha256.isNullOrBlank()) {
+                val actual = runCatching { computeSha256(dest) }.getOrNull() ?: return false
+                if (!actual.equals(sha256, ignoreCase = true)) return false
+            }
+            return true
+        }
+        if (isValidExisting()) return dest
         val lock = locks.getOrPut(dest.absolutePath) { Any() }
         synchronized(lock) {
             // Another caller may have finished the download while we waited for the lock
-            if (dest.exists() && dest.length() > 0L) return dest
+            if (isValidExisting()) return dest
+            if (dest.exists()) dest.delete()
             return fetchLocked(url, dest, sha256, shouldAbort, progress)
         }
+    }
+
+    private fun computeSha256(file: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun fetchLocked(
