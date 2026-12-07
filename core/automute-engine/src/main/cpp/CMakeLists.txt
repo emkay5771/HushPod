@@ -169,20 +169,29 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
     if(MODERN_GLSLC)
         list(APPEND VULKAN_ARGS -DVulkan_GLSLC_EXECUTABLE=${MODERN_GLSLC})
     endif()
+    # Stage only vulkan/ and spirv/ headers into an isolated include dir so host /usr/include
+    # headers (e.g. glibc features.h on Linux CI) never shadow the Android NDK sysroot.
+    set(VULKAN_STAGE_INC ${CMAKE_BINARY_DIR}/vulkan-inc)
+    file(MAKE_DIRECTORY ${VULKAN_STAGE_INC})
     if(EXISTS "/opt/homebrew/opt/spirv-headers/share/cmake/SPIRV-Headers")
-        list(APPEND VULKAN_ARGS
-            -DSPIRV-Headers_DIR=/opt/homebrew/opt/spirv-headers/share/cmake/SPIRV-Headers
-            -DCMAKE_CXX_FLAGS=-I/opt/homebrew/opt/spirv-headers/include)
+        list(APPEND VULKAN_ARGS -DSPIRV-Headers_DIR=/opt/homebrew/opt/spirv-headers/share/cmake/SPIRV-Headers)
+        file(CREATE_LINK "/opt/homebrew/opt/spirv-headers/include/spirv" "${VULKAN_STAGE_INC}/spirv" SYMBOLIC)
     elseif(EXISTS "/usr/share/cmake/SPIRV-Headers")
-        list(APPEND VULKAN_ARGS
-            -DSPIRV-Headers_DIR=/usr/share/cmake/SPIRV-Headers
-            -DCMAKE_CXX_FLAGS=-I/usr/include)
+        list(APPEND VULKAN_ARGS -DSPIRV-Headers_DIR=/usr/share/cmake/SPIRV-Headers)
+        file(CREATE_LINK "/usr/include/spirv" "${VULKAN_STAGE_INC}/spirv" SYMBOLIC)
     endif()
     if(EXISTS "/opt/homebrew/opt/vulkan-headers/include/vulkan/vulkan.hpp")
-        list(APPEND VULKAN_ARGS -DVulkan_INCLUDE_DIR=/opt/homebrew/opt/vulkan-headers/include)
+        file(CREATE_LINK "/opt/homebrew/opt/vulkan-headers/include/vulkan" "${VULKAN_STAGE_INC}/vulkan" SYMBOLIC)
+        file(CREATE_LINK "/opt/homebrew/opt/vulkan-headers/include/vk_video" "${VULKAN_STAGE_INC}/vk_video" SYMBOLIC)
     elseif(EXISTS "/usr/include/vulkan/vulkan.hpp")
-        list(APPEND VULKAN_ARGS -DVulkan_INCLUDE_DIR=/usr/include)
+        file(CREATE_LINK "/usr/include/vulkan" "${VULKAN_STAGE_INC}/vulkan" SYMBOLIC)
+        if(EXISTS "/usr/include/vk_video")
+            file(CREATE_LINK "/usr/include/vk_video" "${VULKAN_STAGE_INC}/vk_video" SYMBOLIC)
+        endif()
     endif()
+    list(APPEND VULKAN_ARGS
+        -DVulkan_INCLUDE_DIR=${VULKAN_STAGE_INC}
+        -DCMAKE_CXX_FLAGS=-I${VULKAN_STAGE_INC})
 
     set(LLAMA_I8MM_PREFIX ${CMAKE_BINARY_DIR}/llama-i8mm-install)
     set(LLAMA_I8MM_LIBS ${LLAMA_I8MM_PREFIX}/lib/libllama.a ${LLAMA_I8MM_PREFIX}/lib/libggml-vulkan.a)
