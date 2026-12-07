@@ -35,6 +35,7 @@
 - **Playback polish**: Speed stepper & presets (`0.5x`–`3.0x`) with live speed shown in Android's media notification, **Trim Silence**, **Volume Boost**, **speed- & skip-adjusted remaining time** (e.g., `-24:10 (-16:07)`), and a **10-second fade-out Sleep Timer**.
 - **Podcasting 2.0 support**: Trailers (`podcast:trailer`), standalone soundbite previews (`podcast:soundbite`), seasons & serial show ordering, hosts/guests (`podcast:person`), funding links, RSS chapters/transcripts, and `podcast:socialInteract` comments.
 - **Adaptive Material 3 Expressive UI**: Artwork-adaptive **Material You** colors, smooth progressive-blurred podcast headers, predictive back gestures, customizable player action buttons, and **Android 16 promoted Live Activity** progress notifications with a 4-phase color-coded bar and live ETA.
+- **Built for phones, foldables & tablets**: Adaptive navigation rail, dual-pane library & episode browsing, a two-pane full player (controls paired with **Transcript**, **Chapters**, **Details**, and **Up Next**), hinge-aware book & tabletop foldable postures, and a compact two-column landscape player.
 - **Bring your library with you**: Search via **Podcast Index** and **Apple Podcasts**, import `.opml` files (including folders) from Pocket Casts or other apps, start streaming immediately while downloading (with a seamless local-file swap that preserves sleep timers and DAI sync), sync via **gpodder.net** / **Nextcloud**, and listen in the car with **Android Auto**.
 
 ---
@@ -138,4 +139,14 @@ Licensed under the [**GNU General Public License v3.0 or later**](/LICENSE).
   <img src="images/screenshots/03.png" width="210" alt="Transcript with Collapsed Sponsor Pill" />
   <img src="images/screenshots/04.png" width="210" alt="Transcript with Muted Words" />
   <img src="images/screenshots/05.png" width="210" alt="Auto-Generated Chapters" />
+</p>
+
+### Tablets & Foldables
+
+<p align="center">
+  <img src="images/screenshots/tablet_home.png" width="320" alt="Tablet Dual-Pane Library & Episodes" />
+  <img src="images/screenshots/tablet_player.png" width="320" alt="Tablet Two-Pane Player" />
+  <br />
+  <img src="images/screenshots/foldable_home.png" width="260" alt="Unfolded Foldable Library" />
+  <img src="images/screenshots/foldable_player.png" width="260" alt="Unfolded Foldable Two-Pane Player" />
 </p>
