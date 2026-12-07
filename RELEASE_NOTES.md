@@ -1,3 +1,21 @@
+# HushPod v1.0.8
+
+## Performance
+- **~2x faster on-device processing (`~5x` real-time on flagship devices)**: Enabled Arm KleidiAI CPU acceleration (`SDOT`/`I8MM`/`SME2`) for both Whisper transcription and Qwen3 ad/chapter detection, plus safe hardware-gated Vulkan GPU acceleration for Whisper on high-RAM devices (Adreno, Mali, Xclipse, PowerVR) with automatic CPU fallback — preserving full DTW word-level muting accuracy.
+
+## Tablet, Foldable & Landscape Experience
+- **Adaptive two-pane & tabletop media player**: Added a side-by-side two-pane player for tablets and unfolded foldables (with hinge-aware spacing and companion tabs for **Transcript**, **Details**, **Chapters**, and **Up Next** sharing full drag-to-reorder and swipe-to-dismiss queue controls), a foldable **tabletop posture** split across horizontal hinges, and a compact two-column **landscape phone** player layout.
+- **Large-screen navigation & reading polish**: Switched the Home podcast grid to adaptive column sizing, refined dual-pane list-detail navigation (hiding redundant back buttons on top-level panes, adding context-aware empty states, and syncing chrome across fold/unfold transitions), made the setup wizard full-screen on tablets, anchored the floating mini player cleanly above the gesture/taskbar, and upgraded embedded two-pane transcripts (100ms live word tracking, 680dp reading width, and single-Back player dismissal).
+
+## Improvements
+- **One-tap model upgrade UI**: Replaced the static pipeline update notice with an inline **Update models now** button and live download progress bar in the player HushPod sheet, plus clearer Wi-Fi model update status in Settings.
+
+## Fixes
+- **Lock Screen & Always-On Display Live Activity**: Migrated on-device analysis notifications to a silent `IMPORTANCE_DEFAULT` public channel (`hushcast_analysis_live`) with percentage subtext and tap-to-open intent so local processing promotes to the Lock Screen and Always-On Display on Android 16 just like remote processing.
+- **Clean transcript seams across 60s chunks**: Fixed repeated phrases at chunk boundaries by aligning overlapping 60-second transcription chunks on the longest matching normalized phrase across the 5-second overlap (handling hyphenation/punctuation differences and DTW timestamp jitter) and rebuilding transcript segments from the deduplicated word list.
+
+---
+
 # HushPod v1.0.7
 
 ## Performance
