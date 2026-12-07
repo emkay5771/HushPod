@@ -29,6 +29,14 @@ private fun readArmCpuFeatures(): Set<String> = try {
     emptySet()
 }
 
+internal object ArmCpuFeatures {
+    private val features: Set<String> by lazy { readArmCpuFeatures() }
+    val hasDotProd: Boolean by lazy { "asimddp" in features }
+    val hasI8mm: Boolean by lazy {
+        "i8mm" in features && "asimddp" in features && ("asimdhp" in features || "fphp" in features)
+    }
+}
+
 private fun hasArmDotProd(features: Set<String>): Boolean = "asimddp" in features
 
 private fun hasArmI8mm(features: Set<String>): Boolean =
@@ -62,7 +70,7 @@ internal object WhisperJni {
     }
 
     @JvmStatic
-    external fun load(path: String, useDtw: Boolean, useFlashAttn: Boolean, isTiny: Boolean): Long
+    external fun load(path: String, useDtw: Boolean, useFlashAttn: Boolean, dtwPreset: Int): Long
 
     @JvmStatic
     external fun transcribeRange(
@@ -74,6 +82,7 @@ internal object WhisperJni {
         language: String,
         beamSize: Int,
         vadModelPath: String?,
+        initialPrompt: String?,
         callbacks: WhisperCallbacks?
     ): Array<Any>
 
@@ -103,6 +112,9 @@ internal object WhisperJni {
 
     @JvmStatic
     external fun pcmKeepTail(pcm: Long, keepSamples: Int)
+
+    @JvmStatic
+    external fun pcmRms(pcm: Long, startSample: Int, endSample: Int): Float
 
     @JvmStatic
     external fun resamplerNew(inRate: Int, outRate: Int): Long

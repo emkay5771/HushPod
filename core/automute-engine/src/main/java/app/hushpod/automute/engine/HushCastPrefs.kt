@@ -25,6 +25,7 @@ import javax.crypto.spec.GCMParameterSpec
 object HushCastPrefs {
     private const val PREFS_NAME = "hushcast_engine_prefs"
     private const val KEY_FAST_MODEL = "fast_model_tiny_en"
+    private const val KEY_WHISPER_MODEL_TIER = "whisper_model_tier_v1"
     private const val KEY_FAST_ATTENTION = "fast_attention_mode"
     private const val KEY_CHARGING_ONLY = "analyze_only_while_charging"
 
@@ -62,11 +63,39 @@ object HushCastPrefs {
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    fun getWhisperModelTier(context: Context): WhisperModelTier {
+        val p = prefs(context)
+        val profile = DeviceCapability.detect(context)
+        val stored = WhisperModelTier.fromNameOrNull(p.getString(KEY_WHISPER_MODEL_TIER, null))
+        if (stored != null) {
+            return if (profile.isTierSupported(stored)) stored else WhisperModelTier.BALANCED
+        }
+        if (p.contains(KEY_FAST_MODEL)) {
+            return if (p.getBoolean(KEY_FAST_MODEL, false)) WhisperModelTier.FAST else WhisperModelTier.BALANCED
+        }
+        // Preserve already-downloaded model for upgrades from <= v1.0.8 without forcing a re-download.
+        val paths = ModelManager(context.applicationContext).getPaths()
+        if (paths.whisperBaseEn.exists() && paths.whisperBaseEn.length() == Transcriber.BASE_EN_SIZE) {
+            return WhisperModelTier.BALANCED
+        }
+        if (paths.whisperTinyEn.exists() && paths.whisperTinyEn.length() == Transcriber.TINY_EN_SIZE) {
+            return WhisperModelTier.FAST
+        }
+        return profile.recommendedTier
+    }
+
+    fun setWhisperModelTier(context: Context, tier: WhisperModelTier) {
+        prefs(context).edit()
+            .putString(KEY_WHISPER_MODEL_TIER, tier.name)
+            .putBoolean(KEY_FAST_MODEL, tier == WhisperModelTier.FAST)
+            .apply()
+    }
+
     fun isFastModelEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_FAST_MODEL, false)
+        getWhisperModelTier(context) == WhisperModelTier.FAST
 
     fun setFastModelEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_FAST_MODEL, enabled).apply()
+        setWhisperModelTier(context, if (enabled) WhisperModelTier.FAST else WhisperModelTier.BALANCED)
     }
 
     fun isFastAttentionEnabled(context: Context): Boolean =

@@ -120,7 +120,7 @@ static bool should_use_vulkan_gpu() {
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_app_hushpod_automute_nativebridge_WhisperJni_load(
-        JNIEnv * env, jclass, jstring jpath, jboolean useDtw, jboolean useFlashAttn, jboolean isTiny) {
+        JNIEnv * env, jclass, jstring jpath, jboolean useDtw, jboolean useFlashAttn, jint dtwPreset) {
     whisper_log_set(quiet_log, nullptr);
     const char * path = env->GetStringUTFChars(jpath, nullptr);
     whisper_context_params cp = whisper_context_default_params();
@@ -132,7 +132,13 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_load(
     cp.flash_attn = useFlashAttn ? true : false;
     if (!useFlashAttn && useDtw) {
         cp.dtw_token_timestamps = true;
-        cp.dtw_aheads_preset = isTiny ? WHISPER_AHEADS_TINY_EN : WHISPER_AHEADS_BASE_EN;
+        if (dtwPreset == 1) {
+            cp.dtw_aheads_preset = WHISPER_AHEADS_TINY_EN;
+        } else if (dtwPreset == 2) {
+            cp.dtw_aheads_preset = WHISPER_AHEADS_SMALL_EN;
+        } else {
+            cp.dtw_aheads_preset = WHISPER_AHEADS_BASE_EN;
+        }
     }
     whisper_context * ctx = whisper_init_from_file_with_params(path, cp);
 #ifdef HUSHCAST_HAS_VULKAN
@@ -196,6 +202,24 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_pcmKeepTail(JNIEnv *, jclass, 
     }
 }
 
+extern "C" JNIEXPORT jfloat JNICALL
+Java_app_hushpod_automute_nativebridge_WhisperJni_pcmRms(
+        JNIEnv *, jclass, jlong pcm, jint startSample, jint endSample) {
+    auto * v = reinterpret_cast<std::vector<float> *>(pcm);
+    if (!v || v->empty()) return 0.0f;
+    const int total = (int) v->size();
+    const int s0 = std::max(0, std::min((int) startSample, total));
+    const int s1 = std::max(s0, std::min((int) endSample, total));
+    if (s1 <= s0) return 0.0f;
+    double sumSq = 0.0;
+    const float * data = v->data();
+    for (int i = s0; i < s1; i++) {
+        const double x = data[i];
+        sumSq += x * x;
+    }
+    return (jfloat) std::sqrt(sumSq / (double) (s1 - s0));
+}
+
 struct WhisperProgressCtx {
     JNIEnv * env;
     jobject cb;
@@ -242,7 +266,7 @@ static bool whisper_jni_abort(void * user_data) {
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_app_hushpod_automute_nativebridge_WhisperJni_transcribeRange(
         JNIEnv * env, jclass, jlong h, jlong pcm, jint startSample, jint endSample,
-        jint threads, jstring jlang, jint beam_size, jstring jvadPath, jobject jcb) {
+        jint threads, jstring jlang, jint beam_size, jstring jvadPath, jstring jinitialPrompt, jobject jcb) {
     auto * handle = reinterpret_cast<WhisperHandle *>(h);
     auto * ctx = handle ? handle->ctx : nullptr;
     auto * audio = reinterpret_cast<std::vector<float> *>(pcm);
@@ -259,6 +283,7 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_transcribeRange(
 
     const char * lang = env->GetStringUTFChars(jlang, nullptr);
     const char * vadPath = jvadPath ? env->GetStringUTFChars(jvadPath, nullptr) : nullptr;
+    const char * initialPrompt = jinitialPrompt ? env->GetStringUTFChars(jinitialPrompt, nullptr) : nullptr;
     whisper_full_params p = whisper_full_default_params(
         beam_size > 1 ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
     p.beam_search.beam_size = beam_size;
@@ -267,6 +292,10 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_transcribeRange(
     p.translate = false;
     p.no_context = true;
     p.token_timestamps = true;
+    if (initialPrompt && *initialPrompt) {
+        p.initial_prompt = initialPrompt;
+        p.carry_initial_prompt = true;
+    }
     // Disable temperature fallback retries on music/crosstalk to avoid multi-pass stalls
     p.temperature_inc = 0.0f;
     p.print_progress = false;
@@ -321,7 +350,8 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_transcribeRange(
                 used_external_vad = true;
                 if (ranges.empty()) {
                     env->ReleaseStringUTFChars(jlang, lang);
-                    env->ReleaseStringUTFChars(jvadPath, vadPath);
+                    if (vadPath) env->ReleaseStringUTFChars(jvadPath, vadPath);
+                    if (initialPrompt) env->ReleaseStringUTFChars(jinitialPrompt, initialPrompt);
                     jfloatArray emptyTimes = env->NewFloatArray(0);
                     jclass bytes_class = env->FindClass("[B");
                     jobjectArray emptyWords = env->NewObjectArray(0, bytes_class, nullptr);
@@ -379,6 +409,7 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_transcribeRange(
     const int rc = whisper_full(ctx, p, run_samples, run_n_samples);
     env->ReleaseStringUTFChars(jlang, lang);
     if (vadPath) env->ReleaseStringUTFChars(jvadPath, vadPath);
+    if (initialPrompt) env->ReleaseStringUTFChars(jinitialPrompt, initialPrompt);
     if (pctx.aborted) {
         env->ThrowNew(env->FindClass("java/util/concurrent/CancellationException"), "whisper aborted");
         return nullptr;

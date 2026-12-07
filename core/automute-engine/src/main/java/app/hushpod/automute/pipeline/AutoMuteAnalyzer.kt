@@ -19,6 +19,7 @@ import app.hushpod.automute.engine.Segment
 import app.hushpod.automute.engine.SegmentFeatures
 import app.hushpod.automute.engine.Tagger
 import app.hushpod.automute.engine.Transcriber
+import app.hushpod.automute.engine.WhisperModelTier
 import app.hushpod.automute.engine.Word
 import app.hushpod.automute.hash.StreamingSha256
 import app.hushpod.automute.matcher.MuteRule
@@ -258,9 +259,9 @@ class AutoMuteAnalyzer(
             }?.takeIf { it.segments.isNotEmpty() }
 
             val paths = modelManager.getPaths()
-            val useFastModel = HushCastPrefs.isFastModelEnabled(context)
+            val modelTier = HushCastPrefs.getWhisperModelTier(context)
             val useFlashAttn = HushCastPrefs.isFastAttentionEnabled(context)
-            val whisperModelPath = if (useFastModel) paths.whisperTinyEn.absolutePath else paths.whisperBaseEn.absolutePath
+            val whisperModelPath = paths.whisperFileFor(modelTier).absolutePath
             val vadModelStr = paths.sileroVad.takeIf { it.exists() }?.absolutePath
             val threads = AnalysisThrottle.threads(context)
             val threadsNow = { AnalysisThrottle.threads(context) }
@@ -279,7 +280,7 @@ class AutoMuteAnalyzer(
                         threads = threads,
                         useDtw = true,
                         useFlashAttn = useFlashAttn,
-                        isTiny = useFastModel,
+                        modelTier = modelTier,
                         threadsProvider = threadsNow
                     )
                     val daiResult = try {
@@ -342,9 +343,9 @@ class AutoMuteAnalyzer(
                     frames = extractor.finish()
                 }
             } else {
-                // E1 + E5 + R2: Stream 180s+5s overlapping chunks with checkpoint resume
+                // E1 + E5 + R2: Stream 60s+5s overlapping chunks with checkpoint resume
                 val extractor = if (!effectiveQuickWordMuteOnly) FrameExtractor() else null
-                val checkpointKey = checkpointKey(sha256, useFastModel)
+                val checkpointKey = checkpointKey(sha256, modelTier)
                 val checkpoints = dao.getCheckpoints(checkpointKey).associateBy { it.chunkIndex }
                 writeStatus(5, "Loading Whisper", ReadinessBadge.ANALYZING)
                 val transcriber = Transcriber(
@@ -352,7 +353,7 @@ class AutoMuteAnalyzer(
                     threads = threads,
                     useDtw = true,
                     useFlashAttn = useFlashAttn,
-                    isTiny = useFastModel,
+                    modelTier = modelTier,
                     threadsProvider = threadsNow
                 )
                 val allWords = ArrayList<Word>()
@@ -361,7 +362,13 @@ class AutoMuteAnalyzer(
                 var lastTranscribePct = 5
                 var lastProgressiveMuteCount = -1
                 val allowProgressiveMutes = existingStatusSnapshot?.badge != ReadinessBadge.READY.name
-                val progressiveRules = if (allowProgressiveMutes) dao.effectiveRules(context, episodeId) else emptyList()
+                val activeRules = dao.effectiveRules(context, episodeId)
+                val compiledRefineRules = if (activeRules.isNotEmpty()) {
+                    WordMatcher.compileRules(activeRules, defaultActionMode)
+                } else {
+                    null
+                }
+                val progressiveRules = if (allowProgressiveMutes) activeRules else emptyList()
                 val progressiveRulesById = progressiveRules.associateBy { it.id }
                 val totalDurSec = AudioDecoder.probeDurationSec(audioFile.absolutePath).coerceAtLeast(1.0)
                 try {
@@ -397,14 +404,37 @@ class AutoMuteAnalyzer(
                                         }
                                     }
                                 )
-                                mergeChunkOutput(chunkStartSec, out.words, out.segments, allWords, allSegments)
+                                val refinedWords = if (compiledRefineRules != null && out.words.isNotEmpty() && !shouldAbort()) {
+                                    ProfanityRefiner.refineChunk(
+                                        chunkWords = out.words,
+                                        chunkDurSec = chunkPcm.durationSeconds,
+                                        compiledRules = compiledRefineRules,
+                                        rmsAt = { s0, s1 -> chunkPcm.rms(s0, s1) },
+                                        decodeWindow = { w0, w1 ->
+                                            if (shouldAbort()) emptyList()
+                                            else runCatching {
+                                                transcriber.transcribeRange(
+                                                    pcm = chunkPcm,
+                                                    startSec = w0,
+                                                    endSec = w1,
+                                                    vadModelPath = null,
+                                                    shouldAbort = shouldAbort,
+                                                    beamSizeOverride = ProfanityRefiner.REFINEMENT_BEAM_SIZE
+                                                ).words
+                                            }.getOrDefault(emptyList())
+                                        }
+                                    )
+                                } else {
+                                    out.words
+                                }
+                                mergeChunkOutput(chunkStartSec, refinedWords, out.segments, allWords, allSegments)
                                 kotlinx.coroutines.runBlocking {
                                     dao.upsertCheckpoint(
                                         EpisodeChunkCheckpointEntity(
                                             fileSha256 = checkpointKey,
                                             chunkIndex = idx,
                                             chunkStartSec = chunkStartSec,
-                                            wordsJson = json.encodeToString(out.words),
+                                            wordsJson = json.encodeToString(refinedWords),
                                             segmentsJson = json.encodeToString(out.segments)
                                         )
                                     )
@@ -821,13 +851,13 @@ class AutoMuteAnalyzer(
         if (CueRealigner.spansNeedingRealign(blob.words, blob.approxSpans, compiled).isEmpty()) return blob
         if (!modelManager.areWordMuteModelsReady()) return blob
         val paths = modelManager.getPaths()
-        val useFastModel = HushCastPrefs.isFastModelEnabled(context)
+        val modelTier = HushCastPrefs.getWhisperModelTier(context)
         val transcriber = Transcriber(
-            modelPath = if (useFastModel) paths.whisperTinyEn.absolutePath else paths.whisperBaseEn.absolutePath,
+            modelPath = paths.whisperFileFor(modelTier).absolutePath,
             threads = AnalysisThrottle.threads(context),
             useDtw = true,
             useFlashAttn = HushCastPrefs.isFastAttentionEnabled(context),
-            isTiny = useFastModel,
+            modelTier = modelTier,
             threadsProvider = { AnalysisThrottle.threads(context) }
         )
         // A cue only takes new times when at least a third of its words were heard near it, so a
@@ -1038,8 +1068,11 @@ class AutoMuteAnalyzer(
          * version.  Every key starts with "$sha256:", so [AutoMuteDao.deleteAllCheckpointsForSha]
          * removes them all.
          */
+        internal fun checkpointKey(sha256: String, modelTier: WhisperModelTier): String =
+            "$sha256:v$CURRENT_PIPELINE_VERSION:${modelTier.checkpointTag}:dtw"
+
         internal fun checkpointKey(sha256: String, tinyModel: Boolean): String =
-            "$sha256:v$CURRENT_PIPELINE_VERSION:${if (tinyModel) "tiny" else "base"}:dtw"
+            checkpointKey(sha256, if (tinyModel) WhisperModelTier.FAST else WhisperModelTier.BALANCED)
 
         internal fun shouldSkipFullAnalysis(
             existingIndex: EpisodeWordIndexEntity?,

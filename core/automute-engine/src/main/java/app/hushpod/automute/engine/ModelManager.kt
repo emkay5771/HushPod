@@ -6,10 +6,17 @@ import java.io.File
 data class ModelPaths(
     val whisperBaseEn: File,
     val whisperTinyEn: File,
+    val whisperSmallEn: File,
     val sileroVad: File,
     val qwenEmbedder: File,
     val adTagger: File
-)
+) {
+    fun whisperFileFor(tier: WhisperModelTier): File = when (tier) {
+        WhisperModelTier.FAST -> whisperTinyEn
+        WhisperModelTier.BALANCED -> whisperBaseEn
+        WhisperModelTier.BEST_ACCURACY -> whisperSmallEn
+    }
+}
 
 data class ModelDownloadProgress(
     val modelName: String,
@@ -32,24 +39,25 @@ class ModelManager(private val context: Context) {
     fun getPaths(): ModelPaths = ModelPaths(
         whisperBaseEn = File(modelsDir, "ggml-base.en-q5_1.bin"),
         whisperTinyEn = File(modelsDir, "ggml-tiny.en-q5_1.bin"),
+        whisperSmallEn = File(modelsDir, "ggml-small.en-q5_1.bin"),
         sileroVad = File(modelsDir, "ggml-silero-v5.1.2.bin"),
         qwenEmbedder = File(modelsDir, "Qwen3-Embedding-0.6B-q4_k_m.gguf"),
         adTagger = File(modelsDir, "ad_tagger.onnx")
     )
 
-    fun areWordMuteModelsReady(): Boolean {
+    fun isTierModelReady(tier: WhisperModelTier): Boolean {
         val p = getPaths()
-        val baseReady = p.whisperBaseEn.exists() && p.whisperBaseEn.length() == Transcriber.BASE_EN_SIZE
-        val tinyReady = p.whisperTinyEn.exists() && p.whisperTinyEn.length() == Transcriber.TINY_EN_SIZE
-        val vadReady = p.sileroVad.exists() && p.sileroVad.length() == Transcriber.SILERO_VAD_SIZE
-        val whisperReady = if (HushCastPrefs.isFastModelEnabled(context)) tinyReady else baseReady
-        return whisperReady && vadReady
+        val file = p.whisperFileFor(tier)
+        return file.exists() && file.length() == tier.modelSizeBytes
     }
 
-    fun isTinyModelReady(): Boolean {
+    fun areWordMuteModelsReady(tier: WhisperModelTier = HushCastPrefs.getWhisperModelTier(context)): Boolean {
         val p = getPaths()
-        return p.whisperTinyEn.exists() && p.whisperTinyEn.length() == Transcriber.TINY_EN_SIZE
+        val vadReady = p.sileroVad.exists() && p.sileroVad.length() == Transcriber.SILERO_VAD_SIZE
+        return isTierModelReady(tier) && vadReady
     }
+
+    fun isTinyModelReady(): Boolean = isTierModelReady(WhisperModelTier.FAST)
 
     fun areAdModelsReady(): Boolean {
         val p = getPaths()
@@ -57,7 +65,8 @@ class ModelManager(private val context: Context) {
             p.adTagger.exists() && p.adTagger.length() > 0L
     }
 
-    fun areAllModelsReady(): Boolean = areWordMuteModelsReady() && areAdModelsReady()
+    fun areAllModelsReady(tier: WhisperModelTier = HushCastPrefs.getWhisperModelTier(context)): Boolean =
+        areWordMuteModelsReady(tier) && areAdModelsReady()
 
     /**
      * True only when the user has previously downloaded on-device models (including legacy or
@@ -72,7 +81,7 @@ class ModelManager(private val context: Context) {
 
     fun totalDownloadedBytes(): Long {
         val p = getPaths()
-        return listOf(p.whisperBaseEn, p.whisperTinyEn, p.sileroVad, p.qwenEmbedder, p.adTagger)
+        return listOf(p.whisperBaseEn, p.whisperTinyEn, p.whisperSmallEn, p.sileroVad, p.qwenEmbedder, p.adTagger)
             .filter { it.exists() }
             .sumOf { it.length() }
     }
@@ -87,33 +96,51 @@ class ModelManager(private val context: Context) {
 
     fun loadTaggerBytes(): ByteArray = taggerFile().readBytes()
 
-    fun ensureWordMuteModels(
+    fun ensureTierModel(
+        tier: WhisperModelTier,
         shouldAbort: () -> Boolean = { false },
         onProgress: (ModelDownloadProgress) -> Unit = {}
     ): ModelPaths {
-        pruneUnknownModelFiles()
         val p = getPaths()
-        if (HushCastPrefs.isFastModelEnabled(context)) {
-            Downloads.fetch(
+        when (tier) {
+            WhisperModelTier.FAST -> Downloads.fetch(
                 Transcriber.TINY_EN_URL,
                 p.whisperTinyEn,
                 Transcriber.TINY_EN_SHA256,
                 shouldAbort,
                 expectedSize = Transcriber.TINY_EN_SIZE
             ) { done, total ->
-                onProgress(ModelDownloadProgress("Whisper tiny.en q5_1 (31 MB)", done, total))
+                onProgress(ModelDownloadProgress("Fast speech model (31 MB)", done, total))
             }
-        } else {
-            Downloads.fetch(
+            WhisperModelTier.BALANCED -> Downloads.fetch(
                 Transcriber.BASE_EN_URL,
                 p.whisperBaseEn,
                 Transcriber.BASE_EN_SHA256,
                 shouldAbort,
                 expectedSize = Transcriber.BASE_EN_SIZE
             ) { done, total ->
-                onProgress(ModelDownloadProgress("Whisper base.en q5_1 (57 MB)", done, total))
+                onProgress(ModelDownloadProgress("Balanced speech model (57 MB)", done, total))
+            }
+            WhisperModelTier.BEST_ACCURACY -> Downloads.fetch(
+                Transcriber.SMALL_EN_URL,
+                p.whisperSmallEn,
+                Transcriber.SMALL_EN_SHA256,
+                shouldAbort,
+                expectedSize = Transcriber.SMALL_EN_SIZE
+            ) { done, total ->
+                onProgress(ModelDownloadProgress("Best accuracy speech model (190 MB)", done, total))
             }
         }
+        return p
+    }
+
+    fun ensureWordMuteModels(
+        shouldAbort: () -> Boolean = { false },
+        onProgress: (ModelDownloadProgress) -> Unit = {}
+    ): ModelPaths {
+        pruneUnknownModelFiles()
+        val tier = HushCastPrefs.getWhisperModelTier(context)
+        val p = ensureTierModel(tier, shouldAbort, onProgress)
         Downloads.fetch(
             Transcriber.SILERO_VAD_URL,
             p.sileroVad,
@@ -122,7 +149,7 @@ class ModelManager(private val context: Context) {
             expectedSize = Transcriber.SILERO_VAD_SIZE,
             verifyExistingSha = true
         ) { done, total ->
-            onProgress(ModelDownloadProgress("Silero VAD (1 MB)", done, total))
+            onProgress(ModelDownloadProgress("Voice detector (1 MB)", done, total))
         }
         return p
     }
@@ -130,18 +157,7 @@ class ModelManager(private val context: Context) {
     fun ensureTinyModel(
         shouldAbort: () -> Boolean = { false },
         onProgress: (ModelDownloadProgress) -> Unit = {}
-    ): ModelPaths {
-        val p = getPaths()
-        Downloads.fetch(
-            Transcriber.TINY_EN_URL,
-            p.whisperTinyEn,
-            Transcriber.TINY_EN_SHA256,
-            shouldAbort
-        ) { done, total ->
-            onProgress(ModelDownloadProgress("Whisper tiny.en q5_1 (31 MB)", done, total))
-        }
-        return p
-    }
+    ): ModelPaths = ensureTierModel(WhisperModelTier.FAST, shouldAbort, onProgress)
 
     fun ensureAllModels(
         shouldAbort: () -> Boolean = { false },
@@ -183,7 +199,7 @@ class ModelManager(private val context: Context) {
     private fun pruneUnknownModelFiles() {
         val p = getPaths()
         val keepNames = buildSet {
-            listOf(p.whisperBaseEn, p.whisperTinyEn, p.sileroVad, p.qwenEmbedder, p.adTagger).forEach { f ->
+            listOf(p.whisperBaseEn, p.whisperTinyEn, p.whisperSmallEn, p.sileroVad, p.qwenEmbedder, p.adTagger).forEach { f ->
                 add(f.name)
                 add(f.name + ".part")
             }

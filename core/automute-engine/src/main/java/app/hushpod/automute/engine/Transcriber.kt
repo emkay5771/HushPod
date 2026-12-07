@@ -28,6 +28,16 @@ class PcmBuffer(initialSamples: Int = 16000 * 60 * 10) : AutoCloseable {
         size = kept
     }
 
+    /** Returns the RMS signal energy in [startSec, endSec) directly from native 16 kHz PCM. */
+    fun rms(startSec: Double, endSec: Double): Float {
+        check(handle != 0L) { "PcmBuffer closed" }
+        if (size == 0 || endSec <= startSec) return 0f
+        val s0 = (startSec * 16000.0).roundToInt().coerceIn(0, size)
+        val s1 = (endSec * 16000.0).roundToInt().coerceIn(s0, size)
+        if (s1 <= s0) return 0f
+        return WhisperJni.pcmRms(handle, s0, s1)
+    }
+
     override fun close() {
         if (handle != 0L) {
             WhisperJni.pcmFree(handle)
@@ -58,19 +68,32 @@ class Transcriber(
     useDtw: Boolean = true,
     useFlashAttn: Boolean = false,
     isTiny: Boolean = false,
+    modelTier: WhisperModelTier? = null,
     /** S11: asked before every call, so heat or playback lowers the threads at the next chunk. */
     private val threadsProvider: (() -> Int)? = null,
 ) : AutoCloseable {
-    private var handle = WhisperJni.load(modelPath, useDtw, useFlashAttn, isTiny)
+    private val effectiveTier = modelTier ?: if (isTiny) WhisperModelTier.FAST else WhisperModelTier.BALANCED
+    private var handle = WhisperJni.load(modelPath, useDtw, useFlashAttn, effectiveTier.dtwPreset)
 
     @Synchronized
     fun transcribe(
         pcm: PcmBuffer,
         vadModelPath: String? = null,
         shouldAbort: () -> Boolean = { false },
-        onProgress: ((Int) -> Unit)? = null
+        onProgress: ((Int) -> Unit)? = null,
+        beamSizeOverride: Int? = null,
+        initialPrompt: String? = DEFAULT_INITIAL_PROMPT
     ): TranscriptionOutput {
-        return transcribeRange(pcm, 0.0, null, vadModelPath, shouldAbort, onProgress)
+        return transcribeRange(
+            pcm = pcm,
+            startSec = 0.0,
+            endSec = null,
+            vadModelPath = vadModelPath,
+            shouldAbort = shouldAbort,
+            onProgress = onProgress,
+            beamSizeOverride = beamSizeOverride,
+            initialPrompt = initialPrompt
+        )
     }
 
     @Synchronized
@@ -80,7 +103,9 @@ class Transcriber(
         endSec: Double? = null,
         vadModelPath: String? = null,
         shouldAbort: () -> Boolean = { false },
-        onProgress: ((Int) -> Unit)? = null
+        onProgress: ((Int) -> Unit)? = null,
+        beamSizeOverride: Int? = null,
+        initialPrompt: String? = DEFAULT_INITIAL_PROMPT
     ): TranscriptionOutput {
         check(handle != 0L) { "Transcriber closed" }
         if (pcm.size == 0) return TranscriptionOutput(emptyList(), emptyList())
@@ -90,28 +115,37 @@ class Transcriber(
 
         val cb = app.hushpod.automute.nativebridge.WhisperCallbacks(onProgress, shouldAbort)
         val nThreads = (threadsProvider?.invoke() ?: threads).coerceAtLeast(1)
+        val effBeam = (beamSizeOverride ?: beamSize).coerceAtLeast(1)
         val r = WhisperJni.transcribeRange(
-            handle, pcm.handle, startSample, endSample, nThreads, language, beamSize, vadModelPath, cb
+            handle, pcm.handle, startSample, endSample, nThreads, language, effBeam, vadModelPath, initialPrompt, cb
         )
         val times = r[0] as FloatArray
         val texts = r[1] as Array<*>
 
+        val rawWords = ArrayList<Word>(texts.size)
+        val segIds = IntArray(texts.size)
+        for (i in texts.indices) {
+            segIds[i] = times[3 * i].toInt()
+            val start = times[3 * i + 1].toDouble()
+            val end = times[3 * i + 2].toDouble().coerceAtLeast(start + 0.01)
+            val wordText = String(texts[i] as ByteArray, Charsets.UTF_8)
+            rawWords.add(Word(start, end, wordText))
+        }
+
+        val droppedLeading = promptLeakWordCount(rawWords, initialPrompt)
         val segments = ArrayList<Segment>()
-        val allWords = ArrayList<Word>(texts.size)
+        val allWords = ArrayList<Word>((rawWords.size - droppedLeading).coerceAtLeast(0))
         var group = ArrayList<Word>()
         var current = -1
 
-        for (i in texts.indices) {
-            val seg = times[3 * i].toInt()
+        for (i in droppedLeading until rawWords.size) {
+            val seg = segIds[i]
             if (seg != current && group.isNotEmpty()) {
                 segments += SentenceSplitter.split(group)
                 group = ArrayList()
             }
             current = seg
-            val start = times[3 * i + 1].toDouble()
-            val end = times[3 * i + 2].toDouble().coerceAtLeast(start + 0.01)
-            val wordText = String(texts[i] as ByteArray, Charsets.UTF_8)
-            val word = Word(start, end, wordText)
+            val word = rawWords[i]
             allWords.add(word)
             group.add(word)
         }
@@ -133,6 +167,29 @@ class Transcriber(
     }
 
     companion object {
+        const val DEFAULT_INITIAL_PROMPT = "Hello, and welcome back to the show."
+        private val NON_ALNUM_REGEX = Regex("[^a-z0-9]+")
+
+        /**
+         * Returns the number of leading words that verbatim-echo [prompt] (e.g. during near-silent
+         * audio when Whisper leaks `initial_prompt`), or 0 when no leak occurred.
+         */
+        internal fun promptLeakWordCount(words: List<Word>, prompt: String?): Int {
+            if (prompt.isNullOrBlank() || words.isEmpty()) return 0
+            val goal = prompt.lowercase().replace(NON_ALNUM_REGEX, "")
+            if (goal.isEmpty()) return 0
+            val acc = StringBuilder()
+            for (i in words.indices) {
+                val part = words[i].text.lowercase().replace(NON_ALNUM_REGEX, "")
+                if (part.isEmpty()) continue
+                acc.append(part)
+                val cur = acc.toString()
+                if (cur == goal) return i + 1
+                if (!goal.startsWith(cur)) return 0
+            }
+            return 0
+        }
+
         const val BASE_EN_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en-q5_1.bin"
         const val BASE_EN_SHA256 = "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f"
         const val BASE_EN_SIZE = 59_721_011L
@@ -140,6 +197,10 @@ class Transcriber(
         const val TINY_EN_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.en-q5_1.bin"
         const val TINY_EN_SHA256 = "c77c5766f1cef09b6b7d47f21b546cbddd4157886b3b5d6d4f709e91e66c7c2b"
         const val TINY_EN_SIZE = 32_166_155L
+
+        const val SMALL_EN_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.en-q5_1.bin"
+        const val SMALL_EN_SHA256 = "bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30"
+        const val SMALL_EN_SIZE = 190_098_681L
 
         const val SILERO_VAD_URL = "https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/ggml-silero-v5.1.2.bin"
         const val SILERO_VAD_SHA256 = "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf"
