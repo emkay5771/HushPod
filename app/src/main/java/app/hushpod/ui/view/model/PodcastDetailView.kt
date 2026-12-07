@@ -169,6 +169,7 @@ enum class Destinations(
 @Composable
 fun PodcastDetailView(
     podcast: PodcastModel,
+    showBackButton: Boolean = true,
     onBack: () -> Unit,
     onClickEpisode: (episode: PodcastEpisodeModel) -> Unit
 ) {
@@ -358,8 +359,10 @@ fun PodcastDetailView(
                     } else {
                         TopAppBar(
                             navigationIcon = {
-                                BackButton {
-                                    onBack()
+                                if (showBackButton) {
+                                    BackButton {
+                                        onBack()
+                                    }
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(

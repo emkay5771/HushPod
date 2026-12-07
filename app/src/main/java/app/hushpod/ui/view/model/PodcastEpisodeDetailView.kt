@@ -99,6 +99,7 @@ fun PodcastEpisodeDetailView(
     bundle: PodcastEpisodeBundle,
     parent: PodcastModel?,
     showParentLink: Boolean = false,
+    showBackButton: Boolean = true,
     backgroundColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     onShowParent: () -> Unit = { },
     onBack: () -> Unit
@@ -111,8 +112,10 @@ fun PodcastEpisodeDetailView(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    BackButton {
-                        onBack()
+                    if (showBackButton) {
+                        BackButton {
+                            onBack()
+                        }
                     }
                 },
                 title = {

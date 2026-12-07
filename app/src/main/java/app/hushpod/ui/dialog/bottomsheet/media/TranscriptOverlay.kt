@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -187,6 +188,8 @@ fun TranscriptOverlay(
     autoSkipAdStarts: Set<Long> = emptySet(),
     /** "Play anyway" on a sponsor block: let it play this time, like Undo (T3).  Null hides it. */
     onPlayAnyway: ((AdWindow) -> Unit)? = null,
+    /** When embedded in a two-pane companion tab, omit the redundant close button & title. */
+    embeddedInPane: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
@@ -194,9 +197,10 @@ fun TranscriptOverlay(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
-    // T3: Keep screen awake while transcript is open and playing
-    DisposableEffect(isPlaying) {
-        view.keepScreenOn = isPlaying
+    // T3: Keep screen awake while transcript is open and playing (and actually ready when embedded)
+    val shouldKeepAwake = isPlaying && (!embeddedInPane || state is TranscriptLoadState.Ready)
+    DisposableEffect(shouldKeepAwake) {
+        view.keepScreenOn = shouldKeepAwake
         onDispose {
             view.keepScreenOn = false
         }
@@ -221,7 +225,7 @@ fun TranscriptOverlay(
         searchInput = ""
         debouncedQuery = ""
     }
-    PredictiveBackHandler(enabled = !searchOpen) { progress ->
+    PredictiveBackHandler(enabled = !embeddedInPane && !searchOpen) { progress ->
         try {
             progress.collect { event -> backProgress = event.progress }
             onClose()
@@ -355,30 +359,39 @@ fun TranscriptOverlay(
                 alpha = 1f - 0.25f * p
                 transformOrigin = TransformOrigin(0.5f, 1f)
             }
-            .background(MaterialTheme.colorScheme.surface)
+            .then(
+                if (embeddedInPane) Modifier else Modifier.background(MaterialTheme.colorScheme.surface)
+            )
     ) {
-        // Top bar: Close on left, Search & Share on right (T2)
+        // Top bar: Close on left, Search & Share on right (T2). Hidden when embedded & not ready.
+        if (!embeddedInPane || readyState != null) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(Icons.Rounded.Close, contentDescription = "Close transcript")
+            if (!embeddedInPane) {
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Close transcript")
+                }
+            } else {
+                Spacer(Modifier.width(12.dp))
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Transcript",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (!embeddedInPane) {
+                    Text(
+                        text = "Transcript",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 if (readyState != null) {
                     Text(
                         text = readyState.sourceLabel,
@@ -410,6 +423,7 @@ fun TranscriptOverlay(
                     Icon(Icons.Rounded.Share, contentDescription = "Share transcript")
                 }
             }
+        }
         }
 
         AnimatedVisibility(
@@ -659,7 +673,14 @@ fun TranscriptOverlay(
                                 ranges
                             }
 
-                            Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                            Column(
+                                modifier = if (embeddedInPane) Modifier.fillMaxWidth().widthIn(max = 680.dp)
+                                else Modifier.fillMaxWidth()
+                            ) {
                                 if (adStartsHere && lineAd != null) {
                                     SponsorBlockHeader(
                                         ad = lineAd,
@@ -834,6 +855,7 @@ fun TranscriptOverlay(
                                     }
                                 }
                                 }
+                            }
                             }
                         }
                     }

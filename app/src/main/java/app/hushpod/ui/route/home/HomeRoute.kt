@@ -760,7 +760,7 @@ fun HomeRoute(
                         }
                     } else {
                         val isCompact = layout == SubscriptionsLayout.SMALL_GRID
-                        val columns = if (isCompact) GridCells.Fixed(4) else GridCells.Fixed(3)
+                        val columns = GridCells.Adaptive(minSize = if (isCompact) 76.dp else 100.dp)
                         val gridSpacing = if (isCompact) 8.dp else 12.dp
                         var draggedKey by remember { mutableStateOf<String?>(null) }
                         var dragOffsetX by remember { mutableStateOf(0f) }

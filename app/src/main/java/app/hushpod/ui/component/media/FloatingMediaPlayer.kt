@@ -100,8 +100,8 @@ val FloatingMediaPlayerHeight = 72.dp
  */
 fun floatingMediaPlayerInset(progress: Float): Dp =
     (FloatingMediaPlayerHeight + 8.dp) * progress.coerceIn(0f, 1f)
-val FloatingMediaPlayerMaxWidth = 500.dp
-val FloatingMediaPlayerBreakpoint = FloatingMediaPlayerMaxWidth + 200.dp
+val FloatingMediaPlayerMaxWidth = 380.dp
+val FloatingMediaPlayerBreakpoint = 600.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -136,12 +136,10 @@ fun FloatingMediaPlayer(
     val progressState = vm.getProgressState()
 
     BoxWithConstraints {
+        val isWide = maxWidth > FloatingMediaPlayerBreakpoint
         Box(
             Modifier.fillMaxSize(),
-            contentAlignment = when(maxWidth > FloatingMediaPlayerBreakpoint) {
-                true -> Alignment.BottomStart
-                false -> Alignment.BottomEnd
-            }
+            contentAlignment = if (isWide) Alignment.BottomStart else Alignment.BottomEnd
         ) {
             val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
             val motionScheme = MaterialTheme.motionScheme
@@ -159,10 +157,18 @@ fun FloatingMediaPlayer(
                     seedColor = vm.metadataImageSeedColor
                 ) {
                     val cardShape = RoundedCornerShape(20.dp)
-                    ElevatedCard(
-                        modifier = Modifier
+                    val widthModifier = if (isWide) {
+                        Modifier
                             .padding(start = 16.dp)
-                            .widthIn(min = 50.dp, max = FloatingMediaPlayerMaxWidth)
+                            .widthIn(min = 320.dp, max = FloatingMediaPlayerMaxWidth)
+                    } else {
+                        Modifier
+                            .padding(start = 16.dp)
+                            .fillMaxWidth()
+                            .widthIn(max = 500.dp)
+                    }
+                    ElevatedCard(
+                        modifier = widthModifier
                             .height(FloatingMediaPlayerHeight)
                             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
                             .pointerInput(Unit) {

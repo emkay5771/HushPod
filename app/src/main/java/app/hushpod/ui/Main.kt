@@ -10,15 +10,25 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDragHandle
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
@@ -44,9 +54,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavBackStack
@@ -220,7 +232,12 @@ fun Main(
         }
     }
 
-    LaunchedEffect(backStack.last(), enabledBottomBarNavKeys, listDetailNavigator.scaffoldValue.primary) {
+    LaunchedEffect(
+        backStack.last(),
+        enabledBottomBarNavKeys,
+        listDetailNavigator.scaffoldValue.primary,
+        navigationScaffoldLayoutType
+    ) {
         val entry = backStack.last()
         if (entry is Oobe) {
             vm.hideFloatingMediaPlayer.value = true
@@ -299,6 +316,17 @@ fun Main(
                         backStack.add(action.key)
                     }
                 }
+                if (backStack.lastOrNull() is Oobe) {
+                    Navigation(
+                        backStack = backStack,
+                        onOpenPane = {},
+                        onClosePane = {},
+                        onBack = {},
+                        startKey = startKey,
+                        onClickPodcast = {},
+                        onClickEpisode = {}
+                    )
+                } else {
                 NavigableListDetailPaneScaffold(
                     defaultBackBehavior = BackNavigationBehavior.PopLatest,
                     navigator = listDetailNavigator,
@@ -397,13 +425,15 @@ fun Main(
                         )
                     }
                 )
+                }
             }
 
-            val isNavHidden = navigationScaffoldState.currentValue == NavigationSuiteScaffoldValue.Hidden
+            val isBottomBarVisible = navigationScaffoldLayoutType.isBottomBar() &&
+                navigationScaffoldState.currentValue == NavigationSuiteScaffoldValue.Visible
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
                     .align(androidx.compose.ui.Alignment.BottomEnd)
-                    .then(if (isNavHidden) Modifier.navigationBarsPadding() else Modifier)
+                    .then(if (!isBottomBarVisible) Modifier.navigationBarsPadding() else Modifier)
                     .padding(bottom = 8.dp, end = 16.dp)
             ) {
                 val miniHeightSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -503,7 +533,63 @@ private fun ThreePaneScaffoldPaneScope.DetailPane(
 
     val scope = rememberCoroutineScope()
 
-    scaffoldNavigator.currentDestination?.contentKey?.let { contentKey ->
+    val contentKey = scaffoldNavigator.currentDestination?.contentKey
+    if (contentKey == null) {
+        val isSettings = backStack.lastOrNull() is app.hushpod.ui.navigation.Settings
+        AnimatedPane(
+            enterTransition = enterSpec(),
+            exitTransition = detailExitSpec()
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .widthIn(max = 360.dp)
+                            .padding(32.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isSettings) Icons.Rounded.Settings else Icons.Rounded.Podcasts,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(20.dp)
+                            )
+                        }
+                        Text(
+                            text = if (isSettings) "Select a setting" else "Select a podcast or episode",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = if (isSettings) {
+                                "Choose a category from the list to customize HushPod."
+                            } else {
+                                "Choose any show or episode from the list to view details, chapters, and HushPod AI status."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+    contentKey.let { contentKey ->
         when(contentKey) {
             is DetailPaneKey.SettingsKey -> {
                 AnimatedPane(
@@ -597,6 +683,7 @@ private fun ThreePaneScaffoldPaneScope.DetailPane(
                                     when(isBundle) {
                                         false -> PodcastDetailView(
                                             podcast = podcast,
+                                            showBackButton = scaffoldNavigator.scaffoldValue.secondary == PaneAdaptedValue.Hidden,
                                             onBack = {
                                                 scope.launch {
                                                     scaffoldNavigator.navigateBack(
@@ -659,6 +746,7 @@ private fun ThreePaneScaffoldPaneScope.DetailPane(
                                     bundle = bundle,
                                     parent = podcast.value,
                                     showParentLink = true,
+                                    showBackButton = scaffoldNavigator.scaffoldValue.secondary == PaneAdaptedValue.Hidden,
                                     onShowParent = {
                                         scope.launch {
                                             scaffoldNavigator.navigateTo(
