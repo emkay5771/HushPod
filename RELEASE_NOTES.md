@@ -1,3 +1,16 @@
+# HushPod v1.0.9
+
+## Word-Muting Accuracy & Filtering Quality
+- **Sharper on-device word muting (fewer false positives & missed words)**: Added a punctuated initial prompt (with automatic prompt-leak stripping) to keep Whisper from dropping into unpunctuated runs on fast speech, plus a targeted second-pass `beam_size = 5` verifier that re-checks candidate mute hits (catching false positives like `"were held"` misheard as `"will hell"`) and recovers dropped or misheard profanity on high-risk confusables and active-speech gaps.
+- **Device-aware Filtering Quality tiers (OOBE & Settings)**: Replaced the binary fast-model toggle with a plain-English **Fast / Balanced / Best accuracy** selector in both the Setup Wizard and **Settings → HushPod → Advanced**. Uses Google's Android Media Performance Class (`MEDIA_PERFORMANCE_CLASS`) plus RAM and CPU AI capabilities (`asimddp`/`i8mm`) to recommend **Balanced** on capable phones and **Fast** on entry/older phones, unlock optional **Best accuracy** (`small.en`, 190 MB) on flagship-capable devices, and show clear plain-English warnings when picking a non-recommended tier.
+- **Clearer Setup Wizard download skip**: Upgraded the on-device AI download step with a prominent **Skip for now** button and stopped auto-starting downloads before users choose a quality tier or opt to connect a cloud/computer server later.
+
+## Fixes
+- **Cloud transcript ad-boundary spacing**: Fixed missing spaces between words at sponsor/ad boundaries on cloud-processed episodes when segment text is reconstructed from space-stripped word lists (fixes both new and already-cached cloud transcripts).
+- **Backup & restore quality tier**: Preserved the selected filtering quality tier in HushPod database backups with safe fallback on older backups or lower-spec devices.
+
+---
+
 # HushPod v1.0.8
 
 ## Performance
