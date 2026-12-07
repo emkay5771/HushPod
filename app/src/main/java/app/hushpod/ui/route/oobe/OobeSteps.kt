@@ -99,9 +99,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.work.WorkInfo
+import app.hushpod.automute.engine.DeviceProfile
+import app.hushpod.automute.engine.WhisperModelTier
 import app.hushpod.automute.matcher.FilterSettings
 import app.hushpod.automute.matcher.ProfanityLevel
 import app.hushpod.R
+import app.hushpod.ui.component.FilteringQualitySelector
 import app.hushpod.ui.component.common.ConnectedSingleChoiceGroup
 import app.hushpod.ui.route.settings.pane.FilterWordsSheet
 import app.hushpod.ui.route.settings.pane.FilterWordsSheetKind
@@ -436,6 +439,9 @@ private fun AiModeCard(
 @Composable
 internal fun OobeModelDownloadStep(
     gateEval: OobeDownloadGate.Evaluation,
+    selectedTier: WhisperModelTier,
+    deviceProfile: DeviceProfile,
+    onSelectTier: (WhisperModelTier) -> Unit,
     downloadState: WorkInfo.State?,
     bytesDone: Long,
     pausedByUser: Boolean,
@@ -448,7 +454,8 @@ internal fun OobeModelDownloadStep(
     onDownloadLater: () -> Unit,
     onRefreshChecks: () -> Unit
 ) {
-    val totalLabel = OobeDownloadGate.formatMb(OobeDownloadGate.ESTIMATED_MODEL_DOWNLOAD_BYTES)
+    val estimatedBytes = selectedTier.estimatedTotalBytes
+    val totalLabel = OobeDownloadGate.formatMb(estimatedBytes)
     val running = downloadState == WorkInfo.State.RUNNING
     val queued = downloadState == WorkInfo.State.ENQUEUED || downloadState == WorkInfo.State.BLOCKED
 
@@ -457,7 +464,7 @@ internal fun OobeModelDownloadStep(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
             text = stringResource(R.string.oobe_models_title),
@@ -465,10 +472,25 @@ internal fun OobeModelDownloadStep(
             modifier = Modifier.oobeHeading()
         )
         Text(
-            text = stringResource(R.string.oobe_models_body, totalLabel),
+            text = stringResource(R.string.oobe_quality_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(R.string.oobe_quality_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FilteringQualitySelector(
+                selectedTier = selectedTier,
+                deviceProfile = deviceProfile,
+                onSelectTier = onSelectTier,
+                enabled = !running,
+                showTotalSize = true
+            )
+        }
 
         Card(
             shape = RoundedCornerShape(24.dp),
@@ -516,7 +538,7 @@ internal fun OobeModelDownloadStep(
                     }
 
                     running -> {
-                        val fraction = (bytesDone.toFloat() / OobeDownloadGate.ESTIMATED_MODEL_DOWNLOAD_BYTES.toFloat())
+                        val fraction = (bytesDone.toFloat() / estimatedBytes.toFloat())
                             .coerceIn(0f, 0.99f)
                         DownloadStatusRow(
                             icon = Icons.Rounded.Download,
@@ -608,11 +630,22 @@ internal fun OobeModelDownloadStep(
         }
 
         if (gateEval.status != OobeDownloadGate.Status.ALREADY_DOWNLOADED) {
-            TextButton(
-                onClick = onDownloadLater,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(stringResource(R.string.oobe_models_later))
+                OutlinedButton(
+                    onClick = onDownloadLater,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.oobe_models_skip_button))
+                }
+                Text(
+                    text = stringResource(R.string.oobe_models_skip_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

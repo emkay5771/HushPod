@@ -148,4 +148,27 @@
     <string name="privacy_cloud_deleting">Wird gelöscht…</string>
     <string name="privacy_cloud_deleted">Cloud-Konto gelöscht.</string>
     <string name="privacy_cloud_delete_failed">Das Cloud-Konto konnte nicht gelöscht werden. Versuche es erneut.</string>
+    <string name="oobe_quality_title">Filterqualität</string>
+    <string name="oobe_quality_body">Zum privaten Filtern auf deinem Handy lädt HushPod einmalig KI-Dateien herunter. Wir haben die beste Option für dieses Gerät vorausgewählt — du kannst sie jederzeit in den Einstellungen ändern.</string>
+    <string name="oobe_quality_recommended">Empfohlen</string>
+    <string name="oobe_quality_unavailable">Auf diesem Gerät nicht unterstützt</string>
+    <string name="oobe_quality_fast">Schnell</string>
+    <string name="oobe_quality_balanced">Ausgewogen</string>
+    <string name="oobe_quality_best">Höchste Genauigkeit</string>
+    <string name="oobe_quality_size_approx">Etwa %1$s</string>
+    <string name="oobe_quality_fast_desc_entry">Am besten für dieses Gerät geeignet — filtert flüssig und schont den Arbeitsspeicher.</string>
+    <string name="oobe_quality_fast_desc_other">Schnellstes Filtern und geringster Akkuverbrauch, schnell gesprochene Wörter können jedoch gelegentlich überhört werden.</string>
+    <string name="oobe_quality_balanced_desc_entry">Erkennt schnell gesprochene Wörter besser, dauert auf diesem Gerät aber länger.</string>
+    <string name="oobe_quality_balanced_desc_other">Beste Mischung aus Geschwindigkeit und Genauigkeit für dieses Gerät — erkennt Wörter zuverlässig ohne lange Wartezeiten.</string>
+    <string name="oobe_quality_best_desc_flagship">Erkennt schnelle oder leise Wörter am besten mit saubereren Transkripten, dauert aber etwa 2–3× länger und verbraucht mehr Akku.</string>
+    <string name="oobe_quality_best_desc_entry">Erfordert ein neueres, schnelleres Gerät mit mehr Arbeitsspeicher, damit Folgen nicht zu lange filtern.</string>
+    <string name="oobe_quality_best_desc_everyday">Erfordert ein neueres Spitzenmodell — auf diesem Gerät wäre das Filtern langsamer als die Wiedergabe.</string>
+    <string name="oobe_quality_warn_balanced_on_entry_title">Filtert auf diesem Gerät möglicherweise langsam</string>
+    <string name="oobe_quality_warn_balanced_on_entry_body">Dieses Gerät hat begrenzten Arbeitsspeicher für „Ausgewogen“. Das Filtern kann länger dauern und das Gerät erwärmen — am besten beim Laden nutzen.</string>
+    <string name="oobe_quality_warn_fast_on_capable_title">Geringere Wortfilter-Genauigkeit</string>
+    <string name="oobe_quality_warn_fast_on_capable_body">„Schnell“ ist für ältere Geräte gedacht. Mit „Ausgewogen“ werden deutlich mehr schnell gesprochene Wörter erkannt.</string>
+    <string name="oobe_quality_warn_best_on_flagship_title">Langsameres Filtern und höherer Akkuverbrauch</string>
+    <string name="oobe_quality_warn_best_on_flagship_body">„Höchste Genauigkeit“ dauert ca. 30–35 Minuten pro Audiostunde und verbraucht mehr Akku. Ideal zusammen mit „Nur beim Laden filtern“.</string>
+    <string name="oobe_models_skip_button">Vorerst überspringen</string>
+    <string name="oobe_models_skip_hint">Du kannst die Geräte-KI jederzeit in den Einstellungen herunterladen oder einen Cloud- bzw. Computer-Server verbinden.</string>
 </resources>

@@ -148,4 +148,27 @@
     <string name="privacy_cloud_deleting">Siliniyor…</string>
     <string name="privacy_cloud_deleted">Bulut hesabı silindi.</string>
     <string name="privacy_cloud_delete_failed">Bulut hesabı silinemedi. Tekrar deneyin.</string>
+    <string name="oobe_quality_title">Filtreleme kalitesi</string>
+    <string name="oobe_quality_body">Telefonunuzda gizli filtreleme yapmak için HushPod yapay zekâ dosyalarını bir kez indirir. Bu telefon için en uygun seçeneği belirledik — Ayarlar\'dan istediğiniz zaman değiştirebilirsiniz.</string>
+    <string name="oobe_quality_recommended">Önerilen</string>
+    <string name="oobe_quality_unavailable">Bu telefonda desteklenmiyor</string>
+    <string name="oobe_quality_fast">Hızlı</string>
+    <string name="oobe_quality_balanced">Dengeli</string>
+    <string name="oobe_quality_best">En yüksek doğruluk</string>
+    <string name="oobe_quality_size_approx">Yaklaşık %1$s</string>
+    <string name="oobe_quality_fast_desc_entry">Bu telefon için en uygun seçim — filtrelemeyi akıcı tutar ve bellek sorunlarını önler.</string>
+    <string name="oobe_quality_fast_desc_other">En hızlı ve pilden en tasarruflu seçenek, ancak hızlı konuşulan sözcükler zaman zaman kaçabilir.</string>
+    <string name="oobe_quality_balanced_desc_entry">Hızlı sözcükleri daha iyi yakalar, ancak bu telefonda filtreleme daha uzun sürer.</string>
+    <string name="oobe_quality_balanced_desc_other">Bu telefon için hız ve doğruluk arasında en iyi denge — uzun bekleme olmadan sözcükleri güvenilir biçimde yakalar.</string>
+    <string name="oobe_quality_best_desc_flagship">Hızlı veya kısık sesli sözcükleri en iyi şekilde yakalar ve daha temiz döküm sunar, ancak yaklaşık 2–3 kat uzun sürer ve daha fazla pil kullanır.</string>
+    <string name="oobe_quality_best_desc_entry">Bölümlerin çok uzun sürmemesi için daha yeni, daha hızlı ve daha fazla belleğe sahip bir telefon gerekir.</string>
+    <string name="oobe_quality_best_desc_everyday">Daha yeni bir amiral gemisi telefon gerekir — bu cihazda dinleme hızından daha yavaş filtreler.</string>
+    <string name="oobe_quality_warn_balanced_on_entry_title">Bu telefonda yavaş filtreleyebilir</string>
+    <string name="oobe_quality_warn_balanced_on_entry_body">Telefonunuzun belleği Dengeli için sınırlı. İşlem daha uzun sürebilir ve telefon ısınabilir — şarjdayken kullanmanız önerilir.</string>
+    <string name="oobe_quality_warn_fast_on_capable_title">Daha düşük sözcük filtreleme doğruluğu</string>
+    <string name="oobe_quality_warn_fast_on_capable_body">Hızlı seçeneği eski telefonlar içindir. Bu telefonda Dengeli, hızlı konuşulan sözcükleri belirgin biçimde daha iyi yakalar.</string>
+    <string name="oobe_quality_warn_best_on_flagship_title">Daha yavaş filtreleme ve daha fazla pil kullanımı</string>
+    <string name="oobe_quality_warn_best_on_flagship_body">En yüksek doğruluk saatlik ses başına yaklaşık 30–35 dakika sürer ve daha fazla pil harcar. «Yalnızca şarjdayken filtrele» ile harika çalışır.</string>
+    <string name="oobe_models_skip_button">Şimdilik atla</string>
+    <string name="oobe_models_skip_hint">Cihaz içi yapay zekâyı istediğiniz zaman Ayarlar\'dan indirebilir veya bir bulut ya da bilgisayar sunucusuna bağlanabilirsiniz.</string>
 </resources>

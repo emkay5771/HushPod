@@ -148,4 +148,27 @@
     <string name="privacy_cloud_deleting">Suppression…</string>
     <string name="privacy_cloud_deleted">Compte cloud supprimé.</string>
     <string name="privacy_cloud_delete_failed">Impossible de supprimer le compte cloud. Réessayez.</string>
+    <string name="oobe_quality_title">Qualité de filtrage</string>
+    <string name="oobe_quality_body">Pour filtrer en privé sur votre téléphone, HushPod télécharge les fichiers d\'IA une seule fois. Nous avons choisi la meilleure option pour cet appareil — modifiable à tout moment dans les Paramètres.</string>
+    <string name="oobe_quality_recommended">Recommandé</string>
+    <string name="oobe_quality_unavailable">Non pris en charge sur ce téléphone</string>
+    <string name="oobe_quality_fast">Rapide</string>
+    <string name="oobe_quality_balanced">Équilibré</string>
+    <string name="oobe_quality_best">Meilleure précision</string>
+    <string name="oobe_quality_size_approx">Environ %1$s</string>
+    <string name="oobe_quality_fast_desc_entry">Idéal pour ce téléphone — garde un filtrage fluide sans manquer de mémoire.</string>
+    <string name="oobe_quality_fast_desc_other">Filtrage le plus rapide et le plus économe en batterie, mais les mots rapides peuvent parfois échapper.</string>
+    <string name="oobe_quality_balanced_desc_entry">Détecte mieux les mots rapides, mais le filtrage sera plus long sur ce téléphone.</string>
+    <string name="oobe_quality_balanced_desc_other">Meilleur équilibre entre vitesse et précision pour ce téléphone — détecte les mots de façon fiable sans longue attente.</string>
+    <string name="oobe_quality_best_desc_flagship">Détecte le mieux les mots rapides ou discrets avec des transcriptions plus propres, mais prend 2 à 3× plus de temps et consomme davantage de batterie.</string>
+    <string name="oobe_quality_best_desc_entry">Nécessite un téléphone plus récent et plus rapide avec davantage de mémoire.</string>
+    <string name="oobe_quality_best_desc_everyday">Nécessite un téléphone haut de gamme récent — sur cet appareil, le filtrage serait plus lent que l\'écoute.</string>
+    <string name="oobe_quality_warn_balanced_on_entry_title">Peut filtrer lentement sur ce téléphone</string>
+    <string name="oobe_quality_warn_balanced_on_entry_body">La mémoire de ce téléphone est limitée pour Équilibré. Le filtrage peut être plus long et chauffer — préférable en charge.</string>
+    <string name="oobe_quality_warn_fast_on_capable_title">Précision de masquage réduite</string>
+    <string name="oobe_quality_warn_fast_on_capable_body">Rapide est prévu pour les anciens téléphones. Sur cet appareil, Équilibré détecte nettement plus de mots rapides.</string>
+    <string name="oobe_quality_warn_best_on_flagship_title">Filtrage plus lent et consommation accrue</string>
+    <string name="oobe_quality_warn_best_on_flagship_body">Meilleure précision prend environ 30–35 minutes par heure d\'audio et utilise plus de batterie. Idéal avec « Filtrer uniquement en charge ».</string>
+    <string name="oobe_models_skip_button">Ignorer pour le moment</string>
+    <string name="oobe_models_skip_hint">Vous pourrez télécharger l\'IA locale ou connecter un serveur cloud ou ordinateur à tout moment dans les Paramètres.</string>
 </resources>

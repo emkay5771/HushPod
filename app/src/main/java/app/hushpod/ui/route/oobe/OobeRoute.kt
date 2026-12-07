@@ -59,8 +59,10 @@ import androidx.work.WorkManager
 import app.hushpod.automute.desktop.DesktopWorkerClient
 import app.hushpod.automute.desktop.DesktopWorkerDiscovery
 import app.hushpod.automute.dsp.MuteActionMode
+import app.hushpod.automute.engine.DeviceCapability
 import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.engine.ModelManager
+import app.hushpod.automute.engine.WhisperModelTier
 import app.hushpod.automute.matcher.ProfanityLevel
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.worker.ModelDownloadWorker
@@ -102,7 +104,13 @@ fun OobeRoute(
     val cloudOffered = HushCastCloudFeature.enabled
 
     val modelManager = remember(context) { ModelManager(context.applicationContext) }
-    var modelsReady by remember { mutableStateOf(modelManager.areAllModelsReady()) }
+    val deviceProfile = remember(context) { DeviceCapability.detect(context) }
+    var selectedQualityTier by rememberSaveable {
+        mutableStateOf(HushCastPrefs.getWhisperModelTier(context))
+    }
+    var modelsReady by remember(selectedQualityTier) {
+        mutableStateOf(modelManager.areAllModelsReady(selectedQualityTier))
+    }
 
     // Own computer pairing: prefilled from what is already saved.
     var workerUrl by rememberSaveable { mutableStateOf(HushCastPrefs.getSelfHostedWorkerUrl(context)) }
@@ -148,43 +156,32 @@ fun OobeRoute(
         downloadState == WorkInfo.State.BLOCKED
     val downloadBytes = latestDownload?.progress?.getLong(ModelDownloadWorker.KEY_BYTES_DONE, 0L) ?: 0L
 
-    LaunchedEffect(downloadState) {
+    LaunchedEffect(downloadState, selectedQualityTier) {
         if (downloadState == WorkInfo.State.SUCCEEDED) {
-            modelsReady = modelManager.areAllModelsReady()
+            modelsReady = modelManager.areAllModelsReady(selectedQualityTier)
         }
         gateRefreshNonce++
     }
 
-    val gateEval = remember(gateRefreshNonce, allowCellularOverride, modelsReady) {
+    val gateEval = remember(gateRefreshNonce, allowCellularOverride, modelsReady, selectedQualityTier) {
         OobeDownloadGate.evaluate(
             availableStorageBytes = queryAvailableStorageBytes(context),
             isUnmeteredWifi = isUnmeteredWifiConnected(context),
             allowCellularOverride = allowCellularOverride,
-            modelsAlreadyReady = modelsReady
+            modelsAlreadyReady = modelsReady,
+            requiredStorageBytes = selectedQualityTier.requiredStorageBytes
         )
     }
 
     fun startModelDownload(policy: ExistingWorkPolicy) {
         downloadPausedByUser = false
+        HushCastPrefs.setWhisperModelTier(context, selectedQualityTier)
         ModelDownloadWorker.enqueue(
             context = context.applicationContext,
             includeAdModels = true,
             allowMetered = allowCellularOverride,
             policy = policy
         )
-    }
-
-    // Entering the download step starts the download (it waits for Wi-Fi unless the user allows
-    // mobile data), unless the user paused it, chose to download later, or space is short.
-    LaunchedEffect(currentStep, gateEval.status) {
-        if (currentStep == OobeStep.MODEL_DOWNLOAD &&
-            !modelsReady &&
-            !downloadPausedByUser &&
-            !modelDownloadSkipped &&
-            gateEval.status != OobeDownloadGate.Status.LOW_STORAGE
-        ) {
-            startModelDownload(ExistingWorkPolicy.KEEP)
-        }
     }
 
     // Filters: start from what the user has now (a new install: everything off).
@@ -522,6 +519,16 @@ fun OobeRoute(
 
                     OobeStep.MODEL_DOWNLOAD -> OobeModelDownloadStep(
                         gateEval = gateEval,
+                        selectedTier = selectedQualityTier,
+                        deviceProfile = deviceProfile,
+                        onSelectTier = { tier ->
+                            selectedQualityTier = tier
+                            modelsReady = modelManager.areAllModelsReady(tier)
+                            if (downloadQueued) {
+                                ModelDownloadWorker.cancel(context.applicationContext)
+                                downloadPausedByUser = false
+                            }
+                        },
                         downloadState = downloadState,
                         bytesDone = downloadBytes,
                         pausedByUser = downloadPausedByUser,
@@ -534,6 +541,7 @@ fun OobeRoute(
                         },
                         onAllowCellular = {
                             allowCellularOverride = true
+                            HushCastPrefs.setWhisperModelTier(context, selectedQualityTier)
                             // Restart with the mobile-data constraint lifted; it resumes the
                             // partial file.
                             ModelDownloadWorker.enqueue(

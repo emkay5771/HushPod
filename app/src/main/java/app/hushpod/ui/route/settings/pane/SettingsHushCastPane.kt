@@ -105,12 +105,16 @@ import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.BleepStyle
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.engine.CpuTopology
+import app.hushpod.automute.engine.DeviceCapability
 import app.hushpod.automute.engine.DownloadAnalysisMethod
 import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.engine.ModelDownloadProgress
 import app.hushpod.automute.engine.ModelManager
 import app.hushpod.automute.engine.MuteTimingPrecision
+import app.hushpod.automute.engine.WhisperModelTier
 import app.hushpod.automute.engine.WorkerMode
+import app.hushpod.ui.component.FilteringQualitySelector
+import app.hushpod.ui.route.oobe.OobeDownloadGate
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.storage.MuteRuleEntity
 import app.hushpod.automute.worker.EpisodeAnalysisWorker
@@ -1551,11 +1555,12 @@ fun SettingsHushCastPane(
                             row { pos ->
                                 SettingsGroupSurface(position = pos) {
                                     Column {
+                                        val activeTier = HushCastPrefs.getWhisperModelTier(context)
                                         Text(
                                             when {
-                                                modelsReady -> "All models ready ($downloadedMb MB stored locally). \$0 server cost, 100% private."
-                                                desktopActive -> "Optional offline fallback: your worker is active, so on-device models aren't needed unless you want offline analysis."
-                                                else -> "Download Whisper base.en q5_1 (58 MB), Silero VAD (2 MB), and Qwen3-Embedding Q4 (395 MB) over Wi-Fi."
+                                                modelsReady -> "All AI files ready ($downloadedMb MB stored locally). \$0 server cost, 100% private."
+                                                desktopActive -> "Optional offline fallback: your server is active, so on-device AI files aren't needed unless you want offline filtering."
+                                                else -> "Download on-device AI files (about ${OobeDownloadGate.formatMb(activeTier.estimatedTotalBytes)}) once over Wi-Fi."
                                             },
                                             style = MaterialTheme.typography.bodySmall
                                         )
@@ -1627,12 +1632,13 @@ fun SettingsHushCastPane(
             }
 
             HushCastSettingsSection.ADVANCED -> {
-                var fastModelEnabled by remember { mutableStateOf(HushCastPrefs.isFastModelEnabled(context)) }
+                val deviceProfile = remember(context) { DeviceCapability.detect(context) }
+                var selectedTier by remember { mutableStateOf(HushCastPrefs.getWhisperModelTier(context)) }
                 var fastAttentionEnabled by remember { mutableStateOf(HushCastPrefs.isFastAttentionEnabled(context)) }
                 var chargingOnly by remember { mutableStateOf(HushCastPrefs.isAnalyzeOnlyWhileCharging(context)) }
                 val thermalLabel = remember { CpuTopology.thermalStatusLabel(context) }
                 val perfCores = remember { CpuTopology.performanceCoreCount() }
-                var tinyReady by remember { mutableStateOf(modelManager.isTinyModelReady()) }
+                var tierReadyNonce by remember { mutableStateOf(0) }
                 val currentPssMb = remember {
                     val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
                     val info = am?.getProcessMemoryInfo(intArrayOf(Process.myPid()))?.firstOrNull()
@@ -1642,41 +1648,84 @@ fun SettingsHushCastPane(
 
                 SettingsLazyColumn(padding) {
                     settingsGroup(
-                        header = "Performance & battery",
-                        description = "Using $perfCores performance CPU cores • Thermal: $thermalLabel",
-                        key = "performance",
+                        header = "Filtering quality",
+                        description = if (downloadedMb > 0) "$downloadedMb MB stored on device" else "Choose how HushPod balances speed and accuracy on this phone",
+                        key = "filtering_quality",
                         spaceAbove = 0.dp
                     ) {
                         row { pos ->
-                            SettingsSwitchListItem(
-                                checked = fastModelEnabled,
-                                onCheckedChange = { enabled ->
-                                    fastModelEnabled = enabled
-                                    HushCastPrefs.setFastModelEnabled(context, enabled)
-                                    if (enabled && !tinyReady && downloadProgress == null) {
-                                        scope.launch {
-                                            try {
-                                                withContext(Dispatchers.IO) {
-                                                    modelManager.ensureTinyModel { prog -> downloadProgress = prog }
+                            SettingsGroupSurface(position = pos) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    // Read tierReadyNonce so status pills refresh immediately after downloads complete.
+                                    val readyLookup: (WhisperModelTier) -> Boolean = remember(tierReadyNonce) {
+                                        { tier -> modelManager.isTierModelReady(tier) }
+                                    }
+                                    FilteringQualitySelector(
+                                        selectedTier = selectedTier,
+                                        deviceProfile = deviceProfile,
+                                        enabled = downloadProgress == null,
+                                        showTotalSize = false,
+                                        tierReady = readyLookup,
+                                        onSelectTier = { tier ->
+                                            if (tier == selectedTier && modelManager.isTierModelReady(tier)) return@FilteringQualitySelector
+                                            val previousTier = selectedTier
+                                            downloadError = null
+                                            if (modelManager.isTierModelReady(tier)) {
+                                                selectedTier = tier
+                                                HushCastPrefs.setWhisperModelTier(context, tier)
+                                                modelsReady = modelManager.areAllModelsReady(tier)
+                                            } else {
+                                                selectedTier = tier
+                                                scope.launch {
+                                                    try {
+                                                        withContext(Dispatchers.IO) {
+                                                            modelManager.ensureTierModel(tier) { prog -> downloadProgress = prog }
+                                                        }
+                                                        HushCastPrefs.setWhisperModelTier(context, tier)
+                                                        tierReadyNonce++
+                                                        modelsReady = modelManager.areAllModelsReady(tier)
+                                                        downloadedMb = (modelManager.totalDownloadedBytes() / (1024L * 1024L)).toInt()
+                                                    } catch (t: Throwable) {
+                                                        selectedTier = previousTier
+                                                        downloadError = t.message ?: "Download failed"
+                                                    } finally {
+                                                        downloadProgress = null
+                                                    }
                                                 }
-                                                tinyReady = modelManager.isTinyModelReady()
-                                                downloadedMb = (modelManager.totalDownloadedBytes() / (1024L * 1024L)).toInt()
-                                            } catch (t: Throwable) {
-                                                downloadError = t.message ?: "tiny.en download failed"
-                                            } finally {
-                                                downloadProgress = null
                                             }
                                         }
+                                    )
+                                    downloadProgress?.let { p ->
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(
+                                                "${p.modelName}: ${p.bytesDownloaded / (1024 * 1024)} MB",
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                            val frac = if (p.totalBytes > 0) p.bytesDownloaded.toFloat() / p.totalBytes.toFloat() else 0f
+                                            androidx.compose.material3.LinearWavyProgressIndicator(
+                                                progress = { frac.coerceIn(0f, 1f) },
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                            Text(
+                                                "Your current quality stays active until the download finishes.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
-                                },
-                                icon = { Icon(Icons.Rounded.Speed, contentDescription = null) },
-                                label = "Fast transcription model (tiny.en)",
-                                description = if (tinyReady) "2–3× faster (32 MB). Slightly lower word accuracy."
-                                else "2–3× faster (downloads 32 MB tiny.en q5_1).",
-                                index = pos.index,
-                                count = pos.count
-                            )
+                                    downloadError?.let { err ->
+                                        Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
                         }
+                    }
+
+                    settingsGroup(
+                        header = "Performance & battery",
+                        description = "Using $perfCores performance CPU cores • Thermal: $thermalLabel",
+                        key = "performance"
+                    ) {
                         row { pos ->
                             SettingsSwitchListItem(
                                 checked = fastAttentionEnabled,
@@ -1685,8 +1734,8 @@ fun SettingsHushCastPane(
                                     HushCastPrefs.setFastAttentionEnabled(context, enabled)
                                 },
                                 icon = { Icon(Icons.Rounded.Bolt, contentDescription = null) },
-                                label = "Fast timing mode (Flash Attention)",
-                                description = "1.3× faster by skipping DTW word alignment; mute timing is slightly looser.",
+                                label = "Faster mute timing",
+                                description = "Filters a bit faster, with slightly looser mute edges.",
                                 index = pos.index,
                                 count = pos.count
                             )
@@ -1699,8 +1748,8 @@ fun SettingsHushCastPane(
                                     HushCastPrefs.setAnalyzeOnlyWhileCharging(context, enabled)
                                 },
                                 icon = { Icon(Icons.Rounded.Power, contentDescription = null) },
-                                label = "Analyze only while charging",
-                                description = "Defers episode analysis until plugged in to save battery and prevent heat.",
+                                label = "Filter only while charging",
+                                description = "Waits until your phone is plugged in to save battery and stay cool.",
                                 index = pos.index,
                                 count = pos.count
                             )
@@ -1781,7 +1830,7 @@ fun SettingsHushCastPane(
                                                     appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} (Android ${android.os.Build.VERSION.RELEASE}, API ${android.os.Build.VERSION.SDK_INT})")
                                                     appendLine("Perf Cores: ${CpuTopology.performanceCoreCount()} • Thermal: ${CpuTopology.thermalStatusLabel(context)}")
                                                     appendLine("PSS: $currentPssMb MB • Models: $downloadedMb MB")
-                                                    appendLine("Fast Model: ${HushCastPrefs.isFastModelEnabled(context)} • Flash Attn: ${HushCastPrefs.isFastAttentionEnabled(context)} • Charging Only: ${HushCastPrefs.isAnalyzeOnlyWhileCharging(context)}")
+                                                    appendLine("Model Tier: ${HushCastPrefs.getWhisperModelTier(context).name} • Device: ${deviceProfile.deviceClass} (MPC=${deviceProfile.mediaPerformanceClass}, i8mm=${deviceProfile.hasI8mm}) • Flash Attn: ${HushCastPrefs.isFastAttentionEnabled(context)} • Charging Only: ${HushCastPrefs.isAnalyzeOnlyWhileCharging(context)}")
                                                     appendLine("--- Analysis Statuses (${statuses.size}) ---")
                                                     statuses.takeLast(10).forEach { st ->
                                                         appendLine("${st.episodeId.take(28)}: ${st.badge} ${st.progressPercent}% [${st.stageLabel}] rss=${st.peakRssMb}MB err=${st.errorMessage ?: "none"}")

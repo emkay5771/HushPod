@@ -10,6 +10,7 @@ import androidx.room.Room
 import androidx.work.WorkManager
 import app.hushpod.automute.engine.DownloadAnalysisMethod
 import app.hushpod.automute.engine.HushCastPrefs
+import app.hushpod.automute.engine.WhisperModelTier
 import app.hushpod.automute.engine.WorkerMode
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.api.db.ALL_MIGRATIONS
@@ -53,7 +54,8 @@ data class HushCastBackupConfig(
     val desktopWorkerToken: String = "",
     val desktopWorkerFingerprint: String = "",
     val autoDownloadMethod: String = DownloadAnalysisMethod.AUTO.name,
-    val lastPlayingEpisodeId: String? = null
+    val lastPlayingEpisodeId: String? = null,
+    val whisperModelTier: String? = null
 )
 
 class DatabaseManager {
@@ -134,7 +136,8 @@ class DatabaseManager {
                     desktopWorkerToken = "",
                     desktopWorkerFingerprint = HushCastPrefs.getDesktopWorkerFingerprint(appCtx),
                     autoDownloadMethod = HushCastPrefs.getAutoDownloadMethod(appCtx).name,
-                    lastPlayingEpisodeId = playbackPrefs.getString("last_playing_episode_id", null)
+                    lastPlayingEpisodeId = playbackPrefs.getString("last_playing_episode_id", null),
+                    whisperModelTier = HushCastPrefs.getWhisperModelTier(appCtx).name
                 )
                 val configBytes = backupJson.encodeToString(hushCastConfig).toByteArray(Charsets.UTF_8)
 
@@ -323,7 +326,12 @@ class DatabaseManager {
                 stagedHushCastConfigRaw?.let { raw ->
                     runCatching {
                         val cfg = backupJson.decodeFromString<HushCastBackupConfig>(raw)
-                        HushCastPrefs.setFastModelEnabled(appCtx, cfg.fastModelEnabled)
+                        val restoredTier = WhisperModelTier.fromNameOrNull(cfg.whisperModelTier)
+                        if (restoredTier != null) {
+                            HushCastPrefs.setWhisperModelTier(appCtx, restoredTier)
+                        } else {
+                            HushCastPrefs.setFastModelEnabled(appCtx, cfg.fastModelEnabled)
+                        }
                         HushCastPrefs.setFastAttentionEnabled(appCtx, cfg.fastAttentionEnabled)
                         HushCastPrefs.setAnalyzeOnlyWhileCharging(appCtx, cfg.analyzeOnlyWhileCharging)
                         // Save the worker's address first, then pick the mode, so a restore can

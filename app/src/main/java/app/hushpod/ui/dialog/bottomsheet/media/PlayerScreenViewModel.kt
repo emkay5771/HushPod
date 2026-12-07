@@ -398,7 +398,7 @@ class PlayerScreenViewModel(application: Application) : AndroidViewModel(applica
                     startMs = (blob.words.firstOrNull()?.start?.times(1000.0))?.toLong() ?: 0L,
                     endMs = (blob.words.lastOrNull()?.end?.times(1000.0))?.toLong() ?: 0L,
                     speaker = null,
-                    text = blob.words.joinToString("") { it.text }.trim(),
+                    text = joinWordsWithSpaces(blob.words),
                     words = blob.words
                 )
             )
@@ -647,7 +647,7 @@ internal fun splitSegmentsAtAdBoundaries(
         for (w in segWords) {
             val wAdIdx = adIndexForTime((w.start + w.end) / 2.0, adRanges)
             if (wAdIdx != runAdIdx && run.isNotEmpty()) {
-                val text = run.joinToString("") { it.text }.trim()
+                val text = joinWordsWithSpaces(run)
                 if (text.isNotEmpty()) {
                     out.add(Segment(start = run.first().start, end = run.last().end, text = text, speaker = seg.speaker))
                 }
@@ -657,13 +657,41 @@ internal fun splitSegmentsAtAdBoundaries(
             run.add(w)
         }
         if (run.isNotEmpty()) {
-            val text = run.joinToString("") { it.text }.trim()
+            val text = joinWordsWithSpaces(run)
             if (text.isNotEmpty()) {
                 out.add(Segment(start = run.first().start, end = run.last().end, text = text, speaker = seg.speaker))
             }
         }
     }
     return out
+}
+
+/**
+ * Joins transcript [Word] tokens into readable text regardless of whether the source preserved
+ * Whisper-style leading spaces (`" foo"`) or stripped them like the cloud worker (`"foo"`).
+ */
+internal fun joinWordsWithSpaces(words: List<Word>): String {
+    if (words.isEmpty()) return ""
+    val sb = StringBuilder(words.size * 6)
+    for (w in words) {
+        val raw = w.text
+        if (raw.isEmpty()) continue
+        if (sb.isEmpty()) {
+            sb.append(raw.trimStart())
+        } else if (raw[0].isWhitespace()) {
+            sb.append(raw)
+        } else {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) continue
+            val attachDirectly = trimmed[0] in setOf('.', ',', '!', '?', ';', ':', ')', ']', '}', '\u2019') ||
+                trimmed.startsWith("'") || trimmed.startsWith("n't")
+            if (!attachDirectly && !sb.last().isWhitespace()) {
+                sb.append(' ')
+            }
+            sb.append(trimmed)
+        }
+    }
+    return sb.toString().trim()
 }
 
 /** Sentence segments grouped into transcript paragraphs (R3); mirrors the 1.0.27 card's rules. */

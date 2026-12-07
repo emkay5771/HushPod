@@ -27,16 +27,18 @@ object OobeDownloadGate {
         availableStorageBytes: Long,
         isUnmeteredWifi: Boolean,
         allowCellularOverride: Boolean,
-        modelsAlreadyReady: Boolean
+        modelsAlreadyReady: Boolean,
+        requiredStorageBytes: Long = REQUIRED_STORAGE_BYTES
     ): Evaluation {
         val availableMb = (availableStorageBytes.coerceAtLeast(0L)) / (1024L * 1024L)
+        val requiredMb = requiredStorageBytes / (1024L * 1024L)
         val status = when {
             modelsAlreadyReady -> Status.ALREADY_DOWNLOADED
-            availableStorageBytes < REQUIRED_STORAGE_BYTES -> Status.LOW_STORAGE
+            availableStorageBytes < requiredStorageBytes -> Status.LOW_STORAGE
             !isUnmeteredWifi && !allowCellularOverride -> Status.WAITING_FOR_WIFI
             else -> Status.READY_TO_DOWNLOAD
         }
-        return Evaluation(status = status, availableMb = availableMb)
+        return Evaluation(status = status, availableMb = availableMb, requiredMb = requiredMb)
     }
 
     fun formatMb(bytes: Long): String {

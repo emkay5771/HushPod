@@ -148,4 +148,27 @@
     <string name="privacy_cloud_deleting">Deleting…</string>
     <string name="privacy_cloud_deleted">Cloud account deleted.</string>
     <string name="privacy_cloud_delete_failed">Couldn\'t delete the cloud account. Try again.</string>
+    <string name="oobe_quality_title">Filtering quality</string>
+    <string name="oobe_quality_body">To filter privately on your phone, HushPod downloads AI files once. We picked the best match for this phone — you can change it anytime in Settings.</string>
+    <string name="oobe_quality_recommended">Recommended</string>
+    <string name="oobe_quality_unavailable">Not supported on this phone</string>
+    <string name="oobe_quality_fast">Fast</string>
+    <string name="oobe_quality_balanced">Balanced</string>
+    <string name="oobe_quality_best">Best accuracy</string>
+    <string name="oobe_quality_size_approx">About %1$s</string>
+    <string name="oobe_quality_fast_desc_entry">Best fit for this phone — keeps filtering smooth and avoids running low on memory.</string>
+    <string name="oobe_quality_fast_desc_other">Quickest filtering and lightest on battery, though fast speech can occasionally be misheard.</string>
+    <string name="oobe_quality_balanced_desc_entry">Catches more fast-spoken words, though filtering will take longer on this phone.</string>
+    <string name="oobe_quality_balanced_desc_other">Best mix of speed and accuracy for this phone — catches words reliably without long waits.</string>
+    <string name="oobe_quality_best_desc_flagship">Catches fast or quiet words best with cleaner transcripts, but takes about 2–3× longer and uses more battery.</string>
+    <string name="oobe_quality_best_desc_entry">Requires a newer, faster phone with more memory so episodes don\'t take too long to filter.</string>
+    <string name="oobe_quality_best_desc_everyday">Requires a newer flagship phone — on this phone it would filter slower than listening speed.</string>
+    <string name="oobe_quality_warn_balanced_on_entry_title">May filter slowly on this phone</string>
+    <string name="oobe_quality_warn_balanced_on_entry_body">Your phone has limited memory for Balanced. Episodes may take longer and warm up your phone — works best while plugged in.</string>
+    <string name="oobe_quality_warn_fast_on_capable_title">Lower word-filtering accuracy</string>
+    <string name="oobe_quality_warn_fast_on_capable_body">Fast is meant for older phones. On this phone, Balanced catches noticeably more fast-spoken words while still filtering quickly.</string>
+    <string name="oobe_quality_warn_best_on_flagship_title">Slower filtering and higher battery use</string>
+    <string name="oobe_quality_warn_best_on_flagship_body">Best accuracy takes about 30–35 minutes per hour of audio and uses more battery. Turning on “Filter only while charging” works great with this option.</string>
+    <string name="oobe_models_skip_button">Skip for now</string>
+    <string name="oobe_models_skip_hint">You can download on-device AI or connect a cloud or computer server anytime in Settings.</string>
 </resources>
