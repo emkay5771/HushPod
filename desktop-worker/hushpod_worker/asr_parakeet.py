@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import os
 import platform
+import re
 import threading
 import time
 from typing import Callable, Optional, Sequence
@@ -159,8 +160,20 @@ def tokens_to_words(
     return words
 
 
+_TOKEN_SPLIT_RE = re.compile(r"[^a-z0-9']+")
+
+
 def _norm_word_token(text: str) -> str:
     return "".join(ch for ch in (text or "").lower() if ch.isalnum() or ch == "'")
+
+
+def _tokenize_words(words: Sequence[WordDto]) -> list[tuple[str, int]]:
+    out: list[tuple[str, int]] = []
+    for idx, w in enumerate(words):
+        for tok in _TOKEN_SPLIT_RE.split((w.text or "").lower()):
+            if tok:
+                out.append((tok, idx))
+    return out
 
 
 def _ensure_leading_space(w: WordDto, has_prev: bool) -> WordDto:
@@ -178,8 +191,9 @@ def merge_chunk_words(
 ) -> None:
     """
     Merges `chunk_words` (already in absolute episode time) into `all_words`,
-    using token-overlap alignment in the overlap window (falling back to the
-    overlap midpoint) and preserving leading whitespace at chunk seams.
+    using sub-token overlap alignment in the overlap window (tolerant of hyphenation
+    differences like "12-year-old" vs "12 year old"), falling back to the overlap
+    midpoint (or `chunk_start_s` after silence) and preserving leading whitespace.
     """
     if not chunk_words:
         return
@@ -193,7 +207,7 @@ def merge_chunk_words(
     win_end = chunk_start_s + overlap_s + 0.5
 
     tail_start_idx = len(all_words)
-    while tail_start_idx > 0 and all_words[tail_start_idx - 1].start >= win_start:
+    while tail_start_idx > 0 and all_words[tail_start_idx - 1].end >= win_start:
         tail_start_idx -= 1
     tail = all_words[tail_start_idx:]
 
@@ -202,47 +216,62 @@ def merge_chunk_words(
         head_end_idx += 1
     head = chunk_words[:head_end_idx]
 
-    tail_norm = [_norm_word_token(w.text) for w in tail]
-    head_norm = [_norm_word_token(w.text) for w in head]
+    tail_tokens = _tokenize_words(tail)
+    head_tokens = _tokenize_words(head)
 
-    best_match: Optional[tuple[int, int, int, float]] = None  # (match_len, -dist_to_cutoff, i, j)
-    for i, tn in enumerate(tail_norm):
-        if not tn:
-            continue
-        for j, hn in enumerate(head_norm):
+    best_match: Optional[tuple[int, float, int, int]] = None  # (match_len, -dist_to_cutoff, ti, hi)
+    for ti, (tn, twi) in enumerate(tail_tokens):
+        for hi, (hn, hwi) in enumerate(head_tokens):
             if tn != hn:
                 continue
-            if abs(tail[i].start - head[j].start) > 0.65:
+            if abs(tail[twi].start - head[hwi].start) > 0.85:
                 continue
             L = 1
             while (
-                i + L < len(tail_norm)
-                and j + L < len(head_norm)
-                and tail_norm[i + L]
-                and tail_norm[i + L] == head_norm[j + L]
-                and abs(tail[i + L].start - head[j + L].start) <= 0.65
+                ti + L < len(tail_tokens)
+                and hi + L < len(head_tokens)
+                and tail_tokens[ti + L][0] == head_tokens[hi + L][0]
+                and abs(tail[tail_tokens[ti + L][1]].start - head[head_tokens[hi + L][1]].start) <= 0.85
             ):
                 L += 1
-            mid_t = tail[i + L // 2].start
+            mid_t = tail[tail_tokens[ti + L // 2][1]].start
             dist = abs(mid_t - cutoff)
-            # Require >=2 matching tokens, or 1 token with tight timestamp agreement near overlap
-            if L >= 2 or (abs(tail[i].start - head[j].start) <= 0.35 and dist <= max(0.5, 0.5 * overlap_s)):
-                cand = (L, -dist, i, j)
+            # Require >=2 matching sub-tokens, or 1 token with tight timestamp agreement near overlap
+            if L >= 2 or (abs(tail[twi].start - head[hwi].start) <= 0.35 and dist <= max(0.5, 0.5 * overlap_s)):
+                cand = (L, -dist, ti, hi)
                 if best_match is None or cand[:2] > best_match[:2]:
                     best_match = cand
 
     if best_match is not None:
-        L, _, i, j = best_match
-        split_offset = L // 2
-        del all_words[tail_start_idx + i + split_offset :]
-        for w in chunk_words[j + split_offset :]:
+        L, _, ti, hi = best_match
+        # Prefer splicing at a clean word boundary near the midpoint of the match so hyphenated
+        # words ("12-year-old") are never split in half; otherwise splice right after the match.
+        target = L // 2
+        best_split: Optional[tuple[int, int, int]] = None  # (abs(k - target), tail_cut, head_start)
+        for k in range(1, L + 1):
+            t_prev_w = tail_tokens[ti + k - 1][1]
+            h_prev_w = head_tokens[hi + k - 1][1]
+            t_at_boundary = (ti + k == len(tail_tokens)) or (tail_tokens[ti + k][1] != t_prev_w)
+            h_at_boundary = (hi + k == len(head_tokens)) or (head_tokens[hi + k][1] != h_prev_w)
+            if t_at_boundary and h_at_boundary:
+                cand_split = (abs(k - target), t_prev_w + 1, h_prev_w + 1)
+                if best_split is None or cand_split[0] < best_split[0]:
+                    best_split = cand_split
+        if best_split is not None:
+            _, tail_cut, head_start = best_split
+        else:
+            tail_cut = tail_tokens[ti + L - 1][1] + 1
+            head_start = head_tokens[hi + L - 1][1] + 1
+        del all_words[tail_start_idx + tail_cut :]
+        for w in chunk_words[head_start:]:
             all_words.append(_ensure_leading_space(w, bool(all_words)))
         return
 
-    while all_words and all_words[-1].start >= cutoff:
+    cut = chunk_start_s if all_words[-1].end <= chunk_start_s else cutoff
+    while all_words and all_words[-1].start >= cut:
         all_words.pop()
     for w in chunk_words:
-        if w.start >= cutoff:
+        if w.start >= cut:
             all_words.append(_ensure_leading_space(w, bool(all_words)))
 
 

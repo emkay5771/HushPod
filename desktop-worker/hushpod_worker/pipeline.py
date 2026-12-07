@@ -869,8 +869,10 @@ class LocalMlBackend:
             return self._embedding_llm
         from llama_cpp import Llama
 
-        ctx_sz = 4096 if (not self._low_mem and detect_accelerator() == "cuda") else 2048
-        n_threads = min(4, os.cpu_count() or 4)
+        accel = detect_accelerator()
+        ctx_sz = 4096 if (not self._low_mem and accel == "cuda") else 2048
+        cpu_count = os.cpu_count() or 4
+        n_threads = min(cpu_count, min(8, max(4, cpu_count // 2))) if accel == "cpu" else min(4, cpu_count)
         try:
             llm = Llama(
                 model_path=str(self.qwen_model),

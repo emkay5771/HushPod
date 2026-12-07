@@ -24,11 +24,15 @@ _CACHED_CHAT_LLM: Optional[tuple[str, int, Any]] = None
 
 def _get_chat_llm(chat_model_path: Path):
     global _CACHED_CHAT_LLM
+    import llama_cpp
     from llama_cpp import Llama
 
     key_path = str(chat_model_path)
     key_cls = id(Llama)
-    n_threads = min(4, os.cpu_count() or 4)
+    cpu_count = os.cpu_count() or 4
+    cpu_threads = min(cpu_count, min(8, max(4, cpu_count // 2)))
+    supports_gpu = bool(getattr(llama_cpp, "llama_supports_gpu_offload", lambda: True)())
+    n_threads = min(4, cpu_count) if supports_gpu else cpu_threads
     with _CHAT_LLM_LOCK:
         if (
             _CACHED_CHAT_LLM is not None
@@ -60,7 +64,7 @@ def _get_chat_llm(chat_model_path: Path):
                 model_path=key_path,
                 n_ctx=4096,
                 n_gpu_layers=0,
-                n_threads=n_threads,
+                n_threads=cpu_threads,
                 verbose=False,
             )
         _CACHED_CHAT_LLM = (key_path, key_cls, llm)

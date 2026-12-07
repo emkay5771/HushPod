@@ -48,6 +48,45 @@ def test_parakeet_merge_chunk_words_deduplicates_overlap_cleanly() -> None:
     assert all_words[-1].start == pytest.approx(300.5)
 
 
+def test_parakeet_merge_chunk_words_handles_hyphenated_compound_split() -> None:
+    all_words = [
+        WordDto(start=296.0, end=296.4, text="see"),
+        WordDto(start=296.5, end=296.8, text=" the"),
+        WordDto(start=296.9, end=297.6, text=" 12-year-old"),
+        WordDto(start=297.7, end=298.1, text=" boy"),
+    ]
+    chunk2 = [
+        WordDto(start=296.05, end=296.45, text="see"),
+        WordDto(start=296.55, end=296.85, text=" the"),
+        WordDto(start=296.95, end=297.15, text=" 12"),
+        WordDto(start=297.18, end=297.38, text=" year"),
+        WordDto(start=297.40, end=297.65, text=" old"),
+        WordDto(start=297.75, end=298.15, text=" boy"),
+        WordDto(start=298.30, end=298.80, text=" running"),
+    ]
+    merge_chunk_words(all_words, chunk2, chunk_start_s=295.0, overlap_s=5.0)
+
+    joined = "".join(w.text for w in all_words)
+    assert joined in (
+        "see the 12-year-old boy running",
+        "see the 12 year old boy running",
+    )
+
+
+def test_parakeet_merge_chunk_words_preserves_speech_after_silence_seam() -> None:
+    all_words = [
+        WordDto(start=289.0, end=289.5, text="first"),
+        WordDto(start=289.6, end=290.1, text=" topic."),
+    ]
+    chunk2 = [
+        WordDto(start=296.0, end=296.4, text="Now"),
+        WordDto(start=296.5, end=297.0, text=" resuming."),
+    ]
+    merge_chunk_words(all_words, chunk2, chunk_start_s=295.0, overlap_s=5.0)
+
+    assert "".join(w.text for w in all_words) == "first topic. Now resuming."
+
+
 def test_parakeet_language_routing_and_fallback(tmp_path: Path, monkeypatch) -> None:
     assert is_parakeet_language("en") is True
     assert is_parakeet_language("en-US") is True
