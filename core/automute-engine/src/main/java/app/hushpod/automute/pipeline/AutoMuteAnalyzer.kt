@@ -459,7 +459,11 @@ class AutoMuteAnalyzer(
                     transcriber.close()
                 }
                 words = allWords
-                segments = allSegments
+                segments = if (allWords.isNotEmpty()) {
+                    app.hushpod.automute.engine.SentenceSplitter.split(allWords)
+                } else {
+                    allSegments
+                }
             }
 
             val durationSec = frames?.let { Decoder.round(it.n / 10.0, 1) }
@@ -649,26 +653,15 @@ class AutoMuteAnalyzer(
         allWords: MutableList<Word>,
         allSegments: MutableList<Segment>
     ) {
+        mergeChunkWords(chunkStartSec, chunkWords, allWords)
         if (chunkStartSec <= 0.0) {
-            for (w in chunkWords) {
-                allWords.add(w.copy(start = chunkStartSec + w.start, end = chunkStartSec + w.end))
-            }
             for (s in chunkSegments) {
                 allSegments.add(s.copy(start = chunkStartSec + s.start, end = chunkStartSec + s.end))
             }
             return
         }
 
-        val overlapMidSec = chunkStartSec + (OVERLAP_DEDUP_TOLERANCE_SEC * 0.5)
-        while (allWords.isNotEmpty() && allWords.last().start >= overlapMidSec) {
-            allWords.removeAt(allWords.lastIndex)
-        }
-        for (w in chunkWords) {
-            val shifted = w.copy(start = chunkStartSec + w.start, end = chunkStartSec + w.end)
-            if (shifted.start >= overlapMidSec) {
-                allWords.add(shifted)
-            }
-        }
+        val overlapMidSec = chunkStartSec + (CHUNK_OVERLAP_SEC * 0.5)
         while (allSegments.isNotEmpty() && allSegments.last().start >= overlapMidSec) {
             allSegments.removeAt(allSegments.lastIndex)
         }
@@ -893,11 +886,152 @@ class AutoMuteAnalyzer(
 
     companion object {
         const val CURRENT_PIPELINE_VERSION = 6
-        private const val OVERLAP_DEDUP_TOLERANCE_SEC = 0.15
+        private const val CHUNK_OVERLAP_SEC = 5.0
+        private const val OVERLAP_SEARCH_MARGIN_SEC = 1.5
+        private const val MAX_ANCHOR_TIME_DELTA_SEC = 2.5
+        private const val SINGLE_WORD_DEDUP_SEC = 0.6
+        private const val MAX_SEAM_WORDS = 36
+        private val TOKEN_SPLIT_REGEX = Regex("[^a-z0-9']+")
         private const val STATUS_WRITE_INTERVAL_MS = 5_000L
         private const val HIGH_CONFIDENCE_THRESHOLD = 0.80
         private const val MIN_FEED_CHECK_DUR_SEC = 90.0
         private const val CHECKPOINT_ORPHAN_AGE_MS = 7L * 24 * 60 * 60 * 1000
+
+        private data class IndexedToken(val token: String, val wordIdx: Int)
+
+        private fun tokenizeRange(words: List<Word>, startIdx: Int, endExclusive: Int): List<IndexedToken> {
+            val out = ArrayList<IndexedToken>((endExclusive - startIdx).coerceAtLeast(0))
+            for (i in startIdx until endExclusive) {
+                val parts = words[i].text.lowercase().split(TOKEN_SPLIT_REGEX)
+                for (p in parts) {
+                    if (p.isNotEmpty()) out.add(IndexedToken(p, i))
+                }
+            }
+            return out
+        }
+
+        /**
+         * Shifts [chunkWords] by [chunkStartSec] and stitches them onto [allWords] across the 5s
+         * chunk overlap. Aligns on the longest matching normalized phrase (2+ tokens, tolerant of
+         * hyphenation/punctuation differences and DTW timestamp jitter) so neither repeated phrases
+         * nor dropped seam words occur; falls back to the midpoint of the overlap when no text
+         * anchor exists (e.g. silence across the seam).
+         */
+        internal fun mergeChunkWords(
+            chunkStartSec: Double,
+            chunkWords: List<Word>,
+            allWords: MutableList<Word>
+        ) {
+            if (chunkWords.isEmpty()) return
+            if (chunkStartSec <= 0.0 || allWords.isEmpty()) {
+                for (w in chunkWords) {
+                    allWords.add(w.copy(start = chunkStartSec + w.start, end = chunkStartSec + w.end))
+                }
+                return
+            }
+
+            val shifted = chunkWords.map { w ->
+                w.copy(start = chunkStartSec + w.start, end = chunkStartSec + w.end)
+            }
+            val overlapMidSec = chunkStartSec + (CHUNK_OVERLAP_SEC * 0.5)
+            val windowStartSec = chunkStartSec - OVERLAP_SEARCH_MARGIN_SEC
+            val windowEndSec = chunkStartSec + CHUNK_OVERLAP_SEC + OVERLAP_SEARCH_MARGIN_SEC
+
+            var tailStartIdx = allWords.size
+            while (tailStartIdx > 0 &&
+                allWords.size - tailStartIdx < MAX_SEAM_WORDS &&
+                allWords[tailStartIdx - 1].end >= windowStartSec
+            ) {
+                tailStartIdx--
+            }
+
+            var headEndIdx = 0
+            while (headEndIdx < shifted.size &&
+                headEndIdx < MAX_SEAM_WORDS &&
+                shifted[headEndIdx].start <= windowEndSec
+            ) {
+                headEndIdx++
+            }
+
+            if (tailStartIdx < allWords.size && headEndIdx > 0) {
+                val tailTokens = tokenizeRange(allWords, tailStartIdx, allWords.size)
+                val headTokens = tokenizeRange(shifted, 0, headEndIdx)
+
+                var bestLen = 0
+                var bestDist = Double.MAX_VALUE
+                var bestTailEndWord = -1
+                var bestHeadEndWord = -1
+
+                for (ti in tailTokens.indices) {
+                    val tTok = tailTokens[ti].token
+                    for (hi in headTokens.indices) {
+                        if (headTokens[hi].token != tTok) continue
+                        val startDelta = kotlin.math.abs(
+                            allWords[tailTokens[ti].wordIdx].start - shifted[headTokens[hi].wordIdx].start
+                        )
+                        if (startDelta > MAX_ANCHOR_TIME_DELTA_SEC) continue
+
+                        var len = 1
+                        while (ti + len < tailTokens.size &&
+                            hi + len < headTokens.size &&
+                            tailTokens[ti + len].token == headTokens[hi + len].token
+                        ) {
+                            len++
+                        }
+                        if (len < 2) continue
+
+                        val tailEndWord = tailTokens[ti + len - 1].wordIdx
+                        val headEndWord = headTokens[hi + len - 1].wordIdx
+                        val endDelta = kotlin.math.abs(allWords[tailEndWord].start - shifted[headEndWord].start)
+                        if (endDelta > MAX_ANCHOR_TIME_DELTA_SEC) continue
+
+                        val midTime = (allWords[tailTokens[ti].wordIdx].start + allWords[tailEndWord].end) * 0.5
+                        val dist = kotlin.math.abs(midTime - overlapMidSec)
+                        if (len > bestLen || (len == bestLen && dist < bestDist)) {
+                            bestLen = len
+                            bestDist = dist
+                            bestTailEndWord = tailEndWord
+                            bestHeadEndWord = headEndWord
+                        }
+                    }
+                }
+
+                if (bestLen >= 2) {
+                    while (allWords.size > bestTailEndWord + 1) {
+                        allWords.removeAt(allWords.lastIndex)
+                    }
+                    for (i in (bestHeadEndWord + 1) until shifted.size) {
+                        allWords.add(shifted[i])
+                    }
+                    return
+                }
+            }
+
+            // Fallback when no 2+ token text anchor exists across the overlap (e.g. silence).
+            val cutSec = if (allWords.last().end <= chunkStartSec) chunkStartSec else overlapMidSec
+            while (allWords.isNotEmpty() && allWords.last().start >= cutSec) {
+                allWords.removeAt(allWords.lastIndex)
+            }
+            val lastTailToken = allWords.lastOrNull()?.text?.lowercase()
+                ?.split(TOKEN_SPLIT_REGEX)?.lastOrNull { it.isNotEmpty() }
+            val lastTailStart = allWords.lastOrNull()?.start ?: Double.NEGATIVE_INFINITY
+            var skippedSingleDup = false
+            for (w in shifted) {
+                if (w.start < cutSec) continue
+                if (!skippedSingleDup && lastTailToken != null &&
+                    kotlin.math.abs(w.start - lastTailStart) <= SINGLE_WORD_DEDUP_SEC
+                ) {
+                    val firstHeadToken = w.text.lowercase()
+                        .split(TOKEN_SPLIT_REGEX).firstOrNull { it.isNotEmpty() }
+                    if (firstHeadToken == lastTailToken) {
+                        skippedSingleDup = true
+                        continue
+                    }
+                }
+                skippedSingleDup = true
+                allWords.add(w)
+            }
+        }
 
         /**
          * Chunk checkpoints are only valid for the same file, model, DTW setting and pipeline

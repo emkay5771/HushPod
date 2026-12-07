@@ -1,7 +1,9 @@
 package app.hushpod.automute.worker
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -191,15 +193,19 @@ class EpisodeAnalysisWorker(
         stage: String,
         progress: Int
     ): ForegroundInfo {
-        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "HushPod On-Device Analysis",
-            NotificationManager.IMPORTANCE_LOW
-        )
-        manager.createNotificationChannel(channel)
+        ensureNotificationChannel(applicationContext)
 
         val cancelIntent = WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
+        val launchPendingIntent = applicationContext.packageManager
+            .getLaunchIntentForPackage(applicationContext.packageName)
+            ?.let {
+                PendingIntent.getActivity(
+                    applicationContext,
+                    notificationId,
+                    it,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
         val clamped = progress.coerceIn(0, 100)
         val titleText = episodeTitle.ifBlank { "HushPod Audio Analysis" }
         val chipText = if (clamped > 0) "$clamped%" else "AI"
@@ -211,10 +217,17 @@ class EpisodeAnalysisWorker(
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setRequestPromotedOngoing(true)
             .setShortCriticalText(chipText)
             .setProgress(100, clamped, clamped == 0)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cancelIntent)
+        if (clamped > 0) {
+            builder.setSubText("$clamped%")
+        }
+        if (launchPendingIntent != null) {
+            builder.setContentIntent(launchPendingIntent)
+        }
 
         if (Build.VERSION.SDK_INT >= 36) {
             val style = NotificationCompat.ProgressStyle()
@@ -256,7 +269,34 @@ class EpisodeAnalysisWorker(
     }
 
     companion object {
-        const val CHANNEL_ID = "hushcast_analysis"
+        private const val LEGACY_CHANNEL_ID = "hushcast_analysis"
+        const val CHANNEL_ID = "hushcast_analysis_live"
+
+        @Volatile
+        private var channelCreated = false
+
+        private fun ensureNotificationChannel(context: Context) {
+            if (channelCreated) return
+            synchronized(this) {
+                if (channelCreated) return
+                val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                // Delete legacy IMPORTANCE_LOW channel so users don't see duplicates in settings.
+                runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    "HushPod On-Device Analysis",
+                    // Android 16 (API 36) requires IMPORTANCE_DEFAULT+ to promote Live Activity
+                    // notifications to the Lock Screen and Always-On Display.
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                }
+                manager.createNotificationChannel(channel)
+                channelCreated = true
+            }
+        }
         const val KEY_EPISODE_ID = "episode_id"
         const val KEY_AUDIO_PATH = "audio_path"
         const val KEY_EPISODE_TITLE = "episode_title"
