@@ -59,13 +59,23 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_load(
     whisper_log_set(quiet_log, nullptr);
     const char * path = env->GetStringUTFChars(jpath, nullptr);
     whisper_context_params cp = whisper_context_default_params();
+#ifdef HUSHCAST_HAS_VULKAN
+    cp.use_gpu = true;
+#else
     cp.use_gpu = false;
+#endif
     cp.flash_attn = useFlashAttn ? true : false;
     if (!useFlashAttn && useDtw) {
         cp.dtw_token_timestamps = true;
         cp.dtw_aheads_preset = isTiny ? WHISPER_AHEADS_TINY_EN : WHISPER_AHEADS_BASE_EN;
     }
     whisper_context * ctx = whisper_init_from_file_with_params(path, cp);
+#ifdef HUSHCAST_HAS_VULKAN
+    if (!ctx && cp.use_gpu) {
+        cp.use_gpu = false;
+        ctx = whisper_init_from_file_with_params(path, cp);
+    }
+#endif
     env->ReleaseStringUTFChars(jpath, path);
     if (!ctx) {
         fail(env, "could not load the whisper model");

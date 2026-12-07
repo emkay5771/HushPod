@@ -40,10 +40,20 @@ Java_app_hushpod_automute_nativebridge_LlamaJni_load(JNIEnv * env, jclass, jstri
     }
     const char * path = env->GetStringUTFChars(jpath, nullptr);
     llama_model_params mp = llama_model_default_params();
+#ifdef HUSHCAST_HAS_VULKAN
+    mp.n_gpu_layers = 99;
+#else
     mp.n_gpu_layers = 0;
+#endif
     llama_model * model = llama_model_load_from_file(path, mp);
-    env->ReleaseStringUTFChars(jpath, path);
+#ifdef HUSHCAST_HAS_VULKAN
+    if (!model && mp.n_gpu_layers > 0) {
+        mp.n_gpu_layers = 0;
+        model = llama_model_load_from_file(path, mp);
+    }
+#endif
     if (!model) {
+        env->ReleaseStringUTFChars(jpath, path);
         fail(env, "could not load the embedding model");
         return 0;
     }
@@ -60,8 +70,19 @@ Java_app_hushpod_automute_nativebridge_LlamaJni_load(JNIEnv * env, jclass, jstri
     cp.n_threads = std::max(1, (int) threads);
     cp.n_threads_batch = cp.n_threads;
     llama_context * ctx = llama_init_from_model(model, cp);
-    if (!ctx) {
+#ifdef HUSHCAST_HAS_VULKAN
+    if (!ctx && mp.n_gpu_layers > 0) {
         llama_model_free(model);
+        mp.n_gpu_layers = 0;
+        model = llama_model_load_from_file(path, mp);
+        if (model) {
+            ctx = llama_init_from_model(model, cp);
+        }
+    }
+#endif
+    env->ReleaseStringUTFChars(jpath, path);
+    if (!model || !ctx) {
+        if (model) llama_model_free(model);
         fail(env, "could not create the embedding context");
         return 0;
     }

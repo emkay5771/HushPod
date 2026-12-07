@@ -65,6 +65,11 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
+      - name: Install Vulkan & SPIR-V headers and ninja
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y spirv-headers libvulkan-dev ninja-build
+
       - name: Configure local.properties
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
