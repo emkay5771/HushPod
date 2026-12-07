@@ -97,6 +97,7 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
         -DCMAKE_POSITION_INDEPENDENT_CODE=ON
         -DCMAKE_INSTALL_LIBDIR=lib
         -DGGML_OPENMP=OFF
+        -DGGML_CPU_KLEIDIAI=ON
         -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
         -DANDROID_ABI=${ANDROID_ABI}
         -DANDROID_PLATFORM=${ANDROID_PLATFORM}
@@ -108,7 +109,7 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
     endif()
 
     set(LLAMA_DP_PREFIX ${CMAKE_BINARY_DIR}/llama-dp-install)
-    set(LLAMA_DP_LIBS ${LLAMA_DP_PREFIX}/lib/libllama.a)
+    set(LLAMA_DP_LIBS ${LLAMA_DP_PREFIX}/lib/libllama.a ${LLAMA_DP_PREFIX}/lib/libkleidiai.a)
     foreach(l ${GGML_LIBS})
         list(APPEND LLAMA_DP_LIBS ${LLAMA_DP_PREFIX}/lib/${l})
     endforeach()
@@ -122,7 +123,7 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
         BUILD_BYPRODUCTS ${LLAMA_DP_LIBS})
 
     set(WHISPER_DP_PREFIX ${CMAKE_BINARY_DIR}/whisper-dp-install)
-    set(WHISPER_DP_LIBS ${WHISPER_DP_PREFIX}/lib/libwhisper.a)
+    set(WHISPER_DP_LIBS ${WHISPER_DP_PREFIX}/lib/libwhisper.a ${WHISPER_DP_PREFIX}/lib/libkleidiai.a)
     foreach(l ${GGML_LIBS})
         list(APPEND WHISPER_DP_LIBS ${WHISPER_DP_PREFIX}/lib/${l})
     endforeach()
@@ -138,13 +139,15 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
     jni_library(hushcast_whisper_dp whisper_jni.cpp whisper_ext_dp ${WHISPER_DP_PREFIX} "${WHISPER_DP_LIBS}")
 
     # Modern Android arm64-v8a SoCs (Snapdragon 8 Gen 1+, Tensor G2+, Dimensity 9000+) support
-    # dotprod + fp16 + i8mm, giving 20-40% faster Q4_K_M / Q5_1 matmuls with identical output.
+    # dotprod + fp16 + i8mm + Arm KleidiAI microkernels, giving faster Q4_K_M / Q5_1 matmuls
+    # with identical output.
     set(I8MM_COMMON_ARGS
         -DCMAKE_BUILD_TYPE=Release
         -DBUILD_SHARED_LIBS=OFF
         -DCMAKE_POSITION_INDEPENDENT_CODE=ON
         -DCMAKE_INSTALL_LIBDIR=lib
         -DGGML_OPENMP=OFF
+        -DGGML_CPU_KLEIDIAI=ON
         -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
         -DANDROID_ABI=${ANDROID_ABI}
         -DANDROID_PLATFORM=${ANDROID_PLATFORM}
@@ -155,29 +158,31 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
         list(APPEND I8MM_COMMON_ARGS -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM})
     endif()
 
-    set(VULKAN_ARGS -DGGML_VULKAN=ON)
-    # Prefer modern system/Homebrew glslc (supports GL_EXT_integer_dot_product & GL_KHR_cooperative_matrix)
-    # and fall back to NDK's bundled glslc.
-    find_program(MODERN_GLSLC glslc
+    # Whisper Vulkan (i8mm flagship tier only): prefer Android NDK's glslc so we emit portable
+    # shaders that run fast on Adreno, Mali, Xclipse, and PowerVR without experimental
+    # cooperative-matrix / int8-dot paths that regress on PowerVR.
+    set(WHISPER_VULKAN_ARGS -DGGML_VULKAN=ON)
+    find_program(NDK_GLSLC glslc
         HINTS
-            "/opt/homebrew/bin"
-            "/usr/local/bin"
-            "/usr/bin"
             "${ANDROID_NDK}/shader-tools/darwin-x86_64"
             "${ANDROID_NDK}/shader-tools/linux-x86_64"
-            "${ANDROID_NDK}/shader-tools/windows-x86_64")
-    if(MODERN_GLSLC)
-        list(APPEND VULKAN_ARGS -DVulkan_GLSLC_EXECUTABLE=${MODERN_GLSLC})
+            "${ANDROID_NDK}/shader-tools/windows-x86_64"
+        NO_DEFAULT_PATH)
+    if(NOT NDK_GLSLC)
+        find_program(NDK_GLSLC glslc)
+    endif()
+    if(NDK_GLSLC)
+        list(APPEND WHISPER_VULKAN_ARGS -DVulkan_GLSLC_EXECUTABLE=${NDK_GLSLC})
     endif()
     # Stage only vulkan/ and spirv/ headers into an isolated include dir so host /usr/include
     # headers (e.g. glibc features.h on Linux CI) never shadow the Android NDK sysroot.
     set(VULKAN_STAGE_INC ${CMAKE_BINARY_DIR}/vulkan-inc)
     file(MAKE_DIRECTORY ${VULKAN_STAGE_INC})
     if(EXISTS "/opt/homebrew/opt/spirv-headers/share/cmake/SPIRV-Headers")
-        list(APPEND VULKAN_ARGS -DSPIRV-Headers_DIR=/opt/homebrew/opt/spirv-headers/share/cmake/SPIRV-Headers)
+        list(APPEND WHISPER_VULKAN_ARGS -DSPIRV-Headers_DIR=/opt/homebrew/opt/spirv-headers/share/cmake/SPIRV-Headers)
         file(CREATE_LINK "/opt/homebrew/opt/spirv-headers/include/spirv" "${VULKAN_STAGE_INC}/spirv" SYMBOLIC)
     elseif(EXISTS "/usr/share/cmake/SPIRV-Headers")
-        list(APPEND VULKAN_ARGS -DSPIRV-Headers_DIR=/usr/share/cmake/SPIRV-Headers)
+        list(APPEND WHISPER_VULKAN_ARGS -DSPIRV-Headers_DIR=/usr/share/cmake/SPIRV-Headers)
         file(CREATE_LINK "/usr/include/spirv" "${VULKAN_STAGE_INC}/spirv" SYMBOLIC)
     endif()
     if(EXISTS "/opt/homebrew/opt/vulkan-headers/include/vulkan/vulkan.hpp")
@@ -189,12 +194,14 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
             file(CREATE_LINK "/usr/include/vk_video" "${VULKAN_STAGE_INC}/vk_video" SYMBOLIC)
         endif()
     endif()
-    list(APPEND VULKAN_ARGS
+    list(APPEND WHISPER_VULKAN_ARGS
         -DVulkan_INCLUDE_DIR=${VULKAN_STAGE_INC}
         -DCMAKE_CXX_FLAGS=-I${VULKAN_STAGE_INC})
 
+    # Qwen3 embeddings stay on KleidiAI + i8mm CPU across all tiers (~1-1.5 min on device,
+    # avoids mobile Vulkan shader-compile overhead and PowerVR/Adreno VRAM pressure).
     set(LLAMA_I8MM_PREFIX ${CMAKE_BINARY_DIR}/llama-i8mm-install)
-    set(LLAMA_I8MM_LIBS ${LLAMA_I8MM_PREFIX}/lib/libllama.a ${LLAMA_I8MM_PREFIX}/lib/libggml-vulkan.a)
+    set(LLAMA_I8MM_LIBS ${LLAMA_I8MM_PREFIX}/lib/libllama.a ${LLAMA_I8MM_PREFIX}/lib/libkleidiai.a)
     foreach(l ${GGML_LIBS})
         list(APPEND LLAMA_I8MM_LIBS ${LLAMA_I8MM_PREFIX}/lib/${l})
     endforeach()
@@ -202,13 +209,13 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
         URL https://github.com/ggml-org/llama.cpp/archive/refs/tags/${LLAMA_TAG}.tar.gz
         URL_HASH SHA256=dbbbf2509a404ff5479bce0507360fb0e1ff655811974fe5e79e4312a2902c52
         ${EXTRACT_TS}
-        CMAKE_ARGS ${I8MM_COMMON_ARGS} ${VULKAN_ARGS} -DCMAKE_INSTALL_PREFIX=${LLAMA_I8MM_PREFIX}
+        CMAKE_ARGS ${I8MM_COMMON_ARGS} -DCMAKE_INSTALL_PREFIX=${LLAMA_I8MM_PREFIX}
             -DLLAMA_BUILD_COMMON=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_TOOLS=OFF
             -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_APP=OFF -DLLAMA_OPENSSL=OFF
         BUILD_BYPRODUCTS ${LLAMA_I8MM_LIBS})
 
     set(WHISPER_I8MM_PREFIX ${CMAKE_BINARY_DIR}/whisper-i8mm-install)
-    set(WHISPER_I8MM_LIBS ${WHISPER_I8MM_PREFIX}/lib/libwhisper.a ${WHISPER_I8MM_PREFIX}/lib/libggml-vulkan.a)
+    set(WHISPER_I8MM_LIBS ${WHISPER_I8MM_PREFIX}/lib/libwhisper.a ${WHISPER_I8MM_PREFIX}/lib/libggml-vulkan.a ${WHISPER_I8MM_PREFIX}/lib/libkleidiai.a)
     foreach(l ${GGML_LIBS})
         list(APPEND WHISPER_I8MM_LIBS ${WHISPER_I8MM_PREFIX}/lib/${l})
     endforeach()
@@ -216,13 +223,11 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
         URL https://github.com/ggml-org/whisper.cpp/archive/refs/tags/${WHISPER_TAG}.tar.gz
         URL_HASH SHA256=ff1a9053feb509ff9d7729703355541ae9690073a6b1c40eb692c962e0dc1720
         ${EXTRACT_TS}
-        CMAKE_ARGS ${I8MM_COMMON_ARGS} ${VULKAN_ARGS} -DCMAKE_INSTALL_PREFIX=${WHISPER_I8MM_PREFIX}
+        CMAKE_ARGS ${I8MM_COMMON_ARGS} ${WHISPER_VULKAN_ARGS} -DCMAKE_INSTALL_PREFIX=${WHISPER_I8MM_PREFIX}
             -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF -DWHISPER_BUILD_SERVER=OFF
         BUILD_BYPRODUCTS ${WHISPER_I8MM_LIBS})
 
     jni_library(hushcast_llama_i8mm llama_jni.cpp llama_ext_i8mm ${LLAMA_I8MM_PREFIX} "${LLAMA_I8MM_LIBS}")
-    target_compile_definitions(hushcast_llama_i8mm PRIVATE HUSHCAST_HAS_VULKAN=1)
-    target_link_libraries(hushcast_llama_i8mm PRIVATE vulkan)
 
     jni_library(hushcast_whisper_i8mm whisper_jni.cpp whisper_ext_i8mm ${WHISPER_I8MM_PREFIX} "${WHISPER_I8MM_LIBS}")
     target_compile_definitions(hushcast_whisper_i8mm PRIVATE HUSHCAST_HAS_VULKAN=1)

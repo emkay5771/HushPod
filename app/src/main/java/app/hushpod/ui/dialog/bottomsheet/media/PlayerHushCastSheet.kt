@@ -220,10 +220,16 @@ fun PlayerHushCastSheet(
                     }
                 }
                 ReadinessBadge.NOT_PROCESSED -> {
-                    val needsPipelineUpdate = remember(context) {
-                        !app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context) &&
-                            app.hushpod.automute.engine.ModelManager(context).hasOutdatedOrIncompleteModels()
+                    val modelManager = remember(context) { app.hushpod.automute.engine.ModelManager(context) }
+                    var needsPipelineUpdate by remember(context) {
+                        mutableStateOf(
+                            !app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context) &&
+                                modelManager.hasOutdatedOrIncompleteModels()
+                        )
                     }
+                    var upgradeProgress by remember { mutableStateOf<app.hushpod.automute.engine.ModelDownloadProgress?>(null) }
+                    var upgradeError by remember { mutableStateOf<String?>(null) }
+
                     if (needsPipelineUpdate) {
                         androidx.compose.material3.Surface(
                             color = MaterialTheme.colorScheme.secondaryContainer,
@@ -232,17 +238,56 @@ fun PlayerHushCastSheet(
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Text(
-                                    text = "Pipeline update required",
+                                    text = "AI pipeline update required",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Download the updated on-device AI models in Settings → HushPod to enable episode processing.",
+                                    text = "Your saved on-device AI models are outdated. Updating will download the new models and automatically remove the old files.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
+                                upgradeProgress?.let { p ->
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        text = "Updating ${p.modelName}…",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                    val frac = if (p.totalBytes > 0L) p.bytesDownloaded.toFloat() / p.totalBytes.toFloat() else 0f
+                                    androidx.compose.material3.LinearWavyProgressIndicator(
+                                        progress = { frac.coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                                    )
+                                }
+                                upgradeError?.let { err ->
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Button(
+                                    enabled = upgradeProgress == null,
+                                    onClick = {
+                                        upgradeError = null
+                                        scope.launch {
+                                            try {
+                                                withContext(Dispatchers.IO) {
+                                                    modelManager.ensureAllModels { prog -> upgradeProgress = prog }
+                                                }
+                                                needsPipelineUpdate = !modelManager.areWordMuteModelsReady()
+                                            } catch (t: Throwable) {
+                                                upgradeError = t.message ?: "Model update failed"
+                                            } finally {
+                                                upgradeProgress = null
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(if (upgradeProgress != null) "Updating models…" else "Update models now")
+                                }
                             }
                         }
                     } else {

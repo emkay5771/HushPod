@@ -1572,6 +1572,15 @@ fun SettingsHushCastPane(
                                             Spacer(Modifier.height(6.dp))
                                             Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                         }
+                                        val hasOutdatedModels = !modelsReady && modelManager.hasOutdatedOrIncompleteModels()
+                                        if (hasOutdatedModels && downloadProgress == null) {
+                                            Spacer(Modifier.height(6.dp))
+                                            Text(
+                                                "Older AI models found. Updating will download the new models and automatically clean up old files.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
                                         Spacer(Modifier.height(10.dp))
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Button(
@@ -1592,7 +1601,15 @@ fun SettingsHushCastPane(
                                                         }
                                                     }
                                                 }
-                                            ) { Text(if (modelsReady) "Verify models" else "Download models (Wi-Fi)") }
+                                            ) {
+                                                Text(
+                                                    when {
+                                                        modelsReady -> "Verify models"
+                                                        hasOutdatedModels -> "Update models (Wi-Fi)"
+                                                        else -> "Download models (Wi-Fi)"
+                                                    }
+                                                )
+                                            }
                                             if (downloadedMb > 0) {
                                                 OutlinedButton(onClick = {
                                                     modelManager.deleteAllModels()

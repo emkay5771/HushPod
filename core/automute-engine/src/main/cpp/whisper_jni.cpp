@@ -13,6 +13,13 @@
 #include <vector>
 
 #include "whisper.h"
+#ifdef HUSHCAST_HAS_VULKAN
+#include <vulkan/vulkan.h>
+#include <unistd.h>
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
+#endif
 #define DR_MP3_IMPLEMENTATION
 #include "dr_mp3.h"
 #include "mp3_seek_cache.h"
@@ -51,6 +58,64 @@ static float map_vad_time(float t_filtered, const std::vector<VadSpanMap> & span
     return last.orig_start + std::max(0.0f, t_filtered - last.filtered_start);
 }
 
+#ifdef HUSHCAST_HAS_VULKAN
+// Allow Vulkan GPU offload only on Android 14+ devices with >= 6 GB RAM and a real
+// mobile hardware GPU (Adreno, Mali/Immortalis, AMD/Xclipse, PowerVR), never SwiftShader/CPU.
+static bool should_use_vulkan_gpu() {
+    const long pages = sysconf(_SC_PHYS_PAGES);
+    const long page_size = sysconf(_SC_PAGE_SIZE);
+    const uint64_t total_ram_bytes = (pages > 0 && page_size > 0) ? (uint64_t) pages * (uint64_t) page_size : 0;
+    constexpr uint64_t MIN_RAM_BYTES = 5ULL * 1024ULL * 1024ULL * 1024ULL; // ~5 GiB reported on 6 GB devices
+    if (total_ram_bytes < MIN_RAM_BYTES) return false;
+
+    VkApplicationInfo app_info{};
+    app_info.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+    app_info.apiVersion = VK_API_VERSION_1_1;
+    VkInstanceCreateInfo create_info{};
+    create_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    create_info.pApplicationInfo = &app_info;
+    VkInstance instance = VK_NULL_HANDLE;
+    if (vkCreateInstance(&create_info, nullptr, &instance) != VK_SUCCESS || !instance) {
+        return false;
+    }
+    bool supported = false;
+    uint32_t dev_count = 0;
+    if (vkEnumeratePhysicalDevices(instance, &dev_count, nullptr) == VK_SUCCESS && dev_count > 0) {
+        std::vector<VkPhysicalDevice> devs(dev_count);
+        if (vkEnumeratePhysicalDevices(instance, &dev_count, devs.data()) == VK_SUCCESS) {
+            for (VkPhysicalDevice dev : devs) {
+                VkPhysicalDeviceProperties props{};
+                vkGetPhysicalDeviceProperties(dev, &props);
+                const bool is_hw = (props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ||
+                                    props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU);
+                const bool known_vendor = (props.vendorID == 0x5143 || // Qualcomm Adreno
+                                           props.vendorID == 0x13B5 || // ARM Mali / Immortalis
+                                           props.vendorID == 0x1002 || // AMD / Samsung Xclipse
+                                           props.vendorID == 0x1010);  // Imagination PowerVR
+                if (is_hw && known_vendor) {
+                    supported = true;
+#ifdef __ANDROID__
+                    __android_log_print(ANDROID_LOG_INFO, "HushCastPerf",
+                        "Whisper Vulkan GPU enabled: %s (vendor=0x%x type=%d ramGB=%.1f)",
+                        props.deviceName, props.vendorID, (int) props.deviceType,
+                        total_ram_bytes / (1024.0 * 1024.0 * 1024.0));
+#endif
+                    break;
+                } else {
+#ifdef __ANDROID__
+                    __android_log_print(ANDROID_LOG_INFO, "HushCastPerf",
+                        "Whisper Vulkan GPU skipped (using CPU): %s (vendor=0x%x type=%d)",
+                        props.deviceName, props.vendorID, (int) props.deviceType);
+#endif
+                }
+            }
+        }
+    }
+    vkDestroyInstance(instance, nullptr);
+    return supported;
+}
+#endif
+
 }  // namespace
 
 extern "C" JNIEXPORT jlong JNICALL
@@ -60,7 +125,7 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_load(
     const char * path = env->GetStringUTFChars(jpath, nullptr);
     whisper_context_params cp = whisper_context_default_params();
 #ifdef HUSHCAST_HAS_VULKAN
-    cp.use_gpu = true;
+    cp.use_gpu = should_use_vulkan_gpu();
 #else
     cp.use_gpu = false;
 #endif
@@ -72,6 +137,9 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_load(
     whisper_context * ctx = whisper_init_from_file_with_params(path, cp);
 #ifdef HUSHCAST_HAS_VULKAN
     if (!ctx && cp.use_gpu) {
+#ifdef __ANDROID__
+        __android_log_print(ANDROID_LOG_WARN, "HushCastPerf", "Whisper Vulkan init failed, falling back to CPU");
+#endif
         cp.use_gpu = false;
         ctx = whisper_init_from_file_with_params(path, cp);
     }

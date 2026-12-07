@@ -285,4 +285,62 @@ class WhisperVadBenchmarkTest {
         println(summary)
         assertTrue("GTA VI episode should produce >3000 words", faWords > 3000)
     }
+
+    @Test
+    fun verifyTranscriptAndTimestampSanity() {
+        val m4a = File("/data/local/tmp/bench_60s.m4a")
+        val mp3 = File("/data/local/tmp/real_podcast.mp3")
+        val vad = File("/data/local/tmp/ggml-silero-v5.1.2.bin")
+        val model = File("/data/local/tmp/ggml-base.en-q5_1.bin")
+        assumeTrue("Test files must exist in /data/local/tmp", m4a.exists() && vad.exists() && model.exists())
+
+        val t = Transcriber(model.absolutePath, threads = 4, useDtw = true, useFlashAttn = false)
+        try {
+            // 1. Known-script 60s M4A: verify text accuracy & monotonic DTW word timestamps
+            val pcm = PcmBuffer(16_000 * 65)
+            try {
+                AudioDecoder.decode(path = m4a.absolutePath, frames = null, pcm16k = pcm)
+                val t0 = System.nanoTime()
+                val out = t.transcribe(pcm, vadModelPath = vad.absolutePath)
+                val ms = (System.nanoTime() - t0) / 1_000_000L
+                val fullText = out.words.joinToString(" ") { it.text.trim() }
+                val lower = fullText.lowercase()
+                Log.i("HushCastBench", "SANITY_M4A ms=$ms words=${out.words.size} text=${fullText.take(260)}")
+                val sampleWords = out.words.take(10).joinToString(", ") {
+                    "${it.text.trim()}[${"%.2f".format(it.start)}-${"%.2f".format(it.end)}]"
+                }
+                Log.i("HushCastBench", "SANITY_M4A_WORDS $sampleWords")
+
+                assertTrue("Expected 'podcast' in transcript: $fullText", "podcast" in lower)
+                assertTrue("Expected 'android' in transcript: $fullText", "android" in lower)
+                assertTrue("Expected 'whisper' in transcript: $fullText", "whisper" in lower)
+                var prevStart = -1.0
+                for (w in out.words) {
+                    assertTrue("Word start must be finite & >= 0: $w", w.start.isFinite() && w.start >= 0.0)
+                    assertTrue("Word end must be >= start: $w", w.end.isFinite() && w.end >= w.start)
+                    assertTrue("Word timestamps should be roughly monotonic: prev=$prevStart cur=$w", w.start >= prevStart - 0.5)
+                    prevStart = w.start
+                }
+            } finally {
+                pcm.close()
+            }
+
+            // 2. Real podcast MP3 first 60s: verify natural speech transcript makes sense
+            if (mp3.exists()) {
+                val pcmPod = AudioDecoder.decodeRange(mp3.absolutePath, 0.0, 60.0)
+                try {
+                    val t0 = System.nanoTime()
+                    val out = t.transcribe(pcmPod, vadModelPath = vad.absolutePath)
+                    val ms = (System.nanoTime() - t0) / 1_000_000L
+                    val text = out.words.joinToString(" ") { it.text.trim() }
+                    Log.i("HushCastBench", "SANITY_PODCAST ms=$ms words=${out.words.size} text=${text.take(260)}")
+                    assertTrue("Podcast 60s should yield >50 words, got ${out.words.size}", out.words.size > 50)
+                } finally {
+                    pcmPod.close()
+                }
+            }
+        } finally {
+            t.close()
+        }
+    }
 }
