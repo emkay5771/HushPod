@@ -86,6 +86,7 @@ object HushCastEngineBridge {
 
     @Volatile
     var currentEpisodeId: String? = null
+    val waitingForFilteringEpisodeId = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     @Volatile
     var currentResolvedChapters: List<app.hushpod.api.chapters.ResolvedChapter> = emptyList()

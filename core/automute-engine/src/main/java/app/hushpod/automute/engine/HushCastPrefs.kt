@@ -28,6 +28,7 @@ object HushCastPrefs {
     private const val KEY_WHISPER_MODEL_TIER = "whisper_model_tier_v1"
     private const val KEY_FAST_ATTENTION = "fast_attention_mode"
     private const val KEY_CHARGING_ONLY = "analyze_only_while_charging"
+    private const val KEY_WAIT_FOR_FILTERING_BEFORE_PLAY = "wait_for_filtering_before_play"
 
     private const val KEY_DESKTOP_ENABLED = "desktop_worker_enabled"
     private const val KEY_DESKTOP_URL = "desktop_worker_url"
@@ -110,6 +111,13 @@ object HushCastPrefs {
 
     fun setAnalyzeOnlyWhileCharging(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_CHARGING_ONLY, enabled).apply()
+    }
+
+    fun isWaitForFilteringBeforePlay(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_WAIT_FOR_FILTERING_BEFORE_PLAY, false)
+
+    fun setWaitForFilteringBeforePlay(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_WAIT_FOR_FILTERING_BEFORE_PLAY, enabled).apply()
     }
 
     fun getWorkerMode(context: Context): WorkerMode {

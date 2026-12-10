@@ -1036,9 +1036,73 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    private var filteringWaitJob: Job? = null
+    private var pausingForFiltering: Boolean = false
+
+    private fun cancelFilteringWait() {
+        filteringWaitJob?.cancel()
+        filteringWaitJob = null
+        HushCastEngineBridge.waitingForFilteringEpisodeId.value = null
+    }
+
+    private fun maybeHoldPlaybackForFiltering(episodeId: String?, positionMs: Long) {
+        if (episodeId.isNullOrBlank()) return
+        if (!app.hushpod.automute.engine.HushCastPrefs.isWaitForFilteringBeforePlay(this)) return
+        val player = mediaSession?.player ?: return
+        if (!player.playWhenReady) return
+
+        filteringWaitJob?.cancel()
+        filteringWaitJob = scope.launch {
+            val autoMuteDb = app.hushpod.automute.storage.AutoMuteDatabase.getInstance(this@PlaybackService)
+            val status = withContext(Dispatchers.IO) { autoMuteDb.dao().getStatus(episodeId) }
+            if (status?.badge != app.hushpod.automute.dsp.ReadinessBadge.ANALYZING.name) {
+                HushCastEngineBridge.waitingForFilteringEpisodeId.value = null
+                return@launch
+            }
+            val neededMs = positionMs + 5_000L
+            val alreadyProcessedMs = app.hushpod.automute.pipeline.AutoMuteAnalyzer.processedUpToMsByEpisode.value[episodeId] ?: 0L
+            if (alreadyProcessedMs >= neededMs) {
+                HushCastEngineBridge.waitingForFilteringEpisodeId.value = null
+                return@launch
+            }
+
+            pausingForFiltering = true
+            player.pause()
+            pausingForFiltering = false
+            HushCastEngineBridge.waitingForFilteringEpisodeId.value = episodeId
+
+            kotlinx.coroutines.flow.combine(
+                autoMuteDb.dao().observeStatus(episodeId),
+                app.hushpod.automute.pipeline.AutoMuteAnalyzer.processedUpToMsByEpisode
+            ) { st, processedMap ->
+                val badge = st?.badge
+                val processedMs = processedMap[episodeId] ?: 0L
+                badge == app.hushpod.automute.dsp.ReadinessBadge.READY.name ||
+                    badge != app.hushpod.automute.dsp.ReadinessBadge.ANALYZING.name ||
+                    processedMs >= neededMs
+            }.first { it }
+
+            HushCastEngineBridge.waitingForFilteringEpisodeId.value = null
+            if (currentPlayerEpisodeId == episodeId) {
+                player.play()
+            }
+        }
+    }
+
     private fun registerPlayStateListener() {
         mediaSession?.player?.addListener(object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (playWhenReady) {
+                    val p = mediaSession?.player
+                    maybeHoldPlaybackForFiltering(p?.currentMediaItem?.getEpisodeId(), p?.currentPosition ?: 0L)
+                } else if (!pausingForFiltering) {
+                    cancelFilteringWait()
+                }
+                super.onPlayWhenReadyChanged(playWhenReady, reason)
+            }
+
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                cancelFilteringWait()
                 val epId = mediaItem?.getEpisodeId()
                 val isLocalSwap = swappingToLocalEpisodeId != null && epId == swappingToLocalEpisodeId
                 currentPlayerEpisodeId = epId
@@ -1051,6 +1115,9 @@ class PlaybackService : MediaLibraryService() {
                 }
                 mediaSession?.let { session ->
                     onUpdateNotification(session, session.player.playWhenReady)
+                    if (session.player.playWhenReady) {
+                        maybeHoldPlaybackForFiltering(epId, session.player.currentPosition)
+                    }
                 }
                 super.onMediaItemTransition(mediaItem, reason)
             }

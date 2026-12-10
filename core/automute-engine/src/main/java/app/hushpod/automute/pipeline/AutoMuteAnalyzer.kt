@@ -514,6 +514,7 @@ class AutoMuteAnalyzer(
                                     }
                                 }
                             }
+                            reportProcessedUpTo(episodeId, ((chunkStartSec + chunkDurSec) * 1000.0).toLong())
                             val endFrac = ((chunkStartSec + chunkDurSec) / totalDurSec).toFloat().coerceIn(0f, 1f)
                             val endPct = maxOf(lastTranscribePct, (5 + (endFrac * 54f).toInt()).coerceIn(5, 59))
                             if (endPct > lastTranscribePct) {
@@ -1124,6 +1125,17 @@ class AutoMuteAnalyzer(
 
         internal fun checkpointKeyParakeet(sha256: String): String =
             "$sha256:v$CURRENT_PIPELINE_VERSION:parakeet110m"
+
+        val processedUpToMsByEpisode: kotlinx.coroutines.flow.MutableStateFlow<Map<String, Long>> =
+            kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
+
+        fun reportProcessedUpTo(episodeId: String, positionMs: Long) {
+            val cur = processedUpToMsByEpisode.value
+            val prev = cur[episodeId] ?: 0L
+            if (positionMs > prev) {
+                processedUpToMsByEpisode.value = cur + (episodeId to positionMs)
+            }
+        }
 
         internal fun checkpointKey(sha256: String, tinyModel: Boolean): String =
             checkpointKey(sha256, if (tinyModel) WhisperModelTier.FAST else WhisperModelTier.BALANCED)

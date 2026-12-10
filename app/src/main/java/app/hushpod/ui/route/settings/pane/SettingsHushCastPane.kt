@@ -1621,9 +1621,24 @@ fun SettingsHushCastPane(
                     }
 
                     settingsGroup(
-                        header = "Battery",
+                        header = "Playback & battery",
                         key = "battery"
                     ) {
+                        row { pos ->
+                            var waitForFiltering by remember { mutableStateOf(HushCastPrefs.isWaitForFilteringBeforePlay(context)) }
+                            SettingsSwitchListItem(
+                                checked = waitForFiltering,
+                                onCheckedChange = { enabled ->
+                                    waitForFiltering = enabled
+                                    HushCastPrefs.setWaitForFilteringBeforePlay(context, enabled)
+                                },
+                                icon = { Icon(Icons.Rounded.Shield, contentDescription = null) },
+                                label = "Wait for filtering before playing",
+                                description = "Holds playback until the current section is processed (works with on-device and cloud).",
+                                index = pos.index,
+                                count = pos.count
+                            )
+                        }
                         row { pos ->
                             var chargingOnly by remember { mutableStateOf(HushCastPrefs.isAnalyzeOnlyWhileCharging(context)) }
                             SettingsSwitchListItem(
