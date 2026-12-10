@@ -10,7 +10,7 @@ include(ExternalProject)
 find_package(Threads REQUIRED)
 
 set(LLAMA_TAG   "b11671" CACHE STRING "llama.cpp release tag")
-set(WHISPER_TAG "v1.9.6" CACHE STRING "whisper.cpp release tag")
+set(WHISPER_TAG "v1.9.6")
 set(HUSHCAST_ARM_ARCH "armv8-a" CACHE STRING "CPU features for Android arm64 builds")
 
 set(COMMON_ARGS
