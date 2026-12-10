@@ -461,7 +461,7 @@ fun SettingsHushCastPane(
                 val whereLabel = when {
                     workerMode == WorkerMode.HUSHCAST_CLOUD -> "HushPod Cloud"
                     workerConfigured -> "BYO Desktop / Modal"
-                    modelsReady -> "This phone"
+                    modelsReady -> "Processing: On this Phone"
                     else -> null
                 }
                 val statusText = if (whereLabel == null) {
@@ -611,7 +611,7 @@ fun SettingsHushCastPane(
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Tune, null) },
                                 label = "Advanced",
-                                description = "Performance, battery & diagnostics",
+                                description = "Developer mode & diagnostics",
                                 index = pos.index,
                                 count = pos.count,
                                 onClick = { onNavigate(SettingsHushCastKey(HushCastSettingsSection.ADVANCED)) }

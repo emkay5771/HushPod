@@ -1055,7 +1055,9 @@ class PlaybackService : MediaLibraryService() {
         filteringWaitJob = scope.launch {
             val autoMuteDb = app.hushpod.automute.storage.AutoMuteDatabase.getInstance(this@PlaybackService)
             val status = withContext(Dispatchers.IO) { autoMuteDb.dao().getStatus(episodeId) }
-            if (status?.badge != app.hushpod.automute.dsp.ReadinessBadge.ANALYZING.name) {
+            if (status?.badge == app.hushpod.automute.dsp.ReadinessBadge.READY.name ||
+                !status?.errorMessage.isNullOrBlank()
+            ) {
                 HushCastEngineBridge.waitingForFilteringEpisodeId.value = null
                 return@launch
             }
@@ -1078,7 +1080,7 @@ class PlaybackService : MediaLibraryService() {
                 val badge = st?.badge
                 val processedMs = processedMap[episodeId] ?: 0L
                 badge == app.hushpod.automute.dsp.ReadinessBadge.READY.name ||
-                    badge != app.hushpod.automute.dsp.ReadinessBadge.ANALYZING.name ||
+                    !st?.errorMessage.isNullOrBlank() ||
                     processedMs >= neededMs
             }.first { it }
 
