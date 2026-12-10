@@ -352,6 +352,28 @@ class AutoMuteAnalyzer(
             if (daiSucceeded) {
                 words = daiWords
                 segments = app.hushpod.automute.engine.SentenceSplitter.split(daiWords)
+                // Publish DAI-aligned mute segments immediately so "Wait for filtering before playing"
+                // can begin playback right after transcript alignment instead of waiting for Qwen3/ad-tagging.
+                val daiRules = dao.effectiveRules(context, episodeId)
+                if (daiRules.isNotEmpty() && words.isNotEmpty()) {
+                    val daiRulesById = daiRules.associateBy { it.id }
+                    val daiWindows = WordMatcher.matchWords(words, daiRules, prePadMs, postPadMs, defaultActionMode)
+                    val daiMuteEntities = daiWindows.map { w ->
+                        val isDefaultRule = daiRulesById[w.ruleId]?.useDefaultMode == true
+                        MuteSegmentEntity(
+                            fileSha256 = sha256,
+                            episodeId = episodeId,
+                            startMs = w.startMs,
+                            endMs = w.endMs,
+                            word = w.word,
+                            ruleId = w.ruleId,
+                            actionMode = if (isDefaultRule) "DEFAULT" else w.actionMode.name,
+                            enabled = w.enabled
+                        )
+                    }
+                    dao.replaceMuteSegmentsAndClearOtherHashes(episodeId, sha256, daiMuteEntities)
+                }
+                reportProcessedUpTo(episodeId, Long.MAX_VALUE)
                 if (!effectiveQuickWordMuteOnly) {
                     writeStatus(42, "Extracting acoustic features", ReadinessBadge.ANALYZING)
                     val extractor = FrameExtractor()
