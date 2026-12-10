@@ -37,7 +37,7 @@ class WhisperVadBenchmarkTest {
             val dtwOut: TranscriptionOutput
             try {
                 val t0 = System.nanoTime()
-                dtwOut = dtwTranscriber.transcribe(pcm, vadModelPath = vad.absolutePath) { progressCallbacks++ }
+                dtwOut = dtwTranscriber.transcribe(pcm, vadModelPath = vad.absolutePath, onProgress = { progressCallbacks++ })
                 dtwMs = (System.nanoTime() - t0) / 1_000_000L
             } finally {
                 dtwTranscriber.close()
@@ -92,9 +92,9 @@ class WhisperVadBenchmarkTest {
                 frames = extractor,
                 pcm16k = null,
                 onPcmChunk = { _, chunkPcm ->
-                    val out = transcriber.transcribe(chunkPcm, vadModelPath = vad.absolutePath) {
+                    val out = transcriber.transcribe(chunkPcm, vadModelPath = vad.absolutePath, onProgress = {
                         progressUpdates++
-                    }
+                    })
                     chunks++
                     totalWords += out.words.size
                     if (chunks == 1) {
