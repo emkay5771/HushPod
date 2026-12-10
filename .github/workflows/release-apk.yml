@@ -78,9 +78,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: core/automute-engine/.cxx
-          key: cxx-${{ runner.os }}-${{ hashFiles('core/automute-engine/CMakeLists.txt', 'core/automute-engine/src/main/cpp/**', 'core/automute-engine/third_party/**') }}
-          restore-keys: |
-            cxx-${{ runner.os }}-
+          key: cxx-v2-${{ runner.os }}-${{ hashFiles('core/automute-engine/CMakeLists.txt', 'core/automute-engine/src/main/cpp/**', 'core/automute-engine/third_party/**') }}
 
       - name: Configure local.properties
         run: |
