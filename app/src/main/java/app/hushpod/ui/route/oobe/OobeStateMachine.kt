@@ -66,24 +66,14 @@ object OobeStepNavigator {
 
     /**
      * Returns the ordered list of steps for the given [aiMode].
-     * [OobeStep.MODEL_DOWNLOAD] is only included when [aiMode] is [OobeAiMode.ON_DEVICE]
-     * (or before a mode is selected, so progress bar reflects the full default path).
+     * On-device model download is now inline inside [OobeStep.AI_MODE].
      */
-    fun visibleSteps(aiMode: OobeAiMode?): List<OobeStep> = when (aiMode) {
-        OobeAiMode.HUSHCAST_CLOUD, OobeAiMode.OWN_COMPUTER -> listOf(
-            OobeStep.WELCOME,
-            OobeStep.AI_MODE,
-            OobeStep.CONTENT_FILTERS,
-            OobeStep.PODCAST_AND_PERMISSIONS
-        )
-        OobeAiMode.ON_DEVICE, null -> listOf(
-            OobeStep.WELCOME,
-            OobeStep.AI_MODE,
-            OobeStep.MODEL_DOWNLOAD,
-            OobeStep.CONTENT_FILTERS,
-            OobeStep.PODCAST_AND_PERMISSIONS
-        )
-    }
+    fun visibleSteps(aiMode: OobeAiMode?): List<OobeStep> = listOf(
+        OobeStep.WELCOME,
+        OobeStep.AI_MODE,
+        OobeStep.CONTENT_FILTERS,
+        OobeStep.PODCAST_AND_PERMISSIONS
+    )
 
     /**
      * Returns the next step after [current], or `null` if [current] is the final step.

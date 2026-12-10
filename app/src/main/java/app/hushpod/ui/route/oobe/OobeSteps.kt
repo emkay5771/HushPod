@@ -214,7 +214,8 @@ internal fun OobeAiModeStep(
     onWorkerTokenChange: (String) -> Unit,
     onScanQr: () -> Unit,
     onFindOnWifi: () -> Unit,
-    onVerifyWorker: () -> Unit
+    onVerifyWorker: () -> Unit,
+    onDeviceExpandedContent: (@Composable () -> Unit)? = null
 ) {
     Column(
         modifier = Modifier
@@ -243,7 +244,8 @@ internal fun OobeAiModeStep(
                 R.string.oobe_mode_device_body,
                 OobeDownloadGate.formatMb(OobeDownloadGate.ESTIMATED_MODEL_DOWNLOAD_BYTES)
             ),
-            onClick = { onSelectMode(OobeAiMode.ON_DEVICE) }
+            onClick = { onSelectMode(OobeAiMode.ON_DEVICE) },
+            expandedContent = if (selectedMode == OobeAiMode.ON_DEVICE) onDeviceExpandedContent else null
         )
 
         if (cloudOffered) {

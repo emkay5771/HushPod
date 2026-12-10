@@ -10,10 +10,10 @@ import org.junit.Test
 class OobeStateMachineTest {
 
     @Test
-    fun `visibleSteps includes MODEL_DOWNLOAD only for ON_DEVICE or null`() {
+    fun `visibleSteps uses unified 4-step flow for all modes`() {
         val onDeviceSteps = OobeStepNavigator.visibleSteps(OobeAiMode.ON_DEVICE)
-        assertEquals(5, onDeviceSteps.size)
-        assertTrue(OobeStep.MODEL_DOWNLOAD in onDeviceSteps)
+        assertEquals(4, onDeviceSteps.size)
+        assertFalse(OobeStep.MODEL_DOWNLOAD in onDeviceSteps)
 
         val defaultSteps = OobeStepNavigator.visibleSteps(null)
         assertEquals(onDeviceSteps, defaultSteps)
@@ -31,14 +31,13 @@ class OobeStateMachineTest {
     fun `nextStep and previousStep traverse ON_DEVICE path`() {
         val mode = OobeAiMode.ON_DEVICE
         assertEquals(OobeStep.AI_MODE, OobeStepNavigator.nextStep(OobeStep.WELCOME, mode))
-        assertEquals(OobeStep.MODEL_DOWNLOAD, OobeStepNavigator.nextStep(OobeStep.AI_MODE, mode))
-        assertEquals(OobeStep.CONTENT_FILTERS, OobeStepNavigator.nextStep(OobeStep.MODEL_DOWNLOAD, mode))
+        assertEquals(OobeStep.CONTENT_FILTERS, OobeStepNavigator.nextStep(OobeStep.AI_MODE, mode))
         assertEquals(OobeStep.PODCAST_AND_PERMISSIONS, OobeStepNavigator.nextStep(OobeStep.CONTENT_FILTERS, mode))
         assertNull(OobeStepNavigator.nextStep(OobeStep.PODCAST_AND_PERMISSIONS, mode))
 
         assertNull(OobeStepNavigator.previousStep(OobeStep.WELCOME, mode))
         assertEquals(OobeStep.WELCOME, OobeStepNavigator.previousStep(OobeStep.AI_MODE, mode))
-        assertEquals(OobeStep.MODEL_DOWNLOAD, OobeStepNavigator.previousStep(OobeStep.CONTENT_FILTERS, mode))
+        assertEquals(OobeStep.AI_MODE, OobeStepNavigator.previousStep(OobeStep.CONTENT_FILTERS, mode))
     }
 
     @Test
@@ -184,7 +183,7 @@ class OobeStateMachineTest {
     @Test
     fun `stepNumber counts only the visible steps`() {
         assertEquals(1, OobeStepNavigator.stepNumber(OobeStep.WELCOME, OobeAiMode.ON_DEVICE))
-        assertEquals(4, OobeStepNavigator.stepNumber(OobeStep.CONTENT_FILTERS, OobeAiMode.ON_DEVICE))
+        assertEquals(3, OobeStepNavigator.stepNumber(OobeStep.CONTENT_FILTERS, OobeAiMode.ON_DEVICE))
         assertEquals(3, OobeStepNavigator.stepNumber(OobeStep.CONTENT_FILTERS, OobeAiMode.OWN_COMPUTER))
     }
 }

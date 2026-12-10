@@ -514,7 +514,94 @@ fun OobeRoute(
                                 }
                             }
                         },
-                        onVerifyWorker = { verifyWorker(workerUrl, workerToken) }
+                        onVerifyWorker = { verifyWorker(workerUrl, workerToken) },
+                        onDeviceExpandedContent = {
+                            val running = downloadState == WorkInfo.State.RUNNING
+                            val queued = downloadState == WorkInfo.State.ENQUEUED || downloadState == WorkInfo.State.BLOCKED
+                            val totalLabel = OobeDownloadGate.formatMb(OobeDownloadGate.ESTIMATED_MODEL_DOWNLOAD_BYTES)
+                            Column(
+                                modifier = Modifier.padding(top = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                when {
+                                    gateEval.status == OobeDownloadGate.Status.ALREADY_DOWNLOADED -> {
+                                        Text(
+                                            text = stringResource(R.string.oobe_models_ready_body),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    running || queued -> {
+                                        val frac = (downloadBytes.toFloat() / OobeDownloadGate.ESTIMATED_MODEL_DOWNLOAD_BYTES.toFloat()).coerceIn(0f, 1f)
+                                        Text(
+                                            text = if (running) {
+                                                stringResource(R.string.oobe_models_progress, OobeDownloadGate.formatMb(downloadBytes), totalLabel)
+                                            } else {
+                                                stringResource(R.string.oobe_models_starting)
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        androidx.compose.material3.LinearProgressIndicator(
+                                            progress = { frac },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.oobe_models_background),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    gateEval.status == OobeDownloadGate.Status.LOW_STORAGE -> {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.oobe_models_low_storage_body,
+                                                "${gateEval.availableMb} MB",
+                                                "${gateEval.requiredMb} MB"
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                        androidx.compose.material3.OutlinedButton(
+                                            onClick = { gateRefreshNonce++ },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(stringResource(R.string.oobe_models_check_again)) }
+                                    }
+                                    gateEval.status == OobeDownloadGate.Status.WAITING_FOR_WIFI -> {
+                                        Text(
+                                            text = stringResource(R.string.oobe_models_wifi_body, totalLabel),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        androidx.compose.material3.OutlinedButton(
+                                            onClick = {
+                                                allowCellularOverride = true
+                                                downloadPausedByUser = false
+                                                modelDownloadSkipped = false
+                                                ModelDownloadWorker.enqueue(
+                                                    context = context.applicationContext,
+                                                    includeAdModels = true,
+                                                    allowMetered = true,
+                                                    policy = ExistingWorkPolicy.REPLACE
+                                                )
+                                                gateRefreshNonce++
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(stringResource(R.string.oobe_models_use_mobile)) }
+                                    }
+                                    else -> {
+                                        Button(
+                                            onClick = {
+                                                downloadPausedByUser = false
+                                                modelDownloadSkipped = false
+                                                startModelDownload(ExistingWorkPolicy.REPLACE)
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(stringResource(R.string.oobe_models_start)) }
+                                    }
+                                }
+                            }
+                        }
                     )
 
                     OobeStep.MODEL_DOWNLOAD -> OobeModelDownloadStep(
