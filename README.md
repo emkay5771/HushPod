@@ -5,7 +5,7 @@
 **HushPod** is a privacy-first, open-source podcast app for **Android** that automatically mutes or removes unwanted words and skips sponsor reads—using AI that runs **right on your phone**, on your **home Mac/PC**, or on your own **free-tier cloud GPU**.
 
 > [!NOTE]
-> **First-time setup on your phone:** On first launch, HushPod's built-in setup wizard guides you through choosing On-Device AI (with a one-time ~455 MB Wi-Fi download) or pairing a Desktop/Cloud Companion Worker, picking content filter presets, and adding starter shows.
+> **First-time setup on your phone:** On first launch, HushPod's built-in setup wizard guides you through choosing On-Device AI (with a one-time ~520 MB Wi-Fi download) or pairing a Desktop/Cloud Companion Worker, picking content filter presets, and adding starter shows.
 
 ---
 
@@ -46,10 +46,10 @@ HushPod can analyze episodes in three ways. Switch anytime in **Settings → Hus
 
 | What matters to you | 📱 On-Device (Phone Only) | 🖥️ Desktop Worker (Your Mac / PC) | ☁️ Cloud Worker (Modal) |
 | :--- | :--- | :--- | :--- |
-| **Setup** | **Easiest.** Tap once in Settings to download ~455 MB of models. No computer or account needed. | **Moderate.** Run a small background app on your Mac or PC and scan a QR code. | **Most setup.** Requires a free Modal account and a one-time terminal deploy, then scan a QR code. |
-| **Speed** | **Slowest** (~several minutes per hour of audio on phone CPU, accelerated with ARMv8.2 `i8mm` + Flash Attention). | **Fast** (usually under a minute per episode on Apple Silicon or a desktop GPU). | **Fastest** (`~75–96×` real-time — ~50–73s for a 70–95m episode on a warm L4/A10G GPU; ~30–40s cold start if idle). |
-| **Phone battery & heat** | **Uses noticeable battery** and warms the phone during analysis (best left for overnight charging). | **Zero battery impact** on your phone—your computer does all the work. | **Zero battery impact** on your phone—the cloud GPU does all the work. |
-| **Word & ad accuracy** | **Good** for everyday English podcasts and sponsor skipping. | **Better / Best** (supports larger speech models, forced word alignment, and fewer missed words or cutoffs). | **Best** (multilingual `Parakeet TDT 0.6B v3` + `MMS_FA` word alignment & CTC profanity recovery + neural speaker diarization). |
+| **Setup** | **Easiest.** Tap once in Settings to download ~520 MB of models. No computer or account needed. | **Moderate.** Run a small background app on your Mac or PC and scan a QR code. | **Most setup.** Requires a free Modal account and a one-time terminal deploy, then scan a QR code. |
+| **Speed** | **Fast (`~25×` real-time on flagship phones)** — ~2.5–3 min for a 70-min episode, with progressive chunk muting ready in ~2–3 s. | **Fast** (usually under a minute per episode on Apple Silicon or a desktop GPU). | **Fastest** (`~75–96×` real-time — ~50–73s for a 70–95m episode on a warm L4/A10G GPU; ~30–40s cold start if idle). |
+| **Phone battery & heat** | **Very light** (~1% battery per hour-long episode, `<1 GB` peak RAM). Optional "Filter only while charging" toggle. | **Zero battery impact** on your phone—your computer does all the work. | **Zero battery impact** on your phone—the cloud GPU does all the work. |
+| **Word & ad accuracy** | **Great** for English podcasts (`Parakeet 110M TDT` + `Qwen3-Embedding-0.6B` + `ad_tagger.onnx`); no speaker diarization. | **Better / Best** (supports larger speech models, forced word alignment, speaker diarization, and LLM chapters & summaries). | **Best** (25-language `Parakeet TDT 0.6B v3` + `MMS_FA` forced alignment + neural speaker diarization + recurring promo fingerprinting + LLM chapters & summaries). |
 | **Extra AI perks** | Word muting, ad skipping, searchable transcript, and **auto-generated chapters** (topic-shift boundaries + TF-IDF titles). | Adds **LLM-titled chapters**, **multi-speaker labels**, **episode summaries**, and **search by meaning**. | Adds **LLM-titled chapters**, **neural multi-speaker labels** (up to 10 speakers), **episode summaries**, and **search by meaning**. |
 | **Offline & privacy** | **100% private & offline.** Audio never leaves your phone. | **100% private on your home network.** Works over Wi-Fi without external cloud servers. | **Private to your own Modal account**, but requires internet and sends episode URLs to your Modal server. |
 | **Cost** | **Free.** | **Free** (uses your own computer). | **Free tier friendly** (`~$0.012–$0.016`/episode warm on L4; scales to zero after 30s idle — ~1,000–2,500 episodes/month within Modal's ~$30/month free credit). |
@@ -62,11 +62,11 @@ Under the hood, HushPod runs a staged pipeline so even mid-range phones stay wit
 
 1. **Speech-to-Text & Word Alignment**
    - **Fast-path transcripts**: If a podcast provides Podcasting 2.0 JSON, SRT, or VTT transcripts, HushPod runs a 30-second audio spot-check to verify timing before skipping full transcription.
-   - **On-device fallback**: Otherwise, `whisper.cpp` (with ARMv8.2 `i8mm` acceleration, DTW word-level timestamps) and Silero VAD transcribe the audio into exact word start/end milliseconds.
+   - **On-device ASR**: Otherwise, **Parakeet 110M TDT** (`int8` via `sherpa-onnx` / ONNX Runtime) and Silero VAD v5 transcribe the audio at `~25×` real-time into exact word start/end milliseconds, flushing progressive mute windows chunk-by-chunk so playback can begin within seconds.
    - **Real-time audio DSP**: During playback, a custom Media3 `AudioProcessor` applies 8ms cosine fade ramps (for Hard Silence / Duck / Bleep) or 12ms cosine crossfades (for Sample-Drop Micro-Skip) directly to the PCM audio stream.
 
 2. **Ad & Sponsor Detection + On-Device Chapters**
-   - Once transcription finishes, Whisper is unloaded from RAM before loading `Qwen3-Embedding-0.6B` (`llama.cpp` with Flash Attention) + `ad_tagger.onnx` sequentially. This detects host-read sponsor boundaries without spiking peak memory.
+   - Once transcription finishes, the speech engine is unloaded from RAM before loading `Qwen3-Embedding-0.6B` (`llama.cpp`) + `ad_tagger.onnx` sequentially. This detects host-read sponsor boundaries while keeping peak RSS under `1 GB`.
    - Reusing those same sentence embeddings in memory (with zero extra model downloads), HushPod detects topic-shift chapter boundaries on non-ad segments and generates TF-IDF chapter titles in ~65–110 ms.
 
 3. **Desktop / Cloud Companion Worker (`desktop-worker`)**

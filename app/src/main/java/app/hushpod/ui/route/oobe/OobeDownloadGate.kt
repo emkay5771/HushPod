@@ -4,11 +4,12 @@ package app.hushpod.ui.route.oobe
  * Pure JVM-testable storage & Wi-Fi gating logic for the On-Device AI model download step.
  */
 object OobeDownloadGate {
-    /** ~550 MB free space required to safely download & unpack ~455 MB of quantized models. */
-    const val REQUIRED_STORAGE_BYTES: Long = 550L * 1024L * 1024L
+    /** ~650 MB free space required to safely download & unpack ~520 MB of quantized models. */
+    const val REQUIRED_STORAGE_BYTES: Long = 650L * 1024L * 1024L
 
-    /** Approximate combined download size of Whisper + Silero VAD + Ad Tagger + Qwen3 Embedder. */
-    const val ESTIMATED_MODEL_DOWNLOAD_BYTES: Long = 455L * 1024L * 1024L
+    /** Approximate combined on-disk size of Parakeet 110M TDT + Silero VAD + Ad Tagger + Qwen3 Embedder. */
+    const val ESTIMATED_MODEL_DOWNLOAD_BYTES: Long =
+        app.hushpod.automute.engine.ModelManager.PARAKEET_BUNDLE_ESTIMATED_BYTES
 
     enum class Status {
         ALREADY_DOWNLOADED,

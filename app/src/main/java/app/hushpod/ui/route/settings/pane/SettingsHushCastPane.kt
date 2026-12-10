@@ -1254,7 +1254,7 @@ fun SettingsHushCastPane(
                                     }
                                     Text(
                                         text = when (workerMode) {
-                                            WorkerMode.OFF -> "Runs privately on your phone using local AI models (~455 MB)."
+                                            WorkerMode.OFF -> "Runs privately on your phone using local AI models (~520 MB)."
                                             WorkerMode.HUSHCAST_CLOUD -> "One-tap cloud GPU processing with zero setup or local model downloads."
                                             WorkerMode.SELF_HOSTED -> "Connect your own desktop or Modal worker over Wi-Fi or HTTPS."
                                         },
@@ -1520,7 +1520,7 @@ fun SettingsHushCastPane(
                         row { pos ->
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Download, contentDescription = null) },
-                                label = "On-device models (~455 MB)",
+                                label = "On-device models (~520 MB)",
                                 description = when {
                                     modelsReady -> "Ready ($downloadedMb MB local)"
                                     desktopActive -> "Optional offline fallback. Your worker handles analysis."

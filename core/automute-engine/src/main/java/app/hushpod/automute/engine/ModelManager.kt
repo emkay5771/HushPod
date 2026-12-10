@@ -312,6 +312,6 @@ class ModelManager(private val context: Context) {
 
     companion object {
         /** Parakeet 110M TDT (~103 MB dl / ~130 MB disk) + Silero VAD (2.3 MB) + Qwen3 Q4 (376 MB) + Ad Tagger (12 MB). */
-        const val PARAKEET_BUNDLE_ESTIMATED_BYTES: Long = 500L * 1024L * 1024L
+        const val PARAKEET_BUNDLE_ESTIMATED_BYTES: Long = 520L * 1024L * 1024L
     }
 }

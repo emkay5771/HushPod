@@ -233,7 +233,7 @@ fun HushCastAnalyzeDialog(
         }
         else -> {
             title = "Set up HushPod?"
-            body = "HushPod needs its on-phone models (about 455 MB) or a connected worker. Download the models over Wi-Fi now, or pair a worker in Settings → HushPod."
+            body = "HushPod needs its on-phone models (about 520 MB) or a connected worker. Download the models over Wi-Fi now, or pair a worker in Settings → HushPod."
             primaryLabel = "Set up (Wi-Fi)"
             primaryAction = {
                 ModelDownloadWorker.enqueue(

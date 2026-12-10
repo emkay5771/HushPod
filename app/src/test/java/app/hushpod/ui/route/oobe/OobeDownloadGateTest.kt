@@ -28,7 +28,7 @@ class OobeDownloadGateTest {
             modelsAlreadyReady = false
         )
         assertEquals(OobeDownloadGate.Status.LOW_STORAGE, eval.status)
-        assertEquals(550L, eval.requiredMb)
+        assertEquals(650L, eval.requiredMb)
     }
 
     @Test
