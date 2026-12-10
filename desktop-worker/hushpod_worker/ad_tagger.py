@@ -116,6 +116,8 @@ def split_sentences(words: Sequence[WordDto], max_len: float = MAX_SENTENCE_SEGM
             )
 
     for w in words:
+        if cur and (float(w.start) - float(cur[-1].end)) >= 1.5 - _SPLIT_EPS:
+            _flush()
         cur.append(w)
         if is_sentence_end(w.text):
             _flush()

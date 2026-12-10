@@ -26,8 +26,8 @@ android {
         applicationId = "app.hushpod"
         minSdk = 34
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.0.9"
+        versionCode = 11
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
@@ -132,6 +132,12 @@ android {
     }
     lint {
         error += "MissingTranslation"
+    }
+
+    packaging {
+        jniLibs {
+            excludes += listOf("lib/x86/**", "lib/x86_64/**", "lib/armeabi-v7a/**")
+        }
     }
 }
 

@@ -10,7 +10,7 @@ include(ExternalProject)
 find_package(Threads REQUIRED)
 
 set(LLAMA_TAG   "b11671" CACHE STRING "llama.cpp release tag")
-set(WHISPER_TAG "v1.9.5" CACHE STRING "whisper.cpp release tag")
+set(WHISPER_TAG "v1.9.6" CACHE STRING "whisper.cpp release tag")
 set(HUSHCAST_ARM_ARCH "armv8-a" CACHE STRING "CPU features for Android arm64 builds")
 
 set(COMMON_ARGS
@@ -63,7 +63,7 @@ foreach(l ${GGML_LIBS})
 endforeach()
 ExternalProject_Add(whisper_ext
     URL https://github.com/ggml-org/whisper.cpp/archive/refs/tags/${WHISPER_TAG}.tar.gz
-    URL_HASH SHA256=ff1a9053feb509ff9d7729703355541ae9690073a6b1c40eb692c962e0dc1720
+    URL_HASH SHA256=7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445
     ${EXTRACT_TS}
     CMAKE_ARGS ${COMMON_ARGS} -DCMAKE_INSTALL_PREFIX=${WHISPER_PREFIX}
         -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF -DWHISPER_BUILD_SERVER=OFF
@@ -129,7 +129,7 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
     endforeach()
     ExternalProject_Add(whisper_ext_dp
         URL https://github.com/ggml-org/whisper.cpp/archive/refs/tags/${WHISPER_TAG}.tar.gz
-        URL_HASH SHA256=ff1a9053feb509ff9d7729703355541ae9690073a6b1c40eb692c962e0dc1720
+        URL_HASH SHA256=7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445
         ${EXTRACT_TS}
         CMAKE_ARGS ${DP_COMMON_ARGS} -DCMAKE_INSTALL_PREFIX=${WHISPER_DP_PREFIX}
             -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF -DWHISPER_BUILD_SERVER=OFF
@@ -221,7 +221,7 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
     endforeach()
     ExternalProject_Add(whisper_ext_i8mm
         URL https://github.com/ggml-org/whisper.cpp/archive/refs/tags/${WHISPER_TAG}.tar.gz
-        URL_HASH SHA256=ff1a9053feb509ff9d7729703355541ae9690073a6b1c40eb692c962e0dc1720
+        URL_HASH SHA256=7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445
         ${EXTRACT_TS}
         CMAKE_ARGS ${I8MM_COMMON_ARGS} ${WHISPER_VULKAN_ARGS} -DCMAKE_INSTALL_PREFIX=${WHISPER_I8MM_PREFIX}
             -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF -DWHISPER_BUILD_SERVER=OFF

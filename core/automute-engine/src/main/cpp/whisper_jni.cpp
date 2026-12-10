@@ -38,6 +38,7 @@ struct WhisperHandle {
     whisper_context * ctx = nullptr;
     whisper_vad_context * vad_ctx = nullptr;
     std::string vad_path;
+    int dtw_preset = 0;
 };
 
 struct VadSpanMap {
@@ -155,7 +156,8 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_load(
         fail(env, "could not load the whisper model");
         return 0;
     }
-    return reinterpret_cast<jlong>(new WhisperHandle{ctx, nullptr, ""});
+    auto * h = new WhisperHandle{ctx, nullptr, "", (int) dtwPreset};
+    return reinterpret_cast<jlong>(h);
 }
 
 // The audio buffer (PcmBuffer): 16 kHz mono float32 in native memory, off the Java heap.
@@ -200,6 +202,23 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_pcmKeepTail(JNIEnv *, jclass, 
         std::memmove(v->data(), v->data() + drop, k * sizeof(float));
         v->resize(k);
     }
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_app_hushpod_automute_nativebridge_WhisperJni_pcmCopy(
+        JNIEnv * env, jclass, jlong pcm, jint startSample, jint count) {
+    auto * v = reinterpret_cast<std::vector<float> *>(pcm);
+    if (!v || v->empty() || count <= 0) {
+        return env->NewFloatArray(0);
+    }
+    const int total = (int) v->size();
+    const int s0 = std::max(0, std::min((int) startSample, total));
+    const int n = std::max(0, std::min((int) count, total - s0));
+    jfloatArray out = env->NewFloatArray(n);
+    if (n > 0) {
+        env->SetFloatArrayRegion(out, 0, n, v->data() + s0);
+    }
+    return out;
 }
 
 extern "C" JNIEXPORT jfloat JNICALL
@@ -426,13 +445,31 @@ Java_app_hushpod_automute_nativebridge_WhisperJni_transcribeRange(
     for (int s = 0; s < n_seg; s++) {
         std::string cur;
         float t0 = 0, t1 = 0;
+        float prev_dtw = -1.0f;
         const int n_tok = whisper_full_n_tokens(ctx, s);
         for (int t = 0; t < n_tok; t++) {
             const whisper_token_data d = whisper_full_get_token_data(ctx, s, t);
             if (d.id >= eot) continue;
             const char * text = whisper_full_get_token_text(ctx, s, t);
             if (!text || !*text) continue;
-            const float raw_t0 = (d.t_dtw >= 0) ? (d.t_dtw / 100.0f) : (d.t0 / 100.0f);
+            const float own_dtw = (d.t_dtw >= 0) ? (d.t_dtw / 100.0f) : -1.0f;
+            const bool has_prev = (prev_dtw >= 0.0f && own_dtw >= 0.0f && prev_dtw <= own_dtw && (own_dtw - prev_dtw) < 2.0f);
+            float raw_t0;
+            if (own_dtw >= 0.0f) {
+                if (handle->dtw_preset == 1) {
+                    // tiny.en: previous token's t_dtw - 60 ms, clamped to max 500 ms pullback
+                    raw_t0 = has_prev ? std::max(std::max(0.0f, prev_dtw - 0.06f), own_dtw - 0.50f) : own_dtw;
+                } else if (handle->dtw_preset == 2) {
+                    // small.en: previous token's t_dtw, clamped to max 450 ms pullback
+                    raw_t0 = has_prev ? std::max(prev_dtw, own_dtw - 0.45f) : own_dtw;
+                } else {
+                    // base.en: midpoint of previous and own t_dtw, clamped to max 400 ms pullback
+                    raw_t0 = has_prev ? std::max(0.5f * (prev_dtw + own_dtw), own_dtw - 0.40f) : own_dtw;
+                }
+                prev_dtw = own_dtw;
+            } else {
+                raw_t0 = d.t0 / 100.0f;
+            }
             const float raw_t1 = (d.t1 >= d.t0) ? (d.t1 / 100.0f) : (raw_t0 + 0.05f);
             const float tok_t0 = used_external_vad ? map_vad_time(raw_t0, vad_spans) : raw_t0;
             const float tok_t1 = used_external_vad ? std::max(tok_t0 + 0.01f, map_vad_time(raw_t1, vad_spans)) : raw_t1;

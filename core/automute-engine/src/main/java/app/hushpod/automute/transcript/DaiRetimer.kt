@@ -1,6 +1,7 @@
 package app.hushpod.automute.transcript
 
 import app.hushpod.automute.engine.AudioDecoder
+import app.hushpod.automute.engine.ParakeetTranscriber
 import app.hushpod.automute.engine.Segment
 import app.hushpod.automute.engine.Transcriber
 import app.hushpod.automute.engine.TranscriptionOutput
@@ -78,6 +79,37 @@ object DaiRetimer {
             pcm.close()
         }
     }
+
+    /** Decodes the range with [AudioDecoder.decodeRange] and runs Parakeet 110M TDT on it. */
+    fun parakeetClips(
+        audioPath: String,
+        transcriber: ParakeetTranscriber,
+        shouldAbort: () -> Boolean
+    ): ClipTranscriber = ClipTranscriber { s, e ->
+        val pcm = AudioDecoder.decodeRange(audioPath, s, e, shouldAbort)
+        try {
+            transcriber.transcribe(pcm, shouldAbort = shouldAbort)
+        } finally {
+            pcm.close()
+        }
+    }
+
+    suspend fun retimeTranscript(
+        audioPath: String,
+        durationSec: Double,
+        parsedFeed: ParsedTranscript,
+        transcriber: ParakeetTranscriber,
+        enabledRules: List<MuteRule>,
+        shouldAbort: () -> Boolean,
+        onProgress: (Int) -> Unit = {}
+    ): DaiRetimingResult? = retimeTranscript(
+        durationSec = durationSec,
+        parsedFeed = parsedFeed,
+        clips = parakeetClips(audioPath, transcriber, shouldAbort),
+        enabledRules = enabledRules,
+        onProgress = onProgress,
+        log = { android.util.Log.i("HushCastPerf", "DAI: $it") }
+    )
 
     suspend fun retimeTranscript(
         audioPath: String,

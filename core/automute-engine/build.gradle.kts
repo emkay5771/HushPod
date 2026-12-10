@@ -39,6 +39,7 @@ android {
     packaging {
         jniLibs {
             keepDebugSymbols += "**/*.so"
+            excludes += listOf("lib/x86/**", "lib/x86_64/**", "lib/armeabi-v7a/**")
         }
     }
 
@@ -80,6 +81,11 @@ dependencies {
 
     // ONNX Runtime for ad_tagger.onnx (1.22.0+ ships 16 KB-aligned libonnxruntime4j_jni.so)
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
+
+    // sherpa-onnx v2.0.4 (ORT 1.28.2 statically linked, 16 KB aligned on arm64-v8a) for Parakeet 110M TDT
+    implementation(files("libs/sherpa-onnx-static-link-onnxruntime-2.0.4.aar"))
+    // Apache Commons Compress for extracting Parakeet 110M TDT .tar.bz2 archive on-device
+    implementation("org.apache.commons:commons-compress:1.27.1")
 
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303")

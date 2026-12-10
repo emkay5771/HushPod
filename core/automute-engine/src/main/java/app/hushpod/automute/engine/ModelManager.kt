@@ -1,6 +1,9 @@
 package app.hushpod.automute.engine
 
 import android.content.Context
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
+import java.io.BufferedInputStream
 import java.io.File
 
 data class ModelPaths(
@@ -9,8 +12,16 @@ data class ModelPaths(
     val whisperSmallEn: File,
     val sileroVad: File,
     val qwenEmbedder: File,
-    val adTagger: File
+    val adTagger: File,
+    val parakeetDir: File,
+    val sileroVadOnnx: File
 ) {
+    fun isParakeetReady(): Boolean =
+        listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt").all { name ->
+            val f = File(parakeetDir, name)
+            f.exists() && f.length() > 0L
+        }
+
     fun whisperFileFor(tier: WhisperModelTier): File = when (tier) {
         WhisperModelTier.FAST -> whisperTinyEn
         WhisperModelTier.BALANCED -> whisperBaseEn
@@ -42,8 +53,17 @@ class ModelManager(private val context: Context) {
         whisperSmallEn = File(modelsDir, "ggml-small.en-q5_1.bin"),
         sileroVad = File(modelsDir, "ggml-silero-v5.1.2.bin"),
         qwenEmbedder = File(modelsDir, "Qwen3-Embedding-0.6B-q4_k_m.gguf"),
-        adTagger = File(modelsDir, "ad_tagger.onnx")
+        adTagger = File(modelsDir, "ad_tagger.onnx"),
+        parakeetDir = File(modelsDir, "parakeet_110m_tdt"),
+        sileroVadOnnx = File(modelsDir, "silero_vad_v5.onnx")
     )
+
+    fun areParakeetModelsReady(): Boolean {
+        val p = getPaths()
+        return p.isParakeetReady() &&
+            p.sileroVadOnnx.exists() &&
+            p.sileroVadOnnx.length() == ParakeetTranscriber.SILERO_VAD_ONNX_SIZE
+    }
 
     fun isTierModelReady(tier: WhisperModelTier): Boolean {
         val p = getPaths()
@@ -52,6 +72,7 @@ class ModelManager(private val context: Context) {
     }
 
     fun areWordMuteModelsReady(tier: WhisperModelTier = HushCastPrefs.getWhisperModelTier(context)): Boolean {
+        if (areParakeetModelsReady()) return true
         val p = getPaths()
         val vadReady = p.sileroVad.exists() && p.sileroVad.length() == Transcriber.SILERO_VAD_SIZE
         return isTierModelReady(tier) && vadReady
@@ -81,7 +102,13 @@ class ModelManager(private val context: Context) {
 
     fun totalDownloadedBytes(): Long {
         val p = getPaths()
-        return listOf(p.whisperBaseEn, p.whisperTinyEn, p.whisperSmallEn, p.sileroVad, p.qwenEmbedder, p.adTagger)
+        val parakeetBytes = if (p.parakeetDir.exists()) {
+            p.parakeetDir.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+        } else 0L
+        return parakeetBytes + listOf(
+            p.whisperBaseEn, p.whisperTinyEn, p.whisperSmallEn, p.sileroVad,
+            p.sileroVadOnnx, p.qwenEmbedder, p.adTagger
+        )
             .filter { it.exists() }
             .sumOf { it.length() }
     }
@@ -139,19 +166,55 @@ class ModelManager(private val context: Context) {
         onProgress: (ModelDownloadProgress) -> Unit = {}
     ): ModelPaths {
         pruneUnknownModelFiles()
-        val tier = HushCastPrefs.getWhisperModelTier(context)
-        val p = ensureTierModel(tier, shouldAbort, onProgress)
+        val p = getPaths()
+        if (!p.isParakeetReady()) {
+            val archive = File(modelsDir, "parakeet_110m_tdt.tar.bz2")
+            Downloads.fetch(
+                ParakeetTranscriber.ARCHIVE_URL,
+                archive,
+                ParakeetTranscriber.ARCHIVE_SHA256,
+                shouldAbort,
+                expectedSize = ParakeetTranscriber.ARCHIVE_SIZE
+            ) { done, total ->
+                onProgress(ModelDownloadProgress("Parakeet 110M speech model (103 MB)", done, total))
+            }
+            extractParakeetArchive(archive, p.parakeetDir)
+            archive.delete()
+        }
         Downloads.fetch(
-            Transcriber.SILERO_VAD_URL,
-            p.sileroVad,
-            Transcriber.SILERO_VAD_SHA256,
+            ParakeetTranscriber.SILERO_VAD_ONNX_URL,
+            p.sileroVadOnnx,
+            ParakeetTranscriber.SILERO_VAD_ONNX_SHA256,
             shouldAbort,
-            expectedSize = Transcriber.SILERO_VAD_SIZE,
+            expectedSize = ParakeetTranscriber.SILERO_VAD_ONNX_SIZE,
             verifyExistingSha = true
         ) { done, total ->
-            onProgress(ModelDownloadProgress("Voice detector (1 MB)", done, total))
+            onProgress(ModelDownloadProgress("Voice detector (2.3 MB)", done, total))
         }
         return p
+    }
+
+    private fun extractParakeetArchive(archive: File, destDir: File) {
+        destDir.mkdirs()
+        val wanted = setOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
+        TarArchiveInputStream(BZip2CompressorInputStream(BufferedInputStream(archive.inputStream()))).use { tar ->
+            var entry = tar.nextEntry
+            while (entry != null) {
+                if (!entry.isDirectory) {
+                    val fileName = File(entry.name).name
+                    if (fileName in wanted) {
+                        val outFile = File(destDir, fileName)
+                        val tmpFile = File(destDir, "$fileName.tmp")
+                        tmpFile.outputStream().use { out -> tar.copyTo(out) }
+                        if (!tmpFile.renameTo(outFile)) {
+                            tmpFile.copyTo(outFile, overwrite = true)
+                            tmpFile.delete()
+                        }
+                    }
+                }
+                entry = tar.nextEntry
+            }
+        }
     }
 
     fun ensureTinyModel(
@@ -199,10 +262,15 @@ class ModelManager(private val context: Context) {
     private fun pruneUnknownModelFiles() {
         val p = getPaths()
         val keepNames = buildSet {
-            listOf(p.whisperBaseEn, p.whisperTinyEn, p.whisperSmallEn, p.sileroVad, p.qwenEmbedder, p.adTagger).forEach { f ->
+            listOf(
+                p.whisperBaseEn, p.whisperTinyEn, p.whisperSmallEn, p.sileroVad,
+                p.sileroVadOnnx, p.qwenEmbedder, p.adTagger
+            ).forEach { f ->
                 add(f.name)
                 add(f.name + ".part")
             }
+            add("parakeet_110m_tdt.tar.bz2")
+            add("parakeet_110m_tdt.tar.bz2.part")
         }
         modelsDir.listFiles()?.forEach { file ->
             if (file.isFile && file.name !in keepNames) {

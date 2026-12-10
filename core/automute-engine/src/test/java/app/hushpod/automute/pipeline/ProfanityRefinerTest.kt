@@ -82,7 +82,8 @@ class ProfanityRefinerTest {
             chunkDurSec = 60.0,
             compiledRules = rules,
             rmsAt = { _, _ -> 0.06f },
-            decodeWindow = { _, _ -> beam5 }
+            decodeWindow = { _, _ -> beam5 },
+            enableGapRecovery = true
         )
 
         val mutes = WordMatcher.matchWords(refined, rules)

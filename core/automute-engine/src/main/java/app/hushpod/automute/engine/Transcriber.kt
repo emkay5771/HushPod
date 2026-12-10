@@ -28,6 +28,14 @@ class PcmBuffer(initialSamples: Int = 16000 * 60 * 10) : AutoCloseable {
         size = kept
     }
 
+    fun toFloatArray(startSample: Int = 0, count: Int = size - startSample): FloatArray {
+        check(handle != 0L) { "PcmBuffer closed" }
+        if (size == 0 || count <= 0) return FloatArray(0)
+        val s0 = startSample.coerceIn(0, size)
+        val n = count.coerceIn(0, size - s0)
+        return if (n > 0) WhisperJni.pcmCopy(handle, s0, n) else FloatArray(0)
+    }
+
     /** Returns the RMS signal energy in [startSec, endSec) directly from native 16 kHz PCM. */
     fun rms(startSec: Double, endSec: Double): Float {
         check(handle != 0L) { "PcmBuffer closed" }

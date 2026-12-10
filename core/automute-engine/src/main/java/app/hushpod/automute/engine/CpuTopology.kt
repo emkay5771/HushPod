@@ -31,11 +31,61 @@ object CpuTopology {
 
     fun performanceCoreCount(): Int = cachedPerformanceCores
 
-    /** Threads for analysis right now (heat and playback); see [AnalysisThrottle]. */
-    fun recommendedThreads(context: Context): Int = AnalysisThrottle.threads(context)
+    /** Threads for analysis right now (heat, playback, and sched_getaffinity cpuset); see [AnalysisThrottle]. */
+    fun recommendedThreads(context: Context): Int =
+        min(AnalysisThrottle.threads(context), allowedCoreCount()).coerceAtLeast(1)
+
+    /**
+     * Parses `Cpus_allowed_list:` from `/proc/self/status` so background/throttled cpusets
+     * don't over-subscribe worker threads onto fewer allowed cores.
+     */
+    fun allowedCoreCount(): Int {
+        val status = runCatching { File("/proc/self/status").takeIf { it.canRead() }?.readLines() }.getOrNull()
+            ?: return Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        val line = status.firstOrNull { it.startsWith("Cpus_allowed_list:") }
+            ?.substringAfter(':')
+            ?.trim()
+            ?: return Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        return parseCpuListCount(line).coerceAtLeast(1)
+    }
+
+    internal fun parseCpuListCount(raw: String): Int {
+        if (raw.isBlank()) return 1
+        var count = 0
+        for (part in raw.split(',')) {
+            val p = part.trim()
+            if (p.isEmpty()) continue
+            val dash = p.indexOf('-')
+            if (dash > 0) {
+                val lo = p.substring(0, dash).toIntOrNull()
+                val hi = p.substring(dash + 1).toIntOrNull()
+                if (lo != null && hi != null && hi >= lo) {
+                    count += (hi - lo + 1)
+                }
+            } else if (p.toIntOrNull() != null) {
+                count += 1
+            }
+        }
+        return count.coerceAtLeast(1)
+    }
 
     private fun detectPerformanceCores(): Int {
         val total = Runtime.getRuntime().availableProcessors()
+        // Prefer kernel cpu_capacity (reflects true IPC + clock per core, avoiding 2+6 A55 miscounts)
+        val capacities = ArrayList<Long>(total)
+        for (i in 0 until total) {
+            val f = File("/sys/devices/system/cpu/cpu$i/cpu_capacity")
+            if (f.canRead()) {
+                runCatching { f.readText().trim().toLong() }.getOrNull()?.let { capacities.add(it) }
+            }
+        }
+        if (capacities.isNotEmpty()) {
+            val maxCap = capacities.maxOrNull() ?: return max(1, min(4, total))
+            val threshold = maxCap / 2L
+            val fastCores = capacities.count { it >= threshold }
+            return fastCores.coerceIn(2, min(4, total.coerceAtLeast(2)))
+        }
+
         val freqs = ArrayList<Long>(total)
         for (i in 0 until total) {
             val f = File("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq")

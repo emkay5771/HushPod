@@ -67,7 +67,8 @@ object ProfanityRefiner {
         chunkDurSec: Double,
         compiledRules: WordMatcher.CompiledRules,
         rmsAt: (Double, Double) -> Float,
-        decodeWindow: (Double, Double) -> List<Word>
+        decodeWindow: (Double, Double) -> List<Word>,
+        enableGapRecovery: Boolean = false
     ): List<Word> {
         if (chunkWords.isEmpty() || chunkDurSec <= 0.5) return chunkWords
 
@@ -100,7 +101,7 @@ object ProfanityRefiner {
         }
 
         // Pass 2: Recover missed profanity in suspect confusable / active-speech gap windows.
-        val suspects = findSuspectWindows(words, verifiedWindows, rmsAt)
+        val suspects = findSuspectWindows(words, verifiedWindows, rmsAt, enableGapRecovery)
         for (s in suspects) {
             val w0 = (s.centerStart - RECOVER_PAD_SEC).coerceAtLeast(0.0)
             val w1 = (s.centerEnd + RECOVER_PAD_SEC).coerceAtMost(chunkDurSec)
@@ -126,7 +127,8 @@ object ProfanityRefiner {
     private fun findSuspectWindows(
         words: List<Word>,
         alreadyChecked: List<Pair<Double, Double>>,
-        rmsAt: (Double, Double) -> Float
+        rmsAt: (Double, Double) -> Float,
+        enableGapRecovery: Boolean = false
     ): List<SuspectWindow> {
         val candidates = ArrayList<SuspectWindow>()
 
@@ -148,18 +150,20 @@ object ProfanityRefiner {
             candidates.add(SuspectWindow(c0, c1, isCandidateHit = false, priority = prio))
         }
 
-        // Type B: Active-speech gaps right after a profanity lead-in word
-        for (i in 0 until words.lastIndex) {
-            val prevTok = norm(words[i].text)
-            if (prevTok !in LEAD_IN_WORDS) continue
-            val g0 = words[i].end
-            val g1 = words[i + 1].start
-            val gap = g1 - g0
-            if (gap < MIN_GAP_SEC || gap > MAX_GAP_SEC) continue
-            if (alreadyChecked.any { (a, b) -> g0 <= b + 0.5 && g1 >= a - 0.5 }) continue
-            val rms = rmsAt(g0 + 0.04, g1 - 0.04)
-            if (rms >= MIN_GAP_RMS) {
-                candidates.add(SuspectWindow(g0, g1, isCandidateHit = false, priority = 1.0 + rms * 20.0))
+        // Type B: Active-speech gaps right after a profanity lead-in word (disabled by default per Rev 4)
+        if (enableGapRecovery) {
+            for (i in 0 until words.lastIndex) {
+                val prevTok = norm(words[i].text)
+                if (prevTok !in LEAD_IN_WORDS) continue
+                val g0 = words[i].end
+                val g1 = words[i + 1].start
+                val gap = g1 - g0
+                if (gap < MIN_GAP_SEC || gap > MAX_GAP_SEC) continue
+                if (alreadyChecked.any { (a, b) -> g0 <= b + 0.5 && g1 >= a - 0.5 }) continue
+                val rms = rmsAt(g0 + 0.04, g1 - 0.04)
+                if (rms >= MIN_GAP_RMS) {
+                    candidates.add(SuspectWindow(g0, g1, isCandidateHit = false, priority = 1.0 + rms * 20.0))
+                }
             }
         }
 

@@ -16,13 +16,15 @@ object SentenceSplitter {
         "co.", "no.", "u.s.", "u.k.", "e.g.", "i.e.", "a.m.", "p.m.", "mt.", "ft.", "approx.")
     private val SENTENCE_END = Regex("[.?!][\"')\\]]*$")
     const val MAX_SEGMENT_S = 15.0
+    /** Also end a sentence across any inter-word pause >= 1.5 s (prevents ad-to-show bleed across music/silence gaps). */
+    const val PAUSE_SPLIT_S = 1.5
 
     fun isSentenceEnd(word: String): Boolean {
         val w = word.trim().lowercase()
         return SENTENCE_END.containsMatchIn(w) && w !in ABBREVIATIONS
     }
 
-    fun split(words: List<Word>, maxLen: Double = MAX_SEGMENT_S): List<Segment> {
+    fun split(words: List<Word>, maxLen: Double = MAX_SEGMENT_S, pauseSplitSec: Double = PAUSE_SPLIT_S): List<Segment> {
         val out = ArrayList<Segment>()
         var cur = ArrayList<Word>()
         fun flush(upto: Int = cur.size) {
@@ -32,6 +34,9 @@ object SentenceSplitter {
                 take.joinToString("") { it.text }.trim(), take.size))
         }
         for (w in words) {
+            if (cur.isNotEmpty() && w.start - cur.last().end >= pauseSplitSec - EPS) {
+                flush()
+            }
             cur.add(w)
             if (isSentenceEnd(w.text)) flush()
             else if (cur.last().end - cur.first().start > maxLen && cur.size > 2) {

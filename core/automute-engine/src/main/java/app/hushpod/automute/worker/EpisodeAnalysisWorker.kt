@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -34,6 +35,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * WorkManager worker for on-device episode analysis.
@@ -114,19 +116,21 @@ class EpisodeAnalysisWorker(
                 Result.success()
             } catch (c: CancellationException) {
                 val reason = if (Build.VERSION.SDK_INT >= 31) stopReason else WorkInfo.STOP_REASON_NOT_STOPPED
+                val reasonLabel = stopReasonName(reason)
                 val isPausedBySystem = reason == WorkInfo.STOP_REASON_CONSTRAINT_CHARGING ||
                     reason == WorkInfo.STOP_REASON_TIMEOUT ||
                     reason == WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT ||
-                    reason == WorkInfo.STOP_REASON_QUOTA
-                android.util.Log.w("HushCastPerf", "Worker stopped: ep=$episodeId reason=$reason paused=$isPausedBySystem")
+                    reason == WorkInfo.STOP_REASON_QUOTA ||
+                    reason == WorkInfo.STOP_REASON_DEVICE_STATE
+                android.util.Log.w("HushCastPerf", "Worker stopped: ep=$episodeId reason=$reason ($reasonLabel) paused=$isPausedBySystem")
                 withContext(NonCancellable) {
                     val existing = runCatching { db.dao().getStatus(episodeId) }.getOrNull()
                     // A stopped re-run of a Ready episode keeps its old, still-valid results.
                     if (existing?.badge == ReadinessBadge.READY.name) return@withContext
                     val preservedWordMute = existing?.badge == ReadinessBadge.WORD_MUTE_READY.name
                     val label = when {
-                        isPausedBySystem && preservedWordMute -> "Paused (Word-Mute Ready)"
-                        isPausedBySystem -> "Paused (waiting to resume)"
+                        isPausedBySystem && preservedWordMute -> "Paused ($reasonLabel) — Word-Mute Ready"
+                        isPausedBySystem -> "Paused ($reasonLabel) — resuming"
                         preservedWordMute -> "Cancelled (Word-Mute Ready)"
                         else -> "Cancelled"
                     }
@@ -342,6 +346,18 @@ class EpisodeAnalysisWorker(
             return if (unfinished.all { signature in it.second }) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
         }
 
+        private fun stopReasonName(reason: Int): String = when (reason) {
+            WorkInfo.STOP_REASON_NOT_STOPPED -> "active"
+            WorkInfo.STOP_REASON_CANCELLED_BY_APP -> "cancelled"
+            WorkInfo.STOP_REASON_PREEMPT -> "preempted"
+            WorkInfo.STOP_REASON_TIMEOUT -> "timeout"
+            WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT -> "fgs_timeout"
+            WorkInfo.STOP_REASON_CONSTRAINT_CHARGING -> "needs_charging"
+            WorkInfo.STOP_REASON_QUOTA -> "quota"
+            WorkInfo.STOP_REASON_DEVICE_STATE -> "device_idle"
+            else -> "system_$reason"
+        }
+
         const val ANALYSIS_QUEUE_NAME = "hushcast_analysis_queue"
         private const val NOTIFICATION_ID_BASE = 41001
         private val analysisSemaphore = Semaphore(1)
@@ -398,6 +414,7 @@ class EpisodeAnalysisWorker(
                 .addTag("episode:$episodeId")
                 .addTag(requestSignature(audioPath, quickMode, actionMode, CONSTRAINTS_CHARGING))
                 .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.LINEAR, 15, TimeUnit.SECONDS)
                 .setInputData(
                     workDataOf(
                         KEY_EPISODE_ID to episodeId,
@@ -436,6 +453,7 @@ class EpisodeAnalysisWorker(
             val builder = OneTimeWorkRequestBuilder<EpisodeAnalysisWorker>()
                 .addTag(ANALYSIS_QUEUE_NAME)
                 .addTag("episode:$episodeId")
+                .setBackoffCriteria(BackoffPolicy.LINEAR, 15, TimeUnit.SECONDS)
                 .setInputData(
                     workDataOf(
                         KEY_EPISODE_ID to episodeId,

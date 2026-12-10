@@ -114,6 +114,9 @@ internal object WhisperJni {
     external fun pcmKeepTail(pcm: Long, keepSamples: Int)
 
     @JvmStatic
+    external fun pcmCopy(pcm: Long, startSample: Int, count: Int): FloatArray
+
+    @JvmStatic
     external fun pcmRms(pcm: Long, startSample: Int, endSample: Int): Float
 
     @JvmStatic
