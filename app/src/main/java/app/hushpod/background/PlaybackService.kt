@@ -1070,7 +1070,6 @@ class PlaybackService : MediaLibraryService() {
 
             pausingForFiltering = true
             player.pause()
-            pausingForFiltering = false
             HushCastEngineBridge.waitingForFilteringEpisodeId.value = episodeId
 
             kotlinx.coroutines.flow.combine(
@@ -1095,9 +1094,12 @@ class PlaybackService : MediaLibraryService() {
         mediaSession?.player?.addListener(object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (playWhenReady) {
+                    pausingForFiltering = false
                     val p = mediaSession?.player
                     maybeHoldPlaybackForFiltering(p?.currentMediaItem?.getEpisodeId(), p?.currentPosition ?: 0L)
-                } else if (!pausingForFiltering) {
+                } else if (pausingForFiltering) {
+                    pausingForFiltering = false
+                } else {
                     cancelFilteringWait()
                 }
                 super.onPlayWhenReadyChanged(playWhenReady, reason)
