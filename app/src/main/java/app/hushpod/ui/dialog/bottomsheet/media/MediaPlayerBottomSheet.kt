@@ -698,8 +698,11 @@ fun MediaPlayerBottomSheet(
                     if (isTwoPanePlayer) {
                         val leftWeight = resolveTwoPaneLeftWeight(sheetWidthDp, verticalHinge != null)
                         val density = androidx.compose.ui.platform.LocalDensity.current
+                        val isWaitingForFiltering = HushCastEngineBridge.waitingForFilteringEpisodeId
+                            .collectAsStateWithLifecycle().value != null
                         val isActivelyBuffering =
-                            vm.playbackState == androidx.media3.common.Player.STATE_BUFFERING && vm.playWhenReady
+                            (vm.playbackState == androidx.media3.common.Player.STATE_BUFFERING && vm.playWhenReady) ||
+                                isWaitingForFiltering
                         val artUri = currentChapter?.imageUrl?.takeIf { it.isNotBlank() }
                             ?: vm.mediaMetadata?.artworkUri?.toString()
                         Row(
@@ -1045,8 +1048,11 @@ fun MediaPlayerBottomSheet(
                     ) { pageIndex ->
                         when (visibleTabs.getOrNull(pageIndex) ?: MediaPlayerTab.PLAYER) {
                             MediaPlayerTab.PLAYER -> {
+                                val isWaitingForFiltering = HushCastEngineBridge.waitingForFilteringEpisodeId
+                                    .collectAsStateWithLifecycle().value != null
                                 val isActivelyBuffering =
-                                    vm.playbackState == androidx.media3.common.Player.STATE_BUFFERING && vm.playWhenReady
+                                    (vm.playbackState == androidx.media3.common.Player.STATE_BUFFERING && vm.playWhenReady) ||
+                                        isWaitingForFiltering
                                 val artUri = currentChapter?.imageUrl?.takeIf { it.isNotBlank() }
                                     ?: vm.mediaMetadata?.artworkUri?.toString()
                                 if (isTabletopPlayer && !showTranscriptOverlay) {
@@ -1434,8 +1440,11 @@ fun MediaPlayerBottomSheet(
                                                     val artSize = fittedArt
                                                     val artUri = currentChapter?.imageUrl?.takeIf { it.isNotBlank() }
                                                         ?: vm.mediaMetadata?.artworkUri?.toString()
+                                                    val isWaitingForFiltering = HushCastEngineBridge.waitingForFilteringEpisodeId
+                                                        .collectAsStateWithLifecycle().value != null
                                                     val isActivelyBuffering =
-                                                        vm.playbackState == androidx.media3.common.Player.STATE_BUFFERING && vm.playWhenReady
+                                                        (vm.playbackState == androidx.media3.common.Player.STATE_BUFFERING && vm.playWhenReady) ||
+                                                            isWaitingForFiltering
                                                     var showBufferingOverlay by remember { mutableStateOf(false) }
                                                     LaunchedEffect(isActivelyBuffering) {
                                                         if (isActivelyBuffering) {

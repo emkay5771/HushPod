@@ -1104,9 +1104,11 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                cancelFilteringWait()
                 val epId = mediaItem?.getEpisodeId()
                 val isLocalSwap = swappingToLocalEpisodeId != null && epId == swappingToLocalEpisodeId
+                if (!isLocalSwap) {
+                    cancelFilteringWait()
+                }
                 currentPlayerEpisodeId = epId
                 PlaybackStatePrefs.saveLastPlayingEpisodeId(this@PlaybackService, currentPlayerEpisodeId)
                 persistQueueFromPlayer()
