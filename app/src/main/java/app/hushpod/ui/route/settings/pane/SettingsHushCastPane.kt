@@ -1638,12 +1638,9 @@ fun SettingsHushCastPane(
 
             HushCastSettingsSection.ADVANCED -> {
                 val deviceProfile = remember(context) { DeviceCapability.detect(context) }
-                var selectedTier by remember { mutableStateOf(HushCastPrefs.getWhisperModelTier(context)) }
-                var fastAttentionEnabled by remember { mutableStateOf(HushCastPrefs.isFastAttentionEnabled(context)) }
                 var chargingOnly by remember { mutableStateOf(HushCastPrefs.isAnalyzeOnlyWhileCharging(context)) }
                 val thermalLabel = remember { CpuTopology.thermalStatusLabel(context) }
                 val perfCores = remember { CpuTopology.performanceCoreCount() }
-                var tierReadyNonce by remember { mutableStateOf(0) }
                 val currentPssMb = remember {
                     val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
                     val info = am?.getProcessMemoryInfo(intArrayOf(Process.myPid()))?.firstOrNull()
@@ -1658,20 +1655,6 @@ fun SettingsHushCastPane(
                         key = "performance",
                         spaceAbove = 0.dp
                     ) {
-                        row { pos ->
-                            SettingsSwitchListItem(
-                                checked = fastAttentionEnabled,
-                                onCheckedChange = { enabled ->
-                                    fastAttentionEnabled = enabled
-                                    HushCastPrefs.setFastAttentionEnabled(context, enabled)
-                                },
-                                icon = { Icon(Icons.Rounded.Bolt, contentDescription = null) },
-                                label = "Faster mute timing",
-                                description = "Filters a bit faster, with slightly looser mute edges.",
-                                index = pos.index,
-                                count = pos.count
-                            )
-                        }
                         row { pos ->
                             SettingsSwitchListItem(
                                 checked = chargingOnly,
@@ -1762,7 +1745,12 @@ fun SettingsHushCastPane(
                                                     appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} (Android ${android.os.Build.VERSION.RELEASE}, API ${android.os.Build.VERSION.SDK_INT})")
                                                     appendLine("Perf Cores: ${CpuTopology.performanceCoreCount()} • Thermal: ${CpuTopology.thermalStatusLabel(context)}")
                                                     appendLine("PSS: $currentPssMb MB • Models: $downloadedMb MB")
-                                                    appendLine("Model Tier: ${HushCastPrefs.getWhisperModelTier(context).name} • Device: ${deviceProfile.deviceClass} (MPC=${deviceProfile.mediaPerformanceClass}, i8mm=${deviceProfile.hasI8mm}) • Flash Attn: ${HushCastPrefs.isFastAttentionEnabled(context)} • Charging Only: ${HushCastPrefs.isAnalyzeOnlyWhileCharging(context)}")
+                                                    val engineLabel = if (modelManager.areParakeetModelsReady()) {
+                                                        "Parakeet 110M TDT"
+                                                    } else {
+                                                        "Whisper (${HushCastPrefs.getWhisperModelTier(context).name})"
+                                                    }
+                                                    appendLine("ASR Engine: $engineLabel • Device: ${deviceProfile.deviceClass} (MPC=${deviceProfile.mediaPerformanceClass}, i8mm=${deviceProfile.hasI8mm}) • Charging Only: ${HushCastPrefs.isAnalyzeOnlyWhileCharging(context)}")
                                                     appendLine("--- Analysis Statuses (${statuses.size}) ---")
                                                     statuses.takeLast(10).forEach { st ->
                                                         appendLine("${st.episodeId.take(28)}: ${st.badge} ${st.progressPercent}% [${st.stageLabel}] rss=${st.peakRssMb}MB err=${st.errorMessage ?: "none"}")
