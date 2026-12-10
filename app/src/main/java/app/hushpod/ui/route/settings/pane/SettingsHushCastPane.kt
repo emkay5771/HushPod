@@ -642,20 +642,6 @@ fun SettingsHushCastPane(
                                 count = pos.count
                             )
                         }
-                        row { pos ->
-                            SettingsSwitchListItem(
-                                checked = previewMuting,
-                                onCheckedChange = {
-                                    scope.launch { settingsRepository.hushCast.setPreviewMuting(it) }
-                                },
-                                icon = { Icon(Icons.Rounded.GraphicEq, contentDescription = null) },
-                                label = "Mute words in previews",
-                                description = "For soundbites of episodes HushPod has already processed",
-                                enabled = wordMutingEnabled,
-                                index = pos.index,
-                                count = pos.count
-                            )
-                        }
                     }
 
                     settingsGroup(header = "Mute mode", key = "mode") {
@@ -1633,29 +1619,13 @@ fun SettingsHushCastPane(
                             }
                         }
                     }
-                }
-            }
 
-            HushCastSettingsSection.ADVANCED -> {
-                val deviceProfile = remember(context) { DeviceCapability.detect(context) }
-                var chargingOnly by remember { mutableStateOf(HushCastPrefs.isAnalyzeOnlyWhileCharging(context)) }
-                val thermalLabel = remember { CpuTopology.thermalStatusLabel(context) }
-                val perfCores = remember { CpuTopology.performanceCoreCount() }
-                val currentPssMb = remember {
-                    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-                    val info = am?.getProcessMemoryInfo(intArrayOf(Process.myPid()))?.firstOrNull()
-                    (info?.totalPss ?: 0) / 1024
-                }
-                var queueClearedMsg by remember { mutableStateOf<String?>(null) }
-
-                SettingsLazyColumn(padding) {
                     settingsGroup(
-                        header = "Performance & battery",
-                        description = "Using $perfCores performance CPU cores • Thermal: $thermalLabel",
-                        key = "performance",
-                        spaceAbove = 0.dp
+                        header = "Battery",
+                        key = "battery"
                     ) {
                         row { pos ->
+                            var chargingOnly by remember { mutableStateOf(HushCastPrefs.isAnalyzeOnlyWhileCharging(context)) }
                             SettingsSwitchListItem(
                                 checked = chargingOnly,
                                 onCheckedChange = { enabled ->
@@ -1670,8 +1640,20 @@ fun SettingsHushCastPane(
                             )
                         }
                     }
+                }
+            }
 
-                    settingsGroup(header = "Developer", key = "developer") {
+            HushCastSettingsSection.ADVANCED -> {
+                val deviceProfile = remember(context) { DeviceCapability.detect(context) }
+                val currentPssMb = remember {
+                    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                    val info = am?.getProcessMemoryInfo(intArrayOf(Process.myPid()))?.firstOrNull()
+                    (info?.totalPss ?: 0) / 1024
+                }
+                var queueClearedMsg by remember { mutableStateOf<String?>(null) }
+
+                SettingsLazyColumn(padding) {
+                    settingsGroup(header = "Developer", key = "developer", spaceAbove = 0.dp) {
                         row { pos ->
                             SettingsSwitchListItem(
                                 checked = devMode,
