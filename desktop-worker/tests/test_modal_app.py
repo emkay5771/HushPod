@@ -1048,3 +1048,42 @@ def test_run_job_enforces_max_duration_sec(tmp_path: Path, monkeypatch) -> None:
     assert state["errorCode"] == "DURATION_LIMIT_EXCEEDED"
     assert state["retryable"] is False
 
+
+def test_modal_autoscaler_reads_gpu_queue_stats_attributes(tmp_path: Path, monkeypatch) -> None:
+    modal_app = _import_modal_app_with_stub()
+    autoscaled: list[int] = []
+
+    class _FakeRunJob:
+        def spawn(self, job_id: str, req_dict: dict):
+            return None
+
+        def get_current_stats(self):
+            class _Stats:
+                backlog = 3
+                num_total_runners = 1
+                num_running_inputs = 1
+            return _Stats()
+
+        def update_autoscaler(self, max_containers: int):
+            autoscaled.append(max_containers)
+
+    class _FakeGpuWorker:
+        run_job = _FakeRunJob()
+
+    monkeypatch.setattr(modal_app, "CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(modal_app, "job_dict", {})
+    monkeypatch.setattr(modal_app, "GpuWorker", _FakeGpuWorker)
+    monkeypatch.setenv("HUSHCAST_WORKER_TOKEN", "test-token")
+
+    app = modal_app.fastapi_app()
+    with TestClient(app) as client:
+        resp = client.post(
+            "/v1/jobs",
+            headers={"Authorization": "Bearer test-token"},
+            json={"episodeId": "ep-autoscale", "audioUrl": "https://example.com/ep.mp3"},
+        )
+        assert resp.status_code == 200
+    # backlog(3) + runners(1) + 1 = 5 >= 4 -> target_max = 2
+    assert autoscaled == [2]
+
+

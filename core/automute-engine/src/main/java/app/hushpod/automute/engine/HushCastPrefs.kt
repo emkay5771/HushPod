@@ -42,11 +42,12 @@ object HushCastPrefs {
     private const val KEY_WORKER_MODE = "worker_mode_v1"
     private const val KEY_CLOUD_BASE_URL = "cloud_base_url"
     private const val KEY_CLOUD_DEVICE_ID = "cloud_device_id"
+    private const val KEY_CLOUD_USER_ID = "cloud_user_id"
     private const val KEY_CLOUD_JWT_ENC = "cloud_jwt_enc"
     private const val KEY_CLOUD_JWT_EXPIRES_EPOCH_SEC = "cloud_jwt_expires_epoch_sec"
     private const val KEY_CLOUD_ENTITLEMENT_JSON = "cloud_entitlement_json"
 
-    const val DEFAULT_CLOUD_BASE_URL = "https://api.hushcast.app"
+    const val DEFAULT_CLOUD_BASE_URL = "https://api.hushpod.app"
 
     private const val KEY_FILTER_PROFANITY = "filter_profanity_level"
     private const val KEY_FILTER_EXPLICIT = "filter_explicit"
@@ -375,11 +376,22 @@ object HushCastPrefs {
         }.apply()
     }
 
+    fun getCloudUserId(context: Context): String? =
+        prefs(context).getString(KEY_CLOUD_USER_ID, null)?.takeIf { it.isNotBlank() }
+
+    fun setCloudUserId(context: Context, userId: String?) {
+        prefs(context).edit().apply {
+            if (userId.isNullOrBlank()) remove(KEY_CLOUD_USER_ID)
+            else putString(KEY_CLOUD_USER_ID, userId.trim())
+        }.apply()
+    }
+
     fun clearCloudAuth(context: Context, clearDeviceId: Boolean = false) {
         prefs(context).edit().apply {
             remove(KEY_CLOUD_JWT_ENC)
             remove(KEY_CLOUD_JWT_EXPIRES_EPOCH_SEC)
             remove(KEY_CLOUD_ENTITLEMENT_JSON)
+            remove(KEY_CLOUD_USER_ID)
             if (clearDeviceId) remove(KEY_CLOUD_DEVICE_ID)
         }.apply()
     }

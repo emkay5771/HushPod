@@ -65,7 +65,7 @@
       </div>
 
       <h2>1. Data We Collect</h2>
-      <p>HushPod does not require an account, does not include third-party advertising SDKs, and does not collect analytics, telemetry, or crash tracking data on our servers.</p>
+      <p>HushPod does not include third-party advertising SDKs or behavioral analytics. In On-Device AI mode, no account is created and no podcast audio or listening history ever leaves your phone.</p>
 
       <h2>2. Network Requests Made by the App</h2>
       <ul>
@@ -73,15 +73,19 @@
         <li><strong>Podcast search:</strong> When you search for shows, HushPod queries Podcast Index and/or the Apple Podcasts directory (Apple search can be disabled in Settings).</li>
         <li><strong>On-device AI model downloads:</strong> When you download local AI models over Wi-Fi, HushPod fetches the model files directly from their public hosting repositories.</li>
         <li><strong>Optional self-hosted companion worker:</strong> If you choose to pair your own computer or private server via QR code, HushPod sends episode audio URLs, titles, and your access token strictly to the server address you configure.</li>
+        <li><strong>Optional HushPod Cloud (when enabled and opted in):</strong> If you subscribe to or use HushPod Cloud, the app sends an anonymous device/account ID, the episode’s audio URL, episode and podcast titles, the podcast feed URL, your transcript search queries, and Google Play or Stripe purchase tokens over HTTPS to <code>api.hushpod.app</code> for transcription, ad detection, and quota billing.</li>
       </ul>
 
-      <h2>3. Data Stored on Your Device</h2>
+      <h2>3. Cloud Retention &amp; Account Deletion</h2>
+      <p>When using HushPod Cloud, staged episode audio files are deleted from our storage promptly after your phone verifies its download (with a 24-hour automatic expiration fallback). Generated analysis bundles (transcripts, chapters, and ad timestamps) and quota records remain linked to your anonymous account until you delete your account. You can permanently delete your cloud account at any time in <em>Settings → Privacy → Delete cloud account</em> or via <a href="../delete-account">hushpod.app/delete-account</a>.</p>
+
+      <h2>4. Data Stored on Your Device</h2>
       <p>Your subscriptions, playback progress, custom filter words, and analysis results are stored locally on your Android device. You can export, back up, or delete this data at any time in Settings.</p>
 
-      <h2>4. Open Source &amp; Verification</h2>
+      <h2>5. Open Source &amp; Verification</h2>
       <p>HushPod is open-source software licensed under GPL-3.0. Anyone can inspect the network behavior and source code at <a href="https://github.com/emkay5771/HushPod">github.com/emkay5771/HushPod</a>.</p>
 
-      <h2>5. Contact</h2>
+      <h2>6. Contact</h2>
       <p>Questions about privacy? Email <a href="mailto:support@hushpod.app">support@hushpod.app</a>.</p>
     </main>
 
@@ -91,6 +95,7 @@
         <a href="../privacy/">Privacy</a>
         <a href="../terms/">Terms</a>
         <a href="../data-safety/">Data Safety</a>
+        <a href="../delete-account/">Delete Account</a>
       </nav>
     </footer>
   </div>

@@ -11,11 +11,14 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class FakeBillingProvider(
     initialState: CloudEntitlementState = CloudEntitlementState(),
-    initialPlans: List<SubscriptionPlan> = HushCastPlans.defaultPlans
+    initialPlans: List<SubscriptionPlan> = HushCastPlans.defaultPlans.map { it.copy(isPriceLoaded = true) }
 ) : BillingProvider {
 
     private val _availablePlans = MutableStateFlow(initialPlans)
     override val availablePlans: StateFlow<List<SubscriptionPlan>> = _availablePlans.asStateFlow()
+
+    private val _catalogState = MutableStateFlow(CatalogLoadState.READY)
+    override val catalogState: StateFlow<CatalogLoadState> = _catalogState.asStateFlow()
 
     private val _state = MutableStateFlow(initialState)
     val state: StateFlow<CloudEntitlementState> = _state.asStateFlow()
@@ -52,41 +55,44 @@ class FakeBillingProvider(
                 remainingSeconds = current.topupSeconds,
                 lastSyncedEpochSec = nowSec
             )
-            HushCastPlans.PLAN_TRIAL -> CloudEntitlementState(
-                planId = HushCastPlans.PLAN_TRIAL,
+            HushCastPlans.PLAN_LITE -> CloudEntitlementState(
+                planId = HushCastPlans.PLAN_LITE,
                 status = "ACTIVE",
-                provider = "TRIAL",
-                periodEndEpochSec = nowSec + 14L * 86400L,
-                includedSeconds = 4 * 3600,
+                provider = "PLAY",
+                autoRenewing = true,
+                periodEndEpochSec = nowSec + 30L * 86400L,
+                includedSeconds = 12 * 3600,
                 usedSeconds = 0,
                 topupSeconds = current.topupSeconds,
-                remainingSeconds = 4 * 3600 + current.topupSeconds,
+                remainingSeconds = 12 * 3600 + current.topupSeconds,
                 lastSyncedEpochSec = nowSec
             )
             HushCastPlans.PLAN_PLUS -> CloudEntitlementState(
                 planId = HushCastPlans.PLAN_PLUS,
                 status = "ACTIVE",
                 provider = "PLAY",
+                autoRenewing = true,
                 periodEndEpochSec = nowSec + 30L * 86400L,
-                includedSeconds = 25 * 3600,
+                includedSeconds = 50 * 3600,
                 usedSeconds = 0,
                 topupSeconds = current.topupSeconds,
-                remainingSeconds = 25 * 3600 + current.topupSeconds,
+                remainingSeconds = 50 * 3600 + current.topupSeconds,
                 lastSyncedEpochSec = nowSec
             )
             HushCastPlans.PLAN_PRO -> CloudEntitlementState(
                 planId = HushCastPlans.PLAN_PRO,
                 status = "ACTIVE",
                 provider = "PLAY",
+                autoRenewing = true,
                 periodEndEpochSec = nowSec + 30L * 86400L,
-                includedSeconds = 65 * 3600,
+                includedSeconds = 100 * 3600,
                 usedSeconds = 0,
                 topupSeconds = current.topupSeconds,
-                remainingSeconds = 65 * 3600 + current.topupSeconds,
+                remainingSeconds = 100 * 3600 + current.topupSeconds,
                 lastSyncedEpochSec = nowSec
             )
-            HushCastPlans.PLAN_TOPUP_20H -> {
-                val added = 20 * 3600
+            HushCastPlans.PLAN_TOPUP_10H -> {
+                val added = 10 * 3600
                 current.copy(
                     status = if (current.status == "EXPIRED") "ACTIVE" else current.status,
                     topupSeconds = current.topupSeconds + added,

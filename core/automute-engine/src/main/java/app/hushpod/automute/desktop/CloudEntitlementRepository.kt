@@ -21,6 +21,8 @@ data class CloudEntitlementState(
     val planId: String = "free",
     val status: String = "EXPIRED",
     val provider: String = "NONE",
+    val isTrial: Boolean = false,
+    val autoRenewing: Boolean = false,
     val periodEndEpochSec: Long? = null,
     val includedSeconds: Int = 0,
     val usedSeconds: Int = 0,
@@ -61,11 +63,40 @@ data class EntitlementResponseDto(
     val planId: String = "free",
     val status: String = "EXPIRED",
     val provider: String = "NONE",
+    val isTrial: Boolean = false,
+    val autoRenewing: Boolean = false,
     val periodEndEpochSec: Long? = null,
     val includedSeconds: Int = 0,
     val usedSeconds: Int = 0,
     val topupSeconds: Int = 0,
     val remainingSeconds: Int = 0
+)
+
+@Serializable
+data class ServerPlanDto(
+    val id: String,
+    val title: String = "",
+    val subtitle: String = "",
+    val priceLabel: String = "",
+    val hoursLabel: String = "",
+    val kind: String = "SUBSCRIPTION",
+    val playProductId: String? = null,
+    val includedSeconds: Int = 0,
+    val trialDays: Int = 0,
+    val trialSeconds: Int = 0,
+    val recommended: Boolean = false,
+    val badge: String? = null
+)
+
+@Serializable
+data class PlansCatalogResponseDto(
+    val plans: List<ServerPlanDto> = emptyList()
+)
+
+@Serializable
+data class DeletionCodeResponseDto(
+    val userId: String,
+    val deletionCode: String
 )
 
 @Serializable
@@ -97,6 +128,8 @@ class CloudApiException(
 interface CloudAuthStore {
     fun getBaseUrl(): String
     fun getDeviceId(): String
+    fun getUserId(): String? = null
+    fun setUserId(userId: String?) {}
     fun getJwt(): String
     fun getJwtExpiresEpochSec(): Long
     fun setJwt(token: String, expiresAtEpochSec: Long)
@@ -110,6 +143,8 @@ class PrefsCloudAuthStore(context: Context) : CloudAuthStore {
 
     override fun getBaseUrl(): String = HushCastPrefs.getCloudBaseUrl(appContext)
     override fun getDeviceId(): String = HushCastPrefs.getDeviceId(appContext)
+    override fun getUserId(): String? = HushCastPrefs.getCloudUserId(appContext)
+    override fun setUserId(userId: String?) = HushCastPrefs.setCloudUserId(appContext, userId)
     override fun getJwt(): String = HushCastPrefs.getCloudJwt(appContext)
     override fun getJwtExpiresEpochSec(): Long = HushCastPrefs.getCloudJwtExpiresEpochSec(appContext)
     override fun setJwt(token: String, expiresAtEpochSec: Long) =
@@ -217,9 +252,34 @@ class CloudEntitlementRepository(
                 throw CloudApiException(resp.code, "Device auth failed (HTTP ${resp.code}): ${resp.body}")
             }
             val parsed = json.decodeFromString<DeviceAuthResponse>(resp.body)
+            store.setUserId(parsed.userId)
             store.setJwt(parsed.accessToken, parsed.expiresAtEpochSec)
             parsed.accessToken
         }
+    }
+
+    fun getUserId(): String? = store.getUserId()
+
+    suspend fun fetchPlans(): Result<List<ServerPlanDto>> = runCatchingCancellable {
+        val baseUrl = store.getBaseUrl().trim().trimEnd('/')
+        val resp = transport.request(
+            method = "GET",
+            url = "$baseUrl/v1/plans",
+            bearerToken = null,
+            jsonBody = null
+        )
+        if (resp.code !in 200..299) {
+            throw CloudApiException(resp.code, "Plans fetch failed (HTTP ${resp.code}): ${resp.body}")
+        }
+        json.decodeFromString<PlansCatalogResponseDto>(resp.body).plans
+    }
+
+    suspend fun rotateDeletionCode(): Result<DeletionCodeResponseDto> = runCatchingCancellable {
+        val resp = executeAuthenticated("POST", "/v1/me/deletion-code/rotate", jsonBody = "{}")
+        if (resp.code !in 200..299) {
+            throw CloudApiException(resp.code, "Deletion code rotation failed (HTTP ${resp.code}): ${resp.body}")
+        }
+        json.decodeFromString<DeletionCodeResponseDto>(resp.body)
     }
 
     suspend fun refreshEntitlement(): Result<CloudEntitlementState> {
@@ -336,6 +396,8 @@ class CloudEntitlementRepository(
             planId = planId,
             status = status,
             provider = provider,
+            isTrial = isTrial,
+            autoRenewing = autoRenewing,
             periodEndEpochSec = periodEndEpochSec,
             includedSeconds = includedSeconds,
             usedSeconds = usedSeconds,

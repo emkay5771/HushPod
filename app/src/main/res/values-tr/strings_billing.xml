@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="billing_cloud_title">HushPod Cloud</string>
+    <string name="billing_cloud_subtitle">Anında bulut transkripsiyonu ve sponsor atlama — pil tüketimi veya büyük indirmeler yok.</string>
+    <string name="billing_selected">Seçili</string>
+    <string name="billing_current_badge">Mevcut</string>
+    <string name="billing_grace_suffix"> (Ek süre)</string>
+    <string name="billing_stale_suffix"> (Çevrimdışı önbellek)</string>
+    <string name="billing_hours_left">%1$s kaldı</string>
+    <string name="billing_quota_exhausted">Bulut saatleri tükendi — devam etmek için ek paket alın veya planı yükseltin.</string>
+    <string name="billing_usage_summary">%2$s içinde %1$s kullanıldı</string>
+    <string name="billing_catalog_loading">Mağaza fiyatları yükleniyor…</string>
+    <string name="billing_catalog_error">Mağaza fiyatları yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="billing_retry">Tekrar dene</string>
+    <string name="billing_cta_trial">%1$s başlat (sonra %2$s)</string>
+    <string name="billing_cta_local_free">Ücretsiz Yerel / BYO kullan</string>
+    <string name="billing_cta_topup">10 saatlik ek paket al (%1$s)</string>
+    <string name="billing_cta_subscribe">%1$s abone ol (%2$s)</string>
+    <string name="billing_cta_continue">Devam et</string>
+    <string name="billing_restore">Satın alımları geri yükle</string>
+    <string name="billing_manage_subscription">Aboneliği yönet</string>
+    <string name="billing_privacy_policy">Gizlilik Politikası</string>
+    <string name="billing_terms_of_service">Kullanım Koşulları</string>
+    <string name="billing_auto_renew_disclosure">Abonelikler, Google Play Abonelikler bölümünden yenileme tarihinden en az 24 saat önce iptal edilmedikçe her ay otomatik yenilenir. Hesabınız aktif olduğu sürece ek paket saatlerinin süresi dolmaz.</string>
+    <string name="billing_no_activity">Etkin ekran olmadan satın alma başlatılamıyor.</string>
+    <string name="billing_active">HushPod Cloud aktif!</string>
+    <string name="billing_pending_external">Tarayıcınızda ödemeyi tamamlayın, ardından Satın alımları geri yükle\'ye dokunun.</string>
+    <string name="billing_cancelled">Satın alma iptal edildi.</string>
+    <string name="billing_restored">%1$s geri yüklendi (%2$s kaldı).</string>
+    <string name="billing_no_active_sub">Aktif bulut aboneliği bulunamadı.</string>
+    <string name="billing_restore_failed">Geri yükleme başarısız</string>
+    <string name="privacy_cloud_web_delete">Web hesap silme kodu</string>
+    <string name="privacy_cloud_web_delete_body">Bulut hesabınızı hushpod.app/delete-account adresinden silmek için tek kullanımlık kod oluşturun</string>
+    <string name="privacy_cloud_web_delete_title">Web Silme Bilgileri</string>
+    <string name="privacy_cloud_web_delete_msg">Hesap Kimliği:\n%1$s\n\nSilme Kodu:\n%2$s\n\nBu kodu gizli tutun. İkisini de hushpod.app/delete-account sayfasına girebilirsiniz.</string>
+    <string name="privacy_cloud_copy">Kopyala</string>
+    <string name="privacy_cloud_open_web">Silme sayfasını aç</string>
+    <string name="privacy_cloud_copied">Silme bilgileri kopyalandı</string>
+</resources>

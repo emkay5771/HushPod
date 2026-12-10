@@ -378,7 +378,7 @@ class AppActivity : ComponentActivity() {
 
     private fun handleWorkerPairingIntent(intent: Intent?) {
         val data = intent?.data ?: return
-        if (data.scheme != "hushcast" || data.host != "pair") return
+        if ((data.scheme != "hushpod" && data.scheme != "hushcast") || data.host != "pair") return
         val rawUrl = data.getQueryParameter("url")?.trim()?.trimEnd('/') ?: return
         if (rawUrl.isBlank()) return
         val token = data.getQueryParameter("token")?.trim().orEmpty()

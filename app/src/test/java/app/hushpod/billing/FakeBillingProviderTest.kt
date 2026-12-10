@@ -9,15 +9,15 @@ import org.junit.Test
 class FakeBillingProviderTest {
 
     @Test
-    fun `exposes all expected HushCast plans`() {
+    fun `exposes all expected HushPod plans`() {
         val provider = FakeBillingProvider()
         val ids = provider.availablePlans.value.map { it.id }
         assertEquals(
             listOf(
-                HushCastPlans.PLAN_TRIAL,
+                HushCastPlans.PLAN_LITE,
                 HushCastPlans.PLAN_PLUS,
                 HushCastPlans.PLAN_PRO,
-                HushCastPlans.PLAN_TOPUP_20H,
+                HushCastPlans.PLAN_TOPUP_10H,
                 HushCastPlans.PLAN_FREE
             ),
             ids
@@ -25,23 +25,23 @@ class FakeBillingProviderTest {
     }
 
     @Test
-    fun `trial, subscription, and topup update entitlement deterministically`() = runTest {
+    fun `subscriptions and topup update entitlement deterministically`() = runTest {
         val provider = FakeBillingProvider()
 
-        val trialRes = provider.purchasePlan(HushCastPlans.PLAN_TRIAL)
-        assertTrue(trialRes is PurchaseResult.Success)
-        assertEquals("trial", (trialRes as PurchaseResult.Success).entitlement.planId)
-        assertEquals(4 * 3600, trialRes.entitlement.includedSeconds)
+        val liteRes = provider.purchasePlan(HushCastPlans.PLAN_LITE)
+        assertTrue(liteRes is PurchaseResult.Success)
+        assertEquals("lite", (liteRes as PurchaseResult.Success).entitlement.planId)
+        assertEquals(12 * 3600, liteRes.entitlement.includedSeconds)
 
         val plusRes = provider.purchasePlan(HushCastPlans.PLAN_PLUS)
         assertTrue(plusRes is PurchaseResult.Success)
         assertEquals("plus", (plusRes as PurchaseResult.Success).entitlement.planId)
-        assertEquals(25 * 3600, plusRes.entitlement.includedSeconds)
+        assertEquals(50 * 3600, plusRes.entitlement.includedSeconds)
 
-        val topupRes = provider.purchasePlan(HushCastPlans.PLAN_TOPUP_20H)
+        val topupRes = provider.purchasePlan(HushCastPlans.PLAN_TOPUP_10H)
         assertTrue(topupRes is PurchaseResult.Success)
-        assertEquals(20 * 3600, (topupRes as PurchaseResult.Success).entitlement.topupSeconds)
-        assertEquals(45 * 3600, topupRes.entitlement.remainingSeconds)
+        assertEquals(10 * 3600, (topupRes as PurchaseResult.Success).entitlement.topupSeconds)
+        assertEquals(60 * 3600, topupRes.entitlement.remainingSeconds)
     }
 
     @Test
@@ -61,12 +61,12 @@ class FakeBillingProviderTest {
             planId = HushCastPlans.PLAN_PRO,
             status = "ACTIVE",
             provider = "PLAY",
-            includedSeconds = 65 * 3600,
-            remainingSeconds = 60 * 3600
+            includedSeconds = 100 * 3600,
+            remainingSeconds = 90 * 3600
         )
         val restored = provider.restorePurchases().getOrThrow()
         assertEquals("pro", restored.planId)
-        assertEquals(60 * 3600, restored.remainingSeconds)
+        assertEquals(90 * 3600, restored.remainingSeconds)
     }
 
     @Test

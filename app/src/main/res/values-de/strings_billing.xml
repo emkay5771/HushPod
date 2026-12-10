@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="billing_cloud_title">HushPod Cloud</string>
+    <string name="billing_cloud_subtitle">Sofortige Cloud-Transkription &amp; Sponsor-Überspringen — ohne Akkuverbrauch oder große Downloads.</string>
+    <string name="billing_selected">Ausgewählt</string>
+    <string name="billing_current_badge">Aktuell</string>
+    <string name="billing_grace_suffix"> (Kulanzfrist)</string>
+    <string name="billing_stale_suffix"> (Offline-Cache)</string>
+    <string name="billing_hours_left">Noch %1$s</string>
+    <string name="billing_quota_exhausted">Cloud-Stunden aufgebraucht — lade nach oder wechsle zu einem höheren Tarif.</string>
+    <string name="billing_usage_summary">%1$s von %2$s genutzt</string>
+    <string name="billing_catalog_loading">Store-Preise werden geladen…</string>
+    <string name="billing_catalog_error">Store-Preise konnten nicht geladen werden. Prüfe deine Verbindung.</string>
+    <string name="billing_retry">Erneut versuchen</string>
+    <string name="billing_cta_trial">%1$s starten (danach %2$s)</string>
+    <string name="billing_cta_local_free">Kostenlos lokal / BYO nutzen</string>
+    <string name="billing_cta_topup">10-Stunden-Paket kaufen (%1$s)</string>
+    <string name="billing_cta_subscribe">%1$s abonnieren (%2$s)</string>
+    <string name="billing_cta_continue">Weiter</string>
+    <string name="billing_restore">Käufe wiederherstellen</string>
+    <string name="billing_manage_subscription">Abo verwalten</string>
+    <string name="billing_privacy_policy">Datenschutz</string>
+    <string name="billing_terms_of_service">Nutzungsbedingungen</string>
+    <string name="billing_auto_renew_disclosure">Abos verlängern sich monatlich automatisch, sofern sie nicht mindestens 24 Stunden vor dem Verlängerungsdatum in Google Play gekündigt werden. Zusatzstunden verfallen nicht, solange dein Konto aktiv ist.</string>
+    <string name="billing_no_activity">Kaufvorgang kann ohne aktiven Bildschirm nicht gestartet werden.</string>
+    <string name="billing_active">HushPod Cloud ist aktiv!</string>
+    <string name="billing_pending_external">Schließe den Kauf im Browser ab und tippe dann auf Käufe wiederherstellen.</string>
+    <string name="billing_cancelled">Kauf abgebrochen.</string>
+    <string name="billing_restored">%1$s wiederhergestellt (noch %2$s).</string>
+    <string name="billing_no_active_sub">Kein aktives Cloud-Abo gefunden.</string>
+    <string name="billing_restore_failed">Wiederherstellung fehlgeschlagen</string>
+    <string name="privacy_cloud_web_delete">Web-Löschcode für Konto</string>
+    <string name="privacy_cloud_web_delete_body">Einmalcode erzeugen, um dein Cloud-Konto unter hushpod.app/delete-account zu löschen</string>
+    <string name="privacy_cloud_web_delete_title">Web-Löschdaten</string>
+    <string name="privacy_cloud_web_delete_msg">Konto-ID:\n%1$s\n\nLöschcode:\n%2$s\n\nBewahre diesen Code vertraulich auf. Du kannst beide Angaben unter hushpod.app/delete-account eingeben.</string>
+    <string name="privacy_cloud_copy">Kopieren</string>
+    <string name="privacy_cloud_open_web">Löschseite öffnen</string>
+    <string name="privacy_cloud_copied">Löschdaten kopiert</string>
+</resources>

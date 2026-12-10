@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Delete Cloud Account — HushPod</title>
+  <link rel="icon" type="image/svg+xml" href="../icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --surface: light-dark(#f7faf7, #0e1415);
+      --surface-container: light-dark(#e6f0e8, #1a2628);
+      --surface-card: light-dark(#ffffff, #152022);
+      --on-surface: light-dark(#183524, #e8f4f1);
+      --on-surface-variant: light-dark(#486152, #9db3b5);
+      --outline-variant: light-dark(#d2e2d6, #253639);
+      --primary: light-dark(#2e6f4e, #5eead4);
+      --on-primary: light-dark(#ffffff, #08201e);
+      --error: light-dark(#ba1a1a, #ffb4ab);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--surface);
+      color: var(--on-surface);
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      font-size: 1rem;
+      line-height: 1.65;
+      overflow-wrap: break-word;
+    }
+    a { color: var(--primary); text-underline-offset: 3px; }
+    .wrap { width: min(100% - 2rem, 48rem); margin-inline: auto; padding-block: 2.5rem 4rem; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block-end: 2.5rem; }
+    .brand { display: inline-flex; align-items: center; gap: 0.6rem; text-decoration: none; color: inherit; font-weight: 800; font-size: 1.05rem; }
+    .brand img { width: 32px; height: 32px; border-radius: 9px; display: block; }
+    .back { text-decoration: none; font-weight: 600; font-size: 0.9rem; }
+    h1 { margin: 0 0 0.5rem; font-size: clamp(1.85rem, 1.4rem + 1.5vw, 2.6rem); letter-spacing: -0.03em; text-wrap: balance; }
+    .meta { color: var(--on-surface-variant); font-size: 0.9rem; margin-block-end: 2rem; }
+    .card { background: var(--surface-card); border: 1px solid var(--outline-variant); border-radius: 1.5rem; padding: 1.5rem; margin-block: 1.5rem; }
+    h2 { margin: 2rem 0 0.6rem; font-size: 1.25rem; letter-spacing: -0.02em; }
+    p, li { color: var(--on-surface-variant); max-inline-size: 66ch; text-wrap: pretty; }
+    ul { padding-inline-start: 1.25rem; display: flex; flex-direction: column; gap: 0.45rem; }
+    label { display: block; font-weight: 600; font-size: 0.9rem; margin-block: 0.9rem 0.35rem; }
+    input { width: 100%; padding: 0.7rem 0.9rem; border-radius: 0.75rem; border: 1px solid var(--outline-variant); background: var(--surface); color: var(--on-surface); font: inherit; }
+    button { margin-block-start: 1.25rem; background: var(--error); color: #ffffff; border: 0; border-radius: 999px; padding: 0.75rem 1.4rem; font: inherit; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    #status { margin-block-start: 1rem; font-weight: 500; }
+    footer { margin-block-start: 3.5rem; padding-block-start: 1.5rem; border-block-start: 1px solid var(--outline-variant); font-size: 0.875rem; color: var(--on-surface-variant); display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; }
+    footer nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="../"><img src="../icon.svg" alt="">HushPod</a>
+      <a class="back" href="../">← Back to home</a>
+    </header>
+
+    <main>
+      <h1>Delete Cloud Account</h1>
+      <p class="meta">HushPod Cloud self-service &amp; support deletion request</p>
+
+      <p>
+        If you use <strong>On-Device AI</strong> only, HushPod does not create any cloud account or store any data on our servers.
+        If you opted into <strong>HushPod Cloud</strong>, you can permanently erase your anonymous cloud account either inside the app
+        (<em>Settings → Privacy → Delete cloud account</em>) or below without opening the app.
+      </p>
+
+      <h2>What gets deleted</h2>
+      <ul>
+        <li>Your anonymous Cloud Account ID, device links, and quota/usage ledger.</li>
+        <li>Your Google Play or Stripe purchase-token links and customer records stored on our gateway.</li>
+        <li>All staged audio files, analysis bundles, and cloud job metadata associated with your account.</li>
+      </ul>
+      <p><strong>Important:</strong> Deleting your cloud account does not automatically cancel an active subscription. Please cancel your subscription separately in Google Play Subscriptions or your Stripe billing portal.</p>
+
+      <div class="card">
+        <form id="delete-form">
+          <label for="userId">Cloud Account ID (from Settings → Privacy → Web account deletion code)</label>
+          <input id="userId" name="userId" type="text" required placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off">
+
+          <label for="deletionCode">Web Deletion Code</label>
+          <input id="deletionCode" name="deletionCode" type="text" required placeholder="HP-XXXX-XXXX-XXXX" autocomplete="off">
+
+          <button id="submitBtn" type="submit">Permanently Delete Cloud Account</button>
+          <p id="status" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+
+      <h2>No longer have your Account ID?</h2>
+      <p>
+        Email <a href="mailto:support@hushpod.app?subject=Delete%20HushPod%20Cloud%20Account">support@hushpod.app</a>
+        with your Google Play Order ID (<code>GPA.xxxx-xxxx-xxxx-xxxxx</code>) or Stripe receipt email and we will verify and erase your cloud account within 48 hours.
+      </p>
+    </main>
+
+    <footer>
+      <span>© 2026 HushPod</span>
+      <nav>
+        <a href="../privacy">Privacy</a>
+        <a href="../terms">Terms</a>
+        <a href="../data-safety">Data Safety</a>
+        <a href="../delete-account">Delete Account</a>
+      </nav>
+    </footer>
+  </div>
+  <script>
+    const form = document.getElementById("delete-form");
+    const statusEl = document.getElementById("status");
+    const btn = document.getElementById("submitBtn");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      statusEl.textContent = "Deleting cloud account…";
+      try {
+        const res = await fetch("https://api.hushpod.app/v1/me/delete-request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: document.getElementById("userId").value.trim(),
+            deletionCode: document.getElementById("deletionCode").value.trim(),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.deleted) {
+          statusEl.textContent = "Your HushPod Cloud account and associated server data have been permanently deleted.";
+          form.reset();
+        } else {
+          statusEl.textContent = data.message || "Could not verify those credentials. Please check your Account ID and Deletion Code.";
+        }
+      } catch {
+        statusEl.textContent = "Network error contacting api.hushpod.app. Please try again or email support@hushpod.app.";
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

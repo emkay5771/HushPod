@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import app.hushpod.automute.desktop.CloudEntitlementRepository
 import app.hushpod.automute.desktop.CloudEntitlementState
-import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
@@ -16,7 +15,6 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
-import com.android.billingclient.api.acknowledgePurchase
 import com.android.billingclient.api.consumePurchase
 import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
@@ -34,6 +32,13 @@ import kotlin.coroutines.resume
 
 /**
  * Google Play Billing Library (9.1.0) [BillingProvider] implementation.
+ *
+ * - Fetches plan hours from `/v1/plans` (server is single source of truth) and merges localized
+ *   Google Play [ProductDetails] prices.
+ * - Sets `obfuscatedAccountId` to the server `userId` on every purchase flow.
+ * - Handles Lite/Plus/Pro switches via [BillingFlowParams.SubscriptionUpdateParams].
+ * - Leaves subscription/product acknowledgement to `/v1/billing/play/verify` on the server;
+ *   only consumes one-time top-up purchases on-device after server verification succeeds.
  */
 class PlayBillingProvider(
     context: Context,
@@ -43,6 +48,9 @@ class PlayBillingProvider(
     private val appContext = context.applicationContext
     private val _availablePlans = MutableStateFlow(HushCastPlans.defaultPlans)
     override val availablePlans: StateFlow<List<SubscriptionPlan>> = _availablePlans.asStateFlow()
+
+    private val _catalogState = MutableStateFlow(CatalogLoadState.LOADING)
+    override val catalogState: StateFlow<CatalogLoadState> = _catalogState.asStateFlow()
 
     private val connectMutex = Mutex()
     private val purchaseMutex = Mutex()
@@ -65,40 +73,62 @@ class PlayBillingProvider(
     }
 
     override suspend fun refreshCatalog() {
-        runCatching {
+        _catalogState.value = CatalogLoadState.LOADING
+        val serverPlans = entitlementRepository.fetchPlans().getOrNull()
+        val basePlans = if (serverPlans != null) {
+            HushCastPlans.mergeServerPlans(serverPlans)
+        } else {
+            _availablePlans.value
+        }
+
+        val playOutcome = runCatching {
             ensureConnected()
-            val details = queryAllProductDetails()
-            cachedProducts = details.associateBy { it.productId }
-            _availablePlans.value = HushCastPlans.defaultPlans.map { plan ->
-                val pd = plan.playProductId?.let { cachedProducts[it] } ?: return@map plan
-                val formattedPrice = when (plan.kind) {
-                    BillingKind.SUBSCRIPTION -> pd.subscriptionOfferDetails
-                        ?.firstOrNull()
-                        ?.pricingPhases
-                        ?.pricingPhaseList
-                        ?.firstOrNull()
-                        ?.formattedPrice
-                    BillingKind.TOPUP -> pd.oneTimePurchaseOfferDetails?.formattedPrice
-                    else -> null
+            queryAllProductDetails()
+        }
+        if (playOutcome.isFailure) {
+            _availablePlans.value = basePlans
+            _catalogState.value = CatalogLoadState.ERROR
+            return
+        }
+
+        val details = playOutcome.getOrThrow()
+        cachedProducts = details.associateBy { it.productId }
+        val merged = basePlans.map { plan ->
+            if (plan.kind == BillingKind.FREE_LOCAL) return@map plan.copy(isPriceLoaded = true)
+            val pd = plan.playProductId?.let { cachedProducts[it] } ?: return@map plan
+            when (plan.kind) {
+                BillingKind.SUBSCRIPTION -> {
+                    val offer = selectBestSubscriptionOffer(pd)
+                    val phases = offer?.pricingPhases?.pricingPhaseList.orEmpty()
+                    // Recurring price is always the last phase; an intro free-trial phase sits first.
+                    val recurringPrice = phases.lastOrNull()?.formattedPrice
+                    val hasFreeTrial = phases.size > 1 && phases.firstOrNull()?.priceAmountMicros == 0L
+                    if (recurringPrice.isNullOrBlank()) {
+                        plan
+                    } else {
+                        plan.copy(
+                            priceLabel = "$recurringPrice/mo",
+                            trialLabel = if (hasFreeTrial) "7-day free trial" else null,
+                            isPriceLoaded = true
+                        )
+                    }
                 }
-                if (formattedPrice.isNullOrBlank()) plan
-                else plan.copy(
-                    priceLabel = if (plan.kind == BillingKind.SUBSCRIPTION) "$formattedPrice/mo" else formattedPrice
-                )
+                BillingKind.TOPUP -> {
+                    val price = pd.oneTimePurchaseOfferDetails?.formattedPrice
+                    if (price.isNullOrBlank()) plan else plan.copy(priceLabel = price, isPriceLoaded = true)
+                }
+                else -> plan
             }
         }
+        _availablePlans.value = merged
+        val hasPaidCatalog = merged.any { it.kind != BillingKind.FREE_LOCAL && it.isPriceLoaded }
+        _catalogState.value = if (hasPaidCatalog) CatalogLoadState.READY else CatalogLoadState.ERROR
     }
 
     override suspend fun launchPurchase(activity: Activity, planId: String): PurchaseResult {
         return try {
             when (planId) {
                 HushCastPlans.PLAN_FREE -> PurchaseResult.Success(entitlementRepository.entitlementState.value)
-                HushCastPlans.PLAN_TRIAL -> {
-                    entitlementRepository.activateTrialIfEligible().fold(
-                        onSuccess = { PurchaseResult.Success(it) },
-                        onFailure = { PurchaseResult.Failure(it.message ?: "Trial activation failed", it) }
-                    )
-                }
                 else -> purchaseMutex.withLock {
                     launchPlayBillingFlow(activity, planId)
                 }
@@ -111,10 +141,18 @@ class PlayBillingProvider(
     }
 
     private suspend fun launchPlayBillingFlow(activity: Activity, planId: String): PurchaseResult {
-        val plan = HushCastPlans.defaultPlans.firstOrNull { it.id == planId }
+        val plan = _availablePlans.value.firstOrNull { it.id == planId }
+            ?: HushCastPlans.defaultPlans.firstOrNull { it.id == planId }
             ?: return PurchaseResult.Failure("Unknown plan: $planId")
         val productId = plan.playProductId
             ?: return PurchaseResult.Failure("Plan $planId is not purchasable on Google Play")
+
+        // Ensure anonymous userId exists before launching Play Billing so obfuscatedAccountId is set.
+        entitlementRepository.ensureValidToken().getOrElse { err ->
+            return PurchaseResult.Failure(err.message ?: "Cloud account initialization failed", err)
+        }
+        val userId = entitlementRepository.getUserId()
+            ?: return PurchaseResult.Failure("Missing cloud account ID for purchase binding")
 
         ensureConnected()
         if (cachedProducts[productId] == null) {
@@ -127,19 +165,40 @@ class PlayBillingProvider(
         val productParamsBuilder = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(productDetails)
         if (plan.kind == BillingKind.SUBSCRIPTION) {
-            val offerToken = productDetails.subscriptionOfferDetails?.firstOrNull()?.offerToken
+            val offerToken = selectBestSubscriptionOffer(productDetails)?.offerToken
                 ?: return PurchaseResult.Failure("No active subscription offer for $productId")
             productParamsBuilder.setOfferToken(offerToken)
         }
 
-        val flowParams = BillingFlowParams.newBuilder()
+        val flowBuilder = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(productParamsBuilder.build()))
-            .build()
+            .setObfuscatedAccountId(userId)
+
+        // Handle Lite <-> Plus <-> Pro switches via SubscriptionUpdateParams.
+        if (plan.kind == BillingKind.SUBSCRIPTION) {
+            val existingSubs = defaultRestoreGateway.queryPurchases(BillingClient.ProductType.SUBS)
+            if (existingSubs.responseCode == BillingClient.BillingResponseCode.OK) {
+                val activeOther = existingSubs.purchases.firstOrNull { p ->
+                    p.isPurchased && p.products.none { it == productId } &&
+                        p.products.any { HushCastPlans.planIdForPlayProduct(it) != null }
+                }
+                if (activeOther != null) {
+                    flowBuilder.setSubscriptionUpdateParams(
+                        BillingFlowParams.SubscriptionUpdateParams.newBuilder()
+                            .setOldPurchaseToken(activeOther.purchaseToken)
+                            .setSubscriptionReplacementMode(
+                                BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.CHARGE_PRORATED_PRICE
+                            )
+                            .build()
+                    )
+                }
+            }
+        }
 
         val deferred = CompletableDeferred<Pair<BillingResult, List<Purchase>?>>()
         pendingPurchase = deferred
         val launchResult = withContext(Dispatchers.Main) {
-            billingClient.launchBillingFlow(activity, flowParams)
+            billingClient.launchBillingFlow(activity, flowBuilder.build())
         }
         if (launchResult.responseCode != BillingClient.BillingResponseCode.OK) {
             pendingPurchase = null
@@ -167,6 +226,14 @@ class PlayBillingProvider(
         }
     }
 
+    private fun selectBestSubscriptionOffer(pd: ProductDetails): ProductDetails.SubscriptionOfferDetails? {
+        val offers = pd.subscriptionOfferDetails.orEmpty()
+        return offers.firstOrNull { offer ->
+            val phases = offer.pricingPhases.pricingPhaseList
+            phases.size > 1 && phases.firstOrNull()?.priceAmountMicros == 0L
+        } ?: offers.firstOrNull()
+    }
+
     private suspend fun handleVerifiedPurchase(
         purchase: Purchase,
         productId: String,
@@ -181,15 +248,11 @@ class PlayBillingProvider(
         ).getOrElse { err ->
             return PurchaseResult.Failure(err.message ?: "Server purchase verification failed", err)
         }
+        // Server acknowledges subscriptions and products inside /v1/billing/play/verify.
+        // Consumable top-ups are consumed on-device only after server credit succeeds.
         if (isConsumable) {
             billingClient.consumePurchase(
                 ConsumeParams.newBuilder()
-                    .setPurchaseToken(purchase.purchaseToken)
-                    .build()
-            )
-        } else if (!purchase.isAcknowledged) {
-            billingClient.acknowledgePurchase(
-                AcknowledgePurchaseParams.newBuilder()
                     .setPurchaseToken(purchase.purchaseToken)
                     .build()
             )
@@ -214,7 +277,6 @@ class PlayBillingProvider(
         suspend fun ensureConnected()
         suspend fun queryPurchases(productType: String): QueryPurchasesOutcome
         suspend fun consumePurchase(purchaseToken: String)
-        suspend fun acknowledgePurchase(purchaseToken: String)
     }
 
     private val defaultRestoreGateway = object : RestoreGateway {
@@ -245,18 +307,43 @@ class PlayBillingProvider(
                 ConsumeParams.newBuilder().setPurchaseToken(purchaseToken).build()
             )
         }
-
-        override suspend fun acknowledgePurchase(purchaseToken: String) {
-            billingClient.acknowledgePurchase(
-                AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchaseToken).build()
-            )
-        }
     }
 
     override suspend fun restorePurchases(): Result<CloudEntitlementState> =
         restoreVerifiedPurchases(entitlementRepository, defaultRestoreGateway)
 
+    override suspend fun reconcilePendingPurchases() {
+        runCatching {
+            reconcileUnverifiedPurchases(entitlementRepository, defaultRestoreGateway)
+        }
+    }
+
     companion object {
+        internal suspend fun reconcileUnverifiedPurchases(
+            entitlementRepository: CloudEntitlementRepository,
+            gateway: RestoreGateway
+        ) {
+            gateway.ensureConnected()
+            val subs = gateway.queryPurchases(BillingClient.ProductType.SUBS)
+            val inapp = gateway.queryPurchases(BillingClient.ProductType.INAPP)
+            val pending = buildList {
+                if (subs.responseCode == BillingClient.BillingResponseCode.OK) {
+                    addAll(subs.purchases.filter { it.isPurchased && !it.isAcknowledged })
+                }
+                if (inapp.responseCode == BillingClient.BillingResponseCode.OK) {
+                    addAll(inapp.purchases.filter { it.isPurchased })
+                }
+            }
+            for (purchase in pending) {
+                val productId = purchase.products.firstOrNull() ?: continue
+                val isConsumable = productId == HushCastPlans.PLAY_PRODUCT_TOPUP_10H
+                val verifyResult = entitlementRepository.verifyPlayPurchase(purchase.purchaseToken, productId)
+                if (verifyResult.isSuccess && isConsumable) {
+                    gateway.consumePurchase(purchase.purchaseToken)
+                }
+            }
+        }
+
         internal suspend fun restoreVerifiedPurchases(
             entitlementRepository: CloudEntitlementRepository,
             gateway: RestoreGateway
@@ -280,7 +367,7 @@ class PlayBillingProvider(
                 var firstVerificationFailure: Throwable? = null
                 for (purchase in allPurchases) {
                     val productId = purchase.products.firstOrNull() ?: continue
-                    val isConsumable = productId == HushCastPlans.PLAY_PRODUCT_TOPUP_20H
+                    val isConsumable = productId == HushCastPlans.PLAY_PRODUCT_TOPUP_10H
                     val verifyResult = entitlementRepository.verifyPlayPurchase(purchase.purchaseToken, productId)
                     if (verifyResult.isFailure) {
                         if (firstVerificationFailure == null) {
@@ -291,8 +378,6 @@ class PlayBillingProvider(
                     }
                     if (isConsumable) {
                         gateway.consumePurchase(purchase.purchaseToken)
-                    } else if (!purchase.isAcknowledged) {
-                        gateway.acknowledgePurchase(purchase.purchaseToken)
                     }
                 }
                 if (firstVerificationFailure != null) {
@@ -310,7 +395,11 @@ class PlayBillingProvider(
     private suspend fun queryAllProductDetails(): List<ProductDetails> {
         val subsParams = QueryProductDetailsParams.newBuilder()
             .setProductList(
-                listOf(HushCastPlans.PLAY_PRODUCT_PLUS, HushCastPlans.PLAY_PRODUCT_PRO).map { id ->
+                listOf(
+                    HushCastPlans.PLAY_PRODUCT_LITE,
+                    HushCastPlans.PLAY_PRODUCT_PLUS,
+                    HushCastPlans.PLAY_PRODUCT_PRO
+                ).map { id ->
                     QueryProductDetailsParams.Product.newBuilder()
                         .setProductId(id)
                         .setProductType(BillingClient.ProductType.SUBS)
@@ -322,7 +411,7 @@ class PlayBillingProvider(
             .setProductList(
                 listOf(
                     QueryProductDetailsParams.Product.newBuilder()
-                        .setProductId(HushCastPlans.PLAY_PRODUCT_TOPUP_20H)
+                        .setProductId(HushCastPlans.PLAY_PRODUCT_TOPUP_10H)
                         .setProductType(BillingClient.ProductType.INAPP)
                         .build()
                 )

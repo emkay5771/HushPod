@@ -26,6 +26,11 @@ class App : Application(), SingletonImageLoader.Factory {
         val settingsRepository = SettingsRepository(this)
 
         app.hushpod.background.PlaybackStatePrefs.loadActiveSource(this)
+
+        if (app.hushpod.billing.HushCastCloudFeature.enabled) {
+            // Register DesktopWorkerClient.cloudTokenRefresher early for background WorkManager jobs.
+            app.hushpod.billing.HushCastBillingGraph.entitlementRepository(this)
+        }
         MainScope().launch {
             app.hushpod.background.HushCastEngineBridge.loadFromSettings(settingsRepository)
             PodcastGridOrganization.init(this@App)
@@ -67,6 +72,12 @@ class App : Application(), SingletonImageLoader.Factory {
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
+                if (app.hushpod.billing.HushCastCloudFeature.enabled) {
+                    MainScope().launch(kotlinx.coroutines.Dispatchers.IO) {
+                        app.hushpod.billing.HushCastBillingGraph.billingProvider(this@App)
+                            .reconcilePendingPurchases()
+                    }
+                }
                 if (foregroundSyncScheduled) return
                 foregroundSyncScheduled = true
                 MainScope().launch {

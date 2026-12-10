@@ -45,10 +45,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hushpod.R
 import app.hushpod.automute.desktop.CloudEntitlementState
 import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.engine.WorkerMode
@@ -65,6 +68,7 @@ fun PaywallSheet(
     if (!visible) return
 
     val context = LocalContext.current
+    val resources = LocalResources.current
     val activity = remember(context) { context.findActivity() }
     val scope = rememberCoroutineScope()
     val entitlementRepo = remember(context) { HushCastBillingGraph.entitlementRepository(context) }
@@ -72,12 +76,12 @@ fun PaywallSheet(
 
     val entitlement by entitlementRepo.entitlementState.collectAsStateWithLifecycle()
     val plans by billingProvider.availablePlans.collectAsStateWithLifecycle()
+    val catalogState by billingProvider.catalogState.collectAsStateWithLifecycle()
 
-    var selectedPlanId by remember(entitlement.planId) {
+    var selectedPlanId by remember(entitlement.planId, entitlement.isQuotaExhausted) {
         mutableStateOf(
             when {
-                entitlement.isQuotaExhausted -> HushCastPlans.PLAN_TOPUP_20H
-                entitlement.planId == HushCastPlans.PLAN_FREE || entitlement.status == "EXPIRED" -> HushCastPlans.PLAN_TRIAL
+                entitlement.isQuotaExhausted -> HushCastPlans.PLAN_TOPUP_10H
                 else -> HushCastPlans.PLAN_PLUS
             }
         )
@@ -115,12 +119,12 @@ fun PaywallSheet(
                 )
                 Column {
                     Text(
-                        text = "HushPod Cloud",
+                        text = stringResource(R.string.billing_cloud_title),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Instant cloud transcription & sponsor skipping — no phone battery drain or big downloads.",
+                        text = stringResource(R.string.billing_cloud_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -129,6 +133,36 @@ fun PaywallSheet(
 
             if (entitlement.status == "ACTIVE" || entitlement.status == "GRACE" || entitlement.totalAvailableSeconds > 0) {
                 CloudUsageMeterCard(entitlement = entitlement)
+            }
+
+            if (catalogState == CatalogLoadState.LOADING) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LoadingIndicator(modifier = Modifier.size(16.dp))
+                    Text(
+                        text = stringResource(R.string.billing_catalog_loading),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else if (catalogState == CatalogLoadState.ERROR) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.billing_catalog_error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { scope.launch { billingProvider.refreshCatalog() } }) {
+                        Text(stringResource(R.string.billing_retry))
+                    }
+                }
             }
 
             PlanPicker(
@@ -159,22 +193,24 @@ fun PaywallSheet(
             }
 
             val selectedPlan = plans.firstOrNull { it.id == selectedPlanId }
+            val canPurchaseSelected = selectedPlan != null &&
+                (selectedPlan.kind == BillingKind.FREE_LOCAL ||
+                    (catalogState == CatalogLoadState.READY && selectedPlan.isPriceLoaded))
+
             Button(
-                enabled = !busy && selectedPlan != null,
+                enabled = !busy && canPurchaseSelected,
                 onClick = {
                     val plan = selectedPlan ?: return@Button
                     errorMessage = null
                     statusMessage = null
                     if (plan.kind == BillingKind.FREE_LOCAL) {
-                        // Leave the processing mode as it is: this must never turn off a
-                        // working self-hosted worker.
                         onSelectLocalFree()
                         onDismiss()
                         return@Button
                     }
                     val hostActivity = activity
                     if (hostActivity == null) {
-                        errorMessage = "Unable to launch purchase flow without an active screen."
+                        errorMessage = resources.getString(R.string.billing_no_activity)
                         return@Button
                     }
                     busy = true
@@ -182,15 +218,15 @@ fun PaywallSheet(
                         when (val result = billingProvider.launchPurchase(hostActivity, plan.id)) {
                             is PurchaseResult.Success -> {
                                 useCloudAfterPurchase(context)
-                                statusMessage = "HushPod Cloud is active!"
+                                statusMessage = resources.getString(R.string.billing_active)
                                 onPlanActivated(result.entitlement)
                                 onDismiss()
                             }
                             is PurchaseResult.PendingExternalCheckout -> {
-                                statusMessage = "Complete checkout in your browser, then tap Restore purchases."
+                                statusMessage = resources.getString(R.string.billing_pending_external)
                             }
                             PurchaseResult.Cancelled -> {
-                                statusMessage = "Purchase cancelled."
+                                statusMessage = resources.getString(R.string.billing_cancelled)
                             }
                             is PurchaseResult.Failure -> {
                                 errorMessage = result.message
@@ -206,15 +242,32 @@ fun PaywallSheet(
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(
-                    when (selectedPlan?.id) {
-                        HushCastPlans.PLAN_TRIAL -> "Start 4-hour free trial"
-                        HushCastPlans.PLAN_FREE -> "Use Free Local / BYO"
-                        HushCastPlans.PLAN_TOPUP_20H -> "Buy 20-hour top-up (${selectedPlan.priceLabel})"
-                        null -> "Continue"
-                        else -> "Subscribe to ${selectedPlan.title} (${selectedPlan.priceLabel})"
+                    when {
+                        selectedPlan == null -> stringResource(R.string.billing_cta_continue)
+                        selectedPlan.kind == BillingKind.FREE_LOCAL -> stringResource(R.string.billing_cta_local_free)
+                        selectedPlan.kind == BillingKind.TOPUP -> stringResource(
+                            R.string.billing_cta_topup,
+                            selectedPlan.priceLabel
+                        )
+                        !selectedPlan.trialLabel.isNullOrBlank() -> stringResource(
+                            R.string.billing_cta_trial,
+                            selectedPlan.trialLabel,
+                            selectedPlan.priceLabel
+                        )
+                        else -> stringResource(
+                            R.string.billing_cta_subscribe,
+                            selectedPlan.title,
+                            selectedPlan.priceLabel
+                        )
                     }
                 )
             }
+
+            Text(
+                text = stringResource(R.string.billing_auto_renew_disclosure),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -230,15 +283,19 @@ fun PaywallSheet(
                             billingProvider.restorePurchases().fold(
                                 onSuccess = { restored ->
                                     if (restored.hasActiveCloudAccess) {
-                                        // Restoring only brings the plan back; it doesn't
-                                        // change where episodes are processed.
-                                        statusMessage = "Restored ${restored.planId} (${formatCloudDuration(restored.remainingSeconds)} left)."
+                                        statusMessage = resources.getString(
+                                            R.string.billing_restored,
+                                            restored.planId,
+                                            formatCloudDuration(restored.remainingSeconds)
+                                        )
                                         onPlanActivated(restored)
                                     } else {
-                                        statusMessage = "No active cloud subscription found."
+                                        statusMessage = resources.getString(R.string.billing_no_active_sub)
                                     }
                                 },
-                                onFailure = { errorMessage = it.message ?: "Restore failed" }
+                                onFailure = {
+                                    errorMessage = it.message ?: resources.getString(R.string.billing_restore_failed)
+                                }
                             )
                             busy = false
                         }
@@ -246,7 +303,7 @@ fun PaywallSheet(
                 ) {
                     Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Restore purchases")
+                    Text(stringResource(R.string.billing_restore))
                 }
 
                 if (HushCastBillingGraph.managesSubscriptionsInPlay && entitlement.provider == "PLAY") {
@@ -254,7 +311,7 @@ fun PaywallSheet(
                         enabled = !busy,
                         onClick = { openManageSubscription(context) }
                     ) {
-                        Text("Manage subscription")
+                        Text(stringResource(R.string.billing_manage_subscription))
                     }
                 }
             }
@@ -268,7 +325,7 @@ fun PaywallSheet(
                 TextButton(
                     onClick = { uriHandler.openUri(app.hushpod.PRIVACY_POLICY_URL) }
                 ) {
-                    Text("Privacy Policy", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.billing_privacy_policy), style = MaterialTheme.typography.labelMedium)
                 }
                 Text(
                     "·",
@@ -278,7 +335,7 @@ fun PaywallSheet(
                 TextButton(
                     onClick = { uriHandler.openUri(app.hushpod.TERMS_OF_SERVICE_URL) }
                 ) {
-                    Text("Terms of Service", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.billing_terms_of_service), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -330,7 +387,11 @@ fun PlanPicker(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            val tag = if (isCurrent) "Current" else plan.badge
+                            val tag = when {
+                                isCurrent -> stringResource(R.string.billing_current_badge)
+                                !plan.trialLabel.isNullOrBlank() -> plan.trialLabel
+                                else -> plan.badge
+                            }
                             if (!tag.isNullOrBlank()) {
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
@@ -371,7 +432,7 @@ fun PlanPicker(
                         if (selected) {
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "Selected",
+                                contentDescription = stringResource(R.string.billing_selected),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -428,15 +489,19 @@ fun CloudUsageMeterCard(
                             MaterialTheme.colorScheme.primary
                         }
                     )
+                    val suffix = when {
+                        entitlement.isGrace -> stringResource(R.string.billing_grace_suffix)
+                        entitlement.isStale -> stringResource(R.string.billing_stale_suffix)
+                        else -> ""
+                    }
                     Text(
-                        text = planDisplayName(entitlement.planId) +
-                            if (entitlement.isGrace) " (Grace)" else if (entitlement.isStale) " (Offline cache)" else "",
+                        text = planDisplayName(entitlement.planId) + suffix,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
                 Text(
-                    text = "${formatCloudDuration(remaining)} left",
+                    text = stringResource(R.string.billing_hours_left, formatCloudDuration(remaining)),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -454,9 +519,13 @@ fun CloudUsageMeterCard(
             ) {
                 Text(
                     text = if (entitlement.isQuotaExhausted) {
-                        "Cloud hours used up — top up or upgrade to continue."
+                        stringResource(R.string.billing_quota_exhausted)
                     } else {
-                        "${formatCloudDuration(used)} used of ${formatCloudDuration(entitlement.totalAvailableSeconds)}"
+                        stringResource(
+                            R.string.billing_usage_summary,
+                            formatCloudDuration(used),
+                            formatCloudDuration(entitlement.totalAvailableSeconds)
+                        )
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (entitlement.isQuotaExhausted) {
@@ -487,7 +556,7 @@ fun formatCloudDuration(seconds: Int): String {
 }
 
 private fun planDisplayName(planId: String): String = when (planId) {
-    HushCastPlans.PLAN_TRIAL -> "Free Cloud Trial"
+    HushCastPlans.PLAN_LITE -> "HushPod Lite"
     HushCastPlans.PLAN_PLUS -> "HushPod Plus"
     HushCastPlans.PLAN_PRO -> "HushPod Pro"
     HushCastPlans.PLAN_FREE -> "Free Local / BYO"
@@ -502,11 +571,6 @@ fun openManageSubscription(context: Context) {
     runCatching { context.startActivity(intent) }
 }
 
-/**
- * After a purchase, switch to the cloud unless the user runs their own worker: a paid plan is
- * a clear wish to use the cloud, but it must not silently replace a working self-hosted setup
- * (that stays one tap away in Settings → Processing).
- */
 internal fun useCloudAfterPurchase(context: Context) {
     if (HushCastPrefs.getWorkerMode(context) != WorkerMode.SELF_HOSTED) {
         HushCastPrefs.setWorkerMode(context, WorkerMode.HUSHCAST_CLOUD)

@@ -2,6 +2,7 @@ package app.hushpod.billing
 
 import android.app.Activity
 import app.hushpod.automute.desktop.CloudEntitlementState
+import app.hushpod.automute.desktop.ServerPlanDto
 import kotlinx.coroutines.flow.StateFlow
 
 enum class BillingKind {
@@ -9,6 +10,12 @@ enum class BillingKind {
     TRIAL,
     SUBSCRIPTION,
     TOPUP
+}
+
+enum class CatalogLoadState {
+    LOADING,
+    READY,
+    ERROR
 }
 
 data class SubscriptionPlan(
@@ -20,7 +27,9 @@ data class SubscriptionPlan(
     val kind: BillingKind,
     val playProductId: String? = null,
     val isRecommended: Boolean = false,
-    val badge: String? = null
+    val badge: String? = null,
+    val trialLabel: String? = null,
+    val isPriceLoaded: Boolean = false
 )
 
 sealed interface PurchaseResult {
@@ -32,40 +41,45 @@ sealed interface PurchaseResult {
 
 interface BillingProvider {
     val availablePlans: StateFlow<List<SubscriptionPlan>>
+    val catalogState: StateFlow<CatalogLoadState>
     suspend fun launchPurchase(activity: Activity, planId: String): PurchaseResult
     suspend fun restorePurchases(): Result<CloudEntitlementState>
 
-    /** Reloads store prices.  Only the Play provider has a store catalog to load. */
+    /** Reloads store prices and server plan definitions. */
     suspend fun refreshCatalog() {}
+
+    /** Verifies any unacknowledged or unconsumed Play purchases on startup. */
+    suspend fun reconcilePendingPurchases() {}
 }
 
 object HushCastPlans {
     const val PLAN_FREE = "free"
-    const val PLAN_TRIAL = "trial"
+    const val PLAN_LITE = "lite"
     const val PLAN_PLUS = "plus"
     const val PLAN_PRO = "pro"
-    const val PLAN_TOPUP_20H = "topup_20h"
+    const val PLAN_TOPUP_10H = "topup_10h"
 
-    const val PLAY_PRODUCT_PLUS = "hushcast_plus_monthly"
-    const val PLAY_PRODUCT_PRO = "hushcast_pro_monthly"
-    const val PLAY_PRODUCT_TOPUP_20H = "hushcast_topup_20h"
+    const val PLAY_PRODUCT_LITE = "hushpod_lite_monthly"
+    const val PLAY_PRODUCT_PLUS = "hushpod_plus_monthly"
+    const val PLAY_PRODUCT_PRO = "hushpod_pro_monthly"
+    const val PLAY_PRODUCT_TOPUP_10H = "hushpod_topup_10h"
 
     val defaultPlans: List<SubscriptionPlan> = listOf(
         SubscriptionPlan(
-            id = PLAN_TRIAL,
-            title = "Free Cloud Trial",
-            subtitle = "Try cloud GPU transcription & ad-skipping with zero setup",
-            priceLabel = "Free",
-            hoursLabel = "4 hours included",
-            kind = BillingKind.TRIAL,
-            badge = "No card needed"
+            id = PLAN_LITE,
+            title = "HushPod Lite",
+            subtitle = "Light cloud processing for weekly listeners",
+            priceLabel = "$2.99/mo",
+            hoursLabel = "12 hours / month",
+            kind = BillingKind.SUBSCRIPTION,
+            playProductId = PLAY_PRODUCT_LITE
         ),
         SubscriptionPlan(
             id = PLAN_PLUS,
             title = "HushPod Plus",
             subtitle = "Fast cloud processing for daily podcast listeners",
-            priceLabel = "\$4.99/mo",
-            hoursLabel = "25 hours / month",
+            priceLabel = "$6.99/mo",
+            hoursLabel = "50 hours / month",
             kind = BillingKind.SUBSCRIPTION,
             playProductId = PLAY_PRODUCT_PLUS,
             isRecommended = true,
@@ -75,34 +89,57 @@ object HushCastPlans {
             id = PLAN_PRO,
             title = "HushPod Pro",
             subtitle = "High-volume cloud processing for heavy listeners",
-            priceLabel = "\$9.99/mo",
-            hoursLabel = "65 hours / month",
+            priceLabel = "$9.99/mo",
+            hoursLabel = "100 hours / month",
             kind = BillingKind.SUBSCRIPTION,
-            playProductId = PLAY_PRODUCT_PRO
+            playProductId = PLAY_PRODUCT_PRO,
+            badge = "Best value"
         ),
         SubscriptionPlan(
-            id = PLAN_TOPUP_20H,
-            title = "20-Hour Top-Up",
+            id = PLAN_TOPUP_10H,
+            title = "10-Hour Top-Up",
             subtitle = "Extra cloud hours that never expire while active",
-            priceLabel = "\$2.99",
-            hoursLabel = "+20 hours",
+            priceLabel = "$2.99",
+            hoursLabel = "+10 hours",
             kind = BillingKind.TOPUP,
-            playProductId = PLAY_PRODUCT_TOPUP_20H
+            playProductId = PLAY_PRODUCT_TOPUP_10H
         ),
         SubscriptionPlan(
             id = PLAN_FREE,
             title = "Free Local / BYO",
             subtitle = "Run on-device AI or connect your own desktop / Modal worker",
-            priceLabel = "\$0",
+            priceLabel = "$0",
             hoursLabel = "Unlimited local",
-            kind = BillingKind.FREE_LOCAL
+            kind = BillingKind.FREE_LOCAL,
+            isPriceLoaded = true
         )
     )
 
+    fun mergeServerPlans(serverPlans: List<ServerPlanDto>): List<SubscriptionPlan> {
+        if (serverPlans.isEmpty()) return defaultPlans
+        return serverPlans.mapNotNull { dto ->
+            val kind = runCatching { BillingKind.valueOf(dto.kind) }.getOrNull() ?: return@mapNotNull null
+            val fallback = defaultPlans.firstOrNull { it.id == dto.id }
+            SubscriptionPlan(
+                id = dto.id,
+                title = dto.title.ifBlank { fallback?.title ?: dto.id },
+                subtitle = dto.subtitle.ifBlank { fallback?.subtitle.orEmpty() },
+                priceLabel = dto.priceLabel.ifBlank { fallback?.priceLabel.orEmpty() },
+                hoursLabel = dto.hoursLabel.ifBlank { fallback?.hoursLabel.orEmpty() },
+                kind = kind,
+                playProductId = dto.playProductId ?: fallback?.playProductId,
+                isRecommended = dto.recommended,
+                badge = dto.badge ?: fallback?.badge,
+                isPriceLoaded = kind == BillingKind.FREE_LOCAL
+            )
+        }
+    }
+
     fun planIdForPlayProduct(productId: String): String? = when (productId) {
+        PLAY_PRODUCT_LITE -> PLAN_LITE
         PLAY_PRODUCT_PLUS -> PLAN_PLUS
         PLAY_PRODUCT_PRO -> PLAN_PRO
-        PLAY_PRODUCT_TOPUP_20H -> PLAN_TOPUP_20H
+        PLAY_PRODUCT_TOPUP_10H -> PLAN_TOPUP_10H
         else -> null
     }
 }

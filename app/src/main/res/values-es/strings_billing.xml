@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="billing_cloud_title">HushPod Cloud</string>
+    <string name="billing_cloud_subtitle">Transcripción y salto de anuncios en la nube al instante — sin gastar batería ni grandes descargas.</string>
+    <string name="billing_selected">Seleccionado</string>
+    <string name="billing_current_badge">Actual</string>
+    <string name="billing_grace_suffix"> (Gracia)</string>
+    <string name="billing_stale_suffix"> (Caché sin conexión)</string>
+    <string name="billing_hours_left">Quedan %1$s</string>
+    <string name="billing_quota_exhausted">Horas en la nube agotadas — recarga o mejora tu plan para continuar.</string>
+    <string name="billing_usage_summary">%1$s usadas de %2$s</string>
+    <string name="billing_catalog_loading">Cargando precios de la tienda…</string>
+    <string name="billing_catalog_error">No se pudieron cargar los precios. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="billing_retry">Reintentar</string>
+    <string name="billing_cta_trial">Iniciar %1$s (luego %2$s)</string>
+    <string name="billing_cta_local_free">Usar modo local / propio gratis</string>
+    <string name="billing_cta_topup">Comprar recarga de 10 horas (%1$s)</string>
+    <string name="billing_cta_subscribe">Suscribirse a %1$s (%2$s)</string>
+    <string name="billing_cta_continue">Continuar</string>
+    <string name="billing_restore">Restaurar compras</string>
+    <string name="billing_manage_subscription">Gestionar suscripción</string>
+    <string name="billing_privacy_policy">Política de privacidad</string>
+    <string name="billing_terms_of_service">Términos del servicio</string>
+    <string name="billing_auto_renew_disclosure">Las suscripciones se renuevan automáticamente cada mes salvo que se cancelen al menos 24 horas antes de la fecha de renovación en Google Play. Las horas de recarga no caducan mientras tu cuenta siga activa.</string>
+    <string name="billing_no_activity">No se puede iniciar el pago sin una pantalla activa.</string>
+    <string name="billing_active">¡HushPod Cloud está activo!</string>
+    <string name="billing_pending_external">Completa el pago en tu navegador y luego toca Restaurar compras.</string>
+    <string name="billing_cancelled">Compra cancelada.</string>
+    <string name="billing_restored">Plan %1$s restaurado (quedan %2$s).</string>
+    <string name="billing_no_active_sub">No se encontró ninguna suscripción activa.</string>
+    <string name="billing_restore_failed">Error al restaurar</string>
+    <string name="privacy_cloud_web_delete">Código web de eliminación de cuenta</string>
+    <string name="privacy_cloud_web_delete_body">Genera un código de un solo uso para eliminar tu cuenta en hushpod.app/delete-account</string>
+    <string name="privacy_cloud_web_delete_title">Credenciales de eliminación web</string>
+    <string name="privacy_cloud_web_delete_msg">ID de cuenta:\n%1$s\n\nCódigo de eliminación:\n%2$s\n\nMantén este código en privado. Puedes introducir ambos en hushpod.app/delete-account.</string>
+    <string name="privacy_cloud_copy">Copiar</string>
+    <string name="privacy_cloud_open_web">Abrir página</string>
+    <string name="privacy_cloud_copied">Credenciales copiadas</string>
+</resources>

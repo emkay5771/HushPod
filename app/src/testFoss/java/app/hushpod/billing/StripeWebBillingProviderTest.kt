@@ -15,7 +15,7 @@ class StripeWebBillingProviderTest {
         private var jwt = "jwt-ok"
         private var exp = 2_000_000_000L
         private var cached: String? = null
-        override fun getBaseUrl(): String = "https://api.hushcast.app"
+        override fun getBaseUrl(): String = "https://api.hushpod.app"
         override fun getDeviceId(): String = "dev-1"
         override fun getJwt(): String = jwt
         override fun getJwtExpiresEpochSec(): Long = exp

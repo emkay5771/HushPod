@@ -112,7 +112,12 @@ class PodcastEpisodeDownloadWork(
                     downloadMethod
                 }
                 val workerActive = app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context)
+                val workerMode = app.hushpod.automute.engine.HushCastPrefs.getWorkerMode(context)
                 val workerUrl = app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerUrl(context)
+                var workerToken = app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerToken(context)
+                if (workerActive && workerMode == app.hushpod.automute.engine.WorkerMode.HUSHCAST_CLOUD && workerToken.isBlank()) {
+                    workerToken = app.hushpod.automute.desktop.DesktopWorkerClient.cloudTokenRefresher?.invoke().orEmpty()
+                }
                 val shouldTryDesktop = when (effectiveDownloadMethod) {
                     app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP,
                     app.hushpod.automute.engine.DownloadAnalysisMethod.AUTO -> workerActive
@@ -124,29 +129,50 @@ class PodcastEpisodeDownloadWork(
 
                 if (shouldTryDesktop) {
                     app.hushpod.automute.worker.EpisodeAnalysisWorker.cancelEpisode(context, episodeId)
-                    val offloaded = tryDownloadFromDesktopWorker(
-                        episodeId = episodeId,
-                        audioUrl = episode.audioUrl,
-                        title = episode.title,
-                        podcastTitle = podcastModel?.title,
-                        podcastOrigin = episode.origin,
-                        destFile = file,
-                        workerUrl = workerUrl,
-                        token = app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerToken(context),
-                        feedTranscriptUrl = episode.transcriptUrl.ifBlank { null },
-                        feedTranscriptMime = episode.transcriptType,
-                        feedChaptersUrl = episode.chaptersUrl.ifBlank { null },
-                        feedChaptersType = episode.chaptersType.ifBlank { null },
-                        language = podcastLanguage.ifBlank { null },
-                        forceReprocess = forceReprocess && !isRetry,
-                        reprocessStage = reprocessStage,
-                        resetStatusOnError = effectiveDownloadMethod != app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP || isFinalAttempt,
-                        onProgressUpdate = onProgressUpdate
-                    )
+                    var quotaExceeded = false
+                    val offloaded = try {
+                        tryDownloadFromDesktopWorker(
+                            episodeId = episodeId,
+                            audioUrl = episode.audioUrl,
+                            title = episode.title,
+                            podcastTitle = podcastModel?.title,
+                            podcastOrigin = episode.origin,
+                            destFile = file,
+                            workerUrl = workerUrl,
+                            token = workerToken,
+                            feedTranscriptUrl = episode.transcriptUrl.ifBlank { null },
+                            feedTranscriptMime = episode.transcriptType,
+                            feedChaptersUrl = episode.chaptersUrl.ifBlank { null },
+                            feedChaptersType = episode.chaptersType.ifBlank { null },
+                            language = podcastLanguage.ifBlank { null },
+                            forceReprocess = forceReprocess && !isRetry,
+                            reprocessStage = reprocessStage,
+                            resetStatusOnError = effectiveDownloadMethod != app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP || isFinalAttempt,
+                            onProgressUpdate = onProgressUpdate
+                        )
+                    } catch (q: app.hushpod.automute.desktop.DesktopWorkerClient.QuotaExceededException) {
+                        quotaExceeded = true
+                        false
+                    }
                     if (offloaded) {
                         outcome = DownloadWorkOutcome.Success
                         stateHandled = true
                         return@withPermit outcome
+                    }
+                    if (quotaExceeded) {
+                        runCatching {
+                            app.hushpod.billing.HushCastBillingGraph.entitlementRepository(context).refreshEntitlement()
+                        }
+                        if (effectiveDownloadMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP) {
+                            db.podcastEpisodeDownloads().setState(
+                                episodeId,
+                                if (wasAlreadyDownloaded) PodcastEpisodeDownloadState.DOWNLOADED.value
+                                else PodcastEpisodeDownloadState.FAILED.value
+                            )
+                            outcome = DownloadWorkOutcome.PermanentFailure
+                            stateHandled = true
+                            return@withPermit outcome
+                        }
                     }
                     if (effectiveDownloadMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP) {
                         db.podcastEpisodeDownloads().setState(
@@ -759,6 +785,7 @@ class PodcastEpisodeDownloadWork(
                 statusWriter.cancel()
                 earlyAudioDeferred?.cancel()
                 val errMsg = t.message ?: t.javaClass.simpleName
+                val isQuota = t is app.hushpod.automute.desktop.DesktopWorkerClient.QuotaExceededException
                 val isPermanent = (t as? app.hushpod.automute.desktop.DesktopWorkerClient.DesktopWorkerJobException)?.retryable == false
                 val gaveUp = t is IllegalStateException && t.message.orEmpty().startsWith("Timed out")
                 if (gaveUp) {
@@ -776,7 +803,9 @@ class PodcastEpisodeDownloadWork(
                 if (resetStatusOnError || isPermanent) {
                     // V10: the worker's own reason on the row, shortened.
                     val jobFailure = t as? app.hushpod.automute.desktop.DesktopWorkerClient.DesktopWorkerJobException
-                    val rowLabel = if (jobFailure != null) {
+                    val rowLabel = if (isQuota) {
+                        "Cloud hours used up"
+                    } else if (jobFailure != null) {
                         app.hushpod.automute.desktop.DesktopWorkerStatusText.shortReason(jobFailure.reason)
                             ?: "Worker failed"
                     } else {
@@ -807,6 +836,9 @@ class PodcastEpisodeDownloadWork(
                             )
                         )
                     }
+                }
+                if (isQuota) {
+                    throw t
                 }
                 false
             } finally {

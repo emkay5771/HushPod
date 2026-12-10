@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="billing_cloud_title">HushPod Cloud</string>
+    <string name="billing_cloud_subtitle">Instant cloud transcription &amp; sponsor skipping — no phone battery drain or big downloads.</string>
+    <string name="billing_selected">Selected</string>
+    <string name="billing_current_badge">Current</string>
+    <string name="billing_grace_suffix"> (Grace)</string>
+    <string name="billing_stale_suffix"> (Offline cache)</string>
+    <string name="billing_hours_left">%1$s left</string>
+    <string name="billing_quota_exhausted">Cloud hours used up — top up or upgrade to continue.</string>
+    <string name="billing_usage_summary">%1$s used of %2$s</string>
+    <string name="billing_catalog_loading">Loading store prices…</string>
+    <string name="billing_catalog_error">Couldn\'t load store prices. Check your connection and retry.</string>
+    <string name="billing_retry">Retry</string>
+    <string name="billing_cta_trial">Start %1$s (%2$s after)</string>
+    <string name="billing_cta_local_free">Use Free Local / BYO</string>
+    <string name="billing_cta_topup">Buy 10-hour top-up (%1$s)</string>
+    <string name="billing_cta_subscribe">Subscribe to %1$s (%2$s)</string>
+    <string name="billing_cta_continue">Continue</string>
+    <string name="billing_restore">Restore purchases</string>
+    <string name="billing_manage_subscription">Manage subscription</string>
+    <string name="billing_privacy_policy">Privacy Policy</string>
+    <string name="billing_terms_of_service">Terms of Service</string>
+    <string name="billing_auto_renew_disclosure">Subscriptions renew automatically each month unless cancelled at least 24 hours before the renewal date in Google Play Subscriptions. Top-up hours do not expire while your account is active.</string>
+    <string name="billing_no_activity">Unable to launch purchase flow without an active screen.</string>
+    <string name="billing_active">HushPod Cloud is active!</string>
+    <string name="billing_pending_external">Complete checkout in your browser, then tap Restore purchases.</string>
+    <string name="billing_cancelled">Purchase cancelled.</string>
+    <string name="billing_restored">Restored %1$s (%2$s left).</string>
+    <string name="billing_no_active_sub">No active cloud subscription found.</string>
+    <string name="billing_restore_failed">Restore failed</string>
+    <string name="privacy_cloud_web_delete">Web account deletion code</string>
+    <string name="privacy_cloud_web_delete_body">Generate a one-time code to delete your cloud account at hushpod.app/delete-account</string>
+    <string name="privacy_cloud_web_delete_title">Web Deletion Credentials</string>
+    <string name="privacy_cloud_web_delete_msg">Account ID:\n%1$s\n\nDeletion Code:\n%2$s\n\nKeep this code private. You can enter both at hushpod.app/delete-account.</string>
+    <string name="privacy_cloud_copy">Copy</string>
+    <string name="privacy_cloud_open_web">Open deletion page</string>
+    <string name="privacy_cloud_copied">Copied deletion credentials</string>
+</resources>

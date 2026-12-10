@@ -63,6 +63,8 @@ android {
     }
 
     flavorDimensions += "distribution"
+    val cloudEnabledForSourceSets = (project.findProperty("hushcastCloudEnabled") as String?)
+        ?.toBooleanStrictOrNull() ?: false
     productFlavors {
         create("play") {
             dimension = "distribution"
@@ -75,6 +77,9 @@ android {
             buildConfigField("boolean", "IS_PLAY_STORE", "false")
             buildConfigField("boolean", "ALLOW_DONATIONS", "true")
         }
+    }
+    if (!cloudEnabledForSourceSets) {
+        sourceSets.getByName("play").manifest.srcFile("src/playNoBilling/AndroidManifest.xml")
     }
 
     signingConfigs {

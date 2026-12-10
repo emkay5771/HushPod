@@ -22,6 +22,10 @@ on:
         options:
           - draft
           - completed
+      hushcast_cloud_enabled:
+        description: 'Enable HushPod Cloud & Play Billing (Step 2)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -111,7 +115,7 @@ jobs:
           fi
 
       - name: Run unit tests and Play lint
-        run: ./gradlew :core:automute-engine:testDebugUnitTest :app:testPlayDebugUnitTest :app:lintPlayDebug
+        run: ./gradlew -PhushcastCloudEnabled=${{ inputs.hushcast_cloud_enabled || false }} :core:automute-engine:testDebugUnitTest :app:testPlayDebugUnitTest :app:lintPlayDebug
 
       - name: Build Play Store Release AAB
         if: env.HAS_KEYSTORE == 'true'
@@ -120,7 +124,7 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew :app:bundlePlayRelease
+        run: ./gradlew -PhushcastCloudEnabled=${{ inputs.hushcast_cloud_enabled || false }} :app:bundlePlayRelease
 
       - name: Verify Play Store AAB packaging & R8 rules
         if: env.HAS_KEYSTORE == 'true'

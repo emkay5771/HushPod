@@ -1131,7 +1131,7 @@ def fastapi_app():
         await _dict_put_async(job_dict, job_id, initial)
         try:
             stats = await _gpu_queue_stats()
-            pending = (stats.get("backlog", 0) if stats else 0) + (stats.get("num_total_runners", 0) if stats else 0) + 1
+            pending = (stats.backlog if stats else 0) + (stats.runners if stats else 0) + 1
             target_max = 2 if pending >= 4 else 1
             update_fn = getattr(GpuWorker().run_job, "update_autoscaler", None)
             if callable(update_fn):

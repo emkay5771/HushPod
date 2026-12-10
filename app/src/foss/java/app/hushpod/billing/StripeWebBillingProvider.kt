@@ -18,20 +18,34 @@ class StripeWebBillingProvider(
     private val entitlementRepository: CloudEntitlementRepository
 ) : BillingProvider {
 
-    private val _availablePlans = MutableStateFlow(HushCastPlans.defaultPlans)
+    private val _availablePlans = MutableStateFlow(
+        HushCastPlans.defaultPlans.map {
+            it.copy(
+                trialLabel = if (it.id == HushCastPlans.PLAN_PLUS) "7-day free trial" else null,
+                isPriceLoaded = true
+            )
+        }
+    )
     override val availablePlans: StateFlow<List<SubscriptionPlan>> = _availablePlans.asStateFlow()
+
+    private val _catalogState = MutableStateFlow(CatalogLoadState.READY)
+    override val catalogState: StateFlow<CatalogLoadState> = _catalogState.asStateFlow()
+
+    override suspend fun refreshCatalog() {
+        val serverPlans = entitlementRepository.fetchPlans().getOrNull() ?: return
+        _availablePlans.value = HushCastPlans.mergeServerPlans(serverPlans).map { plan ->
+            plan.copy(
+                trialLabel = if (plan.id == HushCastPlans.PLAN_PLUS) "7-day free trial" else null,
+                isPriceLoaded = true
+            )
+        }
+        _catalogState.value = CatalogLoadState.READY
+    }
 
     override suspend fun launchPurchase(activity: Activity, planId: String): PurchaseResult {
         return try {
             when (planId) {
                 HushCastPlans.PLAN_FREE -> PurchaseResult.Success(entitlementRepository.entitlementState.value)
-                HushCastPlans.PLAN_TRIAL -> {
-                    val res = entitlementRepository.activateTrialIfEligible()
-                    res.fold(
-                        onSuccess = { PurchaseResult.Success(it) },
-                        onFailure = { PurchaseResult.Failure(it.message ?: "Trial activation failed", it) }
-                    )
-                }
                 else -> executeExternalCheckout(planId) { validUrl ->
                     CustomTabsIntent.Builder()
                         .setShowTitle(true)
