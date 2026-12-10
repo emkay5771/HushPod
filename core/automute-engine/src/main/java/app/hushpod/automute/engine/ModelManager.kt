@@ -90,10 +90,40 @@ class ModelManager(private val context: Context) {
         areWordMuteModelsReady(tier) && areAdModelsReady()
 
     /**
-     * True only when the user has previously downloaded on-device models (including legacy or
-     * outdated model files) that are no longer complete/current — never true for brand-new users.
+     * True when any legacy Whisper / ggml Silero VAD files are still on disk.
+     */
+    fun hasLegacyWhisperModels(): Boolean {
+        val p = getPaths()
+        return listOf(p.whisperBaseEn, p.whisperTinyEn, p.whisperSmallEn, p.sileroVad)
+            .any { it.exists() && it.length() > 0L }
+    }
+
+    /**
+     * True for existing 1.0.9 users who have Whisper models on disk but haven't upgraded
+     * to the Parakeet 110M TDT speech engine yet.
+     */
+    fun needsParakeetUpgrade(): Boolean = !areParakeetModelsReady() && hasLegacyWhisperModels()
+
+    /**
+     * Deletes legacy Whisper models once Parakeet 110M TDT is verified on disk so upgraded
+     * users reclaim storage automatically.
+     */
+    fun cleanupLegacyWhisperModels() {
+        if (!areParakeetModelsReady()) return
+        val p = getPaths()
+        listOf(p.whisperBaseEn, p.whisperTinyEn, p.whisperSmallEn, p.sileroVad).forEach { f ->
+            if (f.exists()) f.delete()
+            val part = File(f.parentFile, "${f.name}.part")
+            if (part.exists()) part.delete()
+        }
+    }
+
+    /**
+     * True only when the user has previously downloaded on-device models (including legacy
+     * Whisper models or incomplete files) that should be upgraded/repaired — never true for brand-new users.
      */
     fun hasOutdatedOrIncompleteModels(): Boolean {
+        if (needsParakeetUpgrade()) return true
         if (areWordMuteModelsReady()) return false
         val dir = File(context.noBackupFilesDir, "hushcast_models")
         if (!dir.exists()) return false
@@ -191,6 +221,7 @@ class ModelManager(private val context: Context) {
         ) { done, total ->
             onProgress(ModelDownloadProgress("Voice detector (2.3 MB)", done, total))
         }
+        cleanupLegacyWhisperModels()
         return p
     }
 
@@ -277,5 +308,10 @@ class ModelManager(private val context: Context) {
                 file.delete()
             }
         }
+    }
+
+    companion object {
+        /** Parakeet 110M TDT (~103 MB dl / ~130 MB disk) + Silero VAD (2.3 MB) + Qwen3 Q4 (376 MB) + Ad Tagger (12 MB). */
+        const val PARAKEET_BUNDLE_ESTIMATED_BYTES: Long = 500L * 1024L * 1024L
     }
 }

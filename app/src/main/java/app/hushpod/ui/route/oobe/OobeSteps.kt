@@ -454,7 +454,7 @@ internal fun OobeModelDownloadStep(
     onDownloadLater: () -> Unit,
     onRefreshChecks: () -> Unit
 ) {
-    val estimatedBytes = selectedTier.estimatedTotalBytes
+    val estimatedBytes = app.hushpod.automute.engine.ModelManager.PARAKEET_BUNDLE_ESTIMATED_BYTES
     val totalLabel = OobeDownloadGate.formatMb(estimatedBytes)
     val running = downloadState == WorkInfo.State.RUNNING
     val queued = downloadState == WorkInfo.State.ENQUEUED || downloadState == WorkInfo.State.BLOCKED
@@ -472,25 +472,10 @@ internal fun OobeModelDownloadStep(
             modifier = Modifier.oobeHeading()
         )
         Text(
-            text = stringResource(R.string.oobe_quality_body),
+            text = stringResource(R.string.oobe_models_body, totalLabel),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = stringResource(R.string.oobe_quality_title),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            FilteringQualitySelector(
-                selectedTier = selectedTier,
-                deviceProfile = deviceProfile,
-                onSelectTier = onSelectTier,
-                enabled = !running,
-                showTotalSize = true
-            )
-        }
 
         Card(
             shape = RoundedCornerShape(24.dp),

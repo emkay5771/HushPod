@@ -1555,12 +1555,13 @@ fun SettingsHushCastPane(
                             row { pos ->
                                 SettingsGroupSurface(position = pos) {
                                     Column {
-                                        val activeTier = HushCastPrefs.getWhisperModelTier(context)
+                                        val needsUpgrade = modelManager.needsParakeetUpgrade()
                                         Text(
                                             when {
-                                                modelsReady -> "All AI files ready ($downloadedMb MB stored locally). \$0 server cost, 100% private."
+                                                modelsReady && !needsUpgrade -> "All AI files ready ($downloadedMb MB stored locally). \$0 server cost, 100% private."
+                                                needsUpgrade -> "Legacy AI files ready ($downloadedMb MB stored locally). Upgrade to the new speech engine for up to 10× faster filtering."
                                                 desktopActive -> "Optional offline fallback: your server is active, so on-device AI files aren't needed unless you want offline filtering."
-                                                else -> "Download on-device AI files (about ${OobeDownloadGate.formatMb(activeTier.estimatedTotalBytes)}) once over Wi-Fi."
+                                                else -> "Download on-device AI files (about ${OobeDownloadGate.formatMb(ModelManager.PARAKEET_BUNDLE_ESTIMATED_BYTES)}) once over Wi-Fi."
                                             },
                                             style = MaterialTheme.typography.bodySmall
                                         )
@@ -1577,11 +1578,15 @@ fun SettingsHushCastPane(
                                             Spacer(Modifier.height(6.dp))
                                             Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                         }
-                                        val hasOutdatedModels = !modelsReady && modelManager.hasOutdatedOrIncompleteModels()
+                                        val hasOutdatedModels = needsUpgrade || (!modelsReady && modelManager.hasOutdatedOrIncompleteModels())
                                         if (hasOutdatedModels && downloadProgress == null) {
                                             Spacer(Modifier.height(6.dp))
                                             Text(
-                                                "Older AI models found. Updating will download the new models and automatically clean up old files.",
+                                                if (needsUpgrade) {
+                                                    "Faster on-device speech engine available (~105 MB). Updating will download it and automatically clean up old speech models."
+                                                } else {
+                                                    "Older AI models found. Updating will download the new models and automatically clean up old files."
+                                                },
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
@@ -1609,8 +1614,8 @@ fun SettingsHushCastPane(
                                             ) {
                                                 Text(
                                                     when {
-                                                        modelsReady -> "Verify models"
                                                         hasOutdatedModels -> "Update models (Wi-Fi)"
+                                                        modelsReady -> "Verify models"
                                                         else -> "Download models (Wi-Fi)"
                                                     }
                                                 )
@@ -1648,83 +1653,10 @@ fun SettingsHushCastPane(
 
                 SettingsLazyColumn(padding) {
                     settingsGroup(
-                        header = "Filtering quality",
-                        description = if (downloadedMb > 0) "$downloadedMb MB stored on device" else "Choose how HushPod balances speed and accuracy on this phone",
-                        key = "filtering_quality",
-                        spaceAbove = 0.dp
-                    ) {
-                        row { pos ->
-                            SettingsGroupSurface(position = pos) {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    // Read tierReadyNonce so status pills refresh immediately after downloads complete.
-                                    val readyLookup: (WhisperModelTier) -> Boolean = remember(tierReadyNonce) {
-                                        { tier -> modelManager.isTierModelReady(tier) }
-                                    }
-                                    FilteringQualitySelector(
-                                        selectedTier = selectedTier,
-                                        deviceProfile = deviceProfile,
-                                        enabled = downloadProgress == null,
-                                        showTotalSize = false,
-                                        tierReady = readyLookup,
-                                        onSelectTier = { tier ->
-                                            if (tier == selectedTier && modelManager.isTierModelReady(tier)) return@FilteringQualitySelector
-                                            val previousTier = selectedTier
-                                            downloadError = null
-                                            if (modelManager.isTierModelReady(tier)) {
-                                                selectedTier = tier
-                                                HushCastPrefs.setWhisperModelTier(context, tier)
-                                                modelsReady = modelManager.areAllModelsReady(tier)
-                                            } else {
-                                                selectedTier = tier
-                                                scope.launch {
-                                                    try {
-                                                        withContext(Dispatchers.IO) {
-                                                            modelManager.ensureTierModel(tier) { prog -> downloadProgress = prog }
-                                                        }
-                                                        HushCastPrefs.setWhisperModelTier(context, tier)
-                                                        tierReadyNonce++
-                                                        modelsReady = modelManager.areAllModelsReady(tier)
-                                                        downloadedMb = (modelManager.totalDownloadedBytes() / (1024L * 1024L)).toInt()
-                                                    } catch (t: Throwable) {
-                                                        selectedTier = previousTier
-                                                        downloadError = t.message ?: "Download failed"
-                                                    } finally {
-                                                        downloadProgress = null
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    )
-                                    downloadProgress?.let { p ->
-                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(
-                                                "${p.modelName}: ${p.bytesDownloaded / (1024 * 1024)} MB",
-                                                style = MaterialTheme.typography.labelSmall
-                                            )
-                                            val frac = if (p.totalBytes > 0) p.bytesDownloaded.toFloat() / p.totalBytes.toFloat() else 0f
-                                            androidx.compose.material3.LinearWavyProgressIndicator(
-                                                progress = { frac.coerceIn(0f, 1f) },
-                                                modifier = Modifier.fillMaxWidth()
-                                            )
-                                            Text(
-                                                "Your current quality stays active until the download finishes.",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                    downloadError?.let { err ->
-                                        Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    settingsGroup(
                         header = "Performance & battery",
                         description = "Using $perfCores performance CPU cores • Thermal: $thermalLabel",
-                        key = "performance"
+                        key = "performance",
+                        spaceAbove = 0.dp
                     ) {
                         row { pos ->
                             SettingsSwitchListItem(
