@@ -59,8 +59,9 @@ static float map_vad_time(float t_filtered, const std::vector<VadSpanMap> & span
 }
 
 #ifdef HUSHCAST_HAS_VULKAN
-// Allow Vulkan GPU offload only on Android 14+ devices with >= 6 GB RAM and a real
-// mobile hardware GPU (Adreno, Mali/Immortalis, AMD/Xclipse, PowerVR), never SwiftShader/CPU.
+// Allow Vulkan GPU offload only on Android 14+ devices with >= 6 GB RAM and a fast
+// mobile hardware GPU (Adreno, Mali/Immortalis, AMD/Xclipse), never SwiftShader/CPU
+// or Imagination PowerVR (0x1010, where ggml Vulkan compute stalls vs. ARMv9 i8mm/KleidiAI CPU).
 static bool should_use_vulkan_gpu() {
     const long pages = sysconf(_SC_PHYS_PAGES);
     const long page_size = sysconf(_SC_PAGE_SIZE);
@@ -90,8 +91,7 @@ static bool should_use_vulkan_gpu() {
                                     props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU);
                 const bool known_vendor = (props.vendorID == 0x5143 || // Qualcomm Adreno
                                            props.vendorID == 0x13B5 || // ARM Mali / Immortalis
-                                           props.vendorID == 0x1002 || // AMD / Samsung Xclipse
-                                           props.vendorID == 0x1010);  // Imagination PowerVR
+                                           props.vendorID == 0x1002);  // AMD / Samsung Xclipse
                 if (is_hw && known_vendor) {
                     supported = true;
 #ifdef __ANDROID__
