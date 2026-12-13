@@ -165,7 +165,9 @@ fun detailExitSpec(): androidx.compose.animation.ExitTransition {
 )
 @Composable
 fun Main(
-    deepLink: DeepLink?
+    deepLink: DeepLink?,
+    pendingOpmlUri: android.net.Uri? = null,
+    onConsumePendingOpmlUri: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
 
@@ -229,6 +231,17 @@ fun Main(
         if(deepLink?.showMediaPlayerBottomSheet == true) {
             delay(500)
             vm.showMediaPlayerBottomSheet.value = true
+        }
+    }
+
+    LaunchedEffect(pendingOpmlUri) {
+        val uri = pendingOpmlUri ?: return@LaunchedEffect
+        onConsumePendingOpmlUri()
+        val key = app.hushpod.ui.navigation.OpmlImporting(initialUri = uri.toString())
+        if (backStack.lastOrNull() is app.hushpod.ui.navigation.OpmlImporting) {
+            backStack[backStack.lastIndex] = key
+        } else {
+            backStack.add(key)
         }
     }
 

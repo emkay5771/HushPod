@@ -65,7 +65,7 @@ fun SettingsPane(
                 },
                 onOpmlImport = {
                     onClose()
-                    backStack.add(OpmlImporting)
+                    backStack.add(OpmlImporting())
                 }
             )
         }

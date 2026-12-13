@@ -43,6 +43,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,12 +70,19 @@ import app.hushpod.ui.vm.importing.State
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OpmlImportingRoute(
+    initialUri: String? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val db = LocalDatabase.current
 
-    val vm = remember { OpmlImportingViewModel() }
+    val vm = remember(initialUri) { OpmlImportingViewModel() }
+
+    LaunchedEffect(initialUri) {
+        if (!initialUri.isNullOrBlank()) {
+            vm.selectFile(context, db, Uri.parse(initialUri))
+        }
+    }
 
     val pickFileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()

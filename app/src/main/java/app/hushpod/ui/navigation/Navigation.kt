@@ -90,7 +90,7 @@ data object Licenses : PodiumNavKey(showNavBar = false, showMediaPlayer = false)
 data object Restore : PodiumNavKey(showNavBar = false, showMediaPlayer = false)
 
 @Serializable
-data object OpmlImporting : PodiumNavKey(showNavBar = false, showMediaPlayer = false)
+data class OpmlImporting(val initialUri: String? = null) : PodiumNavKey(showNavBar = false, showMediaPlayer = false)
 
 @Serializable
 data object Oobe : PodiumNavKey(showNavBar = false, showMediaPlayer = false)
@@ -304,7 +304,7 @@ fun Navigation(
                 is AddPodcast -> NavEntry(key) {
                     AddPodcastRoute(
                         onOpenPodcast = onClickPodcast,
-                        onImportOpml = { backStack.add(OpmlImporting) }
+                        onImportOpml = { backStack.add(OpmlImporting()) }
                     ) {
                         backStack.removeLastOrNull()
                     }
@@ -341,7 +341,9 @@ fun Navigation(
                 }
 
                 is OpmlImporting -> NavEntry(key) {
-                    OpmlImportingRoute {
+                    OpmlImportingRoute(
+                        initialUri = key.initialUri
+                    ) {
                         backStack.removeLastOrNull()
                     }
                 }
@@ -360,7 +362,7 @@ fun Navigation(
                             }
                         },
                         onOpenCloudPaywall = { showCloudPaywall = true },
-                        onImportOpml = { backStack.add(OpmlImporting) },
+                        onImportOpml = { backStack.add(OpmlImporting()) },
                         cloudPlanActivatedSignal = cloudPlanActivatedSignal,
                         cloudLocalFreeSignal = cloudLocalFreeSignal
                     )

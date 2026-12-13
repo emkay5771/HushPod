@@ -20,7 +20,9 @@ import app.hushpod.ui.theme.PodiumTheme
 
 @Composable
 fun PodiumApp(
-    deepLink: DeepLink?
+    deepLink: DeepLink?,
+    pendingOpmlUri: android.net.Uri? = null,
+    onConsumePendingOpmlUri: () -> Unit = {}
 ) {
     val view = LocalView.current
     val settingsRepository = LocalSettingsRepository.current
@@ -61,7 +63,11 @@ fun PodiumApp(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            Main(deepLink)
+            Main(
+                deepLink = deepLink,
+                pendingOpmlUri = pendingOpmlUri,
+                onConsumePendingOpmlUri = onConsumePendingOpmlUri
+            )
         }
     }
 }

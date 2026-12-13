@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -67,6 +68,7 @@ class AppActivity : ComponentActivity() {
 
     private var pendingPairing by mutableStateOf<PendingWorkerPairing?>(null)
     private var pairingErrorMessage by mutableStateOf<String?>(null)
+    private var pendingOpmlUri by mutableStateOf<Uri?>(null)
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -108,6 +110,7 @@ class AppActivity : ComponentActivity() {
 
         if (savedInstanceState == null) {
             handleWorkerPairingIntent(intent)
+            handleOpmlImportIntent(intent)
         }
 
         val deepLink = intent.extractDeepLink()
@@ -138,7 +141,11 @@ class AppActivity : ComponentActivity() {
                 LocalStartupDestination provides startKey,
                 LocalOobeCompleted provides isOobeCompleted
             ) {
-                PodiumApp(deepLink)
+                PodiumApp(
+                    deepLink = deepLink,
+                    pendingOpmlUri = pendingOpmlUri,
+                    onConsumePendingOpmlUri = { pendingOpmlUri = null }
+                )
 
                 pendingPairing?.let { pairing ->
                     AlertDialog(
@@ -225,6 +232,16 @@ class AppActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleWorkerPairingIntent(intent)
+        handleOpmlImportIntent(intent)
+    }
+
+    private fun handleOpmlImportIntent(intent: Intent?) {
+        val uri = extractOpmlImportUri(intent) ?: return
+        // Clear URI extras/data so configuration changes won't re-trigger import.
+        intent?.data = null
+        intent?.removeExtra(Intent.EXTRA_STREAM)
+        intent?.clipData = null
+        pendingOpmlUri = uri
     }
 
     private fun handleWorkerPairingIntent(intent: Intent?) {
@@ -305,5 +322,20 @@ class AppActivity : ComponentActivity() {
     private companion object {
         const val STARTUP_SETTINGS_TIMEOUT_MS = 1_500L
         const val SPLASH_MAX_MS = 2_500L
+    }
+}
+
+internal fun extractOpmlImportUri(intent: Intent?): Uri? {
+    if (intent == null) return null
+    return when (intent.action) {
+        Intent.ACTION_SEND -> {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        }
+        Intent.ACTION_VIEW -> {
+            val data = intent.data ?: return null
+            if (data.scheme == "content" || data.scheme == "file") data else null
+        }
+        else -> null
     }
 }
