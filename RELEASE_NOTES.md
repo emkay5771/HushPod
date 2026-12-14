@@ -1,3 +1,13 @@
+# HushPod v1.1.1
+
+## Fixes
+- **On-device Parakeet 110M TDT processing**: Fixed a release-build R8 minification bug where `sherpa-onnx` JNI field lookups (`decodingMethod`) failed during model initialization, causing episodes to stall at 0% instead of processing.
+
+## Improvements
+- **OPML share & open-with import**: Registered HushPod as a share and "Open with" target for `.opml` / `.xml` files so you can import podcast subscriptions directly from other apps or file managers.
+
+---
+
 # HushPod v1.0.9
 
 ## Word-Muting Accuracy & Filtering Quality
