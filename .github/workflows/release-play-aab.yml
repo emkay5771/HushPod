@@ -97,6 +97,22 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew :app:bundlePlayRelease
 
+      - name: Verify Play Store AAB packaging & R8 rules
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          HAS_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
+        run: |
+          AAB_FILE=$(ls app/build/outputs/bundle/playRelease/*.aab | head -n 1)
+          TAG_ARG=""
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG_ARG="--tag ${GITHUB_REF_NAME}"
+          fi
+          ./scripts/verify-release-artifact.sh \
+            --artifact "$AAB_FILE" \
+            --mapping app/build/outputs/mapping/playRelease/mapping.txt \
+            --flavor play \
+            $TAG_ARG
+
       - name: Collect AAB, mapping.txt, and native debug symbols
         id: collect
         if: env.HAS_KEYSTORE == 'true'
