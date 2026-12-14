@@ -3,7 +3,6 @@ package app.hushpod.automute.transcript
 import app.hushpod.automute.engine.AudioDecoder
 import app.hushpod.automute.engine.ParakeetTranscriber
 import app.hushpod.automute.engine.Segment
-import app.hushpod.automute.engine.Transcriber
 import app.hushpod.automute.engine.TranscriptionOutput
 import app.hushpod.automute.engine.Word
 import app.hushpod.automute.matcher.MuteRule
@@ -65,21 +64,6 @@ object DaiRetimer {
         val lastWordIndex: Int
     )
 
-    /** Decodes the range with [AudioDecoder.decodeRange] and runs Whisper on it. */
-    fun whisperClips(
-        audioPath: String,
-        transcriber: Transcriber,
-        vadModelPath: String?,
-        shouldAbort: () -> Boolean
-    ): ClipTranscriber = ClipTranscriber { s, e ->
-        val pcm = AudioDecoder.decodeRange(audioPath, s, e, shouldAbort)
-        try {
-            transcriber.transcribe(pcm, vadModelPath = vadModelPath, shouldAbort = shouldAbort)
-        } finally {
-            pcm.close()
-        }
-    }
-
     /** Decodes the range with [AudioDecoder.decodeRange] and runs Parakeet 110M TDT on it. */
     fun parakeetClips(
         audioPath: String,
@@ -106,24 +90,6 @@ object DaiRetimer {
         durationSec = durationSec,
         parsedFeed = parsedFeed,
         clips = parakeetClips(audioPath, transcriber, shouldAbort),
-        enabledRules = enabledRules,
-        onProgress = onProgress,
-        log = { android.util.Log.i("HushCastPerf", "DAI: $it") }
-    )
-
-    suspend fun retimeTranscript(
-        audioPath: String,
-        durationSec: Double,
-        parsedFeed: ParsedTranscript,
-        transcriber: Transcriber,
-        vadModelPath: String?,
-        enabledRules: List<MuteRule>,
-        shouldAbort: () -> Boolean,
-        onProgress: (Int) -> Unit = {}
-    ): DaiRetimingResult? = retimeTranscript(
-        durationSec = durationSec,
-        parsedFeed = parsedFeed,
-        clips = whisperClips(audioPath, transcriber, vadModelPath, shouldAbort),
         enabledRules = enabledRules,
         onProgress = onProgress,
         log = { android.util.Log.i("HushCastPerf", "DAI: $it") }

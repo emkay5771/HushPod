@@ -16,8 +16,8 @@ import kotlin.math.sqrt
  * per output sample.
  */
 class Resampler(private val inRate: Int, private val outRate: Int) : AutoCloseable {
-    private var nativeHandle: Long = if (app.hushpod.automute.nativebridge.WhisperJni.isAvailable) {
-        app.hushpod.automute.nativebridge.WhisperJni.resamplerNew(inRate, outRate)
+    private var nativeHandle: Long = if (app.hushpod.automute.nativebridge.AudioJni.isAvailable) {
+        app.hushpod.automute.nativebridge.AudioJni.resamplerNew(inRate, outRate)
     } else 0L
 
     private val fc = 0.97 * min(inRate, outRate) / (2.0 * inRate)     // cutoff, cycles per input sample
@@ -50,7 +50,7 @@ class Resampler(private val inRate: Int, private val outRate: Int) : AutoCloseab
     /** Resample [count] samples of [input] from [offset]; returns whatever output is ready. */
     fun process(input: FloatArray, offset: Int = 0, count: Int = input.size - offset): FloatArray {
         if (nativeHandle != 0L) {
-            return app.hushpod.automute.nativebridge.WhisperJni.resamplerProcess(nativeHandle, input, offset, count)
+            return app.hushpod.automute.nativebridge.AudioJni.resamplerProcess(nativeHandle, input, offset, count)
         }
         if (passthrough) return input.copyOfRange(offset, offset + count)
         if (histLen + count > hist.size) hist = hist.copyOf(max(hist.size * 2, histLen + count))
@@ -62,7 +62,7 @@ class Resampler(private val inRate: Int, private val outRate: Int) : AutoCloseab
     /** Flush the tail at the end of the stream. */
     fun finish(): FloatArray {
         if (nativeHandle != 0L) {
-            return app.hushpod.automute.nativebridge.WhisperJni.resamplerFinish(nativeHandle)
+            return app.hushpod.automute.nativebridge.AudioJni.resamplerFinish(nativeHandle)
         }
         if (passthrough) return FloatArray(0)
         val end = histBase + histLen
@@ -75,7 +75,7 @@ class Resampler(private val inRate: Int, private val outRate: Int) : AutoCloseab
 
     override fun close() {
         if (nativeHandle != 0L) {
-            app.hushpod.automute.nativebridge.WhisperJni.resamplerFree(nativeHandle)
+            app.hushpod.automute.nativebridge.AudioJni.resamplerFree(nativeHandle)
             nativeHandle = 0L
         }
     }

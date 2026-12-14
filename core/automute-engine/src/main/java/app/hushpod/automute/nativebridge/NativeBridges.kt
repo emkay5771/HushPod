@@ -1,20 +1,5 @@
 package app.hushpod.automute.nativebridge
 
-/**
- * Called from native whisper_full(): onProgress() on progress ticks and shouldAbort() from
- * whisper's abort_callback so a cancelled WorkManager job stops native work promptly.
- */
-internal class WhisperCallbacks(
-    private val progressFn: ((Int) -> Unit)?,
-    private val abortFn: () -> Boolean
-) {
-    fun onProgress(percent: Int) {
-        progressFn?.invoke(percent)
-    }
-
-    fun shouldAbort(): Boolean = abortFn()
-}
-
 private fun readArmCpuFeatures(): Set<String> = try {
     java.io.File("/proc/cpuinfo").takeIf { it.canRead() }?.useLines { lines ->
         lines.firstOrNull { it.startsWith("Features", ignoreCase = true) }
@@ -61,42 +46,13 @@ private fun loadNativeWithDotProd(baseName: String) {
     System.loadLibrary(baseName)
 }
 
-internal object WhisperJni {
+internal object AudioJni {
     val isAvailable: Boolean = try {
-        loadNativeWithDotProd("hushcast_whisper")
+        System.loadLibrary("hushcast_audio")
         true
     } catch (_: UnsatisfiedLinkError) {
         false
     }
-
-    @JvmStatic
-    external fun load(path: String, useDtw: Boolean, useFlashAttn: Boolean, dtwPreset: Int): Long
-
-    @JvmStatic
-    external fun transcribeRange(
-        handle: Long,
-        pcm: Long,
-        startSample: Int,
-        endSample: Int,
-        threads: Int,
-        language: String,
-        beamSize: Int,
-        vadModelPath: String?,
-        initialPrompt: String?,
-        callbacks: WhisperCallbacks?
-    ): Array<Any>
-
-    @JvmStatic
-    external fun vadDetectSpeech(
-        vadModelPath: String,
-        pcm: Long,
-        threads: Int,
-        threshold: Float,
-        minSilenceDurationMs: Int
-    ): FloatArray
-
-    @JvmStatic
-    external fun free(handle: Long)
 
     @JvmStatic
     external fun pcmNew(capacity: Int): Long
@@ -160,6 +116,33 @@ internal object WhisperJni {
 
     @JvmStatic
     external fun mp3Close(handle: Long)
+}
+
+internal object TaggerJni {
+    init {
+        // Load libonnxruntime.so first so dlopen("libonnxruntime.so") in tagger_jni.cpp resolves cleanly.
+        runCatching { System.loadLibrary("onnxruntime") }
+        System.loadLibrary("hushcast_audio")
+    }
+
+    @JvmStatic
+    external fun loadFromFile(path: String, threads: Int): Long
+
+    @JvmStatic
+    external fun loadFromBytes(modelBytes: ByteArray, threads: Int): Long
+
+    @JvmStatic
+    external fun probs(
+        handle: Long,
+        emb: FloatArray,
+        feats: FloatArray,
+        n: Int,
+        embDim: Int,
+        featCount: Int
+    ): FloatArray
+
+    @JvmStatic
+    external fun free(handle: Long)
 }
 
 internal object LlamaJni {

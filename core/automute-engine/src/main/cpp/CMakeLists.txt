@@ -1,16 +1,13 @@
 cmake_minimum_required(VERSION 3.22)
 project(hushcast_native C CXX)
 
-# Two JNI libraries: libhushcast_llama.so (embeddings) and libhushcast_whisper.so (STT + DTW + Silero VAD).
-# llama.cpp and whisper.cpp each bundle their own copy of ggml, so they can't share one CMake
-# build; each is built on its own as static libraries, and its symbols are kept private to the
-# JNI library that uses it.
-
+# Native JNI libraries:
+# - libhushcast_llama.so (+ _dp / _i8mm variants): Qwen3 embeddings via llama.cpp
+# - libhushcast_audio.so: off-heap PCM buffer, NEON polyphase resampler, FFT, dr_mp3, and ORT C API Tagger bridge
 include(ExternalProject)
 find_package(Threads REQUIRED)
 
-set(LLAMA_TAG   "b11671" CACHE STRING "llama.cpp release tag")
-set(WHISPER_TAG "v1.9.6")
+set(LLAMA_TAG "b11671" CACHE STRING "llama.cpp release tag")
 set(HUSHCAST_ARM_ARCH "armv8-a" CACHE STRING "CPU features for Android arm64 builds")
 
 set(COMMON_ARGS
@@ -56,19 +53,6 @@ ExternalProject_Add(llama_ext
         -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_APP=OFF -DLLAMA_OPENSSL=OFF
     BUILD_BYPRODUCTS ${LLAMA_LIBS})
 
-set(WHISPER_PREFIX ${CMAKE_BINARY_DIR}/whisper-install)
-set(WHISPER_LIBS ${WHISPER_PREFIX}/lib/libwhisper.a)
-foreach(l ${GGML_LIBS})
-    list(APPEND WHISPER_LIBS ${WHISPER_PREFIX}/lib/${l})
-endforeach()
-ExternalProject_Add(whisper_ext
-    URL https://github.com/ggml-org/whisper.cpp/archive/refs/tags/${WHISPER_TAG}.tar.gz
-    URL_HASH SHA256=7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445
-    ${EXTRACT_TS}
-    CMAKE_ARGS ${COMMON_ARGS} -DCMAKE_INSTALL_PREFIX=${WHISPER_PREFIX}
-        -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF -DWHISPER_BUILD_SERVER=OFF
-    BUILD_BYPRODUCTS ${WHISPER_LIBS})
-
 if(NOT ANDROID)
     find_package(JNI REQUIRED)
 endif()
@@ -88,7 +72,17 @@ function(jni_library name source ext prefix libs)
 endfunction()
 
 jni_library(hushcast_llama llama_jni.cpp llama_ext ${LLAMA_PREFIX} "${LLAMA_LIBS}")
-jni_library(hushcast_whisper whisper_jni.cpp whisper_ext ${WHISPER_PREFIX} "${WHISPER_LIBS}")
+
+# Lightweight audio helpers + ONNX Runtime C API Tagger bridge (~200 KB).
+add_library(hushcast_audio SHARED audio_jni.cpp tagger_jni.cpp)
+target_compile_features(hushcast_audio PRIVATE cxx_std_17)
+target_compile_options(hushcast_audio PRIVATE -O2 -ffunction-sections -fdata-sections -fvisibility=hidden)
+target_include_directories(hushcast_audio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${JNI_INCLUDE_DIRS})
+target_link_libraries(hushcast_audio PRIVATE ${CMAKE_DL_LIBS} m)
+if(ANDROID)
+    target_link_libraries(hushcast_audio PRIVATE log)
+endif()
+target_link_options(hushcast_audio PRIVATE -Wl,--exclude-libs,ALL -Wl,--gc-sections -Wl,--strip-debug)
 
 if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
     set(DP_COMMON_ARGS
@@ -122,21 +116,7 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
             -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_APP=OFF -DLLAMA_OPENSSL=OFF
         BUILD_BYPRODUCTS ${LLAMA_DP_LIBS})
 
-    set(WHISPER_DP_PREFIX ${CMAKE_BINARY_DIR}/whisper-dp-install)
-    set(WHISPER_DP_LIBS ${WHISPER_DP_PREFIX}/lib/libwhisper.a ${WHISPER_DP_PREFIX}/lib/libkleidiai.a)
-    foreach(l ${GGML_LIBS})
-        list(APPEND WHISPER_DP_LIBS ${WHISPER_DP_PREFIX}/lib/${l})
-    endforeach()
-    ExternalProject_Add(whisper_ext_dp
-        URL https://github.com/ggml-org/whisper.cpp/archive/refs/tags/${WHISPER_TAG}.tar.gz
-        URL_HASH SHA256=7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445
-        ${EXTRACT_TS}
-        CMAKE_ARGS ${DP_COMMON_ARGS} -DCMAKE_INSTALL_PREFIX=${WHISPER_DP_PREFIX}
-            -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF -DWHISPER_BUILD_SERVER=OFF
-        BUILD_BYPRODUCTS ${WHISPER_DP_LIBS})
-
     jni_library(hushcast_llama_dp llama_jni.cpp llama_ext_dp ${LLAMA_DP_PREFIX} "${LLAMA_DP_LIBS}")
-    jni_library(hushcast_whisper_dp whisper_jni.cpp whisper_ext_dp ${WHISPER_DP_PREFIX} "${WHISPER_DP_LIBS}")
 
     # Modern Android arm64-v8a SoCs (Snapdragon 8 Gen 1+, Tensor G2+, Dimensity 9000+) support
     # dotprod + fp16 + i8mm + Arm KleidiAI microkernels, giving faster Q4_K_M / Q5_1 matmuls
@@ -158,46 +138,6 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
         list(APPEND I8MM_COMMON_ARGS -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM})
     endif()
 
-    # Whisper Vulkan (i8mm flagship tier only): prefer Android NDK's glslc so we emit portable
-    # shaders that run fast on Adreno, Mali, Xclipse, and PowerVR without experimental
-    # cooperative-matrix / int8-dot paths that regress on PowerVR.
-    set(WHISPER_VULKAN_ARGS -DGGML_VULKAN=ON)
-    find_program(NDK_GLSLC glslc
-        HINTS
-            "${ANDROID_NDK}/shader-tools/darwin-x86_64"
-            "${ANDROID_NDK}/shader-tools/linux-x86_64"
-            "${ANDROID_NDK}/shader-tools/windows-x86_64"
-        NO_DEFAULT_PATH)
-    if(NOT NDK_GLSLC)
-        find_program(NDK_GLSLC glslc)
-    endif()
-    if(NDK_GLSLC)
-        list(APPEND WHISPER_VULKAN_ARGS -DVulkan_GLSLC_EXECUTABLE=${NDK_GLSLC})
-    endif()
-    # Stage only vulkan/ and spirv/ headers into an isolated include dir so host /usr/include
-    # headers (e.g. glibc features.h on Linux CI) never shadow the Android NDK sysroot.
-    set(VULKAN_STAGE_INC ${CMAKE_BINARY_DIR}/vulkan-inc)
-    file(MAKE_DIRECTORY ${VULKAN_STAGE_INC})
-    if(EXISTS "/opt/homebrew/opt/spirv-headers/share/cmake/SPIRV-Headers")
-        list(APPEND WHISPER_VULKAN_ARGS -DSPIRV-Headers_DIR=/opt/homebrew/opt/spirv-headers/share/cmake/SPIRV-Headers)
-        file(CREATE_LINK "/opt/homebrew/opt/spirv-headers/include/spirv" "${VULKAN_STAGE_INC}/spirv" SYMBOLIC)
-    elseif(EXISTS "/usr/share/cmake/SPIRV-Headers")
-        list(APPEND WHISPER_VULKAN_ARGS -DSPIRV-Headers_DIR=/usr/share/cmake/SPIRV-Headers)
-        file(CREATE_LINK "/usr/include/spirv" "${VULKAN_STAGE_INC}/spirv" SYMBOLIC)
-    endif()
-    if(EXISTS "/opt/homebrew/opt/vulkan-headers/include/vulkan/vulkan.hpp")
-        file(CREATE_LINK "/opt/homebrew/opt/vulkan-headers/include/vulkan" "${VULKAN_STAGE_INC}/vulkan" SYMBOLIC)
-        file(CREATE_LINK "/opt/homebrew/opt/vulkan-headers/include/vk_video" "${VULKAN_STAGE_INC}/vk_video" SYMBOLIC)
-    elseif(EXISTS "/usr/include/vulkan/vulkan.hpp")
-        file(CREATE_LINK "/usr/include/vulkan" "${VULKAN_STAGE_INC}/vulkan" SYMBOLIC)
-        if(EXISTS "/usr/include/vk_video")
-            file(CREATE_LINK "/usr/include/vk_video" "${VULKAN_STAGE_INC}/vk_video" SYMBOLIC)
-        endif()
-    endif()
-    list(APPEND WHISPER_VULKAN_ARGS
-        -DVulkan_INCLUDE_DIR=${VULKAN_STAGE_INC}
-        -DCMAKE_CXX_FLAGS=-I${VULKAN_STAGE_INC})
-
     # Qwen3 embeddings stay on KleidiAI + i8mm CPU across all tiers (~1-1.5 min on device,
     # avoids mobile Vulkan shader-compile overhead and PowerVR/Adreno VRAM pressure).
     set(LLAMA_I8MM_PREFIX ${CMAKE_BINARY_DIR}/llama-i8mm-install)
@@ -214,22 +154,5 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
             -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_APP=OFF -DLLAMA_OPENSSL=OFF
         BUILD_BYPRODUCTS ${LLAMA_I8MM_LIBS})
 
-    set(WHISPER_I8MM_PREFIX ${CMAKE_BINARY_DIR}/whisper-i8mm-install)
-    set(WHISPER_I8MM_LIBS ${WHISPER_I8MM_PREFIX}/lib/libwhisper.a ${WHISPER_I8MM_PREFIX}/lib/libggml-vulkan.a ${WHISPER_I8MM_PREFIX}/lib/libkleidiai.a)
-    foreach(l ${GGML_LIBS})
-        list(APPEND WHISPER_I8MM_LIBS ${WHISPER_I8MM_PREFIX}/lib/${l})
-    endforeach()
-    ExternalProject_Add(whisper_ext_i8mm
-        URL https://github.com/ggml-org/whisper.cpp/archive/refs/tags/${WHISPER_TAG}.tar.gz
-        URL_HASH SHA256=7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445
-        ${EXTRACT_TS}
-        CMAKE_ARGS ${I8MM_COMMON_ARGS} ${WHISPER_VULKAN_ARGS} -DCMAKE_INSTALL_PREFIX=${WHISPER_I8MM_PREFIX}
-            -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF -DWHISPER_BUILD_SERVER=OFF
-        BUILD_BYPRODUCTS ${WHISPER_I8MM_LIBS})
-
     jni_library(hushcast_llama_i8mm llama_jni.cpp llama_ext_i8mm ${LLAMA_I8MM_PREFIX} "${LLAMA_I8MM_LIBS}")
-
-    jni_library(hushcast_whisper_i8mm whisper_jni.cpp whisper_ext_i8mm ${WHISPER_I8MM_PREFIX} "${WHISPER_I8MM_LIBS}")
-    target_compile_definitions(hushcast_whisper_i8mm PRIVATE HUSHCAST_HAS_VULKAN=1)
-    target_link_libraries(hushcast_whisper_i8mm PRIVATE vulkan)
 endif()

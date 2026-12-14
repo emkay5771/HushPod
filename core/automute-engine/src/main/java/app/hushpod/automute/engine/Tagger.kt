@@ -1,51 +1,40 @@
 package app.hushpod.automute.engine
 
-import ai.onnxruntime.OnnxTensor
-import ai.onnxruntime.OrtEnvironment
-import ai.onnxruntime.OrtSession
+import app.hushpod.automute.nativebridge.TaggerJni
 import java.io.File
-import java.nio.FloatBuffer
 
 /**
- * The tagger (model/ad_tagger.onnx) through ONNX Runtime.  Input: one 1024-float unit embedding
+ * The tagger (model/ad_tagger.onnx) through ONNX Runtime's C API via [TaggerJni],
+ * sharing `libonnxruntime.so` with `sherpa-onnx`. Input: one 1024-float unit embedding
  * and one 28-float feature row per segment; output: 5 probabilities per segment, row-major,
- * columns in [Decoder.CLASSES] order.  Small and fast; CPU is fine.
+ * columns in [Decoder.CLASSES] order. Small and fast; CPU is fine.
  */
 class Tagger private constructor(
-    private val env: OrtEnvironment,
-    private val session: OrtSession,
+    private var handle: Long,
 ) : AutoCloseable {
     constructor(modelBytes: ByteArray) : this(
-        OrtEnvironment.getEnvironment(),
-        OrtSession.SessionOptions().use { opts ->
-            opts.setIntraOpNumThreads(CpuTopology.performanceCoreCount())
-            OrtEnvironment.getEnvironment().createSession(modelBytes, opts)
-        }
+        TaggerJni.loadFromBytes(modelBytes, CpuTopology.performanceCoreCount().coerceAtLeast(1))
     )
 
     constructor(modelFile: File) : this(
-        OrtEnvironment.getEnvironment(),
-        OrtSession.SessionOptions().use { opts ->
-            opts.setIntraOpNumThreads(CpuTopology.performanceCoreCount())
-            OrtEnvironment.getEnvironment().createSession(modelFile.absolutePath, opts)
-        }
+        TaggerJni.loadFromFile(modelFile.absolutePath, CpuTopology.performanceCoreCount().coerceAtLeast(1))
     )
 
     fun probs(emb: FloatArray, feats: FloatArray): FloatArray {
+        check(handle != 0L) { "Tagger closed" }
         val n = feats.size / SegmentFeatures.COUNT
         require(emb.size == n * EMB_DIM) { "need $n x $EMB_DIM embeddings, got ${emb.size} floats" }
         if (n == 0) return FloatArray(0)
-        OnnxTensor.createTensor(env, FloatBuffer.wrap(emb), longArrayOf(1, n.toLong(), EMB_DIM.toLong())).use { e ->
-            OnnxTensor.createTensor(env, FloatBuffer.wrap(feats), longArrayOf(1, n.toLong(), SegmentFeatures.COUNT.toLong())).use { f ->
-                session.run(mapOf("emb" to e, "feats" to f)).use { r ->
-                    val buf = (r.get(0) as OnnxTensor).floatBuffer
-                    return FloatArray(buf.remaining()).also { buf.get(it) }
-                }
-            }
-        }
+        return TaggerJni.probs(handle, emb, feats, n, EMB_DIM, SegmentFeatures.COUNT)
     }
 
-    override fun close() = session.close()
+    override fun close() {
+        val h = handle
+        if (h != 0L) {
+            handle = 0L
+            TaggerJni.free(h)
+        }
+    }
 
     companion object {
         const val EMB_DIM = 1024

@@ -71,12 +71,8 @@ class ModelManager(private val context: Context) {
         return file.exists() && file.length() == tier.modelSizeBytes
     }
 
-    fun areWordMuteModelsReady(tier: WhisperModelTier = HushCastPrefs.getWhisperModelTier(context)): Boolean {
-        if (areParakeetModelsReady()) return true
-        val p = getPaths()
-        val vadReady = p.sileroVad.exists() && p.sileroVad.length() == Transcriber.SILERO_VAD_SIZE
-        return isTierModelReady(tier) && vadReady
-    }
+    fun areWordMuteModelsReady(@Suppress("UNUSED_PARAMETER") tier: WhisperModelTier = HushCastPrefs.getWhisperModelTier(context)): Boolean =
+        areParakeetModelsReady()
 
     fun isTinyModelReady(): Boolean = isTierModelReady(WhisperModelTier.FAST)
 

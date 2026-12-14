@@ -4,7 +4,7 @@ import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import app.hushpod.automute.nativebridge.WhisperJni
+import app.hushpod.automute.nativebridge.AudioJni
 import java.nio.ByteOrder
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CancellationException
@@ -176,8 +176,8 @@ object AudioDecoder {
             var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
 
-            if (mime == "audio/mpeg" && !path.startsWith("http", ignoreCase = true) && WhisperJni.isAvailable) {
-                val mp3Handle = WhisperJni.mp3Open(path)
+            if (mime == "audio/mpeg" && !path.startsWith("http", ignoreCase = true) && AudioJni.isAvailable) {
+                val mp3Handle = AudioJni.mp3Open(path)
                 if (mp3Handle != 0L) {
                     ex.release()
                     return decodeMp3RangeNative(mp3Handle, startSec, endSec, pcm, shouldAbort)
@@ -321,8 +321,8 @@ object AudioDecoder {
             var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
 
-            if (mime == "audio/mpeg" && !path.startsWith("http", ignoreCase = true) && WhisperJni.isAvailable) {
-                val mp3Handle = WhisperJni.mp3Open(path)
+            if (mime == "audio/mpeg" && !path.startsWith("http", ignoreCase = true) && AudioJni.isAvailable) {
+                val mp3Handle = AudioJni.mp3Open(path)
                 if (mp3Handle != 0L) {
                     ex.release()
                     return decodeMp3Native(mp3Handle, duration, frames, pcm16k, shouldAbort, onPcmChunk, onProgress)
@@ -477,19 +477,19 @@ object AudioDecoder {
         pcm: PcmBuffer,
         shouldAbort: () -> Boolean
     ): PcmBuffer {
-        var rate = WhisperJni.mp3SampleRate(mp3Handle).coerceAtLeast(8000)
+        var rate = AudioJni.mp3SampleRate(mp3Handle).coerceAtLeast(8000)
         val startFrame = (startSec.coerceAtLeast(0.0) * rate).toLong().coerceAtLeast(0L)
         val endFrame = (endSec.coerceAtLeast(startSec + 0.1) * rate).toLong().coerceAtLeast(startFrame + 1L)
         var resampler = Resampler(rate, WHISPER_SR)
         val midChunk = FloatArray(16_384)
         try {
-            WhisperJni.mp3Seek(mp3Handle, startFrame)
+            AudioJni.mp3Seek(mp3Handle, startFrame)
             var currentFrame = startFrame
             while (currentFrame < endFrame) {
                 if (shouldAbort()) throw CancellationException("Audio range decode cancelled")
-                val n = WhisperJni.mp3ReadChunk(mp3Handle, midChunk, null)
+                val n = AudioJni.mp3ReadChunk(mp3Handle, midChunk, null)
                 if (n <= 0) break
-                val newRate = WhisperJni.mp3SampleRate(mp3Handle)
+                val newRate = AudioJni.mp3SampleRate(mp3Handle)
                 if (newRate > 0 && newRate != rate) {
                     resampler.close()
                     rate = newRate
@@ -510,7 +510,7 @@ object AudioDecoder {
             throw t
         } finally {
             resampler.close()
-            WhisperJni.mp3Close(mp3Handle)
+            AudioJni.mp3Close(mp3Handle)
         }
     }
 
@@ -523,10 +523,10 @@ object AudioDecoder {
         onPcmChunk: ((chunkStartSec: Double, pcm: PcmBuffer) -> Unit)?,
         onProgress: ((Float) -> Unit)?
     ): Info {
-        var rate = WhisperJni.mp3SampleRate(mp3Handle).coerceAtLeast(8000)
-        val channels = WhisperJni.mp3Channels(mp3Handle).coerceAtLeast(1)
+        var rate = AudioJni.mp3SampleRate(mp3Handle).coerceAtLeast(8000)
+        val channels = AudioJni.mp3Channels(mp3Handle).coerceAtLeast(1)
         val durationUs = extractorDurationUs.takeIf { it > 0L } ?: run {
-            val totalPcmFrames = WhisperJni.mp3TotalFrames(mp3Handle)
+            val totalPcmFrames = AudioJni.mp3TotalFrames(mp3Handle)
             if (totalPcmFrames > 0L) (totalPcmFrames * 1_000_000L) / rate else 0L
         }
         val stereo = channels >= 2
@@ -561,9 +561,9 @@ object AudioDecoder {
         try {
             while (true) {
                 if (shouldAbort()) throw CancellationException("Audio decode cancelled")
-                val n = WhisperJni.mp3ReadChunk(mp3Handle, midChunk, sideChunk)
+                val n = AudioJni.mp3ReadChunk(mp3Handle, midChunk, sideChunk)
                 if (n <= 0) break
-                val newRate = WhisperJni.mp3SampleRate(mp3Handle)
+                val newRate = AudioJni.mp3SampleRate(mp3Handle)
                 if (newRate > 0 && newRate != rate) {
                     rate = newRate
                     resamplers.rebuildIfRateChanged(newRate, feeder, ::handleWhisperSamples)
@@ -590,7 +590,7 @@ object AudioDecoder {
             feeder?.close()
             resamplers.close()
             chunkBuf?.close()
-            WhisperJni.mp3Close(mp3Handle)
+            AudioJni.mp3Close(mp3Handle)
         }
         return Info(rate, channels, durationUs, encoderDelayMs = 0)
     }

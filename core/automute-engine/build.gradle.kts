@@ -55,11 +55,6 @@ kotlin {
     }
 }
 
-configurations.configureEach {
-    if (name.endsWith("UnitTestRuntimeClasspath")) {
-        exclude(group = "com.microsoft.onnxruntime", module = "onnxruntime-android")
-    }
-}
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
@@ -79,16 +74,12 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
-    // ONNX Runtime for ad_tagger.onnx (1.22.0+ ships 16 KB-aligned libonnxruntime4j_jni.so)
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
-
-    // sherpa-onnx v2.0.4 (ORT 1.28.2 statically linked, 16 KB aligned on arm64-v8a) for Parakeet 110M TDT
-    implementation(files("libs/sherpa-onnx-static-link-onnxruntime-2.0.4.aar"))
+    // sherpa-onnx v2.0.4 dynamic AAR (arm64-v8a only, 16 KB aligned); Tagger shares its libonnxruntime.so
+    implementation(files("libs/sherpa-onnx-2.0.4-arm64.aar"))
     // Apache Commons Compress for extracting Parakeet 110M TDT .tar.bz2 archive on-device
     implementation("org.apache.commons:commons-compress:1.27.1")
 
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303")
-    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.22.0")
     testImplementation("androidx.room:room-testing:${libs.versions.room.get()}")
 }

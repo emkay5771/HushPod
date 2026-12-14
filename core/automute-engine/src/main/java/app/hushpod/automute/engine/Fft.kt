@@ -1,13 +1,13 @@
 package app.hushpod.automute.engine
 
-import app.hushpod.automute.nativebridge.WhisperJni
+import app.hushpod.automute.nativebridge.AudioJni
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /** In-place radix-2 complex FFT of a fixed power-of-two size.  Forward is e^(-2*pi*i*k*t/n), unscaled. */
 internal class Fft(private val n: Int) : AutoCloseable {
-    private var nativeHandle: Long = if (WhisperJni.isAvailable) WhisperJni.fftNew(n) else 0L
+    private var nativeHandle: Long = if (AudioJni.isAvailable) AudioJni.fftNew(n) else 0L
     private val bits = Integer.numberOfTrailingZeros(n)
     private val cosT = if (nativeHandle == 0L) DoubleArray(n / 2) { cos(2.0 * PI * it / n) } else DoubleArray(0)
     private val sinT = if (nativeHandle == 0L) DoubleArray(n / 2) { sin(2.0 * PI * it / n) } else DoubleArray(0)
@@ -19,7 +19,7 @@ internal class Fft(private val n: Int) : AutoCloseable {
 
     fun transform(re: DoubleArray, im: DoubleArray, inverse: Boolean) {
         if (nativeHandle != 0L) {
-            WhisperJni.fftTransform(nativeHandle, re, im, inverse)
+            AudioJni.fftTransform(nativeHandle, re, im, inverse)
             return
         }
         for (i in 0 until n) {
@@ -54,7 +54,7 @@ internal class Fft(private val n: Int) : AutoCloseable {
 
     override fun close() {
         if (nativeHandle != 0L) {
-            WhisperJni.fftFree(nativeHandle)
+            AudioJni.fftFree(nativeHandle)
             nativeHandle = 0L
         }
     }

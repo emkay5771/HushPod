@@ -39,7 +39,6 @@ import re, sys
 mapping_path, flavor = sys.argv[1], sys.argv[2]
 kept_prefixes = (
     "app.hushpod.automute.nativebridge.",
-    "ai.onnxruntime.",
     "com.k2fsa.sherpa.onnx.",
     "app.hushpod.billing.",
 )
@@ -111,7 +110,7 @@ if [[ -n "$LEAKED_ABIS" ]]; then
   exit 1
 fi
 
-for required_so in libsherpa-onnx-jni.so libonnxruntime4j_jni.so; do
+for required_so in libsherpa-onnx-jni.so libonnxruntime.so libhushcast_audio.so libhushcast_llama.so; do
   if ! echo "$ZIP_LIST" | grep -qE "(^|/)lib/arm64-v8a/${required_so}$"; then
     echo "ERROR: Required native library missing from artifact: lib/arm64-v8a/$required_so" >&2
     exit 1

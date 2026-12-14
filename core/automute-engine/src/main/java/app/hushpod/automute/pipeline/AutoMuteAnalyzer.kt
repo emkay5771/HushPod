@@ -19,7 +19,6 @@ import app.hushpod.automute.engine.ParakeetTranscriber
 import app.hushpod.automute.engine.Segment
 import app.hushpod.automute.engine.SegmentFeatures
 import app.hushpod.automute.engine.Tagger
-import app.hushpod.automute.engine.Transcriber
 import app.hushpod.automute.engine.WhisperModelTier
 import app.hushpod.automute.engine.Word
 import app.hushpod.automute.hash.StreamingSha256
@@ -261,13 +260,7 @@ class AutoMuteAnalyzer(
             }?.takeIf { it.segments.isNotEmpty() }
 
             val paths = modelManager.getPaths()
-            val useParakeet = modelManager.areParakeetModelsReady()
-            val modelTier = HushCastPrefs.getWhisperModelTier(context)
-            val useFlashAttn = HushCastPrefs.isFastAttentionEnabled(context)
-            val whisperModelPath = paths.whisperFileFor(modelTier).absolutePath
-            val vadModelStr = paths.sileroVad.takeIf { it.exists() }?.absolutePath
             val threads = CpuTopology.recommendedThreads(context)
-            val threadsNow = { CpuTopology.recommendedThreads(context) }
 
             var daiSucceeded = false
             var daiWords: List<Word> = emptyList()
@@ -278,7 +271,7 @@ class AutoMuteAnalyzer(
                 if (durSec >= MIN_FEED_CHECK_DUR_SEC) {
                     writeStatus(5, "Aligning publisher transcript", ReadinessBadge.ANALYZING)
                     val enabledRules = dao.effectiveRules(context, episodeId)
-                    val daiResult = if (useParakeet) {
+                    val daiResult = run {
                         val parakeet = ParakeetTranscriber(
                             modelDir = paths.parakeetDir,
                             sileroVadOnnxPath = paths.sileroVadOnnx.absolutePath,
@@ -302,35 +295,6 @@ class AutoMuteAnalyzer(
                             }.getOrNull()
                         } finally {
                             parakeet.close()
-                        }
-                    } else {
-                        val transcriber = Transcriber(
-                            modelPath = whisperModelPath,
-                            threads = threads,
-                            useDtw = true,
-                            useFlashAttn = useFlashAttn,
-                            modelTier = modelTier,
-                            threadsProvider = threadsNow
-                        )
-                        try {
-                            runCatching {
-                                DaiRetimer.retimeTranscript(
-                                    audioPath = audioFile.absolutePath,
-                                    durationSec = durSec,
-                                    parsedFeed = parsedFeed,
-                                    transcriber = transcriber,
-                                    vadModelPath = vadModelStr,
-                                    enabledRules = enabledRules,
-                                    shouldAbort = shouldAbort
-                                ) { subPct ->
-                                    val pct = (5 + (subPct * 35) / 100).coerceIn(5, 40)
-                                    onProgress(AnalysisProgress(pct, "Aligning transcript ($pct%)", ReadinessBadge.ANALYZING))
-                                }
-                            }.onFailure { err ->
-                                android.util.Log.w("HushCastPerf", "DAI retimer failed, falling back to full ASR: ${err.message}")
-                            }.getOrNull()
-                        } finally {
-                            transcriber.close()
                         }
                     }
                     if (daiResult != null) {
@@ -397,45 +361,25 @@ class AutoMuteAnalyzer(
             } else {
                 // E1 + E5 + R2: Stream 60s+5s overlapping chunks with checkpoint resume
                 val extractor = if (!effectiveQuickWordMuteOnly) FrameExtractor() else null
-                val checkpointKey = if (useParakeet) checkpointKeyParakeet(sha256) else checkpointKey(sha256, modelTier)
+                val checkpointKey = checkpointKeyParakeet(sha256)
                 val checkpoints = dao.getCheckpoints(checkpointKey).associateBy { it.chunkIndex }
-                writeStatus(5, if (useParakeet) "Loading Parakeet 110M" else "Loading Whisper", ReadinessBadge.ANALYZING)
-                val parakeet = if (useParakeet) {
-                    ParakeetTranscriber(
-                        modelDir = paths.parakeetDir,
-                        sileroVadOnnxPath = paths.sileroVadOnnx.absolutePath,
-                        threads = threads
-                    )
-                } else null
-                val transcriber = if (!useParakeet) {
-                    Transcriber(
-                        modelPath = whisperModelPath,
-                        threads = threads,
-                        useDtw = true,
-                        useFlashAttn = useFlashAttn,
-                        modelTier = modelTier,
-                        threadsProvider = threadsNow
-                    )
-                } else null
+                writeStatus(5, "Loading Parakeet 110M", ReadinessBadge.ANALYZING)
+                val parakeet = ParakeetTranscriber(
+                    modelDir = paths.parakeetDir,
+                    sileroVadOnnxPath = paths.sileroVadOnnx.absolutePath,
+                    threads = threads
+                )
                 val allWords = ArrayList<Word>()
                 val allSegments = ArrayList<Segment>()
                 var chunkIdx = 0
                 var lastTranscribePct = 5
                 var lastProgressiveMuteCount = -1
                 val allowProgressiveMutes = existingStatusSnapshot?.badge != ReadinessBadge.READY.name
-                val activeRules = dao.effectiveRules(context, episodeId)
-                // Rev 4: Parakeet has 0 unconfirmed hits (no refiner needed); tiny.en is hurt by refiner;
-                // base.en/small.en run verification-only (enableGapRecovery = false).
-                val compiledRefineRules = if (!useParakeet && modelTier != WhisperModelTier.FAST && activeRules.isNotEmpty()) {
-                    WordMatcher.compileRules(activeRules, defaultActionMode)
-                } else {
-                    null
-                }
                 val progressiveRules = if (allowProgressiveMutes) dao.allMatchableRules() else emptyList()
                 val progressiveRulesById = progressiveRules.associateBy { it.id }
                 val totalDurSec = AudioDecoder.probeDurationSec(audioFile.absolutePath).coerceAtLeast(1.0)
                 try {
-                    setStage(if (useParakeet) "Transcribing speech (Parakeet 110M)" else "Transcribing speech (Whisper)")
+                    setStage("Transcribing speech (Parakeet 110M)")
                     val info = AudioDecoder.decode(
                         path = audioFile.absolutePath,
                         frames = extractor,
@@ -462,44 +406,12 @@ class AutoMuteAnalyzer(
                                         }
                                     }
                                 }
-                                val out = if (parakeet != null) {
-                                    parakeet.transcribe(
-                                        pcm = chunkPcm,
-                                        shouldAbort = shouldAbort,
-                                        onProgress = onChunkProgress
-                                    )
-                                } else {
-                                    transcriber!!.transcribe(
-                                        pcm = chunkPcm,
-                                        vadModelPath = vadModelStr,
-                                        shouldAbort = shouldAbort,
-                                        onProgress = onChunkProgress
-                                    )
-                                }
-                                val refinedWords = if (compiledRefineRules != null && transcriber != null && out.words.isNotEmpty() && !shouldAbort()) {
-                                    ProfanityRefiner.refineChunk(
-                                        chunkWords = out.words,
-                                        chunkDurSec = chunkPcm.durationSeconds,
-                                        compiledRules = compiledRefineRules,
-                                        rmsAt = { s0, s1 -> chunkPcm.rms(s0, s1) },
-                                        decodeWindow = { w0, w1 ->
-                                            if (shouldAbort()) emptyList()
-                                            else runCatching {
-                                                transcriber.transcribeRange(
-                                                    pcm = chunkPcm,
-                                                    startSec = w0,
-                                                    endSec = w1,
-                                                    vadModelPath = null,
-                                                    shouldAbort = shouldAbort,
-                                                    beamSizeOverride = ProfanityRefiner.REFINEMENT_BEAM_SIZE
-                                                ).words
-                                            }.getOrDefault(emptyList())
-                                        },
-                                        enableGapRecovery = false
-                                    )
-                                } else {
-                                    out.words
-                                }
+                                val out = parakeet.transcribe(
+                                    pcm = chunkPcm,
+                                    shouldAbort = shouldAbort,
+                                    onProgress = onChunkProgress
+                                )
+                                val refinedWords = out.words
                                 mergeChunkOutput(chunkStartSec, refinedWords, out.segments, allWords, allSegments)
                                 kotlinx.coroutines.runBlocking {
                                     dao.upsertCheckpoint(
@@ -560,8 +472,7 @@ class AutoMuteAnalyzer(
                     encoderDelayMs = info.encoderDelayMs
                     frames = extractor?.finish()
                 } finally {
-                    parakeet?.close()
-                    transcriber?.close()
+                    parakeet.close()
                 }
                 words = allWords
                 segments = if (allWords.isNotEmpty()) {
@@ -932,14 +843,10 @@ class AutoMuteAnalyzer(
         if (CueRealigner.spansNeedingRealign(blob.words, blob.approxSpans, compiled).isEmpty()) return blob
         if (!modelManager.areWordMuteModelsReady()) return blob
         val paths = modelManager.getPaths()
-        val modelTier = HushCastPrefs.getWhisperModelTier(context)
-        val transcriber = Transcriber(
-            modelPath = paths.whisperFileFor(modelTier).absolutePath,
-            threads = AnalysisThrottle.threads(context),
-            useDtw = true,
-            useFlashAttn = HushCastPrefs.isFastAttentionEnabled(context),
-            modelTier = modelTier,
-            threadsProvider = { AnalysisThrottle.threads(context) }
+        val parakeet = ParakeetTranscriber(
+            modelDir = paths.parakeetDir,
+            sileroVadOnnxPath = paths.sileroVadOnnx.absolutePath,
+            threads = AnalysisThrottle.threads(context)
         )
         // A cue only takes new times when at least a third of its words were heard near it, so a
         // file that no longer matches the transcript just leaves the cue approximate.
@@ -949,9 +856,8 @@ class AutoMuteAnalyzer(
                 spans = blob.approxSpans,
                 compiled = compiled,
                 durationSec = index.durationSec,
-                clips = DaiRetimer.whisperClips(
-                    audioFile.absolutePath, transcriber,
-                    paths.sileroVad.takeIf { it.exists() }?.absolutePath, shouldAbort
+                clips = DaiRetimer.parakeetClips(
+                    audioFile.absolutePath, parakeet, shouldAbort
                 )
             )
         } catch (c: CancellationException) {
@@ -961,7 +867,7 @@ class AutoMuteAnalyzer(
             android.util.Log.w("HushCastPerf", "Cue re-alignment failed: ${t.javaClass.simpleName}: ${t.message}")
             return blob
         } finally {
-            transcriber.close()
+            parakeet.close()
         }
         if (result.realigned == 0 && result.failed == 0) return blob
         android.util.Log.i("HushCastPerf", "Re-aligned ${result.realigned} SRT/VTT cue(s) (${result.failed} kept approximate)")
