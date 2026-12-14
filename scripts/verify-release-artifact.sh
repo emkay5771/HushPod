@@ -63,6 +63,9 @@ with open(mapping_path, "r", encoding="utf-8", errors="replace") as f:
             if flavor == "foss" and orig.startswith("com.android.billingclient."):
                 foss_billing.append(orig)
             current_kept = None
+            # Skip R8-generated synthetic classes (e.g. $$ExternalSynthetic...)
+            if "$$ExternalSynthetic" in orig:
+                continue
             for p in kept_prefixes:
                 if orig.startswith(p):
                     found_prefixes.add(p)
@@ -76,8 +79,8 @@ with open(mapping_path, "r", encoding="utf-8", errors="replace") as f:
             mm = member_re.match(line)
             if mm:
                 orig_m, obf_m = mm.group(1), mm.group(2)
-                # Skip synthetic/compiler-generated members
-                if "$" in orig_m or orig_m in ("<init>", "<clinit>"):
+                # Skip synthetic/compiler-generated members and inlined frames (contain '.')
+                if "$" in orig_m or "." in orig_m or orig_m in ("<init>", "<clinit>"):
                     continue
                 if orig_m != obf_m:
                     violations.append(f"Member renamed in {current_kept}: {orig_m} -> {obf_m}")
