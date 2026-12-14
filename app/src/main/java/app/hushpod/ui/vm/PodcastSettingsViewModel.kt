@@ -1,27 +1,11 @@
 package app.hushpod.ui.vm
 
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.hushpod.api.apple.ApplePodcastClient
 import app.hushpod.api.db.AppDatabase
 import app.hushpod.api.db.model.PodcastModel
 import app.hushpod.api.db.model.PodcastSubscriptionModel
-import app.hushpod.api.model.PodcastPreviewModel
-import app.hushpod.manager.AddPodcastResult
-import app.hushpod.manager.PodcastManager
-import coil3.compose.AsyncImagePainter
-import coil3.toBitmap
-import com.materialkolor.ktx.themeColorOrNull
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class PodcastSettingsViewModel : ViewModel() {
 
@@ -71,4 +55,15 @@ class PodcastSettingsViewModel : ViewModel() {
         }
     }
 
+    fun setShowTypeOverride(db: AppDatabase, podcast: PodcastModel, showTypeOverride: String) {
+        viewModelScope.launch {
+            db.podcasts().setShowTypeOverride(podcast.origin, showTypeOverride)
+        }
+    }
+
+    fun setPrivateFeed(db: AppDatabase, podcast: PodcastModel, isPrivateFeed: Boolean) {
+        viewModelScope.launch {
+            db.podcasts().setPrivateFeed(podcast.origin, isPrivateFeed)
+        }
+    }
 }

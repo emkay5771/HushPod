@@ -388,6 +388,211 @@ fun PlayerHushCastSheet(
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))
 
+            val episodeOverrideState by HushCastEngineBridge.episodeAudioOverrideFlow.collectAsStateWithLifecycle()
+            val resolvedPolicy by HushCastEngineBridge.resolvedAudioPolicyFlow.collectAsStateWithLifecycle()
+            val episodeOverride = episodeOverrideState?.takeIf { it.episodeId == episodeId }
+            val activeLevels = app.hushpod.ui.route.settings.pane.FilterLabels
+
+            if (resolvedPolicy != null && (
+                resolvedPolicy?.filterTier == app.hushpod.scanner.PolicySourceTier.STATION ||
+                    resolvedPolicy?.adTier == app.hushpod.scanner.PolicySourceTier.STATION ||
+                    resolvedPolicy?.speedTier == app.hushpod.scanner.PolicySourceTier.STATION
+                )
+            ) {
+                androidx.compose.material3.Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp)
+                ) {
+                    Text(
+                        text = "Playing via Scanner station profile · Use “Just this episode” below for a temporary override.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Just this episode",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+                if (episodeOverride?.hasAnyOverride == true) {
+                    TextButton(
+                        onClick = {
+                            HushCastEngineBridge.clearEpisodeAudioOverrideIfMatches(episodeId)
+                        }
+                    ) {
+                        Text("Clear")
+                    }
+                }
+            }
+            Text(
+                text = "Temporary override for this episode only — resets automatically when the episode changes.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+
+            run {
+                var epMenuOpen by remember { mutableStateOf(false) }
+                val epFilterLabel = when {
+                    episodeOverride?.wordMutingEnabled == false -> "Off (this episode)"
+                    episodeOverride?.filterLevel != null -> activeLevels.level(episodeOverride.filterLevel)
+                    else -> "Use station / podcast default"
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Word muting (this episode)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.foundation.layout.Box {
+                        OutlinedButton(onClick = { epMenuOpen = true }) {
+                            Text(epFilterLabel, maxLines = 1)
+                            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                        }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = epMenuOpen,
+                            onDismissRequest = { epMenuOpen = false }
+                        ) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Use station / podcast default") },
+                                onClick = {
+                                    epMenuOpen = false
+                                    HushCastEngineBridge.updateEpisodeAudioOverride(episodeId) {
+                                        it.copy(
+                                            wordMutingEnabled = null,
+                                            filterLevel = null,
+                                            filterExplicit = null,
+                                            filterReligious = null
+                                        )
+                                    }
+                                },
+                                leadingIcon = {
+                                    if (episodeOverride?.wordMutingEnabled == null && episodeOverride?.filterLevel == null) {
+                                        Icon(Icons.Rounded.Check, contentDescription = null)
+                                    }
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Off for this episode") },
+                                onClick = {
+                                    epMenuOpen = false
+                                    HushCastEngineBridge.updateEpisodeAudioOverride(episodeId) {
+                                        it.copy(
+                                            wordMutingEnabled = false,
+                                            filterLevel = app.hushpod.automute.matcher.ProfanityLevel.OFF,
+                                            filterExplicit = false,
+                                            filterReligious = false
+                                        )
+                                    }
+                                },
+                                leadingIcon = {
+                                    if (episodeOverride?.wordMutingEnabled == false) {
+                                        Icon(Icons.Rounded.Check, contentDescription = null)
+                                    }
+                                }
+                            )
+                            HorizontalDivider()
+                            activeLevels.levels.forEach { lvl ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(activeLevels.level(lvl)) },
+                                    onClick = {
+                                        epMenuOpen = false
+                                        val isStrict = lvl == app.hushpod.automute.matcher.ProfanityLevel.STRICT
+                                        HushCastEngineBridge.updateEpisodeAudioOverride(episodeId) {
+                                            it.copy(
+                                                wordMutingEnabled = true,
+                                                filterLevel = lvl,
+                                                filterExplicit = if (isStrict) true else null,
+                                                filterReligious = if (isStrict) true else null
+                                            )
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        if (episodeOverride?.wordMutingEnabled != false && episodeOverride?.filterLevel == lvl) {
+                                            Icon(Icons.Rounded.Check, contentDescription = null)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                var epAdMenuOpen by remember { mutableStateOf(false) }
+                val epAdLabel = when (episodeOverride?.adPolicy) {
+                    AdPolicyMode.AUTO_SKIP -> "Auto-skip"
+                    AdPolicyMode.MARK_ONLY -> "Mark only"
+                    AdPolicyMode.OFF -> "Off"
+                    null -> "Use default"
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Sponsor skipping (this episode)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.foundation.layout.Box {
+                        OutlinedButton(onClick = { epAdMenuOpen = true }) {
+                            Text(epAdLabel, maxLines = 1)
+                            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                        }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = epAdMenuOpen,
+                            onDismissRequest = { epAdMenuOpen = false }
+                        ) {
+                            listOf(
+                                null to "Use station / podcast default",
+                                AdPolicyMode.AUTO_SKIP to "Auto-skip",
+                                AdPolicyMode.MARK_ONLY to "Mark only",
+                                AdPolicyMode.OFF to "Off"
+                            ).forEach { (mode, label) ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        epAdMenuOpen = false
+                                        HushCastEngineBridge.updateEpisodeAudioOverride(episodeId) {
+                                            it.copy(adPolicy = mode)
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        if (episodeOverride?.adPolicy == mode) {
+                                            Icon(Icons.Rounded.Check, contentDescription = null)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(8.dp))
+
             // I10: these two switches save an override for this podcast only; say so, and offer a
             // way back to the global setting.
             Row(

@@ -104,4 +104,28 @@ class AppDatabaseMigrationTest {
         assertTrue(executed.any { it.contains("ALTER TABLE `podcastEpisode` ADD COLUMN `episodeNumber` INTEGER") })
         assertTrue(executed.any { it.contains("ALTER TABLE `podcastEpisode` ADD COLUMN `soundbitesJson`") })
     }
+
+    @Test
+    fun `migration 22 to 23 creates Scanner station tables and extends list and podcast columns`() {
+        val executed = mutableListOf<String>()
+        val db = recordingDb(executed)
+
+        assertEquals(22, MIGRATION_22_23.startVersion)
+        assertEquals(23, MIGRATION_22_23.endVersion)
+
+        MIGRATION_22_23.migrate(db)
+
+        assertTrue(executed.any { it.contains("CREATE TABLE IF NOT EXISTS `station`") })
+        assertTrue(executed.any { it.contains("CREATE TABLE IF NOT EXISTS `station_show`") })
+        assertTrue(executed.any { it.contains("CREATE TABLE IF NOT EXISTS `station_dismissal`") })
+        assertTrue(executed.any { it.contains("CREATE TABLE IF NOT EXISTS `station_detour`") })
+        assertTrue(executed.any { it.contains("ALTER TABLE `list` ADD COLUMN `show_on_scanner` INTEGER NOT NULL DEFAULT 0") })
+        assertTrue(executed.any { it.contains("ALTER TABLE `list` ADD COLUMN `remove_played` INTEGER NOT NULL DEFAULT 0") })
+        assertTrue(executed.any { it.contains("ALTER TABLE `list` ADD COLUMN `resume_episode_id` TEXT") })
+        assertTrue(executed.any { it.contains("ALTER TABLE `list` ADD COLUMN `sync_uuid` TEXT NOT NULL DEFAULT ''") })
+        assertTrue(executed.any { it.contains("CREATE UNIQUE INDEX IF NOT EXISTS `index_list_sync_uuid`") })
+        assertTrue(executed.any { it.contains("ALTER TABLE `podcast` ADD COLUMN `podcastGuid` TEXT NOT NULL DEFAULT ''") })
+        assertTrue(executed.any { it.contains("ALTER TABLE `podcast` ADD COLUMN `showTypeOverride` TEXT NOT NULL DEFAULT 'AUTO'") })
+        assertTrue(executed.any { it.contains("ALTER TABLE `podcast` ADD COLUMN `isPrivateFeed` INTEGER NOT NULL DEFAULT 0") })
+    }
 }

@@ -2,8 +2,6 @@ package app.hushpod.ui.navigation
 
 import androidx.activity.BackEventCompat
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -48,6 +46,8 @@ import app.hushpod.ui.route.list.ListRoute
 import app.hushpod.ui.route.oobe.OobeRoute
 import app.hushpod.ui.route.restore.RestoreRoute
 import app.hushpod.ui.route.settings.SettingsRoute
+import app.hushpod.ui.route.settings.pane.SettingsScannerKey
+import app.hushpod.ui.scanner.ScannerRoute
 import kotlinx.serialization.Serializable
 
 // Routes
@@ -59,6 +59,8 @@ open class PodiumNavKey(
 
 @Serializable
 data object Home : PodiumNavKey()
+@Serializable
+data object Scanner : PodiumNavKey()
 @Serializable
 data object Discover : PodiumNavKey()
 @Serializable
@@ -204,6 +206,23 @@ fun Navigation(
                         onClickDiscover = { backStack.add(Discover) },
                         onClickSearch = { backStack.add(Search) },
 
+                        onClickPodcast = onClickPodcast,
+                        onClickEpisode = onClickEpisode
+                    )
+                }
+
+                is Scanner -> NavEntry(key) {
+                    ScannerRoute(
+                        onOpenScannerSettings = {
+                            if (backStack.lastOrNull() !is Settings) {
+                                backStack.add(Settings)
+                            }
+                            onOpenPane(DetailPaneKey.SettingsKey(SettingsScannerKey()))
+                        },
+                        onTurnedOffNavigateHome = {
+                            backStack.clear()
+                            backStack.add(Home)
+                        },
                         onClickPodcast = onClickPodcast,
                         onClickEpisode = onClickEpisode
                     )

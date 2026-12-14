@@ -224,6 +224,14 @@ class PodcastUpdateWork(
         )
         runCatching { onFeedsDone(summary) }.onFailure { if (it is CancellationException) throw it }
 
+        runCatching {
+            app.hushpod.scanner.StationPrewarmScheduler.prewarmAllStationsIfEligible(
+                context = context,
+                db = db,
+                settingsRepository = settingsRepository
+            )
+        }.onFailure { if (it is CancellationException) throw it else Log.w(TAG, "Station pre-warm failed", it) }
+
         runCatching { queueStalePipelineReruns() }
             .onFailure { if (it is CancellationException) throw it else Log.w(TAG, "Stale re-runs failed", it) }
 

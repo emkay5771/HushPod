@@ -18,6 +18,7 @@ import app.hushpod.api.db.model.PodcastModel
 /** Media ids of the car's browse tree. */
 object CarIds {
     const val ROOT = "root"
+    const val TAB_STATIONS = "tab:stations"
     const val TAB_UP_NEXT = "tab:up_next"
     const val TAB_NEW = "tab:new_episodes"
     const val TAB_PODCASTS = "tab:subscriptions"
@@ -27,9 +28,14 @@ object CarIds {
     const val LEGACY_CONTINUE = "tab:continue_playing"
     const val LEGACY_LOCAL = "tab:locally_available"
 
+    const val CHANNEL_UP_NEXT = "channel:up_next"
+    const val STATION_PREFIX = "station:"
+    const val LIST_PREFIX = "list:"
     const val PODCAST_PREFIX = "podcast:"
     const val EPISODE_PREFIX = "episode:"
 
+    fun station(id: String) = STATION_PREFIX + id
+    fun playlist(id: Int) = "$LIST_PREFIX$id"
     fun podcast(origin: String) = PODCAST_PREFIX + origin
     fun episode(id: String) = EPISODE_PREFIX + id
 }
@@ -112,14 +118,51 @@ class CarMediaItems(private val context: Context) {
         .build()
 
     /** The tabs, in order, within the host's [limit]: Downloads goes first, then New. */
-    fun tabs(limit: Int = 4): List<MediaItem> = CarSections.tabsWithin(allTabs(), limit) { it.mediaId }
+    fun tabs(limit: Int = 4, scannerEnabled: Boolean = false): List<MediaItem> =
+        CarSections.tabsWithin(allTabs(scannerEnabled), limit) { it.mediaId }
 
-    private fun allTabs(): List<MediaItem> = listOf(
-        tab(CarIds.TAB_UP_NEXT, R.string.route_up_next, R.drawable.ic_car_up_next, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
+    private fun allTabs(scannerEnabled: Boolean): List<MediaItem> = listOf(
+        if (scannerEnabled) {
+            tab(CarIds.TAB_STATIONS, R.string.car_tab_stations, R.drawable.ic_car_stations, MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
+        } else {
+            tab(CarIds.TAB_UP_NEXT, R.string.route_up_next, R.drawable.ic_car_up_next, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+        },
         tab(CarIds.TAB_NEW, R.string.car_tab_new, R.drawable.ic_car_new, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
         tab(CarIds.TAB_PODCASTS, R.string.car_tab_podcasts, R.drawable.ic_car_podcasts, MediaMetadata.MEDIA_TYPE_FOLDER_PODCASTS),
         tab(CarIds.TAB_DOWNLOADS, R.string.car_tab_downloads, R.drawable.ic_car_downloads, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
     )
+
+    /** A playable channel tile inside the car's Stations tab (Up Next slot 0, a Station, or an enabled Playlist). */
+    fun stationChannel(
+        mediaId: String,
+        title: String,
+        subtitle: String,
+        artworkUri: Uri?,
+        groupTitle: String? = null
+    ): MediaItem = MediaItem.Builder()
+        .setMediaId(mediaId)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setDisplayTitle(title)
+                .setSubtitle(subtitle)
+                .apply {
+                    if (artworkUri != null) setArtworkUri(artworkUri)
+                    else setArtworkUri(resourceUri(R.drawable.ic_car_stations))
+                }
+                .setIsBrowsable(false)
+                .setIsPlayable(true)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
+                .setExtras(
+                    Bundle().apply {
+                        if (groupTitle != null) {
+                            putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, groupTitle)
+                        }
+                    }
+                )
+                .build()
+        )
+        .build()
 
     private fun tab(id: String, title: Int, @DrawableRes icon: Int, type: Int): MediaItem = MediaItem.Builder()
         .setMediaId(id)

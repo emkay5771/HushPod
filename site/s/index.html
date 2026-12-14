@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Scanner Station — HushPod</title>
+  <meta name="description" content="Tune in to this shared Scanner podcast station in HushPod — clean, ad-free podcast radio on Android.">
+  <meta property="og:title" content="Shared Scanner Station — HushPod">
+  <meta property="og:description" content="Open this podcast station in HushPod or download the open .hushstation.json station file.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="../icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --surface: light-dark(#f7faf7, #0e1415);
+      --surface-container-low: light-dark(#eff5f0, #141d1f);
+      --surface-container: light-dark(#e6f0e8, #1a2628);
+      --surface-container-high: light-dark(#dae8dd, #223235);
+      --surface-card: light-dark(#ffffff, #152022);
+      --on-surface: light-dark(#183524, #e8f4f1);
+      --on-surface-variant: light-dark(#486152, #9db3b5);
+      --outline: light-dark(#b4cbb9, #364a4d);
+      --outline-variant: light-dark(#d2e2d6, #253639);
+      --primary: light-dark(#2e6f4e, #5eead4);
+      --on-primary: light-dark(#ffffff, #082422);
+      --primary-container: light-dark(#d2e8d9, #143d3a);
+      --on-primary-container: light-dark(#122d1e, #cef4eb);
+      --station-accent: #D0BCFF;
+      --station-container: #2e2644;
+      --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--surface);
+      color: var(--on-surface);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      max-width: 44rem;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.25rem 1.25rem 0.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: var(--on-surface);
+    }
+
+    .brand img {
+      width: 28px;
+      height: 28px;
+    }
+
+    .badge-scanner {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+
+    main {
+      max-width: 44rem;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1rem 1.25rem 3rem;
+      flex: 1;
+    }
+
+    .station-card {
+      background: var(--surface-card);
+      border: 1px solid var(--outline-variant);
+      border-radius: 1.75rem;
+      padding: 1.5rem;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+    }
+
+    .station-head {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .station-avatar {
+      width: 60px;
+      height: 60px;
+      border-radius: 18px;
+      background: var(--station-container);
+      color: var(--station-accent);
+      border: 1.5px solid color-mix(in srgb, var(--station-accent) 45%, transparent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .station-avatar svg {
+      width: 30px;
+      height: 30px;
+    }
+
+    .station-title-wrap {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .station-overline {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+    }
+
+    h1 {
+      margin: 0.15rem 0 0;
+      font-size: clamp(1.35rem, 4vw, 1.75rem);
+      line-height: 1.2;
+      font-weight: 800;
+      word-break: break-word;
+    }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin: 0.9rem 0 1.2rem;
+    }
+
+    .pill {
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.3rem 0.7rem;
+      border-radius: 999px;
+      background: var(--surface-container);
+      color: var(--on-surface-variant);
+    }
+
+    .pill-audio {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      margin-bottom: 1.4rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.78rem 1.25rem;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.94rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      flex: 1 1 13rem;
+    }
+
+    .btn-tonal {
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+      flex: 1 1 11rem;
+    }
+
+    .btn-outlined {
+      background: transparent;
+      border-color: var(--outline);
+      color: var(--on-surface);
+    }
+
+    .section-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      margin: 1.25rem 0 0.6rem;
+    }
+
+    .show-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .show-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.7rem 0.9rem;
+      border-radius: 0.9rem;
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+    }
+
+    .show-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .show-title {
+      font-weight: 700;
+      font-size: 0.94rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .show-url {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--on-surface-variant);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rss-link {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.28rem 0.65rem;
+      border-radius: 999px;
+      background: var(--surface-container);
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+
+    .install-card {
+      margin-top: 1.25rem;
+      padding: 1.2rem 1.35rem;
+      border-radius: 1.35rem;
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+    }
+
+    .install-card h2 {
+      margin: 0 0 0.35rem;
+      font-size: 1rem;
+    }
+
+    .install-card p {
+      margin: 0 0 0.9rem;
+      font-size: 0.88rem;
+      color: var(--on-surface-variant);
+    }
+
+    .privacy-note {
+      margin-top: 1rem;
+      font-size: 0.78rem;
+      color: var(--on-surface-variant);
+      text-align: center;
+    }
+
+    .error-box {
+      padding: 1.5rem;
+      border-radius: 1.35rem;
+      background: var(--surface-card);
+      border: 1px solid var(--outline-variant);
+      text-align: center;
+    }
+
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="../">
+      <img src="../icon.svg" alt="">
+      <span>HushPod</span>
+    </a>
+    <span class="badge-scanner">Scanner</span>
+  </header>
+
+  <main>
+    <div id="loadingState" class="error-box">
+      <p>Decoding Scanner station…</p>
+    </div>
+
+    <div id="errorState" class="error-box" hidden>
+      <h1 style="font-size:1.25rem;margin-bottom:0.5rem;">Invalid or empty station link</h1>
+      <p style="color:var(--on-surface-variant);margin-bottom:1.1rem;">
+        This link is missing its station data fragment after <code>#</code>, or the link was truncated when pasted.
+      </p>
+      <a class="btn btn-primary" href="../">Explore HushPod</a>
+    </div>
+
+    <section id="stationView" hidden>
+      <div class="station-card">
+        <div class="station-head">
+          <div id="stationAvatar" class="station-avatar" aria-hidden="true"></div>
+          <div class="station-title-wrap">
+            <div class="station-overline">Scanner Station</div>
+            <h1 id="stationName">Station</h1>
+          </div>
+        </div>
+
+        <div id="stationPills" class="pills"></div>
+
+        <div class="cta-row">
+          <a id="openInAppBtn" class="btn btn-primary" href="hushpod://station">Open in HushPod</a>
+          <button id="downloadJsonBtn" class="btn btn-tonal" type="button">Download .hushstation.json</button>
+          <button id="copyLinkBtn" class="btn btn-outlined" type="button">Copy link</button>
+        </div>
+
+        <div class="section-label" id="showsHeading">Shows</div>
+        <ul id="showsList" class="show-list"></ul>
+      </div>
+
+      <div class="install-card">
+        <h2>Don't have HushPod yet?</h2>
+        <p>
+          HushPod is a privacy-first, open-source Android podcast player with personal Scanner radio stations,
+          automatic word muting, and sponsor skipping.
+        </p>
+        <div class="cta-row" style="margin-bottom:0;">
+          <a class="btn btn-tonal" href="https://play.google.com/store/apps/details?id=app.hushpod" rel="noopener noreferrer">Google Play</a>
+          <a class="btn btn-outlined" href="https://github.com/emkay5771/HushPod/releases" rel="noopener noreferrer">FOSS APK (GitHub)</a>
+        </div>
+      </div>
+
+      <p class="privacy-note">
+        Decoded locally in your browser from the URL <code>#</code> fragment — nothing in this station link is sent to HushPod servers.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const MODE_LABELS = {
+        my_order: "My show order",
+        round_robin: "Take turns",
+        newest_first: "Newest first",
+        shortest_first: "Shortest first",
+        surprise_me: "Surprise me"
+      };
+      const DURATION_LABELS = {
+        under_15m: "Under 15m",
+        under_20m: "Under 20m",
+        under_30m: "Under 30m",
+        "20_to_45m": "20–45m",
+        over_45m: "45m+"
+      };
+      const RECENCY_LABELS = {
+        today: "Today only",
+        last_3d: "Last 3 days",
+        last_7d: "This week",
+        last_30d: "This month"
+      };
+
+      function radioSvg() {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>';
+      }
+
+      function deriveContainer(hex) {
+        const clean = /^#[0-9a-fA-F]{6}$/.test(hex || "") ? hex : "#D0BCFF";
+        const r = parseInt(clean.slice(1, 3), 16);
+        const g = parseInt(clean.slice(3, 5), 16);
+        const b = parseInt(clean.slice(5, 7), 16);
+        const mix = (c, base) => Math.max(0, Math.min(255, Math.round(base * 0.76 + c * 0.24)));
+        const toHex = (n) => n.toString(16).padStart(2, "0");
+        return {
+          accent: clean,
+          container: "#" + toHex(mix(r, 22)) + toHex(mix(g, 25)) + toHex(mix(b, 32))
+        };
+      }
+
+      function base64UrlToBytes(b64url) {
+        const norm = b64url.replace(/-/g, "+").replace(/_/g, "/");
+        const pad = norm + "=".repeat((4 - (norm.length % 4)) % 4);
+        const bin = atob(pad);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+
+      async function tryDecompress(bytes, format) {
+        if (typeof DecompressionStream === "undefined") return null;
+        try {
+          const ds = new DecompressionStream(format);
+          const writer = ds.writable.getWriter();
+          writer.write(bytes);
+          writer.close();
+          const buf = await new Response(ds.readable).arrayBuffer();
+          return new TextDecoder("utf-8", { fatal: true }).decode(buf);
+        } catch (_) {
+          return null;
+        }
+      }
+
+      async function decodeFragment(rawFragment) {
+        const trimmed = (rawFragment || "").replace(/^#/, "").trim();
+        if (!trimmed) return null;
+        if (trimmed.startsWith("{") || trimmed.startsWith("%7B")) {
+          const decodedText = trimmed.startsWith("%7B") ? decodeURIComponent(trimmed) : trimmed;
+          return JSON.parse(decodedText);
+        }
+        const bytes = base64UrlToBytes(trimmed);
+        for (const fmt of ["deflate-raw", "deflate", "gzip"]) {
+          const text = await tryDecompress(bytes, fmt);
+          if (text && text.trim().startsWith("{")) {
+            return JSON.parse(text);
+          }
+        }
+        const plain = new TextDecoder("utf-8").decode(bytes);
+        if (plain.trim().startsWith("{")) return JSON.parse(plain);
+        return null;
+      }
+
+      function formatAudioSummary(ap) {
+        if (!ap) return "Default Clean Audio";
+        const parts = [];
+        if (ap.filter_level === "STRICT" && ap.filter_explicit && ap.filter_religious) {
+          parts.push("Kid-safe");
+        } else if (ap.filter_level === "OFF" && ap.filter_explicit === false && ap.filter_religious === false && ap.ad_policy === "OFF") {
+          parts.push("Original audio");
+        } else if (ap.filter_level) {
+          const map = { STRICT: "Strict filter", STANDARD: "Standard filter", MODERATE: "Balanced filter", LIGHT: "Light filter", MILD: "Light filter", OFF: "Muting off" };
+          parts.push(map[ap.filter_level] || ap.filter_level);
+        }
+        if (ap.ad_policy === "AUTO_SKIP") parts.push("Auto-skip ads");
+        else if (ap.ad_policy === "MARK_ONLY") parts.push("Mark ads");
+        if (typeof ap.speed === "number" && ap.speed > 0) {
+          parts.push(Number(ap.speed.toFixed(2)) + "×");
+        }
+        if (ap.hold_until_clean) parts.push("Wait until checked");
+        return parts.length ? parts.join(" · ") : "Custom Clean Audio";
+      }
+
+      function makeChip(text, cls) {
+        const span = document.createElement("span");
+        span.className = "pill" + (cls ? " " + cls : "");
+        span.textContent = text;
+        return span;
+      }
+
+      async function init() {
+        const loadingEl = document.getElementById("loadingState");
+        const errorEl = document.getElementById("errorState");
+        const viewEl = document.getElementById("stationView");
+
+        const rawHash = window.location.hash ? window.location.hash.slice(1) : "";
+        const params = new URLSearchParams(window.location.search);
+        const rawPayload = rawHash || params.get("s") || "";
+
+        let station = null;
+        try {
+          station = await decodeFragment(rawPayload);
+        } catch (_) {
+          station = null;
+        }
+
+        loadingEl.hidden = true;
+        if (!station || typeof station.name !== "string" || !station.name.trim()) {
+          errorEl.hidden = false;
+          return;
+        }
+
+        document.title = station.name.trim() + " — Scanner by HushPod";
+        const pal = deriveContainer(station.accent_color);
+        document.documentElement.style.setProperty("--station-accent", pal.accent);
+        document.documentElement.style.setProperty("--station-container", pal.container);
+
+        document.getElementById("stationAvatar").innerHTML = radioSvg();
+        document.getElementById("stationName").textContent = station.name.trim();
+
+        const pillsEl = document.getElementById("stationPills");
+        pillsEl.appendChild(makeChip(formatAudioSummary(station.audio_profile), "pill-audio"));
+        const modeKey = String(station.mode || "").toLowerCase();
+        const allModes = Object.assign({ catch_up: "Oldest first" }, MODE_LABELS);
+        if (modeKey && allModes[modeKey]) {
+          pillsEl.appendChild(makeChip(allModes[modeKey]));
+        }
+        const durKey = String(station.duration_filter || "").toLowerCase();
+        if (durKey && DURATION_LABELS[durKey]) {
+          pillsEl.appendChild(makeChip(DURATION_LABELS[durKey]));
+        }
+        const recKey = String(station.recency_filter || "").toLowerCase();
+        const allRec = Object.assign({ last_24h: "Last 24h", past_week: "Past week", past_month: "Past month" }, RECENCY_LABELS);
+        if (recKey && allRec[recKey]) {
+          pillsEl.appendChild(makeChip(allRec[recKey]));
+        }
+
+        const openBtn = document.getElementById("openInAppBtn");
+        openBtn.href = "hushpod://station#" + rawPayload;
+
+        const shows = Array.isArray(station.shows) ? station.shows : [];
+        const heading = document.getElementById("showsHeading");
+        heading.textContent = shows.length === 0
+          ? "Dynamic all-shows station"
+          : (shows.length === 1 ? "1 Podcast" : shows.length + " Podcasts");
+
+        const listEl = document.getElementById("showsList");
+        if (shows.length === 0) {
+          const li = document.createElement("li");
+          li.className = "show-item";
+          const info = document.createElement("div");
+          info.className = "show-info";
+          const t = document.createElement("div");
+          t.className = "show-title";
+          t.textContent = "Plays across your subscribed HushPod library";
+          info.appendChild(t);
+          li.appendChild(info);
+          listEl.appendChild(li);
+        } else {
+          for (const show of shows) {
+            const li = document.createElement("li");
+            li.className = "show-item";
+            const info = document.createElement("div");
+            info.className = "show-info";
+
+            const title = document.createElement("div");
+            title.className = "show-title";
+            title.textContent = (show && show.title) ? String(show.title) : "Podcast";
+            info.appendChild(title);
+
+            const feedUrl = (show && typeof show.feed_url === "string") ? show.feed_url.trim() : "";
+            if (feedUrl) {
+              const sub = document.createElement("div");
+              sub.className = "show-url";
+              sub.textContent = feedUrl;
+              info.appendChild(sub);
+            }
+            li.appendChild(info);
+
+            if (/^https?:\/\//i.test(feedUrl)) {
+              const a = document.createElement("a");
+              a.className = "rss-link";
+              a.href = feedUrl;
+              a.target = "_blank";
+              a.rel = "noopener noreferrer";
+              a.textContent = "RSS";
+              li.appendChild(a);
+            }
+            listEl.appendChild(li);
+          }
+        }
+
+        document.getElementById("downloadJsonBtn").addEventListener("click", function () {
+          const exportObj = Object.assign({ format: "hushstation", version: 1 }, station);
+          const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          const safeSlug = station.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "station";
+          a.href = url;
+          a.download = safeSlug + ".hushstation.json";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+
+        const copyBtn = document.getElementById("copyLinkBtn");
+        copyBtn.addEventListener("click", async function () {
+          try {
+            await navigator.clipboard.writeText(window.location.href);
+            copyBtn.textContent = "Copied!";
+            setTimeout(() => { copyBtn.textContent = "Copy link"; }, 1800);
+          } catch (_) {}
+        });
+
+        viewEl.hidden = false;
+      }
+
+      window.addEventListener("hashchange", () => window.location.reload());
+      init();
+    })();
+  </script>
+</body>
+</html>

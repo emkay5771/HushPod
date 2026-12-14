@@ -338,4 +338,6 @@
     <string name="car_error_offline">Can\'t stream right now. Download episodes on your phone to listen offline.</string>
     <string name="car_error_file_missing">This episode\'s download is missing. Download it again on your phone when it\'s safe.</string>
     <string name="car_error_generic">Can\'t play this episode right now. Check HushPod on your phone when it\'s safe.</string>
+    <string name="route_scanner" translatable="false">Scanner</string>
+    <string name="car_tab_stations">Stations</string>
 </resources>

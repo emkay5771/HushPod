@@ -1,6 +1,7 @@
 package app.hushpod
 
 import android.content.Context
+import app.hushpod.manager.DatabaseManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +28,7 @@ data class PodcastGridState(
 
 /**
  * Persists Pocket Casts-style podcast folders and custom drag-and-drop grid order.
+ * Also performs one-way sync to any Scanner stations linked via `source_folder_id`.
  */
 object PodcastGridOrganization {
     private const val LEGACY_PREFS_NAME = "hushcast_podcast_grid"
@@ -68,7 +70,6 @@ object PodcastGridOrganization {
 
     private fun ensureInitSync(context: Context) {
         if (!initialized) {
-            // Synchronous fallback if called from a non-suspend UI callback before init completes
             val legacyRaw = context.applicationContext
                 .getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(LEGACY_KEY_STATE, null)
@@ -80,12 +81,29 @@ object PodcastGridOrganization {
         }
     }
 
-    private fun save(context: Context, next: PodcastGridState) {
+    private fun save(
+        context: Context,
+        next: PodcastGridState,
+        changedFolderIds: Set<String> = emptySet(),
+        deletedFolderIds: Set<String> = emptySet()
+    ) {
         _state.value = next
         val encoded = json.encodeToString(next)
         val appContext = context.applicationContext
         ioScope.launch {
             SettingsRepository(appContext).appearance.setPodcastGridStateRaw(encoded)
+            if (changedFolderIds.isNotEmpty() || deletedFolderIds.isNotEmpty()) {
+                runCatching {
+                    val stationDao = DatabaseManager.build(appContext).stations()
+                    for (deletedId in deletedFolderIds) {
+                        stationDao.unlinkAllForDeletedFolder(deletedId)
+                    }
+                    for (changedId in changedFolderIds) {
+                        val folder = next.folders.firstOrNull { it.id == changedId } ?: continue
+                        stationDao.syncFolderShowsOneWay(changedId, folder.origins)
+                    }
+                }
+            }
         }
     }
 
@@ -101,6 +119,9 @@ object PodcastGridOrganization {
         ensureInitSync(context)
         val cur = _state.value
         val id = UUID.randomUUID().toString().take(8)
+        val affectedFolderIds = cur.folders
+            .filter { f -> f.origins.any { it in initialOrigins } }
+            .mapTo(HashSet()) { it.id }
         val cleanedFolders = cur.folders.map { f ->
             f.copy(origins = f.origins.filterNot { it in initialOrigins })
         }
@@ -108,7 +129,11 @@ object PodcastGridOrganization {
         val newOrder = (listOf(folderKey(id)) + cur.customOrder.filterNot { k ->
             initialOrigins.any { k == podcastKey(it) }
         }).distinct()
-        save(context, cur.copy(folders = cleanedFolders + newFolder, customOrder = newOrder))
+        save(
+            context = context,
+            next = cur.copy(folders = cleanedFolders + newFolder, customOrder = newOrder),
+            changedFolderIds = affectedFolderIds
+        )
         return newFolder
     }
 
@@ -129,21 +154,33 @@ object PodcastGridOrganization {
         val newOrder = cur.customOrder.flatMap { k ->
             if (k == folderKey(folderId)) restoredKeys else listOf(k)
         }.distinct()
-        save(context, cur.copy(folders = cur.folders.filterNot { it.id == folderId }, customOrder = newOrder))
+        save(
+            context = context,
+            next = cur.copy(folders = cur.folders.filterNot { it.id == folderId }, customOrder = newOrder),
+            deletedFolderIds = setOf(folderId)
+        )
     }
 
     fun addPodcastToFolder(context: Context, origin: String, folderId: String) {
         ensureInitSync(context)
         val cur = _state.value
+        val affected = HashSet<String>().apply { add(folderId) }
         val updatedFolders = cur.folders.map { f ->
             when {
                 f.id == folderId -> f.copy(origins = (f.origins + origin).distinct())
-                origin in f.origins -> f.copy(origins = f.origins - origin)
+                origin in f.origins -> {
+                    affected += f.id
+                    f.copy(origins = f.origins - origin)
+                }
                 else -> f
             }
         }
         val newOrder = cur.customOrder.filterNot { it == podcastKey(origin) }
-        save(context, cur.copy(folders = updatedFolders, customOrder = newOrder))
+        save(
+            context = context,
+            next = cur.copy(folders = updatedFolders, customOrder = newOrder),
+            changedFolderIds = affected
+        )
     }
 
     fun removePodcastFromFolder(context: Context, origin: String, folderId: String) {
@@ -153,7 +190,11 @@ object PodcastGridOrganization {
             if (f.id == folderId) f.copy(origins = f.origins - origin) else f
         }
         val newOrder = (cur.customOrder + podcastKey(origin)).distinct()
-        save(context, cur.copy(folders = updatedFolders, customOrder = newOrder))
+        save(
+            context = context,
+            next = cur.copy(folders = updatedFolders, customOrder = newOrder),
+            changedFolderIds = setOf(folderId)
+        )
     }
 
     fun reorderVisibleKeys(context: Context, visibleKeys: List<String>, fromIndex: Int, toIndex: Int) {
@@ -170,6 +211,7 @@ object PodcastGridOrganization {
     fun moveFolderPodcast(context: Context, folderId: String, origin: String, delta: Int) {
         ensureInitSync(context)
         val cur = _state.value
+        var didMove = false
         val updatedFolders = cur.folders.map { f ->
             if (f.id != folderId) f
             else {
@@ -177,6 +219,7 @@ object PodcastGridOrganization {
                 val target = (idx + delta).coerceIn(0, (f.origins.size - 1).coerceAtLeast(0))
                 if (idx < 0 || idx == target) f
                 else {
+                    didMove = true
                     val mutable = f.origins.toMutableList()
                     val moved = mutable.removeAt(idx)
                     mutable.add(target, moved)
@@ -184,7 +227,11 @@ object PodcastGridOrganization {
                 }
             }
         }
-        save(context, cur.copy(folders = updatedFolders))
+        save(
+            context = context,
+            next = cur.copy(folders = updatedFolders),
+            changedFolderIds = if (didMove) setOf(folderId) else emptySet()
+        )
     }
 
     fun moveFolder(context: Context, folderId: String, delta: Int) {

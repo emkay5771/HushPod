@@ -9,8 +9,10 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
 /**
- * The player the media session sees. It wraps ExoPlayer for two things:
- * - **Ad-aware ±seek:** the back and forward buttons step over skipped ads and chapters, as before.
+ * The player the media session sees. It wraps ExoPlayer for three things:
+ * - **Ad-aware ±seek:** the back and forward buttons step over skipped ads and chapters.
+ * - **`hold_until_clean` seek clamping:** when strict hold is active on an episode still being checked,
+ *   forward seeks cannot jump past the checked audio ceiling.
  * - **Live subtitle:** while [subtitle] is set (car mode only), it replaces the line under the episode
  *   title: the ad, the skipped ad, or the chapter. The episode itself is unchanged.
  */
@@ -42,19 +44,31 @@ class HushCastSessionPlayer(
             .build()
     }
 
+    private fun clampToCheckedCeiling(targetMs: Long): Long {
+        val ceiling = HushCastEngineBridge.checkedAudioCeilingMs
+        if (ceiling < 0L || ceiling == Long.MAX_VALUE) return targetMs
+        val safeMax = (ceiling - 2_000L).coerceAtLeast(player.currentPosition.coerceAtLeast(0L))
+        return targetMs.coerceAtMost(safeMax)
+    }
+
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
         when (seekCommand) {
             Player.COMMAND_SEEK_FORWARD -> {
                 val ranges = HushCastEngineBridge.getActiveSkipRanges()
-                if (ranges.isNotEmpty()) {
-                    player.seekTo(
-                        SkipAwareSeekCalculator.computeForwardTargetMs(
-                            fromMs = player.currentPosition,
-                            incrementMs = seekForwardIncrementMs(),
-                            durationMs = player.duration,
-                            skipRanges = ranges
-                        )
+                val rawTarget = if (ranges.isNotEmpty()) {
+                    SkipAwareSeekCalculator.computeForwardTargetMs(
+                        fromMs = player.currentPosition,
+                        incrementMs = seekForwardIncrementMs(),
+                        durationMs = player.duration,
+                        skipRanges = ranges
                     )
+                } else {
+                    val dur = player.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+                    (player.currentPosition + seekForwardIncrementMs()).coerceAtMost(dur)
+                }
+                val clamped = clampToCheckedCeiling(rawTarget)
+                if (ranges.isNotEmpty() || clamped != rawTarget) {
+                    player.seekTo(clamped)
                     return Futures.immediateVoidFuture()
                 }
             }
@@ -69,6 +83,14 @@ class HushCastSessionPlayer(
                         )
                     )
                     return Futures.immediateVoidFuture()
+                }
+            }
+            Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM -> {
+                if (positionMs > player.currentPosition) {
+                    val clamped = clampToCheckedCeiling(positionMs)
+                    if (clamped != positionMs) {
+                        return super.handleSeek(mediaItemIndex, clamped, seekCommand)
+                    }
                 }
             }
             else -> Unit

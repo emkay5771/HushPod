@@ -1,6 +1,7 @@
 package app.hushpod.ui.route.list
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -15,36 +16,35 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import app.hushpod.ui.component.model.episode.episodeRowShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,6 +61,7 @@ import app.hushpod.ui.component.common.swipeable.SwipeableItemActionResult
 import app.hushpod.ui.component.common.swipeable.SwipeableItemActions
 import app.hushpod.ui.component.layout.InfoLayout
 import app.hushpod.ui.component.media.FloatingMediaPlayerSpacer
+import app.hushpod.ui.component.model.episode.episodeRowShape
 import app.hushpod.ui.component.model.list.ListItemListItem
 import app.hushpod.ui.dialog.DeleteConfirmationDialog
 import app.hushpod.ui.dialog.bottomsheet.ListEditBottomSheet
@@ -112,14 +113,16 @@ fun ListRoute(
             PodiumSnackbarHost(snackbarHostState)
         },
         topBar = {
-            // I14: M3 Expressive flexible top bar like Home's: centred title, the count as a
-            // subtitle, one primary action and the rest in an overflow menu.
             val settingsRepo = app.hushpod.ui.helper.LocalSettingsRepository.current
+            val scannerEnabled by settingsRepo.scanner.scannerEnabled.collectAsState(initial = true)
+            val showPlaylistsOnScanner by settingsRepo.scanner.showPlaylistsOnScanner.collectAsState(initial = true)
             val startupDest = settingsRepo.appearance.startupDestination.collectAsState("HOME")
             val isStartup = startupDest.value == "LIST:$listId"
             val context = androidx.compose.ui.platform.LocalContext.current
             val playerVm = androidx.lifecycle.viewmodel.compose.viewModel<app.hushpod.ui.vm.MediaPlayerViewModel>()
             var showOverflowMenu by remember { mutableStateOf(false) }
+
+            val onScannerActive = scannerEnabled && showPlaylistsOnScanner && list.value?.showOnScanner == true
 
             TopAppBar(
                 scrollBehavior = scrollBehavior,
@@ -137,9 +140,10 @@ fun ListRoute(
                     )
                 },
                 subtitle = {
-                    if (items.itemCount > 0) {
+                    if (items.itemCount > 0 || onScannerActive) {
+                        val countLabel = "${items.itemCount} ${if (items.itemCount == 1) "item" else "items"}"
                         Text(
-                            text = "${items.itemCount} ${if (items.itemCount == 1) "item" else "items"}",
+                            text = if (onScannerActive) "$countLabel · On Scanner" else countLabel,
                             maxLines = 1
                         )
                     }
@@ -147,15 +151,19 @@ fun ListRoute(
                 actions = {
                     if(items.itemCount > 0) {
                         BubbleButton(
-                            icon = androidx.compose.material.icons.Icons.Rounded.PlayArrow,
+                            icon = Icons.Rounded.PlayArrow,
                             contentDescription = "Play all"
                         ) {
-                            val episodes = items.itemSnapshotList.items
-                                .filter { it.episode != null }
-                                .map { it.toPodcastEpisodeBundle() }
-                            if(episodes.isNotEmpty()) {
-                                playerVm.play(context, episodes.first())
-                                episodes.drop(1).forEach { playerVm.enqueue(context, it) }
+                            if (scannerEnabled) {
+                                playerVm.tuneSource("list:$listId", autoPlay = true)
+                            } else {
+                                val episodes = items.itemSnapshotList.items
+                                    .filter { it.episode != null }
+                                    .map { it.toPodcastEpisodeBundle() }
+                                if(episodes.isNotEmpty()) {
+                                    playerVm.play(context, episodes.first())
+                                    episodes.drop(1).forEach { playerVm.enqueue(context, it) }
+                                }
                             }
                         }
                     }
@@ -178,6 +186,22 @@ fun ListRoute(
                                             .forEach {
                                                 playerVm.enqueue(context, it.toPodcastEpisodeBundle())
                                             }
+                                    }
+                                )
+                            }
+                            if (scannerEnabled) {
+                                val shownOnDial = list.value?.showOnScanner == true
+                                DropdownMenuItem(
+                                    text = { Text(if (shownOnDial) "Hide from Scanner" else "Show on Scanner") },
+                                    leadingIcon = { Icon(Icons.Rounded.Radio, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        scope.launch {
+                                            db.lists().setShowOnScanner(listId, !shownOnDial)
+                                            snackbarHostState.showSnackbar(
+                                                if (!shownOnDial) "Added to Scanner dial" else "Removed from Scanner dial"
+                                            )
+                                        }
                                     }
                                 )
                             }
@@ -215,6 +239,15 @@ fun ListRoute(
                                     onClick = {
                                         showOverflowMenu = false
                                         vm.showDeleteDialog.value = true
+                                    }
+                                )
+                            } else if (scannerEnabled && list.value != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Scanner appearance…") },
+                                    leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        vm.listEditBottomSheetState.show(listId)
                                     }
                                 )
                             }
@@ -280,10 +313,10 @@ fun ListRoute(
 
                             modifier = Modifier
                                 .animateItem(
-    fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-    placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-    fadeOutSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
-)
+                                    fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                                    placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                                    fadeOutSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
+                                )
                                 .longPressDraggableHandle(),
                             shape = episodeRowShape(index, items.itemCount),
                             endAction = SwipeableItemActions.DeleteAction(label = "Remove from list") {

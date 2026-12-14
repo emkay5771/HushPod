@@ -88,6 +88,51 @@ object HushCastEngineBridge {
     var currentEpisodeId: String? = null
     val waitingForFilteringEpisodeId = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
+    private val _episodeAudioOverrideFlow = MutableStateFlow<app.hushpod.scanner.EpisodeAudioOverride?>(null)
+    val episodeAudioOverrideFlow: StateFlow<app.hushpod.scanner.EpisodeAudioOverride?> = _episodeAudioOverrideFlow.asStateFlow()
+
+    private val _resolvedAudioPolicyFlow = MutableStateFlow<app.hushpod.scanner.ResolvedAudioPolicy?>(null)
+    val resolvedAudioPolicyFlow: StateFlow<app.hushpod.scanner.ResolvedAudioPolicy?> = _resolvedAudioPolicyFlow.asStateFlow()
+
+    /**
+     * Checked-audio ceiling (ms) enforced while strict `hold_until_clean` is active on an episode
+     * still being analyzed; `-1L` when unrestricted.
+     */
+    @Volatile
+    var checkedAudioCeilingMs: Long = -1L
+
+    fun setEpisodeAudioOverride(override: app.hushpod.scanner.EpisodeAudioOverride?) {
+        _episodeAudioOverrideFlow.value = override?.takeIf { it.hasAnyOverride }
+    }
+
+    fun updateEpisodeAudioOverride(
+        episodeId: String,
+        transform: (app.hushpod.scanner.EpisodeAudioOverride) -> app.hushpod.scanner.EpisodeAudioOverride
+    ) {
+        val base = _episodeAudioOverrideFlow.value?.takeIf { it.episodeId == episodeId }
+            ?: app.hushpod.scanner.EpisodeAudioOverride(episodeId = episodeId)
+        val next = transform(base)
+        _episodeAudioOverrideFlow.value = next.takeIf { it.hasAnyOverride }
+    }
+
+    fun clearEpisodeAudioOverrideIfMatches(episodeId: String?) {
+        val current = _episodeAudioOverrideFlow.value ?: return
+        if (episodeId == null || current.episodeId == episodeId) {
+            _episodeAudioOverrideFlow.value = null
+        }
+    }
+
+    fun clearEpisodeAudioOverrideIfDifferentEpisode(newEpisodeId: String?) {
+        val current = _episodeAudioOverrideFlow.value ?: return
+        if (newEpisodeId == null || current.episodeId != newEpisodeId) {
+            _episodeAudioOverrideFlow.value = null
+        }
+    }
+
+    fun publishResolvedAudioPolicy(policy: app.hushpod.scanner.ResolvedAudioPolicy?) {
+        _resolvedAudioPolicyFlow.value = policy
+    }
+
     @Volatile
     var currentResolvedChapters: List<app.hushpod.api.chapters.ResolvedChapter> = emptyList()
 

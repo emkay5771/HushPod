@@ -337,4 +337,5 @@
     <string name="car_error_offline">Impossibile riprodurre in streaming ora. Scarica gli episodi sul telefono per ascoltarli offline.</string>
     <string name="car_error_file_missing">Il download di questo episodio non c\'è più. Scaricalo di nuovo sul telefono quando è sicuro.</string>
     <string name="car_error_generic">Impossibile riprodurre questo episodio ora. Controlla HushPod sul telefono quando è sicuro.</string>
+    <string name="car_tab_stations">Stazioni</string>
 </resources>

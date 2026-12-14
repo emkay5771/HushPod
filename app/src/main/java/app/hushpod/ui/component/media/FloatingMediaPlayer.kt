@@ -3,10 +3,8 @@ package app.hushpod.ui.component.media
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -14,7 +12,9 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -29,12 +29,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Forward
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Forward30
@@ -51,14 +52,13 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -75,12 +75,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.hushpod.ui.component.common.SwitchableDynamicMaterialExpressiveTheme
+import app.hushpod.R
+import app.hushpod.background.ActivePlaybackSource
+import app.hushpod.background.HushCastEngineBridge
+import app.hushpod.background.PlaybackStatePrefs
+import app.hushpod.scanner.ScannerPalette
 import app.hushpod.ui.dialog.ShimmerAsyncImage
+import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
+import app.hushpod.ui.scanner.ScannerFeedback
+import app.hushpod.ui.scanner.ScannerIcons
 import app.hushpod.ui.vm.MediaPlayerViewModel
 import kotlinx.coroutines.launch
 
@@ -88,6 +98,7 @@ val LocalFloatingMediaPlayerShown = compositionLocalOf { false }
 val LocalFloatingMediaPlayerHeight = compositionLocalOf { 0.dp }
 
 val FloatingMediaPlayerHeight = 72.dp
+val FloatingMediaPlayerStationRailHeight = 28.dp
 
 /**
  * The space the mini player takes at the bottom of lists, snackbars and FABs, for its show/hide
@@ -98,8 +109,13 @@ val FloatingMediaPlayerHeight = 72.dp
  * `Modifier.padding`, which throws on a negative value, so it is clamped here.  1.0.35 crashed
  * every time the full player opened because it wasn't.
  */
-fun floatingMediaPlayerInset(progress: Float): Dp =
-    (FloatingMediaPlayerHeight + 8.dp) * progress.coerceIn(0f, 1f)
+fun floatingMediaPlayerInset(progress: Float, withStationRail: Boolean = false): Dp {
+    val totalHeight = FloatingMediaPlayerHeight +
+        (if (withStationRail) FloatingMediaPlayerStationRailHeight else 0.dp) +
+        8.dp
+    return totalHeight * progress.coerceIn(0f, 1f)
+}
+
 val FloatingMediaPlayerMaxWidth = 380.dp
 val FloatingMediaPlayerBreakpoint = 600.dp
 
@@ -109,10 +125,13 @@ fun FloatingMediaPlayer(
     hide: Boolean = false,
     showMediaPlayerBottomSheet: Boolean = false,
     onMediaPlayerShownChange: (shown: Boolean) -> Unit,
+    onStationRailShownChange: (shown: Boolean) -> Unit = {},
     onOpenQueue: (() -> Unit)? = null,
+    onOpenScanner: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val db = LocalDatabase.current
     val settingsRepository = LocalSettingsRepository.current
     val vm = viewModel<MediaPlayerViewModel>()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -126,6 +145,42 @@ fun FloatingMediaPlayer(
     }.collectAsState(initial = emptyList())
 
     val enableArtworkColors = settingsRepository.appearance.enableArtworkColors.collectAsState(true)
+    val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(initial = true)
+    val showPlaylistsOnScanner by settingsRepository.scanner.showPlaylistsOnScanner.collectAsState(initial = true)
+    val sfxEnabled by settingsRepository.scanner.sfxEnabled.collectAsState(initial = true)
+    val activeSourceRaw by PlaybackStatePrefs.activeSourceFlow.collectAsState()
+    val activeSource = remember(activeSourceRaw) { PlaybackStatePrefs.parseSource(activeSourceRaw) }
+    val waitingEpisodeId by HushCastEngineBridge.waitingForFilteringEpisodeId.collectAsState()
+
+    val stations by remember(db, scannerEnabled) {
+        if (scannerEnabled) db.stations().observeActiveStations()
+        else kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsState(initial = emptyList())
+    val scannerLists by remember(db, scannerEnabled, showPlaylistsOnScanner) {
+        if (scannerEnabled && showPlaylistsOnScanner) db.lists().observeScannerLists()
+        else kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsState(initial = emptyList())
+
+    val activeStationDetails = remember(activeSource, stations) {
+        (activeSource as? ActivePlaybackSource.Station)?.let { st ->
+            stations.firstOrNull { it.station.id == st.stationId }
+        }
+    }
+    val activePlaylistModel = remember(activeSource, scannerLists) {
+        (activeSource as? ActivePlaybackSource.Playlist)?.let { pl ->
+            scannerLists.firstOrNull { it.id == pl.listId }
+        }
+    }
+
+    val totalDialChannels = 1 + stations.size + scannerLists.size
+    val showStationRail = scannerEnabled && (
+        activeSource !is ActivePlaybackSource.UpNext ||
+            stations.isNotEmpty() ||
+            scannerLists.isNotEmpty()
+        )
+    LaunchedEffect(showStationRail) {
+        onStationRailShownChange(showStationRail)
+    }
 
     val showMediaPlayer = remember { mutableStateOf(false) }
     LaunchedEffect(vm.isPlayerVisible, showMediaPlayerBottomSheet) {
@@ -157,6 +212,8 @@ fun FloatingMediaPlayer(
                     seedColor = vm.metadataImageSeedColor
                 ) {
                     val cardShape = RoundedCornerShape(20.dp)
+                    val cardHeight = FloatingMediaPlayerHeight +
+                        (if (showStationRail) FloatingMediaPlayerStationRailHeight else 0.dp)
                     val widthModifier = if (isWide) {
                         Modifier
                             .padding(start = 16.dp)
@@ -169,7 +226,7 @@ fun FloatingMediaPlayer(
                     }
                     ElevatedCard(
                         modifier = widthModifier
-                            .height(FloatingMediaPlayerHeight)
+                            .height(cardHeight)
                             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
                             .pointerInput(Unit) {
                                 val thresholdPx = 40.dp.toPx()
@@ -199,6 +256,114 @@ fun FloatingMediaPlayer(
                         onClick = onClick
                     ) {
                         Column(Modifier.fillMaxSize()) {
+                            if (showStationRail) {
+                                val isCheckingClean = !waitingEpisodeId.isNullOrBlank() && waitingEpisodeId == episodeId
+                                val railAccent = when {
+                                    activeStationDetails != null -> ScannerPalette.derive(activeStationDetails.station.accentColor).accent
+                                    activePlaylistModel?.accentColor != null -> ScannerPalette.derive(activePlaylistModel.accentColor).accent
+                                    else -> MaterialTheme.colorScheme.primary
+                                }
+                                val railIcon = when {
+                                    activeStationDetails != null -> ScannerIcons.resolve(activeStationDetails.station.iconId)
+                                    activePlaylistModel != null -> activePlaylistModel.systemList()?.icon
+                                        ?: ScannerIcons.resolve(activePlaylistModel.iconId ?: "Headphones")
+                                    else -> Icons.AutoMirrored.Rounded.PlaylistPlay
+                                }
+                                val favoritesLabel = stringResource(R.string.system_lists_favorites_label)
+                                val railTitle = when {
+                                    activeStationDetails != null -> activeStationDetails.station.name
+                                    activePlaylistModel != null -> {
+                                        if (activePlaylistModel.systemList() != null) favoritesLabel
+                                        else activePlaylistModel.name
+                                    }
+                                    else -> "Up Next"
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(FloatingMediaPlayerStationRailHeight - 1.dp)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f))
+                                        .padding(horizontal = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .clickable(enabled = totalDialChannels > 1) {
+                                                ScannerFeedback.fireStationLock(context, sfxEnabled)
+                                                vm.tuneAdjacentChannel(-1)
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ChevronLeft,
+                                            contentDescription = "Previous station",
+                                            tint = if (totalDialChannels > 1) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                                            },
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                if (onOpenScanner != null) onOpenScanner() else onClick()
+                                            }
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                                    ) {
+                                        Icon(
+                                            imageVector = railIcon,
+                                            contentDescription = null,
+                                            tint = railAccent,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = if (isCheckingClean) "$railTitle · Checking audio…" else railTitle,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .clickable(enabled = totalDialChannels > 1) {
+                                                ScannerFeedback.fireStationLock(context, sfxEnabled)
+                                                vm.tuneAdjacentChannel(+1)
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ChevronRight,
+                                            contentDescription = "Next station",
+                                            tint = if (totalDialChannels > 1) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                                            },
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                )
+                            }
+
                             Row(
                                 Modifier
                                     .weight(1f)
@@ -216,8 +381,10 @@ fun FloatingMediaPlayer(
                                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                                     label = "artworkCorner"
                                 )
+                                val isCheckingClean = !waitingEpisodeId.isNullOrBlank() && waitingEpisodeId == episodeId
                                 val isActivelyBuffering =
-                                    vm.playbackState == androidx.media3.common.Player.STATE_BUFFERING && vm.playWhenReady
+                                    (vm.playbackState == androidx.media3.common.Player.STATE_BUFFERING && vm.playWhenReady) ||
+                                        isCheckingClean
                                 var showBufferingOverlay by remember { mutableStateOf(false) }
                                 LaunchedEffect(isActivelyBuffering) {
                                     if (isActivelyBuffering) {
@@ -462,8 +629,9 @@ fun FloatingMediaPlayer(
                                                     targetState = vm.queue.size,
                                                     label = "queueCount"
                                                 ) { count ->
+                                                    val suffix = if (activeStationDetails != null && count >= 45) "+" else ""
                                                     Text(
-                                                        text = if (count > 999) "999+" else count.toString(),
+                                                        text = if (count > 999) "999+" else "$count$suffix",
                                                         style = MaterialTheme.typography.labelMedium,
                                                         maxLines = 1
                                                     )
@@ -472,7 +640,7 @@ fun FloatingMediaPlayer(
                                             Icon(
                                                 modifier = Modifier.size(18.dp),
                                                 imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                                                contentDescription = "Up Next"
+                                                contentDescription = if (activeStationDetails != null) "Lineup & Up Next" else "Up Next"
                                             )
                                         }
                                     }

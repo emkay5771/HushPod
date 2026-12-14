@@ -1,10 +1,8 @@
 package app.hushpod.ui.route.settings
 
-import android.annotation.SuppressLint
 import androidx.compose.runtime.Composable
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
-import app.hushpod.ui.DetailPaneKey
 import app.hushpod.ui.component.common.BackButton
 import app.hushpod.ui.navigation.OpmlImporting
 import app.hushpod.ui.navigation.Restore
@@ -24,6 +22,8 @@ import app.hushpod.ui.route.settings.pane.SettingsPlaybackKey
 import app.hushpod.ui.route.settings.pane.SettingsPlaybackPane
 import app.hushpod.ui.route.settings.pane.SettingsPrivacyKey
 import app.hushpod.ui.route.settings.pane.SettingsPrivacyPane
+import app.hushpod.ui.route.settings.pane.SettingsScannerKey
+import app.hushpod.ui.route.settings.pane.SettingsScannerPane
 import app.hushpod.ui.route.settings.pane.SettingsSynchronizationKey
 import app.hushpod.ui.route.settings.pane.SettingsSynchronizationPane
 import kotlinx.serialization.Serializable
@@ -86,10 +86,6 @@ fun SettingsPane(
         }
 
         is SettingsHushCastKey -> {
-            // Each section (Muting, Sponsor skipping, …) is its own settings destination, pushed on
-            // the list-detail navigator like any other settings pane.  System Back (including the
-            // predictive back gesture) and the back arrow then return to the hub the standard way,
-            // instead of a local BackHandler swapping the section in place.
             val isHub = contentKey.section == app.hushpod.ui.route.settings.pane.HushCastSettingsSection.HUB
             SettingsHushCastPane(
                 section = contentKey.section,
@@ -101,6 +97,14 @@ fun SettingsPane(
                     }
                 },
                 onNavigate = { key -> onOpenPane(key) }
+            )
+        }
+
+        is SettingsScannerKey -> {
+            SettingsScannerPane(
+                navigationIcon = {
+                    NavigationIcon()
+                }
             )
         }
 

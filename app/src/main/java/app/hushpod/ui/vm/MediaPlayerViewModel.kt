@@ -165,12 +165,94 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
             return mediaItem.localConfiguration?.uri != null
         }
 
+    fun tuneSource(sourceRaw: String, autoPlay: Boolean = true) {
+        mediaController?.sendCustomCommand(
+            SessionCommand(
+                app.hushpod.scanner.PlaybackOrchestrator.COMMAND_TUNE_SOURCE,
+                Bundle().apply {
+                    putString(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_SOURCE_RAW, sourceRaw)
+                    putBoolean(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_AUTO_PLAY, autoPlay)
+                }
+            ),
+            Bundle.EMPTY
+        )
+    }
+
+    fun tuneAdjacentChannel(direction: Int) {
+        mediaController?.sendCustomCommand(
+            SessionCommand(
+                app.hushpod.scanner.PlaybackOrchestrator.COMMAND_TUNE_ADJACENT,
+                Bundle().apply {
+                    putInt(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_DIRECTION, direction)
+                }
+            ),
+            Bundle.EMPTY
+        )
+    }
+
+    fun dismissCurrentStationEpisode() {
+        mediaController?.sendCustomCommand(
+            SessionCommand(app.hushpod.scanner.PlaybackOrchestrator.COMMAND_STATION_DISMISS_CURRENT, Bundle.EMPTY),
+            Bundle.EMPTY
+        )
+    }
+
     fun play(
         context: Context,
         bundle: PodcastEpisodeBundle,
         startPositionMs: Long? = null
     ) {
         appContext = context.applicationContext
+        val parsedActive = app.hushpod.background.PlaybackStatePrefs.loadParsedActiveSource(context)
+        if (parsedActive !is app.hushpod.background.ActivePlaybackSource.UpNext) {
+            val controller = mediaController ?: return
+            val outgoingId = controller.currentMediaItem?.getEpisodeId()
+            val outgoingPos = controller.currentPosition
+            val outgoingDur = controller.duration
+            val outgoingState = controller.playbackState
+            app.hushpod.background.PlaybackStatePrefs.saveActiveSource(
+                context,
+                app.hushpod.background.PlaybackStatePrefs.SOURCE_UP_NEXT
+            )
+            saveLastPlayingEpisodeId(bundle.episode.id)
+            viewModelScope.launch {
+                app.hushpod.scanner.PlaybackOrchestrator.saveOutgoingPlayerState(
+                    context = context,
+                    db = db,
+                    outgoingSource = parsedActive,
+                    currentEpisodeId = outgoingId,
+                    currentPositionMs = outgoingPos,
+                    durationMs = outgoingDur,
+                    playbackState = outgoingState
+                )
+                if (bundle.episode.new) {
+                    withContext(Dispatchers.IO) {
+                        db.podcastEpisodes().unnewAndUpdateNewEpisodesCount(
+                            origin = bundle.episode.origin,
+                            episodeId = bundle.episode.id
+                        )
+                    }
+                }
+                val upNextItems = withContext(Dispatchers.IO) {
+                    val savedIds = db.playbackQueue().getQueueSync()
+                        .map { it.episodeId }
+                        .filter { it != bundle.episode.id }
+                    if (savedIds.isEmpty()) emptyList() else {
+                        val byId = db.podcastEpisodes().getByIds(savedIds).associateBy { it.episode.id }
+                        savedIds.mapNotNull { id -> byId[id]?.let { b -> b.episode.createMediaItem(context, b.playState) } }
+                    }
+                }
+                val ctrl = mediaController ?: return@launch
+                val leadItem = bundle.episode.createMediaItem(context, bundle.playState)
+                val startPos = (startPositionMs ?: ((bundle.playState?.state ?: 0) * 1000L)).coerceAtLeast(0L)
+                ctrl.setMediaItems(listOf(leadItem) + upNextItems, 0, startPos)
+                ctrl.prepare()
+                ctrl.play()
+                syncQueue(persist = true)
+                autoDownloadIfEnabled(context, bundle)
+            }
+            return
+        }
         saveLastPlayingEpisodeId(bundle.episode.id)
 
         if (bundle.episode.new) {
@@ -289,6 +371,16 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         context: Context,
         bundle: PodcastEpisodeBundle
     ) {
+        if (!app.hushpod.background.PlaybackStatePrefs.isUpNextActive(context)) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val existing = db.playbackQueue().getQueueSync().map { it.episodeId }
+                if (bundle.episode.id !in existing) {
+                    db.playbackQueue().replaceQueue(existing + bundle.episode.id)
+                }
+            }
+            autoDownloadIfEnabled(context, bundle)
+            return
+        }
         val controller = mediaController ?: return
         if (controller.mediaItemCount == 0) {
             loadAsFirstAndOpenPlayer(context, bundle)
@@ -306,6 +398,14 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         context: Context,
         bundle: PodcastEpisodeBundle
     ) {
+        if (!app.hushpod.background.PlaybackStatePrefs.isUpNextActive(context)) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val existing = db.playbackQueue().getQueueSync().map { it.episodeId }.filter { it != bundle.episode.id }
+                db.playbackQueue().replaceQueue(listOf(bundle.episode.id) + existing)
+            }
+            autoDownloadIfEnabled(context, bundle)
+            return
+        }
         val controller = mediaController ?: return
         if (controller.mediaItemCount == 0) {
             loadAsFirstAndOpenPlayer(context, bundle)
@@ -318,6 +418,36 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         controller.addMediaItem(insertIndex, mediaItem)
         syncQueue(persist = true)
         autoDownloadIfEnabled(context, bundle)
+    }
+
+    fun playNextInStation(
+        context: Context,
+        stationId: String,
+        bundle: PodcastEpisodeBundle
+    ) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                db.stations().playNextDetour(stationId, bundle.episode.id)
+            }
+            val parsed = app.hushpod.background.PlaybackStatePrefs.loadParsedActiveSource(context)
+            if (parsed is app.hushpod.background.ActivePlaybackSource.Station && parsed.stationId == stationId) {
+                val ctrl = mediaController
+                if (ctrl != null && ctrl.mediaItemCount > 0) {
+                    val curIdx = ctrl.currentMediaItemIndex.coerceAtLeast(0)
+                    for (i in ctrl.mediaItemCount - 1 downTo (curIdx + 1)) {
+                        if (ctrl.getMediaItemAt(i).getEpisodeId() == bundle.episode.id) {
+                            ctrl.removeMediaItem(i)
+                        }
+                    }
+                    if (ctrl.currentMediaItem?.getEpisodeId() != bundle.episode.id) {
+                        val item = bundle.episode.createMediaItem(context, bundle.playState)
+                        ctrl.addMediaItem((curIdx + 1).coerceAtMost(ctrl.mediaItemCount), item)
+                        syncQueue(persist = false)
+                    }
+                }
+            }
+            autoDownloadIfEnabled(context, bundle)
+        }
     }
 
     fun playNextMediaItem(mediaItem: MediaItem) {
@@ -832,7 +962,8 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 }
         }
 
-        if (persist) {
+        val ctx = appContext
+        if (persist && (ctx == null || app.hushpod.background.PlaybackStatePrefs.isUpNextActive(ctx))) {
             val snapshot = queue.toList()
             persistQueueJob?.cancel()
             persistQueueJob = viewModelScope.launch(Dispatchers.IO) {
@@ -849,6 +980,39 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         if (hasRestoredQueue && controller.mediaItemCount > 0) return
         hasRestoredQueue = true
 
+        val appCtx = context.applicationContext
+        val activeSource = app.hushpod.background.PlaybackStatePrefs.loadParsedActiveSource(appCtx)
+        if (activeSource !is app.hushpod.background.ActivePlaybackSource.UpNext) {
+            if (controller.mediaItemCount > 0) {
+                syncQueue(persist = false)
+                isPlayerVisible = true
+                return
+            }
+            isRestoringQueue = true
+            viewModelScope.launch {
+                try {
+                    val resolved = app.hushpod.scanner.PlaybackOrchestrator.buildPlaylistForSource(
+                        context = appCtx,
+                        db = db,
+                        settingsRepository = SettingsRepository(appCtx),
+                        targetSource = activeSource
+                    )
+                    if (controller == mediaController && controller.mediaItemCount == 0 && resolved != null && resolved.mediaItems.isNotEmpty()) {
+                        app.hushpod.background.PlaybackStatePrefs.saveActiveSource(appCtx, resolved.source.raw)
+                        controller.setMediaItems(resolved.mediaItems, resolved.startIndex, resolved.startPositionMs)
+                        if (controller.playbackState == Player.STATE_IDLE) {
+                            controller.prepare()
+                        }
+                        isPlayerVisible = true
+                        syncQueue(persist = false)
+                    }
+                } finally {
+                    isRestoringQueue = false
+                }
+            }
+            return
+        }
+
         val currentEpisodeId = controller.currentMediaItem
             ?.mediaMetadata?.extras?.getString(MediaMetadataExtra.EPISODE_ID.name)
         if (currentEpisodeId != null) {
@@ -860,7 +1024,6 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
             return
         }
 
-        val appCtx = context.applicationContext
         val lastEpisodeId = currentEpisodeId ?: loadLastPlayingEpisodeId(appCtx)
 
         isRestoringQueue = true

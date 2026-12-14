@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -30,12 +31,14 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.hushpod.background.PlaybackService
 import app.hushpod.manager.DatabaseManager
+import app.hushpod.scanner.HushStationSharePayload
+import app.hushpod.scanner.StationPortabilityManager
 import app.hushpod.ui.LocalOobeCompleted
 import app.hushpod.ui.LocalStartupDestination
 import app.hushpod.ui.extractDeepLink
-import app.hushpod.ui.navigation.parseStartupDestination
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
+import app.hushpod.ui.navigation.parseStartupDestination
 import app.hushpod.ui.vm.MediaPlayerViewModel
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
@@ -69,6 +72,7 @@ class AppActivity : ComponentActivity() {
     private var pendingPairing by mutableStateOf<PendingWorkerPairing?>(null)
     private var pairingErrorMessage by mutableStateOf<String?>(null)
     private var pendingOpmlUri by mutableStateOf<Uri?>(null)
+    private var pendingStationImport by mutableStateOf<HushStationSharePayload?>(null)
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -90,17 +94,22 @@ class AppActivity : ComponentActivity() {
         splashScreen.setKeepOnScreenCondition { !uiReady }
 
         lifecycleScope.launch {
-            val (raw, oobeDone) = withTimeoutOrNull(STARTUP_SETTINGS_TIMEOUT_MS) {
+            val loaded = withTimeoutOrNull(STARTUP_SETTINGS_TIMEOUT_MS) {
                 // Existing users updating to this version keep their settings and skip the wizard.
                 settingsRepository.hushCast.markOobeDoneForUpdatedInstallOnce(
                     isUpdatedInstall() && hasExistingUse()
                 )
+                settingsRepository.scanner.migrateCustomBottomBarOnce()
                 val dest = settingsRepository.appearance.startupDestination.first()
+                val scannerOn = settingsRepository.scanner.scannerEnabled.first()
                 val done = settingsRepository.hushCast.oobeCompleted.first()
-                dest to done
-            } ?: (null to true)
-            startupDestination = parseStartupDestination(raw)
-            oobeCompleted = oobeDone
+                Triple(dest, scannerOn, done)
+            }
+            startupDestination = parseStartupDestination(
+                raw = loaded?.first,
+                scannerEnabled = loaded?.second ?: true
+            )
+            oobeCompleted = loaded?.third ?: true
         }
         lifecycleScope.launch {
             // Never keep the splash forever, whatever happens to the settings read.
@@ -110,7 +119,7 @@ class AppActivity : ComponentActivity() {
 
         if (savedInstanceState == null) {
             handleWorkerPairingIntent(intent)
-            handleOpmlImportIntent(intent)
+            handleShareOrImportIntent(intent)
         }
 
         val deepLink = intent.extractDeepLink()
@@ -144,7 +153,9 @@ class AppActivity : ComponentActivity() {
                 PodiumApp(
                     deepLink = deepLink,
                     pendingOpmlUri = pendingOpmlUri,
-                    onConsumePendingOpmlUri = { pendingOpmlUri = null }
+                    onConsumePendingOpmlUri = { pendingOpmlUri = null },
+                    pendingStationImport = pendingStationImport,
+                    onConsumePendingStationImport = { pendingStationImport = null }
                 )
 
                 pendingPairing?.let { pairing ->
@@ -232,16 +243,90 @@ class AppActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleWorkerPairingIntent(intent)
-        handleOpmlImportIntent(intent)
+        handleShareOrImportIntent(intent)
     }
 
-    private fun handleOpmlImportIntent(intent: Intent?) {
+    private fun handleShareOrImportIntent(intent: Intent?) {
+        if (intent == null) return
+
+        // 1. Direct station deep link: https://hushpod.app/s#<payload> or hushpod://station#<payload>
+        val dataStr = intent.dataString?.trim().orEmpty()
+        if (intent.action == Intent.ACTION_VIEW && StationPortabilityManager.isStationShareUri(dataStr) &&
+            (dataStr.startsWith("http://", ignoreCase = true) ||
+                dataStr.startsWith("https://", ignoreCase = true) ||
+                dataStr.startsWith("hushpod://", ignoreCase = true))
+        ) {
+            val decoded = StationPortabilityManager.decodePayload(dataStr)
+            intent.data = null
+            if (decoded != null) {
+                pendingStationImport = decoded
+            }
+            return
+        }
+
+        // 2. Shared text containing a station link
+        if (intent.action == Intent.ACTION_SEND) {
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+            if (sharedText.contains("hushpod.app/s#", ignoreCase = true) ||
+                sharedText.contains("hushpod://station#", ignoreCase = true)
+            ) {
+                val urlToken = sharedText.split(Regex("\\s+")).firstOrNull {
+                    it.contains("hushpod.app/s#", ignoreCase = true) ||
+                        it.contains("hushpod://station#", ignoreCase = true)
+                } ?: sharedText
+                val decoded = StationPortabilityManager.decodePayload(urlToken)
+                if (decoded != null) {
+                    intent.removeExtra(Intent.EXTRA_TEXT)
+                    pendingStationImport = decoded
+                    return
+                }
+            }
+        }
+
+        // 3. File/stream URI (.hushstation.json vs OPML)
         val uri = extractOpmlImportUri(intent) ?: return
-        // Clear URI extras/data so configuration changes won't re-trigger import.
-        intent?.data = null
-        intent?.removeExtra(Intent.EXTRA_STREAM)
-        intent?.clipData = null
-        pendingOpmlUri = uri
+        intent.data = null
+        intent.removeExtra(Intent.EXTRA_STREAM)
+        intent.clipData = null
+
+        lifecycleScope.launch {
+            val stationPayload = withContext(Dispatchers.IO) {
+                tryParseStationFileUri(uri)
+            }
+            if (stationPayload != null) {
+                pendingStationImport = stationPayload
+            } else {
+                pendingOpmlUri = uri
+            }
+        }
+    }
+
+    private fun tryParseStationFileUri(uri: Uri): HushStationSharePayload? {
+        val displayName = runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull().orEmpty()
+        val pathHint = (displayName + " " + uri.lastPathSegment.orEmpty()).lowercase()
+        val looksJsonByName = pathHint.contains(".hushstation") || pathHint.endsWith(".json")
+
+        val headText = runCatching {
+            contentResolver.openInputStream(uri)?.use { stream ->
+                val bytes = ByteArray(256 * 1024)
+                var total = 0
+                while (total < bytes.size) {
+                    val read = stream.read(bytes, total, bytes.size - total)
+                    if (read <= 0) break
+                    total += read
+                }
+                String(bytes, 0, total, Charsets.UTF_8)
+            }
+        }.getOrNull()?.trim().orEmpty()
+
+        if (headText.startsWith("{") || (looksJsonByName && headText.isNotEmpty() && !headText.startsWith("<"))) {
+            return StationPortabilityManager.decodePayload(headText)
+        }
+        return null
     }
 
     private fun handleWorkerPairingIntent(intent: Intent?) {

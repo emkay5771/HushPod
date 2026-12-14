@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'site/**'
+      - '.github/workflows/deploy-site.yml'
   workflow_dispatch:
 
 permissions:
@@ -22,6 +23,68 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Render .well-known/assetlinks.json
+        env:
+          PLAY_APP_SIGNING_SHA256: ${{ vars.PLAY_APP_SIGNING_SHA256 }}
+          FOSS_FDROID_SHA256: ${{ vars.FOSS_FDROID_SHA256 }}
+        run: |
+          python3 - << 'PY'
+          import json, os, re
+
+          HEX_FP = re.compile(r"^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$")
+
+          def parse_fingerprints(raw: str) -> list[str]:
+              out = []
+              for token in re.split(r"[\s,]+", (raw or "").strip()):
+                  if not token:
+                      continue
+                  clean = token.upper()
+                  if len(clean) == 64 and ":" not in clean:
+                      clean = ":".join(clean[i:i+2] for i in range(0, 64, 2))
+                  if HEX_FP.match(clean) and clean not in out:
+                      out.append(clean)
+              return out
+
+          entries = [
+              {
+                  "relation": ["delegate_permission/common.handle_all_urls"],
+                  "target": {
+                      "namespace": "android_app",
+                      "package_name": "app.hushpod.debug",
+                      "sha256_cert_fingerprints": [
+                          "A0:FC:55:B9:38:F4:13:45:03:57:C6:E9:64:2D:C3:FC:58:55:5B:CC:75:09:17:7C:A0:D1:B1:46:99:0E:40:BF"
+                      ],
+                  },
+              }
+          ]
+
+          prod_fps = []
+          for fp in (
+              parse_fingerprints(os.environ.get("PLAY_APP_SIGNING_SHA256", ""))
+              + parse_fingerprints(os.environ.get("FOSS_FDROID_SHA256", ""))
+          ):
+              if fp not in prod_fps:
+                  prod_fps.append(fp)
+
+          if prod_fps:
+              entries.insert(
+                  0,
+                  {
+                      "relation": ["delegate_permission/common.handle_all_urls"],
+                      "target": {
+                          "namespace": "android_app",
+                          "package_name": "app.hushpod",
+                          "sha256_cert_fingerprints": prod_fps,
+                      },
+                  },
+              )
+
+          os.makedirs("site/.well-known", exist_ok=True)
+          with open("site/.well-known/assetlinks.json", "w", encoding="utf-8") as f:
+              json.dump(entries, f, indent=2)
+              f.write("\n")
+          PY
 
       - name: Deploy site/ to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3

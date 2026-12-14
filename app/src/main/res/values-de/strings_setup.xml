@@ -171,4 +171,10 @@
     <string name="oobe_quality_warn_best_on_flagship_body">„Höchste Genauigkeit“ dauert ca. 30–35 Minuten pro Audiostunde und verbraucht mehr Akku. Ideal zusammen mit „Nur beim Laden filtern“.</string>
     <string name="oobe_models_skip_button">Vorerst überspringen</string>
     <string name="oobe_models_skip_hint">Du kannst die Geräte-KI jederzeit in den Einstellungen herunterladen oder einen Cloud- bzw. Computer-Server verbinden.</string>
+    <string name="oobe_step_scanner">Scanner-Sender</string>
+    <string name="oobe_scanner_title">Persönliche Radiosender</string>
+    <string name="oobe_scanner_body">Scanner verwandelt deine Podcasts in Kanäle mit einem Tipp – wie Pendeln am Morgen oder Familienfahrt – jeweils mit eigenem Clean-Audio-Profil.</string>
+    <string name="oobe_scanner_enable_title">Scanner-Tab aktivieren</string>
+    <string name="oobe_scanner_enable_body">Fügt das Scanner-Wählrad zur unteren Leiste und Android Auto hinzu. Jederzeit abschaltbar.</string>
+    <string name="oobe_scanner_starters_title">Start-Sender erstellen (optional)</string>
 </resources>

@@ -14,6 +14,7 @@ import app.hushpod.api.db.dao.PodcastEpisodePlayStateDao
 import app.hushpod.api.db.dao.PodcastHistoryDao
 import app.hushpod.api.db.dao.PodcastSubscriptionDao
 import app.hushpod.api.db.dao.QueueDao
+import app.hushpod.api.db.dao.StationDao
 import app.hushpod.api.db.dao.SyncActionDao
 import app.hushpod.api.db.dao.statistics.UpdatePodcastRunDao
 import app.hushpod.api.db.model.ChapterSkipModel
@@ -26,8 +27,13 @@ import app.hushpod.api.db.model.PodcastHistoryModel
 import app.hushpod.api.db.model.PodcastModel
 import app.hushpod.api.db.model.PodcastSubscriptionModel
 import app.hushpod.api.db.model.QueueItemModel
+import app.hushpod.api.db.model.StationDetourModel
+import app.hushpod.api.db.model.StationDismissalModel
+import app.hushpod.api.db.model.StationModel
+import app.hushpod.api.db.model.StationShowModel
 import app.hushpod.api.db.model.SyncActionModel
 import app.hushpod.api.db.model.statistics.UpdatePodcastRunModel
+import java.util.UUID
 
 @Database(
     entities = [
@@ -46,8 +52,13 @@ import app.hushpod.api.db.model.statistics.UpdatePodcastRunModel
         SyncActionModel::class,
         QueueItemModel::class,
         ChapterSkipModel::class,
-        app.hushpod.api.db.model.EpisodeChapterModel::class
-    ], version = 22, exportSchema = true
+        app.hushpod.api.db.model.EpisodeChapterModel::class,
+
+        StationModel::class,
+        StationShowModel::class,
+        StationDismissalModel::class,
+        StationDetourModel::class
+    ], version = 23, exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun podcasts(): PodcastDao
@@ -66,6 +77,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun playbackQueue(): QueueDao
     abstract fun chapterSkips(): ChapterSkipDao
     abstract fun episodeChapters(): app.hushpod.api.db.dao.EpisodeChapterDao
+
+    abstract fun stations(): StationDao
 }
 
 val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -259,7 +272,7 @@ val MIGRATION_14_15 = object : Migration(14, 15) {
                 `timestamp` INTEGER NOT NULL, 
                 PRIMARY KEY(`id`)
             )
-        """.trimIndent()
+            """.trimIndent()
         )
     }
 }
@@ -393,8 +406,6 @@ val MIGRATION_20_21 = object : Migration(20, 21) {
         db.execSQL("ALTER TABLE `podcastEpisode` ADD COLUMN `chaptersFetchFailures` INTEGER NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE `podcastEpisode` ADD COLUMN `chaptersRetryAfter` INTEGER NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE `podcastSubscription` ADD COLUMN `extrasVersion` INTEGER NOT NULL DEFAULT 0")
-        // History entries that the old "update every entry of this episode" bug gave the same
-        // timestamp are exact duplicates on screen: keep the first of each.
         db.execSQL(HISTORY_DEDUPE_SQL)
     }
 }
@@ -420,6 +431,130 @@ val MIGRATION_21_22 = object : Migration(21, 22) {
     }
 }
 
+/**
+ * 1.2.0: Scanner by HushPod Stage 1 — stations, station shows, dismissals, detours,
+ * playlist Scanner extensions with backfilled UUIDs, and podcast GUID / show-type override.
+ */
+val MIGRATION_22_23 = object : Migration(22, 23) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `podcast` ADD COLUMN `podcastGuid` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `podcast` ADD COLUMN `showTypeOverride` TEXT NOT NULL DEFAULT 'AUTO'")
+        db.execSQL("ALTER TABLE `podcast` ADD COLUMN `isPrivateFeed` INTEGER NOT NULL DEFAULT 0")
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `station` (
+                `id` TEXT NOT NULL,
+                `name` TEXT NOT NULL,
+                `icon_id` TEXT NOT NULL,
+                `accent_color` TEXT NOT NULL,
+                `sort_order` INTEGER NOT NULL,
+                `scope` TEXT NOT NULL,
+                `mode` TEXT NOT NULL,
+                `duration_filter` TEXT NOT NULL,
+                `recency_filter` TEXT NOT NULL,
+                `day_start_hour` INTEGER NOT NULL DEFAULT 0,
+                `downloaded_only` INTEGER NOT NULL DEFAULT 0,
+                `keep_offline_count` INTEGER,
+                `fallback` TEXT NOT NULL,
+                `rollover_station_id` TEXT,
+                `filter_level` TEXT,
+                `filter_explicit` INTEGER,
+                `filter_religious` INTEGER,
+                `ad_policy` TEXT,
+                `speed` REAL,
+                `hold_until_clean` INTEGER NOT NULL DEFAULT 0,
+                `source_folder_id` TEXT,
+                `resume_episode_id` TEXT,
+                `created_at` INTEGER NOT NULL,
+                `updated_at` INTEGER NOT NULL,
+                `deleted_at` INTEGER,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_station_sort_order` ON `station` (`sort_order`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_station_source_folder_id` ON `station` (`source_folder_id`)")
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `station_show` (
+                `station_id` TEXT NOT NULL,
+                `origin` TEXT NOT NULL,
+                `priority_rank` INTEGER NOT NULL,
+                `ordering_override` TEXT NOT NULL DEFAULT 'AUTO',
+                `serialized_pacing` TEXT NOT NULL DEFAULT 'ONE_PER_CYCLE',
+                PRIMARY KEY(`station_id`, `origin`),
+                FOREIGN KEY(`station_id`) REFERENCES `station`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_station_show_station_id` ON `station_show` (`station_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_station_show_origin` ON `station_show` (`origin`)")
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `station_dismissal` (
+                `station_id` TEXT NOT NULL,
+                `episode_id` TEXT NOT NULL,
+                `dismissed_at` INTEGER NOT NULL,
+                PRIMARY KEY(`station_id`, `episode_id`),
+                FOREIGN KEY(`station_id`) REFERENCES `station`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_station_dismissal_station_id` ON `station_dismissal` (`station_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_station_dismissal_episode_id` ON `station_dismissal` (`episode_id`)")
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `station_detour` (
+                `detour_id` TEXT NOT NULL,
+                `station_id` TEXT NOT NULL,
+                `episode_id` TEXT NOT NULL,
+                `position_order` INTEGER NOT NULL,
+                `added_at` INTEGER NOT NULL,
+                PRIMARY KEY(`detour_id`),
+                FOREIGN KEY(`station_id`) REFERENCES `station`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_station_detour_station_id` ON `station_detour` (`station_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_station_detour_episode_id` ON `station_detour` (`episode_id`)")
+
+        db.execSQL("ALTER TABLE `list` ADD COLUMN `icon_id` TEXT")
+        db.execSQL("ALTER TABLE `list` ADD COLUMN `accent_color` TEXT")
+        db.execSQL("ALTER TABLE `list` ADD COLUMN `show_on_scanner` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `list` ADD COLUMN `remove_played` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `list` ADD COLUMN `resume_episode_id` TEXT")
+        db.execSQL("ALTER TABLE `list` ADD COLUMN `sync_uuid` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `list` ADD COLUMN `updated_at` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `list` ADD COLUMN `deleted_at` INTEGER")
+
+        val now = System.currentTimeMillis()
+        db.execSQL("UPDATE `list` SET `updated_at` = CASE WHEN `createdAt` > 0 THEN `createdAt` ELSE $now END")
+
+        // Backfill each existing list row with a unique UUIDv4 (and deterministic ID for FAVORITES)
+        // before creating the unique index on sync_uuid.
+        val rowsToBackfill = ArrayList<Int>()
+        db.query("SELECT `id`, `sync_uuid` FROM `list`")?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val id = cursor.getInt(0)
+                val existingUuid = cursor.getString(1).orEmpty()
+                if (existingUuid.isBlank()) {
+                    rowsToBackfill += id
+                }
+            }
+        }
+        for (listId in rowsToBackfill) {
+            val uuid = if (listId == -2) "system-list-favorites" else UUID.randomUUID().toString()
+            db.execSQL("UPDATE `list` SET `sync_uuid` = '$uuid' WHERE `id` = $listId")
+        }
+
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_list_sync_uuid` ON `list` (`sync_uuid`)")
+    }
+}
+
 val ALL_MIGRATIONS = arrayOf(
     MIGRATION_1_2,
     MIGRATION_2_3,
@@ -441,5 +576,6 @@ val ALL_MIGRATIONS = arrayOf(
     MIGRATION_18_19,
     MIGRATION_19_20,
     MIGRATION_20_21,
-    MIGRATION_21_22
+    MIGRATION_21_22,
+    MIGRATION_22_23
 )

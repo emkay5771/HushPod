@@ -28,6 +28,8 @@ import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -454,6 +456,51 @@ fun PodcastSettingsView(
                         },
                         label = "Download direct (skip auto-processing)",
                         description = "Download episodes directly without queuing HushPod processing automatically",
+                        index = pos.index,
+                        count = pos.count
+                    )
+                }
+            }
+
+            settingsGroup(header = "Scanner stations", key = "scanner") {
+                row { pos ->
+                    val currentOverride = podcast.showTypeOverrideEnum()
+                    SettingsControlRow(
+                        position = pos,
+                        icon = Icons.Rounded.Radio,
+                        label = "Show type",
+                        description = "Controls how Scanner picks episodes from this podcast"
+                    ) {
+                        ChoiceChips(
+                            options = app.hushpod.api.db.model.PodcastShowTypeOverride.entries.map { it to it.label },
+                            isSelected = { currentOverride == it },
+                            onSelect = { chosen ->
+                                vm.setShowTypeOverride(db, podcast, chosen.dbValue)
+                            }
+                        )
+                    }
+                }
+
+                row { pos ->
+                    val autoDetectedPrivate = remember(podcast.origin, podcast.feedUrl) {
+                        app.hushpod.scanner.StationPortabilityManager.isPrivateFeedUrl(podcast.fetchFeedUrl()) ||
+                            app.hushpod.scanner.StationPortabilityManager.isPrivateFeedUrl(podcast.origin)
+                    }
+                    SettingsSwitchListItem(
+                        checked = podcast.isPrivateFeed || autoDetectedPrivate,
+                        onCheckedChange = { checked ->
+                            vm.setPrivateFeed(db, podcast, checked)
+                        },
+                        enabled = !autoDetectedPrivate,
+                        icon = {
+                            Icon(Icons.Rounded.Lock, contentDescription = null)
+                        },
+                        label = "Private / member feed",
+                        description = if (autoDetectedPrivate) {
+                            "Private token detected in feed URL — automatically excluded when sharing stations"
+                        } else {
+                            "Exclude this feed URL whenever you share a Scanner station link or file"
+                        },
                         index = pos.index,
                         count = pos.count
                     )

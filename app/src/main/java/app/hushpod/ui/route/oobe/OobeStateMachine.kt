@@ -1,8 +1,8 @@
 package app.hushpod.ui.route.oobe
 
 import androidx.annotation.StringRes
-import app.hushpod.automute.engine.WorkerMode
 import app.hushpod.R
+import app.hushpod.automute.engine.WorkerMode
 
 /**
  * Steps in the M3E Out-Of-Box Experience (OOBE) wizard.
@@ -12,7 +12,8 @@ enum class OobeStep(@param:StringRes val titleRes: Int) {
     AI_MODE(R.string.oobe_step_ai_mode),
     MODEL_DOWNLOAD(R.string.oobe_step_models),
     CONTENT_FILTERS(R.string.oobe_step_filters),
-    PODCAST_AND_PERMISSIONS(R.string.oobe_step_shows)
+    PODCAST_AND_PERMISSIONS(R.string.oobe_step_shows),
+    SCANNER(R.string.oobe_step_scanner)
 }
 
 /**
@@ -66,13 +67,14 @@ object OobeStepNavigator {
 
     /**
      * Returns the ordered list of steps for the given [aiMode].
-     * On-device model download is now inline inside [OobeStep.AI_MODE].
+     * On-device model download is inline inside [OobeStep.AI_MODE].
      */
     fun visibleSteps(aiMode: OobeAiMode?): List<OobeStep> = listOf(
         OobeStep.WELCOME,
         OobeStep.AI_MODE,
         OobeStep.CONTENT_FILTERS,
-        OobeStep.PODCAST_AND_PERMISSIONS
+        OobeStep.PODCAST_AND_PERMISSIONS,
+        OobeStep.SCANNER
     )
 
     /**
@@ -123,5 +125,6 @@ object OobeStepNavigator {
         OobeStep.MODEL_DOWNLOAD -> state.modelsReady || state.modelDownloadSkipped || state.modelDownloadQueued
         OobeStep.CONTENT_FILTERS -> true
         OobeStep.PODCAST_AND_PERMISSIONS -> true
+        OobeStep.SCANNER -> true
     }
 }

@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.hushpod.debug",
+      "sha256_cert_fingerprints": [
+        "A0:FC:55:B9:38:F4:13:45:03:57:C6:E9:64:2D:C3:FC:58:55:5B:CC:75:09:17:7C:A0:D1:B1:46:99:0E:40:BF"
+      ]
+    }
+  }
+]

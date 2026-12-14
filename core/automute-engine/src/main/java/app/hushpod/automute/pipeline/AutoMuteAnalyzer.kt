@@ -28,6 +28,7 @@ import app.hushpod.automute.matcher.WordMatcher
 import app.hushpod.automute.storage.AdSegmentEntity
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.storage.BlobCodec
+import app.hushpod.automute.storage.allMatchableRules
 import app.hushpod.automute.storage.effectiveRules
 import app.hushpod.automute.storage.EpisodeAnalysisStatusEntity
 import app.hushpod.automute.storage.EpisodeChunkCheckpointEntity
@@ -354,10 +355,10 @@ class AutoMuteAnalyzer(
                 segments = app.hushpod.automute.engine.SentenceSplitter.split(daiWords)
                 // Publish DAI-aligned mute segments immediately so "Wait for filtering before playing"
                 // can begin playback right after transcript alignment instead of waiting for Qwen3/ad-tagging.
-                val daiRules = dao.effectiveRules(context, episodeId)
+                val daiRules = dao.allMatchableRules()
                 if (daiRules.isNotEmpty() && words.isNotEmpty()) {
                     val daiRulesById = daiRules.associateBy { it.id }
-                    val daiWindows = WordMatcher.matchWords(words, daiRules, prePadMs, postPadMs, defaultActionMode)
+                    val daiWindows = WordMatcher.matchWords(words, daiRules, prePadMs, postPadMs, defaultActionMode, mergeAcrossRules = false)
                     val daiMuteEntities = daiWindows.map { w ->
                         val isDefaultRule = daiRulesById[w.ruleId]?.useDefaultMode == true
                         MuteSegmentEntity(
@@ -430,7 +431,7 @@ class AutoMuteAnalyzer(
                 } else {
                     null
                 }
-                val progressiveRules = if (allowProgressiveMutes) activeRules else emptyList()
+                val progressiveRules = if (allowProgressiveMutes) dao.allMatchableRules() else emptyList()
                 val progressiveRulesById = progressiveRules.associateBy { it.id }
                 val totalDurSec = AudioDecoder.probeDurationSec(audioFile.absolutePath).coerceAtLeast(1.0)
                 try {
@@ -515,7 +516,7 @@ class AutoMuteAnalyzer(
                             // Progressive per-chunk word-muting: publish matched mute segments as each chunk finishes
                             // so live playback gets word-muting within seconds without waiting for 100% completion.
                             if (allowProgressiveMutes && progressiveRules.isNotEmpty() && allWords.isNotEmpty()) {
-                                val windows = WordMatcher.matchWords(allWords, progressiveRules, prePadMs, postPadMs, defaultActionMode)
+                                val windows = WordMatcher.matchWords(allWords, progressiveRules, prePadMs, postPadMs, defaultActionMode, mergeAcrossRules = false)
                                 if (windows.size != lastProgressiveMuteCount) {
                                     lastProgressiveMuteCount = windows.size
                                     val muteEntities = windows.map { w ->
@@ -804,7 +805,7 @@ class AutoMuteAnalyzer(
         // SRT/VTT words that were never heard only have estimated times: their windows cover the
         // likely range until the cue is re-aligned (next analysis or play, see realignApproximateMatches).
         val windows = CueRealigner.widenApproximate(
-            WordMatcher.matchWords(blob.words, compiled, prePadMs, postPadMs),
+            WordMatcher.matchWords(blob.words, compiled, prePadMs, postPadMs, mergeAcrossRules = false),
             blob.approxSpans
         )
         dao.replaceMuteSegments(
@@ -835,10 +836,10 @@ class AutoMuteAnalyzer(
         approxSpans: List<ApproxSpan> = emptyList(),
         saveIndex: EpisodeWordIndexEntity? = null
     ): Int {
-        val rules = dao.effectiveRules(context, episodeId)
+        val rules = dao.allMatchableRules()
         val rulesById = rules.associateBy { it.id }
         val windows = CueRealigner.widenApproximate(
-            WordMatcher.matchWords(words, rules, prePadMs, postPadMs, defaultActionMode),
+            WordMatcher.matchWords(words, rules, prePadMs, postPadMs, defaultActionMode, mergeAcrossRules = false),
             approxSpans
         )
         val segments = windows.map { w ->
@@ -877,14 +878,15 @@ class AutoMuteAnalyzer(
         audioFile: File,
         defaultActionMode: MuteActionMode = MuteActionMode.HARD_SILENCE,
         prePadMs: Long? = null,
-        postPadMs: Long? = null
+        postPadMs: Long? = null,
+        overrideSettings: app.hushpod.automute.matcher.FilterSettings? = null
     ): Int = withContext(CpuTopology.analysisDispatcher) {
         val sha = dao.getStatus(episodeId)?.fileSha256?.takeIf { it.isNotBlank() } ?: return@withContext 0
         val index = dao.getWordIndex(sha) ?: return@withContext 0
         val blob = BlobCodec.decompress(index.compressedBlob)
         if (blob.approxSpans.isEmpty() || !audioFile.exists()) return@withContext 0
         val job = currentCoroutineContext()[Job]
-        val updated = realignIfNeeded(index, blob, audioFile, defaultActionMode, persist = false) { job?.isActive == false }
+        val updated = realignIfNeeded(index, blob, audioFile, defaultActionMode, persist = false, overrideSettings = overrideSettings) { job?.isActive == false }
         if (updated === blob) return@withContext 0
         val precision = HushCastPrefs.getMuteTimingPrecision(context)
         // The new word times and the mute segments matched on them are saved in one transaction.
@@ -898,12 +900,16 @@ class AutoMuteAnalyzer(
     }
 
     /** Whether [realignApproximateMatches] has work for the episode (cheap: no models loaded). */
-    suspend fun needsRealign(episodeId: String, defaultActionMode: MuteActionMode = MuteActionMode.HARD_SILENCE): Boolean {
+    suspend fun needsRealign(
+        episodeId: String,
+        defaultActionMode: MuteActionMode = MuteActionMode.HARD_SILENCE,
+        overrideSettings: app.hushpod.automute.matcher.FilterSettings? = null
+    ): Boolean {
         val sha = dao.getStatus(episodeId)?.fileSha256?.takeIf { it.isNotBlank() } ?: return false
         val index = dao.getWordIndex(sha) ?: return false
         val blob = BlobCodec.decompress(index.compressedBlob)
         if (blob.approxSpans.isEmpty()) return false
-        val compiled = WordMatcher.compileRules(dao.effectiveRules(context, episodeId), defaultActionMode)
+        val compiled = WordMatcher.compileRules(dao.effectiveRules(context, episodeId, overrideSettings), defaultActionMode)
         return CueRealigner.spansNeedingRealign(blob.words, blob.approxSpans, compiled).isNotEmpty()
     }
 
@@ -917,10 +923,11 @@ class AutoMuteAnalyzer(
         audioFile: File,
         defaultActionMode: MuteActionMode,
         persist: Boolean = true,
+        overrideSettings: app.hushpod.automute.matcher.FilterSettings? = null,
         shouldAbort: () -> Boolean
     ): WordIndexBlob {
         if (blob.approxSpans.isEmpty() || !audioFile.exists()) return blob
-        val rules: List<MuteRule> = dao.effectiveRules(context, index.episodeId)
+        val rules: List<MuteRule> = dao.effectiveRules(context, index.episodeId, overrideSettings)
         val compiled = WordMatcher.compileRules(rules, defaultActionMode)
         if (CueRealigner.spansNeedingRealign(blob.words, blob.approxSpans, compiled).isEmpty()) return blob
         if (!modelManager.areWordMuteModelsReady()) return blob

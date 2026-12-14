@@ -337,4 +337,5 @@
     <string name="car_error_offline">Streamen ist gerade nicht möglich. Lade Episoden auf dein Handy herunter, um offline zu hören.</string>
     <string name="car_error_file_missing">Der Download dieser Episode fehlt. Lade sie erneut auf dein Handy herunter, wenn es sicher ist.</string>
     <string name="car_error_generic">Diese Episode kann gerade nicht abgespielt werden. Sieh in HushPod auf deinem Handy nach, wenn es sicher ist.</string>
+    <string name="car_tab_stations">Sender</string>
 </resources>

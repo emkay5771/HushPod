@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.PauseCircle
+import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Explore
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.PauseCircle
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation3.runtime.NavKey
 import app.hushpod.R
@@ -31,6 +33,7 @@ enum class NavBarItems(
     val displayTitle: String
 ) {
     HOME(R.string.route_home, Icons.Rounded.Home, Icons.Outlined.Home, Home, "Home"),
+    SCANNER(R.string.route_scanner, Icons.Rounded.Radio, Icons.Outlined.Radio, Scanner, "Scanner"),
     DISCOVER(R.string.route_discover, Icons.Rounded.Explore, Icons.Outlined.Explore, Discover, "Discover"),
     LIBRARY(R.string.route_library, Icons.Rounded.CollectionsBookmark, Icons.Outlined.CollectionsBookmark, Library, "Library"),
     NEW_EPISODES(R.string.route_new_episodes, Icons.Rounded.NewReleases, Icons.Outlined.NewReleases, NewEpisodes, "New episodes"),
@@ -39,7 +42,7 @@ enum class NavBarItems(
     HISTORY(R.string.route_history, Icons.Rounded.History, Icons.Outlined.History, History, "History");
 
     companion object {
-        val DEFAULT_ITEMS = listOf(HOME, DISCOVER, LIBRARY)
+        val DEFAULT_ITEMS = listOf(HOME, SCANNER, DISCOVER, LIBRARY)
 
         fun parseList(raw: String): kotlin.collections.List<NavBarItems> {
             val parsed = raw.split(",")

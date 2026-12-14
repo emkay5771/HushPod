@@ -276,6 +276,41 @@ fun OpmlImportingRoute(
                                         }
                                     }
 
+                                    if (vm.detectedStationGroups.isNotEmpty()) {
+                                        Spacer(Modifier.height(8.dp))
+                                        androidx.compose.material3.Surface(
+                                            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                                            onClick = {
+                                                vm.importFoldersAsStations.value = !vm.importFoldersAsStations.value
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            androidx.compose.foundation.layout.Row(
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Checkbox(
+                                                    checked = vm.importFoldersAsStations.value,
+                                                    onCheckedChange = { vm.importFoldersAsStations.value = it }
+                                                )
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = "Also create Scanner stations from OPML folders",
+                                                        style = MaterialTheme.typography.titleSmall
+                                                    )
+                                                    val folderCount = vm.detectedStationGroups.size
+                                                    Text(
+                                                        text = "Found $folderCount station folder${if (folderCount == 1) "" else "s"} in this OPML file",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
                                     Spacer(Modifier.height(8.dp))
                                 }
                             }

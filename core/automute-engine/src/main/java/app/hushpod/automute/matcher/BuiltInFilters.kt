@@ -17,7 +17,7 @@ enum class ProfanityLevel {
     }
 }
 
-/** What the built-in filters mute (the global settings, or one podcast's with its own level). */
+/** What the built-in filters mute (the global settings, or one podcast's / station's profile). */
 data class FilterSettings(
     val profanity: ProfanityLevel = ProfanityLevel.OFF,
     val explicit: Boolean = false,
@@ -25,19 +25,25 @@ data class FilterSettings(
 )
 
 /**
- * The built-in word filters (1.0.45): profanity in three severities chosen by a level, explicit
- * content, and religious exclamations.  They replace the presets older versions copied into the
+ * The built-in word filters (1.0.45+): profanity in three severities chosen by a level, explicit
+ * content, and religious exclamations. They replace the presets older versions copied into the
  * word list; the user's own words stay in the database as before.
  *
- * Built-in words are matched like list words, with the same variations ([WordForms]); a
- * variation counts with its base word.  Each built-in word has a fixed rule id (the base of its
- * list plus its position) far above any database id, so stored mute segments keep pointing at
- * the right word.  Lists are append-only for that reason.
+ * Since 1.2.0 (Scanner Stage 1), episodes are matched ONCE against [ALL_STRICT_SETTINGS] plus
+ * custom user rules, and [isRuleActiveFor] filters the stored `mute_segments` in memory at playback
+ * time according to the active 4-tier audio policy (zero DB writes on station switch).
  */
 object BuiltInFilters {
     const val CATEGORY_PROFANITY = "Profanity"
     const val CATEGORY_EXPLICIT = "Explicit Content"
     const val CATEGORY_RELIGIOUS = "Religious"
+
+    /** Union of all built-in word categories used for match-once segment generation. */
+    val ALL_STRICT_SETTINGS = FilterSettings(
+        profanity = ProfanityLevel.STRICT,
+        explicit = true,
+        religious = true
+    )
 
     class Entry(
         val pattern: String,
@@ -58,7 +64,7 @@ object BuiltInFilters {
     private fun moderate(p: String, shown: Boolean = true) = Entry(p, Severity.MODERATE, shown)
     private fun mild(p: String, shown: Boolean = true, plurals: Boolean = true) = Entry(p, Severity.MILD, shown, plurals)
 
-    /** Append only (rule ids follow positions).  Strong words first: masked words fall back to the first. */
+    /** Append only (rule ids follow positions). Strong words first: masked words fall back to the first. */
     val PROFANITY: List<Entry> = listOf(
         strong("fuck"), strong("fucking", false), strong("fucked", false), strong("fucker", false),
         strong("f***", false), strong("f**k", false), strong("motherfucker"),
@@ -75,7 +81,7 @@ object BuiltInFilters {
 
     val EXPLICIT: List<Entry> = PresetDictionaries.EXPLICIT_CONTENT_PRESET.map { Entry(it) }
 
-    /** Phrases only, never "God" on its own: it's said with respect far more often.  Append only. */
+    /** Phrases only, never "God" on its own: it's said with respect far more often. Append only. */
     val RELIGIOUS: List<Entry> = listOf(
         Entry("oh my god"), Entry("oh god"), Entry("for god's sake"), Entry("swear to god"),
         Entry("jesus christ"), Entry("goddamn"),
@@ -92,6 +98,9 @@ object BuiltInFilters {
         useDefaultMode = true
     )
 
+    /** All built-in rules across Strict profanity, Explicit content, and Religious exclamations. */
+    val ALL_BUILT_IN_RULES: List<MuteRule> by lazy { rulesFor(ALL_STRICT_SETTINGS) }
+
     /** The built-in rules [settings] turn on. */
     fun rulesFor(settings: FilterSettings): List<MuteRule> = buildList {
         if (settings.religious) {
@@ -102,6 +111,24 @@ object BuiltInFilters {
         }
         if (settings.explicit) {
             EXPLICIT.forEachIndexed { i, e -> add(rule(EXPLICIT_BASE_ID + i, e, CATEGORY_EXPLICIT)) }
+        }
+    }
+
+    /**
+     * Returns whether a stored `MuteSegmentEntity.ruleId` should be muted under [settings].
+     * User custom rules (`!isBuiltInId(ruleId)`) are always active whenever word muting is enabled.
+     */
+    fun isRuleActiveFor(ruleId: Long, settings: FilterSettings): Boolean {
+        if (!isBuiltInId(ruleId)) return true
+        return when {
+            ruleId in PROFANITY_BASE_ID until (PROFANITY_BASE_ID + PROFANITY.size) -> {
+                val entry = PROFANITY[(ruleId - PROFANITY_BASE_ID).toInt()]
+                val sev = entry.severity ?: return false
+                settings.profanity.mutes(sev)
+            }
+            ruleId in EXPLICIT_BASE_ID until (EXPLICIT_BASE_ID + EXPLICIT.size) -> settings.explicit
+            ruleId in RELIGIOUS_BASE_ID until (RELIGIOUS_BASE_ID + RELIGIOUS.size) -> settings.religious
+            else -> false
         }
     }
 
@@ -142,11 +169,6 @@ object BuiltInFilters {
         val absorbedExplicit: Set<String>
     )
 
-    /**
-     * Older versions copied the presets into the word list.  The move keeps everything muted that
-     * was muted: the level is the strictest one whose earlier preset words were all in the list and
-     * on.  Preset words beyond that level stay as the user's own words.
-     */
     fun presetMigrationFor(enabledPatterns: Set<String>): PresetMigration {
         val severityOf = PROFANITY.associate { it.pattern to it.severity!! }
         val earlier = PresetDictionaries.PROFANITY_PRESET.toSet()

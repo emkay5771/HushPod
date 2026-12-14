@@ -1,0 +1,212 @@
+package app.hushpod.scanner
+
+import app.hushpod.api.db.model.PodcastEpisodeModel
+import app.hushpod.api.db.model.PodcastModel
+import app.hushpod.api.db.model.PodcastShowTypeOverride
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+enum class ResolvedShowType {
+    NEWS,
+    SERIAL,
+    EPISODIC
+}
+
+data class ClassifiedShow(
+    val type: ResolvedShowType,
+    val isAutoClassified: Boolean,
+    val distinctReleaseDays14d: Int
+)
+
+data class MultiPartTitleKey(
+    val normalizedStem: String,
+    val partNumber: Int
+)
+
+/**
+ * Pure show classification and episode-title heuristics for Scanner:
+ * 1. Explicit per-show override (`PodcastSettingsView`) always wins when not `AUTO`.
+ * 2. Automatic classification:
+ *    - `itunes:type == "serial"` -> [ResolvedShowType.SERIAL] (beats category heuristics)
+ *    - `"Daily News"` category + >= 4 release days in past 14d -> [ResolvedShowType.NEWS]
+ *    - `"News"` category + >= 8 release days in past 14d + short/dated episodes -> [ResolvedShowType.NEWS]
+ *    - Otherwise -> [ResolvedShowType.EPISODIC]
+ */
+object ShowTypeClassifier {
+
+    private const val FOURTEEN_DAYS_MS = 14L * 24 * 60 * 60 * 1000
+    const val AUTO_NEWS_MAX_AGE_MS = 36L * 60 * 60 * 1000
+
+    private val PROMO_PREFIX_REGEX = Regex(
+        pattern = "^\\s*(?:trailer|introducing|presenting|announcing|preview|out\\s+today)\\b[\\s:—\\-|]*",
+        option = RegexOption.IGNORE_CASE
+    )
+    private val FEED_DROP_REGEX = Regex("\\bfeed\\s+drop\\b", RegexOption.IGNORE_CASE)
+    private val TRAILER_SUFFIX_REGEX = Regex("(?:[\\s:—\\-|(\\[])+trailer[)\\]]?\\s*$", RegexOption.IGNORE_CASE)
+    private val BRACKET_PREVIEW_SUFFIX_REGEX = Regex("\\[[^\\]]*\\bpreview\\b[^\\]]*\\]\\s*$", RegexOption.IGNORE_CASE)
+
+    private val DATED_TITLE_REGEX = Regex(
+        pattern = "\\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|\\d{1,2}/\\d{1,2})\\b",
+        option = RegexOption.IGNORE_CASE
+    )
+
+    private val PART_PATTERNS = listOf(
+        // "Title — Part 2", "Title: Pt. 2", "(Part 2)", "Part 2: Subtitle"
+        Regex("^(.*?)[\\s:—\\-|(]*(?:part|pt\\.?)\\s*(\\d{1,2})(?:\\s*of\\s*\\d{1,2})?[)\\s:—\\-|]*(.*)$", RegexOption.IGNORE_CASE),
+        // "Title (2/3)"
+        Regex("^(.*?)\\s*\\((\\d{1,2})\\s*/\\s*\\d{1,2}\\)\\s*$", RegexOption.IGNORE_CASE)
+    )
+
+    fun classify(
+        podcast: PodcastModel,
+        episodes: List<PodcastEpisodeModel>,
+        nowMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): ClassifiedShow {
+        val cutoff14d = nowMs - FOURTEEN_DAYS_MS
+        val recentNonTrailers = episodes.filter { ep ->
+            ep.pubDate in cutoff14d..(nowMs + 86_400_000L) && !isTrailerOrPromo(ep)
+        }
+        val distinctDays = recentNonTrailers
+            .map { Instant.ofEpochMilli(it.pubDate).atZone(zoneId).toLocalDate() }
+            .distinct()
+            .size
+
+        when (podcast.showTypeOverrideEnum()) {
+            PodcastShowTypeOverride.NEWS -> return ClassifiedShow(ResolvedShowType.NEWS, isAutoClassified = false, distinctReleaseDays14d = distinctDays)
+            PodcastShowTypeOverride.SERIAL -> return ClassifiedShow(ResolvedShowType.SERIAL, isAutoClassified = false, distinctReleaseDays14d = distinctDays)
+            PodcastShowTypeOverride.EPISODIC -> return ClassifiedShow(ResolvedShowType.EPISODIC, isAutoClassified = false, distinctReleaseDays14d = distinctDays)
+            PodcastShowTypeOverride.AUTO -> Unit
+        }
+
+        if (podcast.itunesType.trim().equals("serial", ignoreCase = true)) {
+            return ClassifiedShow(ResolvedShowType.SERIAL, isAutoClassified = true, distinctReleaseDays14d = distinctDays)
+        }
+
+        val catsLower = podcast.categoriesJson.lowercase(Locale.ROOT)
+        val hasDailyNews = catsLower.contains("daily news")
+        val hasNews = catsLower.contains("news")
+
+        if (hasDailyNews && distinctDays >= 4) {
+            return ClassifiedShow(ResolvedShowType.NEWS, isAutoClassified = true, distinctReleaseDays14d = distinctDays)
+        }
+
+        if (hasNews && distinctDays >= 8) {
+            val sample = recentNonTrailers.ifEmpty { episodes.take(10) }
+            val knownDurations = sample.map { it.duration }.filter { it > 0 }.sorted()
+            val medianDurSec = if (knownDurations.isNotEmpty()) {
+                knownDurations[knownDurations.size / 2]
+            } else {
+                0
+            }
+            val datedRatio = if (sample.isNotEmpty()) {
+                sample.count { DATED_TITLE_REGEX.containsMatchIn(it.title) || it.title.length <= 52 }.toFloat() / sample.size
+            } else {
+                0f
+            }
+            if ((medianDurSec in 1..(45 * 60)) || datedRatio >= 0.5f) {
+                return ClassifiedShow(ResolvedShowType.NEWS, isAutoClassified = true, distinctReleaseDays14d = distinctDays)
+            }
+        }
+
+        return ClassifiedShow(ResolvedShowType.EPISODIC, isAutoClassified = true, distinctReleaseDays14d = distinctDays)
+    }
+
+    /**
+     * Returns true if [episode] is a trailer or cross-promotional feed drop that Scanner should skip.
+     * `episodeType == "bonus"` is allowed unless its title matches a promo/feed-drop pattern.
+     */
+    fun isTrailerOrPromo(episode: PodcastEpisodeModel): Boolean {
+        if (episode.episodeType.trim().equals("trailer", ignoreCase = true)) return true
+        return isPromoTitle(episode.title)
+    }
+
+    fun isPromoTitle(rawTitle: String): Boolean {
+        val title = rawTitle.trim()
+        if (title.isEmpty()) return false
+        if (PROMO_PREFIX_REGEX.containsMatchIn(title)) {
+            // Guard against legitimate titles like "Out Today in Science" only if no separator follows;
+            // PROMO_PREFIX_REGEX matches "Introducing: ...", "Trailer - ...", "Preview: ...", etc.
+            val lower = title.lowercase(Locale.ROOT)
+            if (lower.startsWith("out today")) {
+                val rest = title.drop("out today".length).trimStart()
+                if (rest.isNotEmpty() && rest[0] !in charArrayOf(':', '—', '-', '|')) {
+                    return false
+                }
+            }
+            return true
+        }
+        if (FEED_DROP_REGEX.containsMatchIn(title)) return true
+        if (TRAILER_SUFFIX_REGEX.containsMatchIn(title)) return true
+        if (BRACKET_PREVIEW_SUFFIX_REGEX.containsMatchIn(title)) return true
+        return false
+    }
+
+    /**
+     * Extracts a normalized stem + part index for multi-part episodes (e.g. "The Ghost Ship — Part 1" and
+     * "The Ghost Ship — Part 2", or "Part 1: Setup" / "Part 2: Payoff" within the same show).
+     */
+    fun extractMultiPartKey(origin: String, rawTitle: String): MultiPartTitleKey? {
+        val trimmed = rawTitle.trim()
+        if (trimmed.isEmpty()) return null
+        for (regex in PART_PATTERNS) {
+            val match = regex.matchEntire(trimmed) ?: continue
+            val prefix = match.groupValues.getOrElse(1) { "" }.trim()
+            val partNum = match.groupValues.getOrElse(2) { "" }.toIntOrNull() ?: continue
+            if (partNum <= 0) continue
+            val stemSource = prefix.ifBlank { origin }
+            val normalizedStem = stemSource
+                .lowercase(Locale.ROOT)
+                .replace(Regex("[^a-z0-9]+"), " ")
+                .trim()
+                .ifBlank { origin.lowercase(Locale.ROOT) }
+            return MultiPartTitleKey("$origin::$normalizedStem", partNum)
+        }
+        return null
+    }
+
+    /**
+     * Estimates a friendly drop hint when yesterday's episode is queued for a frequent show whose typical
+     * release hour today hasn't arrived (or is within the next few hours), e.g. "New ~8:00 AM · Dismiss to wait".
+     */
+    fun estimateUpcomingDropHint(
+        episode: PodcastEpisodeModel,
+        recentShowEpisodes: List<PodcastEpisodeModel>,
+        nowMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String? {
+        val nowZoned = Instant.ofEpochMilli(nowMs).atZone(zoneId)
+        val epDate = Instant.ofEpochMilli(episode.pubDate).atZone(zoneId).toLocalDate()
+        val today = nowZoned.toLocalDate()
+        if (epDate != today.minusDays(1)) return null
+
+        val nonTrailers = recentShowEpisodes
+            .filter { !isTrailerOrPromo(it) && it.pubDate > 0L }
+            .sortedByDescending { it.pubDate }
+            .take(14)
+        if (nonTrailers.size < 5) return null
+        // Already dropped an episode today? No wait hint needed.
+        if (nonTrailers.any { Instant.ofEpochMilli(it.pubDate).atZone(zoneId).toLocalDate() == today }) {
+            return null
+        }
+
+        val distinctDays14d = nonTrailers
+            .filter { it.pubDate >= nowMs - FOURTEEN_DAYS_MS }
+            .map { Instant.ofEpochMilli(it.pubDate).atZone(zoneId).toLocalDate() }
+            .distinct()
+            .size
+        if (distinctDays14d < 4) return null
+
+        val releaseHours = nonTrailers
+            .map { Instant.ofEpochMilli(it.pubDate).atZone(zoneId).hour }
+            .sorted()
+        val medianHour = releaseHours[releaseHours.size / 2]
+        if (medianHour < nowZoned.hour) return null
+
+        val sampleTime = today.atTime(medianHour, 0).atZone(zoneId)
+        val formattedTime = DateTimeFormatter.ofPattern("h:00 a", Locale.US).format(sampleTime)
+        return "New ~$formattedTime · Dismiss to wait"
+    }
+}

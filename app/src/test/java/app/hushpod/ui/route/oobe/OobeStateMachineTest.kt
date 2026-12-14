@@ -10,34 +10,39 @@ import org.junit.Test
 class OobeStateMachineTest {
 
     @Test
-    fun `visibleSteps uses unified 4-step flow for all modes`() {
+    fun `visibleSteps uses unified 5-step flow including SCANNER for all modes`() {
         val onDeviceSteps = OobeStepNavigator.visibleSteps(OobeAiMode.ON_DEVICE)
-        assertEquals(4, onDeviceSteps.size)
+        assertEquals(5, onDeviceSteps.size)
         assertFalse(OobeStep.MODEL_DOWNLOAD in onDeviceSteps)
+        assertEquals(OobeStep.SCANNER, onDeviceSteps.last())
 
         val defaultSteps = OobeStepNavigator.visibleSteps(null)
         assertEquals(onDeviceSteps, defaultSteps)
 
         val cloudSteps = OobeStepNavigator.visibleSteps(OobeAiMode.HUSHCAST_CLOUD)
-        assertEquals(4, cloudSteps.size)
+        assertEquals(5, cloudSteps.size)
         assertFalse(OobeStep.MODEL_DOWNLOAD in cloudSteps)
+        assertEquals(OobeStep.SCANNER, cloudSteps.last())
 
         val ownComputerSteps = OobeStepNavigator.visibleSteps(OobeAiMode.OWN_COMPUTER)
-        assertEquals(4, ownComputerSteps.size)
+        assertEquals(5, ownComputerSteps.size)
         assertFalse(OobeStep.MODEL_DOWNLOAD in ownComputerSteps)
+        assertEquals(OobeStep.SCANNER, ownComputerSteps.last())
     }
 
     @Test
-    fun `nextStep and previousStep traverse ON_DEVICE path`() {
+    fun `nextStep and previousStep traverse ON_DEVICE path through SCANNER`() {
         val mode = OobeAiMode.ON_DEVICE
         assertEquals(OobeStep.AI_MODE, OobeStepNavigator.nextStep(OobeStep.WELCOME, mode))
         assertEquals(OobeStep.CONTENT_FILTERS, OobeStepNavigator.nextStep(OobeStep.AI_MODE, mode))
         assertEquals(OobeStep.PODCAST_AND_PERMISSIONS, OobeStepNavigator.nextStep(OobeStep.CONTENT_FILTERS, mode))
-        assertNull(OobeStepNavigator.nextStep(OobeStep.PODCAST_AND_PERMISSIONS, mode))
+        assertEquals(OobeStep.SCANNER, OobeStepNavigator.nextStep(OobeStep.PODCAST_AND_PERMISSIONS, mode))
+        assertNull(OobeStepNavigator.nextStep(OobeStep.SCANNER, mode))
 
         assertNull(OobeStepNavigator.previousStep(OobeStep.WELCOME, mode))
         assertEquals(OobeStep.WELCOME, OobeStepNavigator.previousStep(OobeStep.AI_MODE, mode))
         assertEquals(OobeStep.AI_MODE, OobeStepNavigator.previousStep(OobeStep.CONTENT_FILTERS, mode))
+        assertEquals(OobeStep.PODCAST_AND_PERMISSIONS, OobeStepNavigator.previousStep(OobeStep.SCANNER, mode))
     }
 
     @Test
@@ -57,17 +62,19 @@ class OobeStateMachineTest {
     }
 
     @Test
-    fun `progressFraction scales from first to last step`() {
+    fun `progressFraction scales from first to fifth step`() {
         val mode = OobeAiMode.HUSHCAST_CLOUD
-        assertEquals(0.25f, OobeStepNavigator.progressFraction(OobeStep.WELCOME, mode), 0.001f)
-        assertEquals(0.50f, OobeStepNavigator.progressFraction(OobeStep.AI_MODE, mode), 0.001f)
-        assertEquals(0.75f, OobeStepNavigator.progressFraction(OobeStep.CONTENT_FILTERS, mode), 0.001f)
-        assertEquals(1.00f, OobeStepNavigator.progressFraction(OobeStep.PODCAST_AND_PERMISSIONS, mode), 0.001f)
+        assertEquals(0.20f, OobeStepNavigator.progressFraction(OobeStep.WELCOME, mode), 0.001f)
+        assertEquals(0.40f, OobeStepNavigator.progressFraction(OobeStep.AI_MODE, mode), 0.001f)
+        assertEquals(0.60f, OobeStepNavigator.progressFraction(OobeStep.CONTENT_FILTERS, mode), 0.001f)
+        assertEquals(0.80f, OobeStepNavigator.progressFraction(OobeStep.PODCAST_AND_PERMISSIONS, mode), 0.001f)
+        assertEquals(1.00f, OobeStepNavigator.progressFraction(OobeStep.SCANNER, mode), 0.001f)
     }
 
     @Test
-    fun `canProceed enforces AI mode selection and worker verification`() {
+    fun `canProceed enforces AI mode selection, worker verification, and skippable SCANNER step`() {
         assertTrue(OobeStepNavigator.canProceed(OobeStateSnapshot(currentStep = OobeStep.WELCOME)))
+        assertTrue(OobeStepNavigator.canProceed(OobeStateSnapshot(currentStep = OobeStep.SCANNER)))
 
         assertFalse(
             OobeStepNavigator.canProceed(
@@ -153,19 +160,15 @@ class OobeStateMachineTest {
 
     @Test
     fun `initialAiMode starts from what the user already has`() {
-        // A paired computer stays selected (replaying the wizard can't unpair it).
         assertEquals(
             OobeAiMode.OWN_COMPUTER,
             OobeStepNavigator.initialAiMode(WorkerMode.SELF_HOSTED, selfHostedUrlSet = true, modelsReady = false, cloudOffered = false)
         )
-        // On-device is preselected only once its models are on the phone.
         assertEquals(
             OobeAiMode.ON_DEVICE,
             OobeStepNavigator.initialAiMode(WorkerMode.OFF, selfHostedUrlSet = false, modelsReady = true, cloudOffered = false)
         )
-        // A new install makes the choice itself.
         assertNull(OobeStepNavigator.initialAiMode(WorkerMode.OFF, selfHostedUrlSet = false, modelsReady = false, cloudOffered = true))
-        // Cloud is never preselected while it isn't offered.
         assertNull(OobeStepNavigator.initialAiMode(WorkerMode.HUSHCAST_CLOUD, selfHostedUrlSet = false, modelsReady = false, cloudOffered = false))
         assertEquals(
             OobeAiMode.HUSHCAST_CLOUD,
@@ -184,6 +187,6 @@ class OobeStateMachineTest {
     fun `stepNumber counts only the visible steps`() {
         assertEquals(1, OobeStepNavigator.stepNumber(OobeStep.WELCOME, OobeAiMode.ON_DEVICE))
         assertEquals(3, OobeStepNavigator.stepNumber(OobeStep.CONTENT_FILTERS, OobeAiMode.ON_DEVICE))
-        assertEquals(3, OobeStepNavigator.stepNumber(OobeStep.CONTENT_FILTERS, OobeAiMode.OWN_COMPUTER))
+        assertEquals(5, OobeStepNavigator.stepNumber(OobeStep.SCANNER, OobeAiMode.OWN_COMPUTER))
     }
 }

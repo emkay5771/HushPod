@@ -12,6 +12,7 @@
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- Android Auto's connection state (CarConnectionWatcher). -->
     <queries>
@@ -46,6 +47,47 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="hushpod" android:host="pair" />
                 <data android:scheme="hushcast" android:host="pair" />
+            </intent-filter>
+            <!-- Scanner station custom scheme fallback (works on Play, GitHub FOSS, and F-Droid builds) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hushpod" android:host="station" />
+            </intent-filter>
+            <!-- Verified Android App Links for shared Scanner stations (https://hushpod.app/s#...) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="hushpod.app" android:path="/s" />
+                <data android:scheme="https" android:host="hushpod.app" android:pathPrefix="/s/" />
+            </intent-filter>
+            <!-- Open or share .hushstation.json station files -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/json" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/json" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="text/plain" />
+                <data android:pathSuffix=".hushstation.json" />
+                <data android:pathSuffix=".hushstation" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />

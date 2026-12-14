@@ -171,4 +171,10 @@
     <string name="oobe_quality_warn_best_on_flagship_body">Best accuracy takes about 30–35 minutes per hour of audio and uses more battery. Turning on “Filter only while charging” works great with this option.</string>
     <string name="oobe_models_skip_button">Skip for now</string>
     <string name="oobe_models_skip_hint">You can download on-device AI or connect a cloud or computer server anytime in Settings.</string>
+    <string name="oobe_step_scanner">Scanner stations</string>
+    <string name="oobe_scanner_title">Personal radio stations</string>
+    <string name="oobe_scanner_body">Scanner turns your podcasts into one-tap channels—like Morning Commute or Family Carpool—each with its own Clean Audio profile.</string>
+    <string name="oobe_scanner_enable_title">Enable Scanner tab</string>
+    <string name="oobe_scanner_enable_body">Adds the Scanner dial to your bottom bar and Android Auto. You can turn it off anytime.</string>
+    <string name="oobe_scanner_starters_title">Create starter stations (optional)</string>
 </resources>

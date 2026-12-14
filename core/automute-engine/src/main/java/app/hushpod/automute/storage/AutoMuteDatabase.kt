@@ -19,6 +19,8 @@ import app.hushpod.automute.dsp.ReadinessBadge
 import app.hushpod.automute.engine.Segment
 import app.hushpod.automute.engine.Word
 import app.hushpod.automute.matcher.BuiltInFilters
+import app.hushpod.automute.matcher.FilterSettings
+import app.hushpod.automute.matcher.WordMatcher
 import app.hushpod.automute.matcher.MuteRule
 import app.hushpod.automute.transcript.ApproxSpan
 import kotlinx.coroutines.CoroutineScope
@@ -843,39 +845,60 @@ fun MuteSegmentEntity.toDomain(defaultActionMode: MuteActionMode = MuteActionMod
 fun resolveMuteWindows(
     segments: List<MuteSegmentEntity>,
     rulesById: Map<Long, MuteRuleEntity>,
-    defaultActionMode: MuteActionMode
-): List<MuteWindow> = segments.map { seg ->
-    val rule = rulesById[seg.ruleId]
-    // Built-in filter words always follow the global mode.
-    val useDefault = seg.actionMode.equals(DEFAULT_RULE_MODE, ignoreCase = true) ||
-        BuiltInFilters.isBuiltInId(seg.ruleId) ||
-        (rule != null && rule.actionMode.equals(DEFAULT_RULE_MODE, ignoreCase = true))
-    val resolvedMode = when {
-        useDefault -> defaultActionMode
-        rule != null -> runCatching { MuteActionMode.valueOf(rule.actionMode) }.getOrDefault(defaultActionMode)
-        else -> runCatching { MuteActionMode.valueOf(seg.actionMode) }.getOrDefault(defaultActionMode)
+    defaultActionMode: MuteActionMode,
+    activeFilterSettings: FilterSettings? = null
+): List<MuteWindow> {
+    val filtered = if (activeFilterSettings == null) {
+        segments
+    } else {
+        segments.filter { seg -> BuiltInFilters.isRuleActiveFor(seg.ruleId, activeFilterSettings) }
     }
-    seg.toDomain(defaultActionMode).copy(actionMode = resolvedMode)
+    val mapped = filtered.map { seg ->
+        val rule = rulesById[seg.ruleId]
+        // Built-in filter words always follow the global mode.
+        val useDefault = seg.actionMode.equals(DEFAULT_RULE_MODE, ignoreCase = true) ||
+            BuiltInFilters.isBuiltInId(seg.ruleId) ||
+            (rule != null && rule.actionMode.equals(DEFAULT_RULE_MODE, ignoreCase = true))
+        val resolvedMode = when {
+            useDefault -> defaultActionMode
+            rule != null -> runCatching { MuteActionMode.valueOf(rule.actionMode) }.getOrDefault(defaultActionMode)
+            else -> runCatching { MuteActionMode.valueOf(seg.actionMode) }.getOrDefault(defaultActionMode)
+        }
+        seg.toDomain(defaultActionMode).copy(actionMode = resolvedMode)
+    }
+    return if (activeFilterSettings != null) {
+        WordMatcher.mergeOverlappingWindows(mapped, mergeAcrossRules = true)
+    } else {
+        mapped
+    }
 }
 
 suspend fun AutoMuteDao.loadResolvedMuteWindows(
     fileSha256: String,
-    defaultActionMode: MuteActionMode
+    defaultActionMode: MuteActionMode,
+    activeFilterSettings: FilterSettings? = null
 ): List<MuteWindow> =
-    resolveMuteWindows(getMuteSegments(fileSha256), getAllRules().associateBy { it.id }, defaultActionMode)
+    resolveMuteWindows(
+        getMuteSegments(fileSha256),
+        getAllRules().associateBy { it.id },
+        defaultActionMode,
+        activeFilterSettings
+    )
 
 suspend fun AutoMuteDao.loadResolvedMuteWindowsByEpisode(
     episodeId: String,
-    defaultActionMode: MuteActionMode
+    defaultActionMode: MuteActionMode,
+    activeFilterSettings: FilterSettings? = null
 ): List<MuteWindow> {
     val sha = getStatus(episodeId)?.fileSha256?.takeIf { it.isNotBlank() }
     if (sha != null) {
-        return loadResolvedMuteWindows(sha, defaultActionMode)
+        return loadResolvedMuteWindows(sha, defaultActionMode, activeFilterSettings)
     }
     return resolveMuteWindows(
         observeMuteSegmentsByEpisode(episodeId).first(),
         getAllRules().associateBy { it.id },
-        defaultActionMode
+        defaultActionMode,
+        activeFilterSettings
     )
 }
 
@@ -894,9 +917,21 @@ suspend fun AutoMuteDao.migrateRulesToDefaultModeOnce(context: android.content.C
  * The rules to match one episode with: the user's own words, plus the built-in filter words its
  * settings turn on (the global ones, or its podcast's own profanity level).
  */
-suspend fun AutoMuteDao.effectiveRules(context: Context, episodeId: String): List<MuteRule> =
+suspend fun AutoMuteDao.effectiveRules(
+    context: Context,
+    episodeId: String,
+    overrideSettings: FilterSettings? = null
+): List<MuteRule> =
     getEnabledRules().map { it.toDomain() } +
-        BuiltInFilters.rulesFor(app.hushpod.automute.engine.HushCastPrefs.effectiveFilterSettings(context, episodeId))
+        BuiltInFilters.rulesFor(
+            overrideSettings ?: app.hushpod.automute.engine.HushCastPrefs.effectiveFilterSettings(context, episodeId)
+        )
+
+/**
+ * Full match-once rule union (enabled user custom words + all built-in categories at Strict).
+ */
+suspend fun AutoMuteDao.allMatchableRules(): List<MuteRule> =
+    getEnabledRules().map { it.toDomain() } + BuiltInFilters.ALL_BUILT_IN_RULES
 
 /**
  * One-time move (1.0.45) from presets copied into the word list to the built-in filters.  Nothing

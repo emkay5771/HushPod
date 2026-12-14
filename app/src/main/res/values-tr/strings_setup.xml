@@ -171,4 +171,10 @@
     <string name="oobe_quality_warn_best_on_flagship_body">En yüksek doğruluk saatlik ses başına yaklaşık 30–35 dakika sürer ve daha fazla pil harcar. «Yalnızca şarjdayken filtrele» ile harika çalışır.</string>
     <string name="oobe_models_skip_button">Şimdilik atla</string>
     <string name="oobe_models_skip_hint">Cihaz içi yapay zekâyı istediğiniz zaman Ayarlar\'dan indirebilir veya bir bulut ya da bilgisayar sunucusuna bağlanabilirsiniz.</string>
+    <string name="oobe_step_scanner">Scanner istasyonları</string>
+    <string name="oobe_scanner_title">Kişisel radyo istasyonları</string>
+    <string name="oobe_scanner_body">Scanner podcast\'lerinizi Sabah Yolculuğu veya Aile Yolculuğu gibi her biri kendi Temiz Ses profiline sahip tek dokunuşluk kanallara dönüştürür.</string>
+    <string name="oobe_scanner_enable_title">Scanner sekmesini etkinleştir</string>
+    <string name="oobe_scanner_enable_body">Scanner kadranını alt çubuğa ve Android Auto\'ya ekler. İstediğiniz zaman kapatabilirsiniz.</string>
+    <string name="oobe_scanner_starters_title">Başlangıç istasyonları oluştur (isteğe bağlı)</string>
 </resources>

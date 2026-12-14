@@ -43,6 +43,7 @@ data class RssPodcastExtras(
     val persons: List<PodcastPerson> = emptyList(),
     val trailer: PodcastTrailer? = null,
     val explicit: Boolean = false,
+    val podcastGuid: String = "",
     val byItemKey: Map<String, RssEpisodeExtras> = emptyMap(),
     /** Exact per-item extras from the single parse (identity keys: the parsed RssItem objects). */
     val byItem: Map<RssItem, RssEpisodeExtras> = emptyMap(),
@@ -51,8 +52,6 @@ data class RssPodcastExtras(
 ) {
     fun lookup(item: RssItem): RssEpisodeExtras? {
         byItem[item]?.let { return it }
-        // An item from the same parse that has no extras: don't borrow another item's extras
-        // through a shared key (many feeds give every item the show's homepage as <link>).
         if (item in parsedItems) return null
         val keys = listOfNotNull(
             item.guid?.takeIf { it.isNotBlank() },
@@ -176,14 +175,9 @@ class FetchPodcastClient(
 
         val sharedClient: HttpClient by lazy { HttpClient { } }
 
-        /**
-         * The Podcasting 2.0 extras of a feed.  Kept for callers that only have the XML; feed
-         * fetches get them from the same single parse as the channel ([RssFeedParser]).
-         */
         fun parsePodcastExtras(xml: String): RssPodcastExtras =
             RssFeedParser.parse(xml)?.extras ?: RssPodcastExtras()
 
-        /** One parse for RSS feeds; RssParser (no extras) for Atom/RDF or XML our parser rejects. */
         suspend fun parseFeed(xml: String): Pair<RssChannel, RssPodcastExtras> {
             val parsed = withContext(Dispatchers.Default) { RssFeedParser.parse(xml) }
             if (parsed != null) return parsed.channel to parsed.extras

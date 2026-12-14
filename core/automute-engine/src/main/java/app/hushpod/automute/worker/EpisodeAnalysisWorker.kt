@@ -180,7 +180,22 @@ class EpisodeAnalysisWorker(
         audioFile: File,
         actionMode: MuteActionMode
     ): Result = try {
-        val n = AutoMuteAnalyzer(applicationContext, db).realignApproximateMatches(episodeId, audioFile, actionMode)
+        val overrideSettings = inputData.getString(KEY_FILTER_PROFANITY)?.let { rawLevel ->
+            runCatching { app.hushpod.automute.matcher.ProfanityLevel.valueOf(rawLevel) }.getOrNull()?.let { lvl ->
+                app.hushpod.automute.matcher.FilterSettings(
+                    profanity = lvl,
+                    explicit = inputData.getBoolean(KEY_FILTER_EXPLICIT, false),
+                    religious = inputData.getBoolean(KEY_FILTER_RELIGIOUS, false)
+                )
+            }
+        }
+        val n = AutoMuteAnalyzer(applicationContext, db).realignApproximateMatches(
+            episodeId = episodeId,
+            audioFile = audioFile,
+            defaultActionMode = actionMode,
+            overrideSettings = overrideSettings
+        )
+        if (n > 0) analysisCompletedEvents.tryEmit(episodeId)
         android.util.Log.i("HushCastPerf", "Realign: ep=$episodeId cues=$n")
         Result.success()
     } catch (c: CancellationException) {
@@ -498,17 +513,22 @@ class EpisodeAnalysisWorker(
          * within +-2 s of those cues and fixes their times.  Does nothing otherwise; the check
          * runs off the calling thread.
          */
+        private const val KEY_FILTER_PROFANITY = "filter_profanity"
+        private const val KEY_FILTER_EXPLICIT = "filter_explicit"
+        private const val KEY_FILTER_RELIGIOUS = "filter_religious"
+
         fun enqueueRealignIfNeeded(
             context: Context,
             episodeId: String,
             audioPath: String,
-            actionMode: MuteActionMode = MuteActionMode.HARD_SILENCE
+            actionMode: MuteActionMode = MuteActionMode.HARD_SILENCE,
+            overrideSettings: app.hushpod.automute.matcher.FilterSettings? = null
         ) {
             val app = context.applicationContext
             enqueueExecutor.execute {
                 if (!File(audioPath).exists()) return@execute
                 val needed = runCatching {
-                    runBlocking { AutoMuteAnalyzer(app).needsRealign(episodeId, actionMode) }
+                    runBlocking { AutoMuteAnalyzer(app).needsRealign(episodeId, actionMode, overrideSettings) }
                 }.getOrDefault(false)
                 if (!needed) return@execute
                 val request = OneTimeWorkRequestBuilder<EpisodeAnalysisWorker>()
@@ -520,7 +540,10 @@ class EpisodeAnalysisWorker(
                             KEY_EPISODE_ID to episodeId,
                             KEY_AUDIO_PATH to audioPath,
                             KEY_ACTION_MODE to actionMode.name,
-                            KEY_REALIGN_ONLY to true
+                            KEY_REALIGN_ONLY to true,
+                            KEY_FILTER_PROFANITY to overrideSettings?.profanity?.name,
+                            KEY_FILTER_EXPLICIT to (overrideSettings?.explicit ?: false),
+                            KEY_FILTER_RELIGIOUS to (overrideSettings?.religious ?: false)
                         )
                     )
                     .build()

@@ -116,6 +116,19 @@ enum class RemainingTimeDisplayMode(val label: String) {
     RAW("Original time only")
 }
 
+enum class ScannerLayout(val label: String, val description: String) {
+    THUMB_ARC("Thumb-Arc Flywheel", "Weighted corner dial, VFD display & preset bank"),
+    JOG("Band & Jog-Wheel", "Horizontal frequency band with rotary jog dial"),
+    MODERN("Modern Dock", "Clean Material 3 Expressive card & pill switcher")
+}
+
+enum class SwipeQueuePreference(val label: String) {
+    ASK("Ask when a station is playing"),
+    STATION_NEXT("Play next in current station"),
+    UP_NEXT_TOP("Play next in Up Next"),
+    UP_NEXT_BOTTOM("Play last in Up Next")
+}
+
 enum class PlayerToolbarAction(val label: String) {
     HUSHCAST("HushPod"),
     SPEED("Speed"),
@@ -340,6 +353,18 @@ object SettingsKeys {
     val DEBUG_ENABLE_UPDATE_NOTIFICATION = booleanPreferencesKey("debug_enable_update_notification")
     val DEBUG_ENABLE_NIGHTLY_NOTIFICATION =
         booleanPreferencesKey("debug_enable_nightly_notification")
+
+    val SCANNER_ENABLED = booleanPreferencesKey("scanner_enabled")
+    val SCANNER_LAYOUT = stringPreferencesKey("scanner_layout")
+    val SCANNER_SHOW_PLAYLISTS = booleanPreferencesKey("scanner_show_playlists")
+    val SCANNER_SFX_ENABLED = booleanPreferencesKey("scanner_sfx_enabled")
+    val SCANNER_TUNE_MOTION_ENABLED = booleanPreferencesKey("scanner_tune_motion_enabled")
+    val SCANNER_LOOP_AROUND_ENABLED = booleanPreferencesKey("scanner_loop_around_enabled")
+    val SCANNER_SWIPE_QUEUE_PREF = stringPreferencesKey("scanner_swipe_queue_pref")
+    val SCANNER_CHANNEL_SEEN_JSON = stringPreferencesKey("scanner_channel_seen_json")
+    val SCANNER_BOTTOM_BAR_MIGRATED = booleanPreferencesKey("scanner_bottom_bar_migrated_v1")
+    val SCANNER_FIVE_TAB_HINT_PENDING = booleanPreferencesKey("scanner_five_tab_hint_pending")
+    val SCANNER_FIVE_TAB_HINT_DISMISSED = booleanPreferencesKey("scanner_five_tab_hint_dismissed")
 }
 
 class SettingsRepository(val context: Context) {
@@ -349,6 +374,7 @@ class SettingsRepository(val context: Context) {
     val appearance = Appearance()
     val behavior = Behavior()
     val hushCast = HushPod()
+    val scanner = Scanner()
     val sync = Sync()
     val privacy = Privacy()
     val debug = Debug()
@@ -522,7 +548,17 @@ class SettingsRepository(val context: Context) {
 
         val bottomBarItemsRaw: Flow<String> = dataStore.data
             .map { preferences ->
-                preferences[SettingsKeys.APPEARANCE_BOTTOM_BAR_ITEMS] ?: "HOME,DISCOVER,LIBRARY"
+                val scannerOn = preferences[SettingsKeys.SCANNER_ENABLED] ?: true
+                val raw = preferences[SettingsKeys.APPEARANCE_BOTTOM_BAR_ITEMS]
+                when {
+                    raw == null -> if (scannerOn) "HOME,SCANNER,DISCOVER,LIBRARY" else "HOME,DISCOVER,LIBRARY"
+                    !scannerOn -> raw.split(",")
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() && it != "SCANNER" }
+                        .joinToString(",")
+                        .ifBlank { "HOME,DISCOVER,LIBRARY" }
+                    else -> raw
+                }
             }
 
         suspend fun setBottomBarItemsRaw(raw: String) = dataStore.edit { preferences ->
@@ -1375,6 +1411,129 @@ class SettingsRepository(val context: Context) {
 
         suspend fun setDisableApplePodcastsApi(disable: Boolean) = dataStore.edit { preferences ->
             preferences[SettingsKeys.PRIVACY_DISABLE_APPLE_PODCASTS_API] = disable
+        }
+    }
+
+    inner class Scanner {
+        private val seenJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+        val scannerEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
+            preferences[SettingsKeys.SCANNER_ENABLED] ?: true
+        }
+
+        suspend fun setScannerEnabled(enabled: Boolean) = dataStore.edit { preferences ->
+            preferences[SettingsKeys.SCANNER_ENABLED] = enabled
+        }
+
+        val scannerLayout: Flow<ScannerLayout> = dataStore.data.map { preferences ->
+            val raw = preferences[SettingsKeys.SCANNER_LAYOUT]
+            runCatching { raw?.let { ScannerLayout.valueOf(it) } }.getOrNull()
+                ?: ScannerLayout.THUMB_ARC
+        }
+
+        suspend fun setScannerLayout(layout: ScannerLayout) = dataStore.edit { preferences ->
+            preferences[SettingsKeys.SCANNER_LAYOUT] = layout.name
+        }
+
+        val showPlaylistsOnScanner: Flow<Boolean> = dataStore.data.map { preferences ->
+            preferences[SettingsKeys.SCANNER_SHOW_PLAYLISTS] ?: true
+        }
+
+        suspend fun setShowPlaylistsOnScanner(show: Boolean) = dataStore.edit { preferences ->
+            preferences[SettingsKeys.SCANNER_SHOW_PLAYLISTS] = show
+        }
+
+        val sfxEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
+            preferences[SettingsKeys.SCANNER_SFX_ENABLED] ?: true
+        }
+
+        suspend fun setSfxEnabled(enabled: Boolean) = dataStore.edit { preferences ->
+            preferences[SettingsKeys.SCANNER_SFX_ENABLED] = enabled
+        }
+
+        val tuneMotionEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
+            preferences[SettingsKeys.SCANNER_TUNE_MOTION_ENABLED] ?: true
+        }
+
+        suspend fun setTuneMotionEnabled(enabled: Boolean) = dataStore.edit { preferences ->
+            preferences[SettingsKeys.SCANNER_TUNE_MOTION_ENABLED] = enabled
+        }
+
+        val loopAroundEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
+            preferences[SettingsKeys.SCANNER_LOOP_AROUND_ENABLED] ?: true
+        }
+
+        suspend fun setLoopAroundEnabled(enabled: Boolean) = dataStore.edit { preferences ->
+            preferences[SettingsKeys.SCANNER_LOOP_AROUND_ENABLED] = enabled
+        }
+
+        val swipeQueuePreference: Flow<SwipeQueuePreference> = dataStore.data.map { preferences ->
+            val raw = preferences[SettingsKeys.SCANNER_SWIPE_QUEUE_PREF]
+            runCatching { raw?.let { SwipeQueuePreference.valueOf(it) } }.getOrNull()
+                ?: SwipeQueuePreference.ASK
+        }
+
+        suspend fun setSwipeQueuePreference(pref: SwipeQueuePreference) = dataStore.edit { preferences ->
+            preferences[SettingsKeys.SCANNER_SWIPE_QUEUE_PREF] = pref.name
+        }
+
+        val channelSeenTimestamps: Flow<Map<String, Long>> = dataStore.data.map { preferences ->
+            val raw = preferences[SettingsKeys.SCANNER_CHANNEL_SEEN_JSON]
+            if (raw.isNullOrBlank()) {
+                emptyMap()
+            } else {
+                runCatching {
+                    seenJson.decodeFromString<Map<String, Long>>(raw)
+                }.getOrDefault(emptyMap())
+            }
+        }
+
+        suspend fun markChannelSeen(sourceKey: String, epochMs: Long = System.currentTimeMillis()) =
+            dataStore.edit { preferences ->
+                val raw = preferences[SettingsKeys.SCANNER_CHANNEL_SEEN_JSON]
+                val current = if (raw.isNullOrBlank()) {
+                    emptyMap()
+                } else {
+                    runCatching { seenJson.decodeFromString<Map<String, Long>>(raw) }.getOrDefault(emptyMap())
+                }
+                val updated = current + (sourceKey to epochMs)
+                preferences[SettingsKeys.SCANNER_CHANNEL_SEEN_JSON] =
+                    kotlinx.serialization.json.Json.encodeToString(updated)
+            }
+
+        val fiveTabHintPending: Flow<Boolean> = dataStore.data.map { preferences ->
+            val pending = preferences[SettingsKeys.SCANNER_FIVE_TAB_HINT_PENDING] ?: false
+            val dismissed = preferences[SettingsKeys.SCANNER_FIVE_TAB_HINT_DISMISSED] ?: false
+            pending && !dismissed
+        }
+
+        suspend fun dismissFiveTabHint() = dataStore.edit { preferences ->
+            preferences[SettingsKeys.SCANNER_FIVE_TAB_HINT_DISMISSED] = true
+            preferences[SettingsKeys.SCANNER_FIVE_TAB_HINT_PENDING] = false
+        }
+
+        /**
+         * One-time bottom-bar migration for existing users who customized their bottom bar:
+         * - If custom bottom bar has < 5 tabs and doesn't already include SCANNER, insert SCANNER at slot 2.
+         * - If custom bottom bar already has 5 tabs without SCANNER, flag a one-time hint pointing to
+         *   Settings -> Appearance -> Navigation.
+         */
+        suspend fun migrateCustomBottomBarOnce() = dataStore.edit { preferences ->
+            if (preferences[SettingsKeys.SCANNER_BOTTOM_BAR_MIGRATED] == true) return@edit
+            preferences[SettingsKeys.SCANNER_BOTTOM_BAR_MIGRATED] = true
+            val scannerOn = preferences[SettingsKeys.SCANNER_ENABLED] ?: true
+            if (!scannerOn) return@edit
+            val customRaw = preferences[SettingsKeys.APPEARANCE_BOTTOM_BAR_ITEMS] ?: return@edit
+            val tokens = customRaw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            if ("SCANNER" in tokens) return@edit
+            if (tokens.size < 5) {
+                val mutable = tokens.toMutableList()
+                val insertAt = 1.coerceAtMost(mutable.size)
+                mutable.add(insertAt, "SCANNER")
+                preferences[SettingsKeys.APPEARANCE_BOTTOM_BAR_ITEMS] = mutable.take(5).joinToString(",")
+            } else {
+                preferences[SettingsKeys.SCANNER_FIVE_TAB_HINT_PENDING] = true
+            }
         }
     }
 

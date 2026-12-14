@@ -4,10 +4,8 @@ import android.annotation.SuppressLint
 import android.os.Parcelable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -20,18 +18,20 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDragHandle
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
@@ -42,29 +42,30 @@ import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.ThreePaneScaffoldNavigator
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldValue
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import app.hushpod.ui.navigation.isBottomBar
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
+import app.hushpod.api.db.model.StationWithDetails
+import app.hushpod.scanner.HushStationSharePayload
 import app.hushpod.ui.component.common.SwitchableDynamicMaterialExpressiveTheme
+import app.hushpod.ui.component.common.swipeable.SwipeQueuePromptDialogHost
 import app.hushpod.ui.component.media.FloatingMediaPlayer
 import app.hushpod.ui.component.media.LocalFloatingMediaPlayerHeight
 import app.hushpod.ui.component.media.LocalFloatingMediaPlayerShown
@@ -77,14 +78,22 @@ import app.hushpod.ui.navigation.NavBarScaffold
 import app.hushpod.ui.navigation.Navigation
 import app.hushpod.ui.navigation.Oobe
 import app.hushpod.ui.navigation.PodiumNavKey
+import app.hushpod.ui.navigation.Scanner
+import app.hushpod.ui.navigation.Settings
+import app.hushpod.ui.navigation.isBottomBar
 import app.hushpod.ui.route.settings.SettingsPane
 import app.hushpod.ui.route.settings.SettingsPaneKey
+import app.hushpod.ui.route.settings.pane.AppearanceSettingsSection
+import app.hushpod.ui.route.settings.pane.SettingsAppearanceKey
+import app.hushpod.ui.scanner.StationEditorSheet
+import app.hushpod.ui.scanner.StationImportSheet
+import app.hushpod.ui.scanner.StationShareSheet
+import app.hushpod.ui.scanner.UnifiedLineupSheet
 import app.hushpod.ui.view.model.PodcastDetailView
 import app.hushpod.ui.view.model.PodcastEpisodeDetailView
 import app.hushpod.ui.vm.MainViewModel
 import kotlinx.coroutines.delay
-import androidx.compose.runtime.getValue
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
@@ -167,7 +176,9 @@ fun detailExitSpec(): androidx.compose.animation.ExitTransition {
 fun Main(
     deepLink: DeepLink?,
     pendingOpmlUri: android.net.Uri? = null,
-    onConsumePendingOpmlUri: () -> Unit = {}
+    onConsumePendingOpmlUri: () -> Unit = {},
+    pendingStationImport: HushStationSharePayload? = null,
+    onConsumePendingStationImport: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
 
@@ -187,10 +198,13 @@ fun Main(
     }
 
     val settingsRepository = LocalSettingsRepository.current
+    val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(initial = true)
+    val fiveTabHintPending by settingsRepository.scanner.fiveTabHintPending.collectAsState(initial = false)
     val bottomBarRaw = settingsRepository.appearance.bottomBarItemsRaw
-        .collectAsState("HOME,DISCOVER,LIBRARY")
-    val enabledBottomBarNavKeys = remember(bottomBarRaw.value) {
+        .collectAsState(if (scannerEnabled) "HOME,SCANNER,DISCOVER,LIBRARY" else "HOME,DISCOVER,LIBRARY")
+    val enabledBottomBarNavKeys = remember(bottomBarRaw.value, scannerEnabled) {
         app.hushpod.ui.navigation.NavBarItems.parseList(bottomBarRaw.value)
+            .filter { scannerEnabled || it != app.hushpod.ui.navigation.NavBarItems.SCANNER }
             .map { it.navKey }
             .toSet()
     }
@@ -204,8 +218,12 @@ fun Main(
     }
     // B6: where Back from another root goes.  Follows the setting if it changes while running.
     val startKey by remember(settingsRepository) {
-        settingsRepository.appearance.startupDestination
-            .map { app.hushpod.ui.navigation.parseStartupDestination(it) }
+        combine(
+            settingsRepository.appearance.startupDestination,
+            settingsRepository.scanner.scannerEnabled
+        ) { dest, scannerOn ->
+            app.hushpod.ui.navigation.parseStartupDestination(dest, scannerOn)
+        }
     }.collectAsState(preloadedStartKey)
 
     val backStack = rememberNavBackStack(initialRoute)
@@ -214,6 +232,10 @@ fun Main(
 
     val navigationScaffoldState = rememberNavigationSuiteScaffoldState()
     val navigationScaffoldLayoutType = app.hushpod.ui.navigation.appNavigationSuiteType()
+
+    var activeStationImport by remember { mutableStateOf<HushStationSharePayload?>(null) }
+    var editingStationFromLineup by remember { mutableStateOf<StationWithDetails?>(null) }
+    var sharingStationFromEditor by remember { mutableStateOf<StationWithDetails?>(null) }
 
     fun listDetailBack() {
         scope.launch {
@@ -243,6 +265,12 @@ fun Main(
         } else {
             backStack.add(key)
         }
+    }
+
+    LaunchedEffect(pendingStationImport) {
+        val payload = pendingStationImport ?: return@LaunchedEffect
+        onConsumePendingStationImport()
+        activeStationImport = payload
     }
 
     LaunchedEffect(
@@ -289,6 +317,7 @@ fun Main(
     }
 
     val floatingMediaPlayerShown = remember { mutableStateOf(false) }
+    val floatingStationRailShown = remember { mutableStateOf(false) }
     val floatingMediaPlayerHeightAnimation = remember { Animatable(0f) }
     val showQueueBottomSheet = remember { mutableStateOf(false) }
 
@@ -311,7 +340,10 @@ fun Main(
         ) {
             CompositionLocalProvider(
                 LocalFloatingMediaPlayerHeight provides app.hushpod.ui.component.media
-                    .floatingMediaPlayerInset(floatingMediaPlayerHeightAnimation.value),
+                    .floatingMediaPlayerInset(
+                        progress = floatingMediaPlayerHeightAnimation.value,
+                        withStationRail = floatingStationRailShown.value
+                    ),
                 LocalFloatingMediaPlayerShown provides floatingMediaPlayerShown.value
             ) {
                 // B6: Back on a root tab that isn't the startup destination goes to the startup
@@ -463,9 +495,21 @@ fun Main(
                             )
                         }
                     },
+                    onStationRailShownChange = { shown ->
+                        floatingStationRailShown.value = shown
+                    },
                     onOpenQueue = {
                         showQueueBottomSheet.value = true
                     },
+                    onOpenScanner = if (scannerEnabled) {
+                        {
+                            if (backStack.lastOrNull() !is Scanner) {
+                                backStack.clear()
+                                backStack.add(Scanner)
+                            }
+                            listDetailBack()
+                        }
+                    } else null,
                     onClick = {
                         vm.showMediaPlayerBottomSheet.value = true
                     }
@@ -510,22 +554,148 @@ fun Main(
             onDismiss = { vm.showMediaPlayerBottomSheet.value = false }
         )
 
-        if(showQueueBottomSheet.value) MediaPlayerQueueBottomSheet(
-            onOpenEpisode = { origin, id ->
-                showQueueBottomSheet.value = false
+        if (showQueueBottomSheet.value) {
+            if (scannerEnabled) {
+                UnifiedLineupSheet(
+                    onOpenEpisode = { origin, id ->
+                        showQueueBottomSheet.value = false
+                        scope.launch {
+                            listDetailNavigator.navigateTo(
+                                pane = ThreePaneScaffoldRole.Primary,
+                                contentKey = DetailPaneKey.EpisodeKey(
+                                    episodeOrigin = origin,
+                                    episodeId = id
+                                )
+                            )
+                        }
+                    },
+                    onEditStation = { details ->
+                        showQueueBottomSheet.value = false
+                        editingStationFromLineup = details
+                    },
+                    onDismiss = { showQueueBottomSheet.value = false }
+                )
+            } else {
+                MediaPlayerQueueBottomSheet(
+                    onOpenEpisode = { origin, id ->
+                        showQueueBottomSheet.value = false
 
-                scope.launch {
-                    listDetailNavigator.navigateTo(
-                        pane = ThreePaneScaffoldRole.Primary,
-                        contentKey = DetailPaneKey.EpisodeKey(
-                            episodeOrigin = origin,
-                            episodeId = id
-                        )
+                        scope.launch {
+                            listDetailNavigator.navigateTo(
+                                pane = ThreePaneScaffoldRole.Primary,
+                                contentKey = DetailPaneKey.EpisodeKey(
+                                    episodeOrigin = origin,
+                                    episodeId = id
+                                )
+                            )
+                        }
+                    },
+                    onDismiss = { showQueueBottomSheet.value = false }
+                )
+            }
+        }
+
+        val allActiveStations by remember(db, scannerEnabled) {
+            if (scannerEnabled) db.stations().observeActiveStations()
+            else kotlinx.coroutines.flow.flowOf(emptyList())
+        }.collectAsState(initial = emptyList())
+
+        editingStationFromLineup?.let { details ->
+            StationEditorSheet(
+                details = details,
+                allStations = allActiveStations,
+                db = db,
+                settingsRepository = settingsRepository,
+                onSaved = { editingStationFromLineup = null },
+                onDeleted = { editingStationFromLineup = null },
+                onShare = { toShare ->
+                    editingStationFromLineup = null
+                    sharingStationFromEditor = toShare
+                },
+                onDismiss = { editingStationFromLineup = null }
+            )
+        }
+
+        sharingStationFromEditor?.let { details ->
+            StationShareSheet(
+                details = details,
+                db = db,
+                onDismiss = { sharingStationFromEditor = null }
+            )
+        }
+
+        activeStationImport?.let { payload ->
+            StationImportSheet(
+                payload = payload,
+                db = db,
+                settingsRepository = settingsRepository,
+                onImported = { importedStation ->
+                    activeStationImport = null
+                    scope.launch {
+                        settingsRepository.scanner.setScannerEnabled(true)
+                        if (backStack.lastOrNull() !is Scanner) {
+                            backStack.clear()
+                            backStack.add(Scanner)
+                        }
+                        listDetailBack()
+                        playerVm.tuneSource("station:${importedStation.id}", autoPlay = true)
+                    }
+                },
+                onDismiss = { activeStationImport = null }
+            )
+        }
+
+        if (fiveTabHintPending && backStack.lastOrNull() !is Oobe) {
+            AlertDialog(
+                onDismissRequest = {
+                    scope.launch { settingsRepository.scanner.dismissFiveTabHint() }
+                },
+                icon = {
+                    Icon(Icons.Rounded.Radio, contentDescription = null)
+                },
+                title = {
+                    Text("Scanner stations are ready")
+                },
+                text = {
+                    Text(
+                        "Your bottom bar already has 5 custom tabs, so we kept your layout untouched. " +
+                            "You can add Scanner to your bottom bar anytime in Settings → Appearance → Navigation, " +
+                            "or manage stations in Settings → Scanner."
                     )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                settingsRepository.scanner.dismissFiveTabHint()
+                                if (backStack.lastOrNull() !is Settings) {
+                                    backStack.add(Settings)
+                                }
+                                listDetailNavigator.navigateTo(
+                                    pane = ThreePaneScaffoldRole.Primary,
+                                    contentKey = DetailPaneKey.SettingsKey(
+                                        SettingsAppearanceKey(AppearanceSettingsSection.NAVIGATION)
+                                    )
+                                )
+                            }
+                        }
+                    ) {
+                        Text("Customize tabs")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            scope.launch { settingsRepository.scanner.dismissFiveTabHint() }
+                        }
+                    ) {
+                        Text("Got it")
+                    }
                 }
-            },
-            onDismiss = { showQueueBottomSheet.value = false }
-        )
+            )
+        }
+
+        SwipeQueuePromptDialogHost()
     }
 }
 

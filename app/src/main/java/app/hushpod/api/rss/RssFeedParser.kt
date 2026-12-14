@@ -148,6 +148,7 @@ object RssFeedParser {
         private val channelPersons = ArrayList<PodcastPerson>()
         private var channelTrailer: PodcastTrailer? = null
         private var channelExplicit = false
+        private var channelPodcastGuid = ""
 
         private var itemDepth = -1
         private var inInlineChapters = false
@@ -181,6 +182,7 @@ object RssFeedParser {
                     persons = channelPersons.toList(),
                     trailer = channelTrailer,
                     explicit = channelExplicit,
+                    podcastGuid = channelPodcastGuid,
                     byItemKey = byItemKey,
                     byItem = byItem,
                     parsedItems = parsedItems
@@ -439,6 +441,14 @@ object RssFeedParser {
                 }
                 insideChannel && !insideItem && local == "language" && channelLang.isBlank() -> {
                     capture(CAPTURE_TEXT) { if (channelLang.isBlank()) channelLang = it.orEmpty() }
+                }
+                insideChannel && !insideItem && is_(name, "podcast:guid") -> {
+                    capture(CAPTURE_TEXT) { text ->
+                        val clean = text?.trim().orEmpty()
+                        if (clean.isNotBlank() && channelPodcastGuid.isBlank()) {
+                            channelPodcastGuid = clean
+                        }
+                    }
                 }
                 insideChannel && !insideItem && is_(name, "itunes:explicit") -> {
                     capture(CAPTURE_TEXT) { text ->

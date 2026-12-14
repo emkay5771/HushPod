@@ -2,6 +2,7 @@ package app.hushpod.utils.rss
 
 import app.hushpod.api.db.model.PodcastEpisodeModel
 import app.hushpod.api.db.model.PodcastModel
+import app.hushpod.api.db.model.PodcastShowTypeOverride
 import app.hushpod.api.rss.PodcastMetadataJson
 import app.hushpod.api.rss.RssPodcastExtras
 import app.hushpod.ui.parseItunesDuration
@@ -48,7 +49,10 @@ fun RssChannel.toPodcast(
         fundingJson = PodcastMetadataJson.encodeFunding(extras.funding),
         personsJson = PodcastMetadataJson.encodePersons(extras.persons),
         trailerUrl = extras.trailer?.url.orEmpty(),
-        trailerTitle = extras.trailer?.title.orEmpty()
+        trailerTitle = extras.trailer?.title.orEmpty(),
+        podcastGuid = extras.podcastGuid.ifBlank { oldPodcast?.podcastGuid.orEmpty() },
+        showTypeOverride = oldPodcast?.showTypeOverride ?: PodcastShowTypeOverride.AUTO.dbValue,
+        isPrivateFeed = oldPodcast?.isPrivateFeed ?: false
     )
 }
 

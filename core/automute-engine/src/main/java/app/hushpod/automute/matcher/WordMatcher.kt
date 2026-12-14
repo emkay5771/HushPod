@@ -86,7 +86,7 @@ object WordMatcher {
      * again once after an update (see App).  2: words inside longer words, compounds, any
      * asterisk-masked word, "-ies" plurals, hyphenated words, names guarded ([WordForms]).
      */
-    const val MATCHER_VERSION = 3
+    const val MATCHER_VERSION = 4
 
     private val SAFE_CONTRACTIONS = setOf("he'll", "he\u2019ll")
 
@@ -237,18 +237,20 @@ object WordMatcher {
         rules: List<MuteRule>,
         prePadMs: Long = 80L,
         postPadMs: Long = 100L,
-        defaultActionMode: MuteActionMode = MuteActionMode.HARD_SILENCE
+        defaultActionMode: MuteActionMode = MuteActionMode.HARD_SILENCE,
+        mergeAcrossRules: Boolean = true
     ): List<MuteWindow> {
         if (words.isEmpty() || rules.isEmpty()) return emptyList()
         val compiled = compileRules(rules, defaultActionMode)
-        return matchWords(words, compiled, prePadMs, postPadMs)
+        return matchWords(words, compiled, prePadMs, postPadMs, mergeAcrossRules)
     }
 
     fun matchWords(
         words: List<Word>,
         compiled: CompiledRules,
         prePadMs: Long = 80L,
-        postPadMs: Long = 100L
+        postPadMs: Long = 100L,
+        mergeAcrossRules: Boolean = true
     ): List<MuteWindow> {
         if (words.isEmpty() || compiled.isEmpty) return emptyList()
 
@@ -378,17 +380,21 @@ object WordMatcher {
             }
         }
 
-        return mergeOverlappingWindows(rawWindows)
+        return mergeOverlappingWindows(rawWindows, mergeAcrossRules = mergeAcrossRules)
     }
 
-    internal fun mergeOverlappingWindows(windows: List<MuteWindow>): List<MuteWindow> {
+    fun mergeOverlappingWindows(
+        windows: List<MuteWindow>,
+        mergeAcrossRules: Boolean = true
+    ): List<MuteWindow> {
         if (windows.isEmpty()) return emptyList()
-        val sorted = windows.sortedBy { it.startMs }
+        val sorted = windows.sortedWith(compareBy<MuteWindow> { it.startMs }.thenBy { it.ruleId })
         val merged = ArrayList<MuteWindow>(sorted.size)
         var current = sorted[0]
         for (i in 1 until sorted.size) {
             val next = sorted[i]
-            if (next.startMs <= current.endMs + 40L) {
+            val canMergeRule = mergeAcrossRules || next.ruleId == current.ruleId
+            if (canMergeRule && next.enabled == current.enabled && next.startMs <= current.endMs + 40L) {
                 val strongestMode = if (modeStrength(next.actionMode) > modeStrength(current.actionMode)) {
                     next.actionMode
                 } else {

@@ -7,17 +7,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Balance
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Work
@@ -49,7 +50,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.hushpod.BuildConfig
-import app.hushpod.GITHUB_LINK
 import app.hushpod.KOFI_LINK
 import app.hushpod.R
 import app.hushpod.ui.component.common.BackButton
@@ -66,6 +66,7 @@ import app.hushpod.ui.route.settings.pane.SettingsDownloadsAndStorageKey
 import app.hushpod.ui.route.settings.pane.SettingsHushCastKey
 import app.hushpod.ui.route.settings.pane.SettingsPlaybackKey
 import app.hushpod.ui.route.settings.pane.SettingsPrivacyKey
+import app.hushpod.ui.route.settings.pane.SettingsScannerKey
 import app.hushpod.ui.route.settings.pane.SettingsSynchronizationKey
 import app.hushpod.ui.vm.RoamingWarningDialogState
 import app.hushpod.ui.vm.SettingsViewModel
@@ -175,6 +176,36 @@ fun SettingsRoute(
                         count = pos.count,
                         onClick = {
                             onPane(SettingsHushCastKey())
+                        }
+                    )
+                }
+                row { pos ->
+                    val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(initial = true)
+                    val scannerLayout by settingsRepository.scanner.scannerLayout.collectAsState(initial = app.hushpod.ScannerLayout.THUMB_ARC)
+                    val stations by remember(db) { db.stations().observeActiveStations() }.collectAsState(initial = emptyList())
+                    val scannerDesc = if (scannerEnabled) {
+                        val stationPart = when (stations.size) {
+                            0 -> "No stations yet"
+                            1 -> "1 station"
+                            else -> "${stations.size} stations"
+                        }
+                        "On · $stationPart · ${scannerLayout.label}"
+                    } else {
+                        "Off — tap to enable personal radio stations"
+                    }
+                    SettingsListItem(
+                        icon = {
+                            Icon(
+                                Icons.Rounded.Radio,
+                                contentDescription = ""
+                            )
+                        },
+                        label = "Scanner",
+                        description = scannerDesc,
+                        index = pos.index,
+                        count = pos.count,
+                        onClick = {
+                            onPane(SettingsScannerKey())
                         }
                     )
                 }

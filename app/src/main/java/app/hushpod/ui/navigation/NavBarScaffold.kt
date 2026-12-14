@@ -6,15 +6,15 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.Icon
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldValue
-import androidx.compose.ui.Modifier
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldState
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldValue
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,9 +33,13 @@ fun NavBarScaffold(
     val currentNavKey = currentNavKey()
 
     val settingsRepository = LocalSettingsRepository.current
+    val scannerEnabled = settingsRepository.scanner.scannerEnabled
+        .collectAsStateWithLifecycle(true)
+    val defaultRaw = if (scannerEnabled.value) "HOME,SCANNER,DISCOVER,LIBRARY" else "HOME,DISCOVER,LIBRARY"
     val bottomBarRaw = settingsRepository.appearance.bottomBarItemsRaw
-        .collectAsStateWithLifecycle("HOME,DISCOVER,LIBRARY")
+        .collectAsStateWithLifecycle(defaultRaw)
     val enabledItems = NavBarItems.parseList(bottomBarRaw.value)
+        .filter { scannerEnabled.value || it != NavBarItems.SCANNER }
 
     NavigationSuiteScaffold(
         layoutType = layoutType,

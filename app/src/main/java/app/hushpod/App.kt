@@ -25,9 +25,11 @@ class App : Application(), SingletonImageLoader.Factory {
 
         val settingsRepository = SettingsRepository(this)
 
+        app.hushpod.background.PlaybackStatePrefs.loadActiveSource(this)
         MainScope().launch {
             app.hushpod.background.HushCastEngineBridge.loadFromSettings(settingsRepository)
             PodcastGridOrganization.init(this@App)
+            runCatching { settingsRepository.scanner.migrateCustomBottomBarOnce() }
         }
         MainScope().launch(kotlinx.coroutines.Dispatchers.IO) {
             // Custom sounds saved before 1.0.26 live only in the "selected sound" keys.  Copy them

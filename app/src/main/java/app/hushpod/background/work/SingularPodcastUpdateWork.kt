@@ -98,6 +98,10 @@ class SingularPodcastUpdateWork(
             if (subscription != null && subscription.extrasVersion != FEED_EXTRAS_VERSION) {
                 db.podcastSubscriptions().setExtrasVersion(podcast.origin, FEED_EXTRAS_VERSION)
             }
+            runCatching {
+                app.hushpod.scanner.StationPrewarmScheduler.prewarmAllStationsIfEligible(context, db)
+            }.onFailure { if (it is CancellationException) throw it }
+
             // Chapters last, without holding up the caller (the podcast screen's refresh).
             EpisodeChapterHelper.launchCandidateChapterFetch(db, chapterCandidates)
             Result.success(inserted.size)

@@ -207,6 +207,17 @@ fun OobeRoute(
     var selectedShowIds by rememberSaveable(stateSaver = StringSetSaver) {
         mutableStateOf(setOf())
     }
+    var scannerEnabledChoice by rememberSaveable { mutableStateOf(true) }
+    var scannerEnabledLoaded by rememberSaveable { mutableStateOf(false) }
+    var selectedStarterStationIds by rememberSaveable(stateSaver = StringSetSaver) {
+        mutableStateOf(setOf())
+    }
+    LaunchedEffect(Unit) {
+        if (!scannerEnabledLoaded) {
+            scannerEnabledChoice = settingsRepository.scanner.scannerEnabled.first()
+            scannerEnabledLoaded = true
+        }
+    }
     var analyzeOnlyWhileCharging by rememberSaveable {
         mutableStateOf(HushCastPrefs.isAnalyzeOnlyWhileCharging(context))
     }
@@ -289,6 +300,29 @@ fun OobeRoute(
                 }
                 if (failed > 0) {
                     Toast.makeText(context, R.string.oobe_shows_add_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+            settingsRepository.scanner.setScannerEnabled(scannerEnabledChoice)
+            if (scannerEnabledChoice && selectedStarterStationIds.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val subOrigins = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
+                        val pods = db.podcasts().allSync().filter { it.origin in subOrigins }
+                        val epMap = HashMap<String, List<app.hushpod.api.db.model.PodcastEpisodeBundle>>(pods.size)
+                        for (p in pods) {
+                            epMap[p.origin] = db.podcastEpisodes().get(p.origin, limit = 30, offset = 0)
+                        }
+                        val existingNames = db.stations().getActiveStationsSync()
+                            .mapTo(HashSet()) { it.station.name.trim().lowercase(java.util.Locale.ROOT) }
+                        var nextOrder = db.stations().nextSortOrder()
+                        for (tmpl in app.hushpod.scanner.StationSelectionEngine.STARTER_TEMPLATES) {
+                            if (tmpl.id !in selectedStarterStationIds) continue
+                            if (tmpl.name.trim().lowercase(java.util.Locale.ROOT) in existingNames) continue
+                            val (station, stationShows) = tmpl.build(pods, epMap, nextOrder++)
+                            db.stations().saveStationWithShows(station, stationShows)
+                            existingNames += station.name.trim().lowercase(java.util.Locale.ROOT)
+                        }
+                    }
                 }
             }
             settingsRepository.hushCast.setOobeCompleted(true)
@@ -682,6 +716,22 @@ fun OobeRoute(
                         onAnalyzeOnlyWhileChargingChange = { enabled ->
                             analyzeOnlyWhileCharging = enabled
                             HushCastPrefs.setAnalyzeOnlyWhileCharging(context, enabled)
+                        }
+                    )
+
+
+                    OobeStep.SCANNER -> OobeScannerStep(
+                        scannerEnabled = scannerEnabledChoice,
+                        onScannerEnabledChange = { enabled ->
+                            scannerEnabledChoice = enabled
+                        },
+                        selectedTemplateIds = selectedStarterStationIds,
+                        onToggleTemplate = { id ->
+                            selectedStarterStationIds = if (id in selectedStarterStationIds) {
+                                selectedStarterStationIds - id
+                            } else {
+                                selectedStarterStationIds + id
+                            }
                         }
                     )
                 }

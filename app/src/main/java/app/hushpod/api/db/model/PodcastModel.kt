@@ -50,7 +50,13 @@ data class PodcastModel(
     @ColumnInfo("trailerUrl", defaultValue = "")
     val trailerUrl: String = "",
     @ColumnInfo("trailerTitle", defaultValue = "")
-    val trailerTitle: String = ""
+    val trailerTitle: String = "",
+    @ColumnInfo("podcastGuid", defaultValue = "")
+    val podcastGuid: String = "",
+    @ColumnInfo("showTypeOverride", defaultValue = "AUTO")
+    val showTypeOverride: String = PodcastShowTypeOverride.AUTO.dbValue,
+    @ColumnInfo("isPrivateFeed", defaultValue = "0")
+    val isPrivateFeed: Boolean = false
 ) {
     fun createMediaItem(): MediaItem {
         return MediaItem.Builder()
@@ -76,6 +82,9 @@ data class PodcastModel(
     fun fetchFeedUrl(): String {
         return feedUrl.ifBlank { origin }
     }
+
+    fun showTypeOverrideEnum(): PodcastShowTypeOverride =
+        PodcastShowTypeOverride.fromDb(showTypeOverride)
 
     fun toOpmlOutline(): OpmlOutline {
         return OpmlOutline(

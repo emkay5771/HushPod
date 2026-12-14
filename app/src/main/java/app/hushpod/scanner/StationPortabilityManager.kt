@@ -1,0 +1,527 @@
+package app.hushpod.scanner
+
+import app.hushpod.api.db.model.PodcastModel
+import app.hushpod.api.db.model.SerializedPacing
+import app.hushpod.api.db.model.ShowOrderingOverride
+import app.hushpod.api.db.model.StationDurationFilter
+import app.hushpod.api.db.model.StationFallback
+import app.hushpod.api.db.model.StationMode
+import app.hushpod.api.db.model.StationModel
+import app.hushpod.api.db.model.StationRecencyFilter
+import app.hushpod.api.db.model.StationScope
+import app.hushpod.api.db.model.StationShowModel
+import app.hushpod.api.db.model.StationWithDetails
+import app.hushpod.api.opml.model.OpmlOutline
+import app.hushpod.utils.normalizeOrigin
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.net.URI
+import java.util.Base64
+import java.util.Locale
+import java.util.UUID
+import java.util.zip.Deflater
+import java.util.zip.DeflaterOutputStream
+import java.util.zip.GZIPInputStream
+import java.util.zip.Inflater
+import java.util.zip.InflaterInputStream
+
+@Serializable
+data class HushStationSharePayload(
+    val format: String = FORMAT_HUSHSTATION,
+    val version: Int = CURRENT_VERSION,
+    val name: String,
+    @SerialName("icon_id")
+    val iconId: String = "Coffee",
+    @SerialName("accent_color")
+    val accentColor: String = "#D0BCFF",
+    val scope: String = StationScope.SELECTED_SHOWS.dbValue,
+    val mode: String = StationMode.MY_ORDER.dbValue,
+    @SerialName("duration_filter")
+    val durationFilter: String = StationDurationFilter.ANY.dbValue,
+    @SerialName("recency_filter")
+    val recencyFilter: String = StationRecencyFilter.ANYTIME.dbValue,
+    @SerialName("day_start_hour")
+    val dayStartHour: Int = 0,
+    val fallback: String = StationFallback.KEEP_PLAYING.dbValue,
+    @SerialName("audio_profile")
+    val audioProfile: HushStationAudioDto? = null,
+    val shows: List<HushStationShowDto> = emptyList()
+) {
+    companion object {
+        const val FORMAT_HUSHSTATION = "hushstation"
+        const val CURRENT_VERSION = 1
+    }
+}
+
+@Serializable
+data class HushStationAudioDto(
+    @SerialName("filter_level")
+    val filterLevel: String? = null,
+    @SerialName("filter_explicit")
+    val filterExplicit: Boolean? = null,
+    @SerialName("filter_religious")
+    val filterReligious: Boolean? = null,
+    @SerialName("ad_policy")
+    val adPolicy: String? = null,
+    val speed: Float? = null,
+    @SerialName("hold_until_clean")
+    val holdUntilClean: Boolean = false
+)
+
+@Serializable
+data class HushStationShowDto(
+    val title: String,
+    @SerialName("feed_url")
+    val feedUrl: String,
+    @SerialName("podcast_guid")
+    val podcastGuid: String = "",
+    @SerialName("html_url")
+    val htmlUrl: String = "",
+    @SerialName("image_url")
+    val imageUrl: String = "",
+    @SerialName("ordering_override")
+    val orderingOverride: String = ShowOrderingOverride.AUTO.dbValue,
+    @SerialName("serialized_pacing")
+    val serializedPacing: String = SerializedPacing.ONE_PER_CYCLE.dbValue
+)
+
+data class ExportedStationResult(
+    val payload: HushStationSharePayload,
+    val prettyJson: String,
+    val shareUrl: String,
+    val customSchemeUrl: String,
+    val strippedPrivateFeedCount: Int
+)
+
+data class MatchedImportShow(
+    val dto: HushStationShowDto,
+    val matchedPodcast: PodcastModel?
+)
+
+/**
+ * Open portability for Scanner stations:
+ * - `.hushstation.json` (v1)
+ * - Compact deflate + base64url share links (`https://hushpod.app/s#<payload>` & `hushpod://station#<payload>`)
+ * - OPML 2.0 nested `<outline text="Station Name">` export & import
+ * - Private/tokenized RSS feed stripping (never strips public feeds merely because of `<podcast:locked>` or `<itunes:block>`).
+ */
+object StationPortabilityManager {
+
+    const val WEB_SHARE_PREFIX = "https://hushpod.app/s#"
+    const val CUSTOM_SCHEME_PREFIX = "hushpod://station#"
+
+    private val prettyJsonCodec = Json {
+        prettyPrint = true
+        encodeDefaults = true
+        ignoreUnknownKeys = true
+    }
+
+    private val compactJsonCodec = Json {
+        prettyPrint = false
+        encodeDefaults = false
+        ignoreUnknownKeys = true
+    }
+
+    private val PRIVATE_QUERY_KEYS = setOf(
+        "token", "key", "auth", "sig", "signature", "secret", "jwt", "access_token", "api_key"
+    )
+
+    private val PRIVATE_HOST_SUFFIXES = listOf(
+        "patreon.com",
+        "supercast.com",
+        "memberfulcontent.com",
+        "memberful.com",
+        "supportingcast.fm",
+        "glow.fm"
+    )
+
+    // Matches >=24-char random hex or base64url tokens in URL path segments (without spaces or common words)
+    private val HEX_TOKEN_SEGMENT = Regex("^[0-9a-fA-F]{24,}$")
+    private val BASE64_TOKEN_SEGMENT = Regex("^[A-Za-z0-9_-]{24,}$")
+
+    /**
+     * Checks whether a podcast or feed URL appears to contain private/member credentials or tokens.
+     * Note: `<podcast:locked>` and `<itunes:block>` are standard public-feed tags and are NEVER treated as private.
+     */
+    fun isPrivatePodcast(podcast: PodcastModel): Boolean {
+        if (podcast.isPrivateFeed) return true
+        return isPrivateFeedUrl(podcast.fetchFeedUrl()) || isPrivateFeedUrl(podcast.origin)
+    }
+
+    fun isPrivateFeedUrl(rawUrl: String?): Boolean {
+        val trimmed = rawUrl?.trim().orEmpty()
+        if (trimmed.isEmpty()) return false
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return trimmed.contains("@")
+
+        // 1. user:pass@ basic auth in authority
+        if (!uri.userInfo.isNullOrBlank()) return true
+        if (uri.rawAuthority?.contains("@") == true) return true
+
+        val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
+        val path = uri.rawPath.orEmpty()
+        val pathLower = path.lowercase(Locale.ROOT)
+
+        // 2. Known member-only private feed hosts / endpoints
+        if (PRIVATE_HOST_SUFFIXES.any { host == it || host.endsWith(".$it") }) return true
+        if ((host == "substack.com" || host.endsWith(".substack.com")) &&
+            pathLower.contains("/api/v1/podcast/private")
+        ) {
+            return true
+        }
+
+        // 3. Query parameters carrying auth tokens/keys
+        val rawQuery = uri.rawQuery.orEmpty()
+        if (rawQuery.isNotBlank()) {
+            for (pair in rawQuery.split("&")) {
+                val key = pair.substringBefore("=").trim().lowercase(Locale.ROOT)
+                if (key in PRIVATE_QUERY_KEYS) return true
+            }
+        }
+
+        // 4. >=24-char random hex or mixed-case/digit base64url token path segments
+        //    (exclude ordinary human-readable slug segments like "the-vergecast-podcast-feed")
+        val segments = path.split("/").filter { it.length >= 24 }
+        for (seg in segments) {
+            val baseSeg = seg.substringBefore(".")
+            if (baseSeg.length < 24) continue
+            if (HEX_TOKEN_SEGMENT.matches(baseSeg)) return true
+            if (BASE64_TOKEN_SEGMENT.matches(baseSeg)) {
+                val hasDigit = baseSeg.any { it.isDigit() }
+                val hasUpper = baseSeg.any { it.isUpperCase() }
+                val hasLower = baseSeg.any { it.isLowerCase() }
+                val hyphenCount = baseSeg.count { it == '-' }
+                // Human slugs are lowercase words separated by multiple hyphens; tokens mix case/digits with few hyphens
+                if (hyphenCount <= 1 && ((hasDigit && (hasUpper || hasLower)) || (hasUpper && hasLower))) {
+                    return true
+                }
+            }
+        }
+
+        return false
+    }
+
+    fun exportStation(
+        details: StationWithDetails,
+        podcastsByOrigin: Map<String, PodcastModel>,
+        allSubscribedPodcasts: List<PodcastModel> = podcastsByOrigin.values.toList()
+    ): ExportedStationResult {
+        val station = details.station
+        val candidateShows: List<Pair<PodcastModel, StationShowModel?>> = when (station.scopeEnum) {
+            StationScope.ALL_SHOWS -> allSubscribedPodcasts
+                .sortedBy { it.fetchTitle().lowercase(Locale.ROOT) }
+                .map { it to null }
+            StationScope.SELECTED_SHOWS -> details.orderedShows.mapNotNull { s ->
+                podcastsByOrigin[s.origin]?.let { it to s }
+            }
+        }
+
+        var strippedCount = 0
+        val exportedShows = ArrayList<HushStationShowDto>()
+        for ((pod, stationShow) in candidateShows) {
+            if (isPrivatePodcast(pod)) {
+                strippedCount++
+                continue
+            }
+            exportedShows += HushStationShowDto(
+                title = pod.fetchTitle(),
+                feedUrl = pod.fetchFeedUrl(),
+                podcastGuid = pod.podcastGuid,
+                htmlUrl = pod.link,
+                imageUrl = pod.imageUrl,
+                orderingOverride = stationShow?.orderingOverride ?: ShowOrderingOverride.AUTO.dbValue,
+                serializedPacing = stationShow?.serializedPacing ?: SerializedPacing.ONE_PER_CYCLE.dbValue
+            )
+        }
+
+        val hasAudioProfile = station.filterLevel != null ||
+            station.filterExplicit != null ||
+            station.filterReligious != null ||
+            station.adPolicy != null ||
+            station.speed != null ||
+            station.holdUntilClean
+
+        val payload = HushStationSharePayload(
+            name = station.name,
+            iconId = station.iconId,
+            accentColor = station.accentColor,
+            scope = if (station.scopeEnum == StationScope.ALL_SHOWS && exportedShows.isNotEmpty()) {
+                // Shared stations materialize concrete show lists so recipients know which shows are included
+                StationScope.SELECTED_SHOWS.dbValue
+            } else {
+                station.scope
+            },
+            mode = station.mode,
+            durationFilter = station.durationFilter,
+            recencyFilter = station.recencyFilter,
+            dayStartHour = station.dayStartHour,
+            fallback = if (station.fallbackEnum == StationFallback.ROLLOVER_STATION) {
+                StationFallback.KEEP_PLAYING.dbValue
+            } else {
+                station.fallback
+            },
+            audioProfile = if (hasAudioProfile) {
+                HushStationAudioDto(
+                    filterLevel = station.filterLevel,
+                    filterExplicit = station.filterExplicit,
+                    filterReligious = station.filterReligious,
+                    adPolicy = station.adPolicy,
+                    speed = station.speed,
+                    holdUntilClean = station.holdUntilClean
+                )
+            } else null,
+            shows = exportedShows
+        )
+
+        val fragment = encodeUrlFragment(payload)
+        return ExportedStationResult(
+            payload = payload,
+            prettyJson = prettyJsonCodec.encodeToString(payload),
+            shareUrl = "$WEB_SHARE_PREFIX$fragment",
+            customSchemeUrl = "$CUSTOM_SCHEME_PREFIX$fragment",
+            strippedPrivateFeedCount = strippedCount
+        )
+    }
+
+    /**
+     * Encodes [payload] into a compact deflate-raw + URL-safe Base64 (no padding) fragment.
+     * Note: share links omit `image_url` / `html_url` if needed to stay compact under 2 KB even for 20+ shows.
+     */
+    fun encodeUrlFragment(payload: HushStationSharePayload): String {
+        val slimPayload = payload.copy(
+            shows = payload.shows.map { it.copy(htmlUrl = "", imageUrl = "") }
+        )
+        val jsonBytes = compactJsonCodec.encodeToString(slimPayload).toByteArray(Charsets.UTF_8)
+        val bos = ByteArrayOutputStream()
+        val deflater = Deflater(Deflater.BEST_COMPRESSION, /* nowrap = */ true)
+        try {
+            DeflaterOutputStream(bos, deflater).use { it.write(jsonBytes) }
+        } finally {
+            deflater.end()
+        }
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bos.toByteArray())
+    }
+
+    /**
+     * Parses a [HushStationSharePayload] from:
+     * - Raw `.hushstation.json` text
+     * - Full `https://hushpod.app/s#<payload>` or `hushpod://station#<payload>` URL
+     * - Bare base64url fragment (raw deflate, zlib deflate, gzip, or uncompressed JSON)
+     */
+    fun decodePayload(rawInput: String): HushStationSharePayload? {
+        val trimmed = rawInput.trim()
+        if (trimmed.isEmpty()) return null
+
+        // Direct JSON file / string
+        if (trimmed.startsWith("{")) {
+            return runCatching {
+                compactJsonCodec.decodeFromString<HushStationSharePayload>(trimmed)
+            }.getOrNull()?.takeIf { it.name.isNotBlank() }
+        }
+
+        // URL with #fragment or ?s= param or bare fragment
+        val fragment = when {
+            "#" in trimmed -> trimmed.substringAfter("#").trim()
+            "s=" in trimmed -> trimmed.substringAfter("s=").substringBefore("&").trim()
+            else -> trimmed
+        }
+        if (fragment.isEmpty()) return null
+
+        val bytes = runCatching {
+            val normalized = fragment.replace('+', '-').replace('/', '_').trimEnd('=')
+            Base64.getUrlDecoder().decode(normalized)
+        }.getOrNull() ?: return null
+
+        val jsonText = tryInflateRawDeflate(bytes)
+            ?: tryInflateZlib(bytes)
+            ?: tryGunzip(bytes)
+            ?: runCatching { bytes.toString(Charsets.UTF_8) }.getOrNull()
+            ?: return null
+
+        return runCatching {
+            compactJsonCodec.decodeFromString<HushStationSharePayload>(jsonText)
+        }.getOrNull()?.takeIf { it.name.isNotBlank() }
+    }
+
+    fun isStationShareUri(uriString: String?): Boolean {
+        val raw = uriString?.trim().orEmpty()
+        if (raw.isEmpty()) return false
+        val lower = raw.lowercase(Locale.ROOT)
+        return lower.startsWith("hushpod://station") ||
+            lower.startsWith("https://hushpod.app/s") ||
+            lower.startsWith("http://hushpod.app/s") ||
+            lower.endsWith(".hushstation.json") ||
+            lower.endsWith(".hushstation")
+    }
+
+    /**
+     * Matches imported shows against existing subscriptions:
+     * 1. Non-blank `<podcast:guid>` exact match (case-insensitive)
+     * 2. Normalized feed URL match (`normalizeOrigin()`)
+     */
+    fun matchImportedShows(
+        shows: List<HushStationShowDto>,
+        subscribedPodcasts: List<PodcastModel>
+    ): List<MatchedImportShow> {
+        val byGuid = subscribedPodcasts
+            .filter { it.podcastGuid.isNotBlank() }
+            .associateBy { it.podcastGuid.trim().lowercase(Locale.ROOT) }
+
+        val byNormalizedUrl = HashMap<String, PodcastModel>(subscribedPodcasts.size * 2)
+        for (pod in subscribedPodcasts) {
+            byNormalizedUrl[pod.origin.normalizeOrigin().lowercase(Locale.ROOT)] = pod
+            if (pod.feedUrl.isNotBlank()) {
+                byNormalizedUrl[pod.feedUrl.normalizeOrigin().lowercase(Locale.ROOT)] = pod
+            }
+        }
+
+        return shows.map { dto ->
+            val guidKey = dto.podcastGuid.trim().lowercase(Locale.ROOT)
+            val urlKey = dto.feedUrl.trim().normalizeOrigin().lowercase(Locale.ROOT)
+            val matched = (if (guidKey.isNotEmpty()) byGuid[guidKey] else null)
+                ?: (if (urlKey.isNotEmpty()) byNormalizedUrl[urlKey] else null)
+            MatchedImportShow(dto = dto, matchedPodcast = matched)
+        }
+    }
+
+    fun toStationEntities(
+        payload: HushStationSharePayload,
+        resolvedOriginsInOrder: List<String>,
+        sortOrder: Int,
+        nowMs: Long = System.currentTimeMillis()
+    ): Pair<StationModel, List<StationShowModel>> {
+        val stationId = UUID.randomUUID().toString()
+        val audio = payload.audioProfile
+        val station = StationModel(
+            id = stationId,
+            name = payload.name.trim().ifBlank { "Imported Station" },
+            iconId = payload.iconId.ifBlank { "Coffee" },
+            accentColor = payload.accentColor.ifBlank { "#D0BCFF" },
+            sortOrder = sortOrder,
+            scope = StationScope.fromDb(payload.scope).dbValue,
+            mode = StationMode.fromDb(payload.mode).dbValue,
+            durationFilter = StationDurationFilter.fromDb(payload.durationFilter).dbValue,
+            recencyFilter = StationRecencyFilter.fromDb(payload.recencyFilter).dbValue,
+            dayStartHour = payload.dayStartHour.coerceIn(0, 23),
+            fallback = StationFallback.fromDb(payload.fallback).let {
+                if (it == StationFallback.ROLLOVER_STATION) StationFallback.KEEP_PLAYING else it
+            }.dbValue,
+            filterLevel = audio?.filterLevel,
+            filterExplicit = audio?.filterExplicit,
+            filterReligious = audio?.filterReligious,
+            adPolicy = audio?.adPolicy,
+            speed = audio?.speed,
+            holdUntilClean = audio?.holdUntilClean ?: false,
+            createdAt = nowMs,
+            updatedAt = nowMs
+        )
+
+        val dtoByNormalizedUrl = payload.shows.associateBy {
+            it.feedUrl.trim().normalizeOrigin().lowercase(Locale.ROOT)
+        }
+        val shows = resolvedOriginsInOrder.distinct().mapIndexed { idx, origin ->
+            val dto = dtoByNormalizedUrl[origin.normalizeOrigin().lowercase(Locale.ROOT)]
+            StationShowModel(
+                stationId = stationId,
+                origin = origin,
+                priorityRank = idx,
+                orderingOverride = ShowOrderingOverride.fromDb(dto?.orderingOverride).dbValue,
+                serializedPacing = SerializedPacing.fromDb(dto?.serializedPacing).dbValue
+            )
+        }
+        return station to shows
+    }
+
+    /**
+     * Converts active stations into OPML 2.0 nested `<outline text="Station Name">` groups (excluding private feeds),
+     * followed by ungrouped public subscriptions so any standard podcast app imports folders cleanly.
+     */
+    fun buildOpmlOutlinesWithStations(
+        podcasts: List<PodcastModel>,
+        stations: List<StationWithDetails>
+    ): List<OpmlOutline> {
+        val publicPodcasts = podcasts.filterNot { isPrivatePodcast(it) }
+        val publicByOrigin = publicPodcasts.associateBy { it.origin }
+        val groupedOrigins = HashSet<String>()
+        val stationOutlines = ArrayList<OpmlOutline>()
+
+        for (details in stations) {
+            if (details.station.scopeEnum != StationScope.SELECTED_SHOWS) continue
+            val children = details.orderedShows.mapNotNull { s ->
+                val pod = publicByOrigin[s.origin] ?: return@mapNotNull null
+                groupedOrigins += pod.origin
+                pod.toOpmlOutline()
+            }
+            if (children.isNotEmpty()) {
+                stationOutlines += OpmlOutline(
+                    text = details.station.name,
+                    title = details.station.name,
+                    outlines = children
+                )
+            }
+        }
+
+        val ungrouped = publicPodcasts
+            .filterNot { it.origin in groupedOrigins }
+            .map { it.toOpmlOutline() }
+
+        return stationOutlines + ungrouped
+    }
+
+    /**
+     * Extracts nested folder/station groups from a parsed OPML body (`<outline text="Group"><outline xmlUrl="..."/></outline>`).
+     */
+    fun extractOpmlStationGroups(topOutlines: List<OpmlOutline>): List<Pair<String, List<String>>> {
+        val groups = ArrayList<Pair<String, List<String>>>()
+        for (outline in topOutlines) {
+            if (!outline.xmlUrl.isNullOrBlank() || outline.outlines.isEmpty()) continue
+            val groupName = (outline.text?.takeIf { it.isNotBlank() } ?: outline.title?.takeIf { it.isNotBlank() })
+                ?.trim()
+                ?: continue
+            val childUrls = ArrayList<String>()
+            fun collectUrls(nodes: List<OpmlOutline>) {
+                for (n in nodes) {
+                    val u = n.xmlUrl?.trim()?.takeIf { it.isNotBlank() }
+                    if (u != null) childUrls += u
+                    if (n.outlines.isNotEmpty()) collectUrls(n.outlines)
+                }
+            }
+            collectUrls(outline.outlines)
+            if (childUrls.isNotEmpty()) {
+                groups += groupName to childUrls.distinct()
+            }
+        }
+        return groups
+    }
+
+    private fun tryInflateRawDeflate(bytes: ByteArray): String? = runCatching {
+        val inflater = Inflater(/* nowrap = */ true)
+        try {
+            InflaterInputStream(ByteArrayInputStream(bytes), inflater).use {
+                it.readBytes().toString(Charsets.UTF_8)
+            }.takeIf { it.trimStart().startsWith("{") }
+        } finally {
+            inflater.end()
+        }
+    }.getOrNull()
+
+    private fun tryInflateZlib(bytes: ByteArray): String? = runCatching {
+        val inflater = Inflater(/* nowrap = */ false)
+        try {
+            InflaterInputStream(ByteArrayInputStream(bytes), inflater).use {
+                it.readBytes().toString(Charsets.UTF_8)
+            }.takeIf { it.trimStart().startsWith("{") }
+        } finally {
+            inflater.end()
+        }
+    }.getOrNull()
+
+    private fun tryGunzip(bytes: ByteArray): String? = runCatching {
+        GZIPInputStream(ByteArrayInputStream(bytes)).use {
+            it.readBytes().toString(Charsets.UTF_8)
+        }.takeIf { it.trimStart().startsWith("{") }
+    }.getOrNull()
+}

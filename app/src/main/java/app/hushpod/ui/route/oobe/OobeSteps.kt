@@ -1092,3 +1092,126 @@ internal fun OobePodcastAndPermissionsStep(
         }
     }
 }
+
+@Composable
+internal fun OobeScannerStep(
+    scannerEnabled: Boolean,
+    onScannerEnabledChange: (Boolean) -> Unit,
+    selectedTemplateIds: Set<String>,
+    onToggleTemplate: (String) -> Unit
+) {
+    val templates = app.hushpod.scanner.StationSelectionEngine.STARTER_TEMPLATES
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.oobeHeading()
+                )
+                Text(
+                    text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_body),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                ),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = androidx.compose.ui.semantics.Role.Switch) {
+                        onScannerEnabledChange(!scannerEnabled)
+                    }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Rounded.GraphicEq,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_enable_title),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_enable_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = scannerEnabled,
+                        onCheckedChange = null
+                    )
+                }
+            }
+        }
+
+        if (scannerEnabled) {
+            item {
+                Text(
+                    text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_starters_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            itemsIndexed(templates, key = { _, t -> t.id }) { index, tmpl ->
+                val checked = tmpl.id in selectedTemplateIds
+                val palette = app.hushpod.scanner.ScannerPalette.derive(tmpl.accentColor)
+                val iconVec = app.hushpod.ui.scanner.ScannerIcons.resolve(tmpl.iconId)
+                SegmentedListItem(
+                    selected = checked,
+                    onClick = { onToggleTemplate(tmpl.id) },
+                    shapes = ListItemDefaults.segmentedShapes(index = index, count = templates.size),
+                    leadingContent = {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(palette.container, RoundedCornerShape(12.dp)),
+                            contentAlignment = androidx.compose.ui.Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = iconVec,
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    },
+                    content = {
+                        Text(tmpl.name, style = MaterialTheme.typography.titleSmall)
+                    },
+                    supportingContent = {
+                        Text(tmpl.subtitle, style = MaterialTheme.typography.bodySmall)
+                    },
+                    trailingContent = {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = { onToggleTemplate(tmpl.id) }
+                        )
+                    }
+                )
+            }
+        }
+    }
+}
+

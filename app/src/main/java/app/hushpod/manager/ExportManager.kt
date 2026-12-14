@@ -6,6 +6,7 @@ import app.hushpod.api.db.AppDatabase
 import app.hushpod.api.opml.model.OpmlBody
 import app.hushpod.api.opml.model.OpmlFile
 import app.hushpod.api.opml.model.OpmlHead
+import app.hushpod.scanner.StationPortabilityManager
 import java.io.File
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -19,10 +20,12 @@ class ExportManager(
         context: Context
     ): File {
         val podcasts = db.podcasts().allSync()
+        val stations = db.stations().getActiveStationsSync()
 
-        val outlines = podcasts.map { podcast ->
-            podcast.toOpmlOutline()
-        }
+        val outlines = StationPortabilityManager.buildOpmlOutlinesWithStations(
+            podcasts = podcasts,
+            stations = stations
+        )
 
         val dateCreated = ZonedDateTime.now().format(
             DateTimeFormatter.ofPattern("d MMM yy HH:mm:ss Z", Locale.US)
@@ -31,7 +34,7 @@ class ExportManager(
         val opmlFile = OpmlFile(
             version = "2.0",
             head = OpmlHead(
-                title = "HushPod Subscriptions",
+                title = "HushPod Subscriptions & Stations",
                 dateCreated = dateCreated
             ),
             body = OpmlBody(

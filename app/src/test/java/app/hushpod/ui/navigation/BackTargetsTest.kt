@@ -10,6 +10,8 @@ class BackTargetsTest {
     @Test
     fun `parses the saved startup destination`() {
         assertEquals(Home, parseStartupDestination("HOME"))
+        assertEquals(Scanner, parseStartupDestination("SCANNER", scannerEnabled = true))
+        assertEquals(Home, parseStartupDestination("SCANNER", scannerEnabled = false))
         assertEquals(Discover, parseStartupDestination("DISCOVER"))
         assertEquals(Library, parseStartupDestination("LIBRARY"))
         assertEquals(NewEpisodes, parseStartupDestination("NEW_EPISODES"))
@@ -48,26 +50,20 @@ class BackTargetsTest {
     fun `the up arrow never leaves the app`() {
         assertEquals(BackAction.Pop, resolveUpButton(listOf(Home, NewEpisodes), startKey = Home))
         assertEquals(BackAction.ReplaceRoot(Library), resolveUpButton(listOf(Downloads), startKey = Library))
-        // On the startup destination itself the arrow goes Home…
         assertEquals(BackAction.ReplaceRoot(Home), resolveUpButton(listOf(List(3)), startKey = List(3)))
-        // …and does nothing on Home.
         assertEquals(BackAction.None, resolveUpButton(listOf(Home), startKey = Home))
     }
 
     @Test
     fun `a tab tap is a top-level switch`() {
         assertTrue(isTopLevelSwitch("Home", emptyList(), "Discover", emptyList()))
-        // From deep inside a tab to another tab's root.
         assertTrue(isTopLevelSwitch("Downloads", listOf("Library"), "Home", emptyList()))
     }
 
     @Test
     fun `pushes and pops inside a tab are not top-level switches`() {
-        // Push.
         assertFalse(isTopLevelSwitch("Library", emptyList(), "Downloads", listOf("Library")))
-        // Pop back to the tab's root.
         assertFalse(isTopLevelSwitch("Downloads", listOf("Library"), "Library", emptyList()))
-        // Same screen.
         assertFalse(isTopLevelSwitch("Home", emptyList(), "Home", emptyList()))
     }
 }

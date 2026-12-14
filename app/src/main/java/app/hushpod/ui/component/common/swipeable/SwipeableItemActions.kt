@@ -1,24 +1,218 @@
 package app.hushpod.ui.component.common.swipeable
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PlaylistRemove
+import androidx.compose.material.icons.rounded.QueuePlayNext
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.RemoveDone
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.VerticalAlignBottom
 import androidx.compose.material.icons.rounded.VerticalAlignTop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import app.hushpod.R
+import app.hushpod.SwipeQueuePreference
 import app.hushpod.api.db.model.PodcastEpisodeDownloadState
+import app.hushpod.background.ActivePlaybackSource
+import app.hushpod.background.PlaybackStatePrefs
 import app.hushpod.ui.helper.LocalDatabase
+import app.hushpod.ui.helper.LocalSettingsRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+
+data class SwipeQueuePromptResult(
+    val chosenPreference: SwipeQueuePreference,
+    val rememberChoice: Boolean
+)
+
+class SwipeQueuePromptRequest(
+    val episodeTitle: String,
+    val stationId: String,
+    val stationName: String,
+    val deferred: CompletableDeferred<SwipeQueuePromptResult?>
+)
+
+object SwipeQueuePromptController {
+    val activeRequest = mutableStateOf<SwipeQueuePromptRequest?>(null)
+
+    suspend fun prompt(
+        episodeTitle: String,
+        stationId: String,
+        stationName: String
+    ): SwipeQueuePromptResult? {
+        val deferred = CompletableDeferred<SwipeQueuePromptResult?>()
+        val req = SwipeQueuePromptRequest(
+            episodeTitle = episodeTitle,
+            stationId = stationId,
+            stationName = stationName,
+            deferred = deferred
+        )
+        withContext(Dispatchers.Main) {
+            activeRequest.value?.deferred?.complete(null)
+            activeRequest.value = req
+        }
+        return try {
+            deferred.await()
+        } finally {
+            withContext(Dispatchers.Main) {
+                if (activeRequest.value === req) {
+                    activeRequest.value = null
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SwipeQueuePromptDialogHost() {
+    val request = SwipeQueuePromptController.activeRequest.value ?: return
+    var rememberChoice by remember(request) { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = {
+            request.deferred.complete(null)
+        },
+        title = {
+            Text("Where should this play?")
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = request.episodeTitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                FilledTonalButton(
+                    onClick = {
+                        request.deferred.complete(
+                            SwipeQueuePromptResult(SwipeQueuePreference.STATION_NEXT, rememberChoice)
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.Radio, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Play next in ${request.stationName}",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable {
+                            request.deferred.complete(
+                                SwipeQueuePromptResult(SwipeQueuePreference.UP_NEXT_TOP, rememberChoice)
+                            )
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.QueuePlayNext, contentDescription = null)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Play next in Up Next", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable {
+                            request.deferred.complete(
+                                SwipeQueuePromptResult(SwipeQueuePreference.UP_NEXT_BOTTOM, rememberChoice)
+                            )
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Play last in Up Next", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+
+                Spacer(Modifier.height(2.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { rememberChoice = !rememberChoice }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = rememberChoice,
+                        onCheckedChange = { rememberChoice = it }
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Remember my choice for swipes",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { request.deferred.complete(null) }) {
+                Text("Cancel")
+            }
+        }
+    )
+}
 
 data class SwipeableItemActionStyle(
     val icon: ImageVector,
@@ -122,7 +316,9 @@ interface SwipeableItemActions {
         inQueue: Boolean? = null
     ) : SwipeableItemAction(
         style = {
-            val queued = inQueue ?: playerVm.queue.contains(bundle.episode.id)
+            val activeSource = PlaybackStatePrefs.parseSource(PlaybackStatePrefs.activeSourceFlow.value)
+            val queued = (activeSource is ActivePlaybackSource.UpNext) &&
+                (inQueue ?: playerVm.queue.contains(bundle.episode.id))
             SwipeableItemActionStyle(
                 icon = when {
                     queued -> Icons.Rounded.PlaylistRemove
@@ -137,8 +333,102 @@ interface SwipeableItemActions {
         },
         onActionHandler = actionHandler@{
             val context = androidx.compose.ui.platform.LocalContext.current
-            return@actionHandler {
-                val queued = withContext(Dispatchers.Main) {
+            val db = LocalDatabase.current
+            val settingsRepository = LocalSettingsRepository.current
+            return@actionHandler inner@{
+                val scannerOn = runCatching { settingsRepository.scanner.scannerEnabled.first() }.getOrDefault(true)
+                val activeSource = PlaybackStatePrefs.parseSource(PlaybackStatePrefs.activeSourceFlow.value)
+                val activeStationId = if (scannerOn) {
+                    (activeSource as? ActivePlaybackSource.Station)?.stationId
+                } else {
+                    null
+                }
+
+                if (activeStationId != null && playNext) {
+                    val stationDetails = withContext(Dispatchers.IO) {
+                        db.stations().getStationSync(activeStationId)
+                    }
+                    if (stationDetails != null) {
+                        val savedPref = runCatching {
+                            settingsRepository.scanner.swipeQueuePreference.first()
+                        }.getOrDefault(SwipeQueuePreference.ASK)
+
+                        val chosenPref: SwipeQueuePreference? = if (savedPref == SwipeQueuePreference.ASK) {
+                            val promptResult = SwipeQueuePromptController.prompt(
+                                episodeTitle = bundle.episode.title,
+                                stationId = activeStationId,
+                                stationName = stationDetails.station.name
+                            )
+                            if (promptResult?.rememberChoice == true) {
+                                settingsRepository.scanner.setSwipeQueuePreference(promptResult.chosenPreference)
+                            }
+                            promptResult?.chosenPreference
+                        } else {
+                            savedPref
+                        }
+
+                        if (chosenPref == null) {
+                            return@inner SwipeableItemActionResult(
+                                isDismissed = false,
+                                message = "Cancelled",
+                                onUndo = {},
+                                showUndo = false
+                            )
+                        }
+
+                        when (chosenPref) {
+                            SwipeQueuePreference.STATION_NEXT, SwipeQueuePreference.ASK -> {
+                                withContext(Dispatchers.Main) {
+                                    playerVm.playNextInStation(context, activeStationId, bundle)
+                                }
+                                return@inner SwipeableItemActionResult(
+                                    isDismissed = false,
+                                    message = "Playing next in ${stationDetails.station.name}",
+                                    onUndo = {
+                                        withContext(Dispatchers.IO) {
+                                            db.stations().removeDetourEpisode(activeStationId, bundle.episode.id)
+                                        }
+                                        withContext(Dispatchers.Main) {
+                                            if (PlaybackStatePrefs.activeSourceFlow.value == "station:$activeStationId") {
+                                                playerVm.tuneSource("station:$activeStationId", autoPlay = playerVm.isPlaying)
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                            SwipeQueuePreference.UP_NEXT_TOP -> {
+                                withContext(Dispatchers.Main) {
+                                    playerVm.playNext(context, bundle)
+                                }
+                                return@inner SwipeableItemActionResult(
+                                    isDismissed = false,
+                                    message = "Will play next in Up Next",
+                                    onUndo = {
+                                        withContext(Dispatchers.Main) {
+                                            playerVm.dequeue(bundle.episode.id)
+                                        }
+                                    }
+                                )
+                            }
+                            SwipeQueuePreference.UP_NEXT_BOTTOM -> {
+                                withContext(Dispatchers.Main) {
+                                    playerVm.enqueue(context, bundle)
+                                }
+                                return@inner SwipeableItemActionResult(
+                                    isDismissed = false,
+                                    message = "Added to the end of Up Next",
+                                    onUndo = {
+                                        withContext(Dispatchers.Main) {
+                                            playerVm.dequeue(bundle.episode.id)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                val queued = (activeSource is ActivePlaybackSource.UpNext) && withContext(Dispatchers.Main) {
                     playerVm.queue.contains(bundle.episode.id)
                 }
                 if (queued) {
@@ -162,7 +452,11 @@ interface SwipeableItemActions {
                     }
                     SwipeableItemActionResult(
                         isDismissed = false,
-                        message = if (playNext) "Will play next" else "Added to the end of Up Next",
+                        message = if (playNext) {
+                            if (activeStationId != null) "Will play next in Up Next" else "Will play next"
+                        } else {
+                            "Added to the end of Up Next"
+                        },
                         onUndo = {
                             withContext(Dispatchers.Main) {
                                 playerVm.dequeue(bundle.episode.id)
@@ -173,7 +467,9 @@ interface SwipeableItemActions {
             }
         },
         label = {
-            val queued = inQueue ?: playerVm.queue.contains(bundle.episode.id)
+            val activeSource = PlaybackStatePrefs.parseSource(PlaybackStatePrefs.activeSourceFlow.value)
+            val queued = (activeSource is ActivePlaybackSource.UpNext) &&
+                (inQueue ?: playerVm.queue.contains(bundle.episode.id))
             when {
                 queued -> "Remove from Up Next"
                 playNext -> "Play next"
@@ -181,7 +477,9 @@ interface SwipeableItemActions {
             }
         },
         shortLabel = {
-            val queued = inQueue ?: playerVm.queue.contains(bundle.episode.id)
+            val activeSource = PlaybackStatePrefs.parseSource(PlaybackStatePrefs.activeSourceFlow.value)
+            val queued = (activeSource is ActivePlaybackSource.UpNext) &&
+                (inQueue ?: playerVm.queue.contains(bundle.episode.id))
             when {
                 queued -> "Remove"
                 playNext -> "Next"
@@ -214,7 +512,7 @@ interface SwipeableItemActions {
             val context = androidx.compose.ui.platform.LocalContext.current
             val db = LocalDatabase.current
             val tracker = PendingDownloadDeletes.tracker
-            return@actionHandler {
+            return@actionHandler inner@{
                 val id = bundle.episode.id
                 val fileExists = withContext(Dispatchers.IO) {
                     bundle.episode.craftDownloadFile(context).exists()

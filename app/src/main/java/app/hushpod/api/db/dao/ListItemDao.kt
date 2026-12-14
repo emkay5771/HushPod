@@ -15,8 +15,19 @@ interface ListItemDao {
     @Query("SELECT * FROM listItem WHERE listId = :listId ORDER BY position ASC")
     fun all(listId: Int): PagingSource<Int, ListItemModelBundle>
 
+    @Transaction
+    @Query("SELECT * FROM listItem WHERE listId = :listId ORDER BY position ASC")
+    fun observeAll(listId: Int): Flow<List<ListItemModelBundle>>
+
+    @Transaction
+    @Query("SELECT * FROM listItem WHERE listId = :listId ORDER BY position ASC")
+    suspend fun getAllSync(listId: Int): List<ListItemModelBundle>
+
     @Query("SELECT * FROM listItem WHERE listId = :listId AND contentId = :contentId")
     suspend fun get(listId: Int, contentId: String): ListItemModel
+
+    @Query("SELECT * FROM listItem WHERE listId = :listId AND contentId = :contentId LIMIT 1")
+    suspend fun getNullable(listId: Int, contentId: String): ListItemModel?
 
     @Query("SELECT EXISTS(SELECT 1 FROM listItem WHERE contentId = :contentId AND listId != -2)")
     fun exists(contentId: String): Flow<Boolean>
@@ -61,8 +72,33 @@ interface ListItemDao {
         }
 
         _updatePosition(itemId, toPos)
+        _touchListUpdatedAt(listId, System.currentTimeMillis())
         if(fromPos < 4 || toPos < 4) _updateCover(listId)
     }
+
+    /**
+     * When an episode finishes globally, remove it from any non-system playlist with remove_played = 1.
+     */
+    @Transaction
+    suspend fun removeCompletedEpisodeFromAutoRemoveLists(episodeId: String) {
+        val listIds = _getAutoRemoveListIdsContainingEpisode(episodeId)
+        for (listId in listIds) {
+            val item = getNullable(listId, episodeId) ?: continue
+            deleteAndReindex(listId, item.id, item.position)
+        }
+    }
+
+    @Query(
+        """
+        SELECT l.id FROM list l
+        INNER JOIN listItem li ON li.listId = l.id
+        WHERE l.isSystemList = 0
+          AND l.remove_played = 1
+          AND li.isPodcast = 0
+          AND li.contentId = :episodeId
+        """
+    )
+    suspend fun _getAutoRemoveListIdsContainingEpisode(episodeId: String): List<Int>
 
     @Query("SELECT MAX(position) + 1 FROM listItem WHERE listId = :listId")
     suspend fun getNextPosition(listId: Int): Int?
@@ -99,11 +135,15 @@ interface ListItemDao {
     @Query(
         """
         UPDATE list 
-        SET itemCount = (SELECT COUNT(*) FROM listItem WHERE listId = :listId) 
+        SET itemCount = (SELECT COUNT(*) FROM listItem WHERE listId = :listId),
+            updated_at = :now
         WHERE id = :listId
     """
     )
-    suspend fun _refreshItemCount(listId: Int)
+    suspend fun _refreshItemCount(listId: Int, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE list SET updated_at = :now WHERE id = :listId")
+    suspend fun _touchListUpdatedAt(listId: Int, now: Long = System.currentTimeMillis())
 
     @Transaction
     suspend fun _updateCover(listId: Int) {
@@ -120,7 +160,7 @@ interface ListItemDao {
     @Query("SELECT * FROM listItem WHERE listId = :listId ORDER BY position LIMIT 4")
     suspend fun _getCoverItems(listId: Int): List<ListItemModelBundle>
 
-    @Query("UPDATE list SET imageUrls = :imageUrls WHERE id = :listId")
-    suspend fun _updateListImageUrls(listId: Int, imageUrls: String)
+    @Query("UPDATE list SET imageUrls = :imageUrls, updated_at = :now WHERE id = :listId")
+    suspend fun _updateListImageUrls(listId: Int, imageUrls: String, now: Long = System.currentTimeMillis())
 
 }

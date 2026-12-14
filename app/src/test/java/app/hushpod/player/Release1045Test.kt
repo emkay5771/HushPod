@@ -128,8 +128,8 @@ class Release1045Test {
 
     @Test
     fun `existing subscriptions get one full fetch for the new metadata`() {
-        // 1 was the 1.0.31 transcripts/chapters pass; 2 makes 304-answering feeds re-read once.
-        assertEquals(2, FEED_EXTRAS_VERSION)
+        // 1 was 1.0.31 transcripts/chapters; 2 was 1.0.45 metadata; 3 re-reads feeds once for <podcast:guid> in 1.2.0.
+        assertEquals(3, FEED_EXTRAS_VERSION)
     }
 
     @Test

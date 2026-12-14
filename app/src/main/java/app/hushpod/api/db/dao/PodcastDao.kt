@@ -21,6 +21,9 @@ interface PodcastDao {
     @Query("SELECT * FROM podcast")
     suspend fun allSync(): List<PodcastModel>
 
+    @Query("SELECT * FROM podcast")
+    fun observeAll(): Flow<List<PodcastModel>>
+
     @Query("SELECT origin FROM podcast")
     suspend fun allOrigins(): List<String>
 
@@ -36,6 +39,9 @@ interface PodcastDao {
 
     @Query("SELECT * FROM podcast WHERE origin = :origin COLLATE NOCASE LIMIT 1")
     suspend fun getSyncCaseInsensitive(origin: String): PodcastModel?
+
+    @Query("SELECT * FROM podcast WHERE podcastGuid = :guid AND podcastGuid != '' LIMIT 1")
+    suspend fun getSyncByGuid(guid: String): PodcastModel?
 
     @Query(
         """
@@ -58,6 +64,12 @@ interface PodcastDao {
 
     @Query("UPDATE podcast SET skipEnding=:skipEnding WHERE origin=:origin")
     suspend fun setSkipEnding(origin: String, skipEnding: Int)
+
+    @Query("UPDATE podcast SET showTypeOverride=:showTypeOverride WHERE origin=:origin")
+    suspend fun setShowTypeOverride(origin: String, showTypeOverride: String)
+
+    @Query("UPDATE podcast SET isPrivateFeed=:isPrivateFeed WHERE origin=:origin")
+    suspend fun setPrivateFeed(origin: String, isPrivateFeed: Boolean)
 
     @Insert
     suspend fun insertAll(vararg podcasts: PodcastModel)

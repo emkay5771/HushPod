@@ -12,11 +12,23 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ListDao {
 
-    @Query("SELECT * FROM list WHERE isSystemList = 1")
+    @Query("SELECT * FROM list WHERE isSystemList = 1 AND deleted_at IS NULL")
     fun allSystem(): PagingSource<Int, ListModel>
 
-    @Query("SELECT * FROM list WHERE isSystemList = 0 ORDER BY createdAt DESC")
+    @Query("SELECT * FROM list WHERE isSystemList = 0 AND deleted_at IS NULL ORDER BY createdAt DESC")
     fun allNonSystem(): PagingSource<Int, ListModel>
+
+    @Query("SELECT * FROM list WHERE deleted_at IS NULL ORDER BY isSystemList DESC, createdAt ASC")
+    fun observeAllLists(): Flow<List<ListModel>>
+
+    @Query("SELECT * FROM list WHERE deleted_at IS NULL ORDER BY isSystemList DESC, createdAt ASC")
+    suspend fun getAllListsSync(): List<ListModel>
+
+    @Query("SELECT * FROM list WHERE show_on_scanner = 1 AND deleted_at IS NULL ORDER BY isSystemList DESC, createdAt ASC")
+    fun observeScannerLists(): Flow<List<ListModel>>
+
+    @Query("SELECT * FROM list WHERE show_on_scanner = 1 AND deleted_at IS NULL ORDER BY isSystemList DESC, createdAt ASC")
+    suspend fun getScannerListsSync(): List<ListModel>
 
     @Query(
         """
@@ -26,7 +38,7 @@ interface ListDao {
                 SELECT 1 FROM listItem 
                 WHERE listItem.listId = list.id AND listItem.contentId = :contentId
             ) AS contains 
-        FROM list WHERE id != -2
+        FROM list WHERE id != -2 AND deleted_at IS NULL
     """
     )
     fun allWithContains(contentId: String): PagingSource<Int, ListWithContains>
@@ -34,19 +46,80 @@ interface ListDao {
     @Query("SELECT * FROM list WHERE id = :id")
     fun get(id: Int): Flow<ListModel?>
 
+    @Query("SELECT * FROM list WHERE id = :id LIMIT 1")
+    suspend fun getSync(id: Int): ListModel?
+
     @Insert
     suspend fun create(list: ListModel): Long
 
-    @Query("INSERT OR IGNORE INTO list (id, name, description, itemCount, createdAt, isSystemList) VALUES (-2, 'FAVORITES', 'FAVORITES', 0, 0, 1)")
-    suspend fun createFavorites()
+    @Query(
+        """
+        INSERT OR IGNORE INTO list (
+            id, name, description, itemCount, createdAt, isSystemList,
+            show_on_scanner, remove_played, sync_uuid, updated_at
+        ) VALUES (
+            -2, 'FAVORITES', 'FAVORITES', 0, 0, 1,
+            0, 0, 'system-list-favorites', :now
+        )
+        """
+    )
+    suspend fun createFavorites(now: Long = System.currentTimeMillis())
 
-    @Query("UPDATE list SET name = :name, description = :description WHERE id = :id")
-    suspend fun edit(id: Int, name: String, description: String)
+    @Query("UPDATE list SET name = :name, description = :description, updated_at = :updatedAt WHERE id = :id")
+    suspend fun edit(
+        id: Int,
+        name: String,
+        description: String,
+        updatedAt: Long = System.currentTimeMillis()
+    )
+
+    @Query(
+        """
+        UPDATE list
+        SET name = :name,
+            description = :description,
+            icon_id = :iconId,
+            accent_color = :accentColor,
+            show_on_scanner = :showOnScanner,
+            remove_played = CASE WHEN isSystemList = 1 THEN 0 ELSE :removePlayed END,
+            updated_at = :updatedAt
+        WHERE id = :id
+        """
+    )
+    suspend fun editFull(
+        id: Int,
+        name: String,
+        description: String,
+        iconId: String?,
+        accentColor: String?,
+        showOnScanner: Boolean,
+        removePlayed: Boolean,
+        updatedAt: Long = System.currentTimeMillis()
+    )
+
+    @Query("UPDATE list SET show_on_scanner = :showOnScanner, updated_at = :updatedAt WHERE id = :id")
+    suspend fun setShowOnScanner(
+        id: Int,
+        showOnScanner: Boolean,
+        updatedAt: Long = System.currentTimeMillis()
+    )
+
+    @Query("UPDATE list SET resume_episode_id = :episodeId, updated_at = :updatedAt WHERE id = :id")
+    suspend fun setResumeEpisodeId(
+        id: Int,
+        episodeId: String?,
+        updatedAt: Long = System.currentTimeMillis()
+    )
+
+    @Query("UPDATE list SET resume_episode_id = NULL, updated_at = :updatedAt WHERE resume_episode_id = :episodeId")
+    suspend fun clearResumeForCompletedEpisode(
+        episodeId: String,
+        updatedAt: Long = System.currentTimeMillis()
+    )
 
     @Update
     suspend fun update(list: ListModel)
 
     @Query("DELETE FROM list WHERE id = :id")
     suspend fun delete(id: Int)
-
 }

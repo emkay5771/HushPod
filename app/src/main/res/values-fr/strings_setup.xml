@@ -171,4 +171,10 @@
     <string name="oobe_quality_warn_best_on_flagship_body">Meilleure précision prend environ 30–35 minutes par heure d\'audio et utilise plus de batterie. Idéal avec « Filtrer uniquement en charge ».</string>
     <string name="oobe_models_skip_button">Ignorer pour le moment</string>
     <string name="oobe_models_skip_hint">Vous pourrez télécharger l\'IA locale ou connecter un serveur cloud ou ordinateur à tout moment dans les Paramètres.</string>
+    <string name="oobe_step_scanner">Stations Scanner</string>
+    <string name="oobe_scanner_title">Stations radio personnelles</string>
+    <string name="oobe_scanner_body">Scanner transforme vos podcasts en chaînes accessibles d\'un geste — comme Trajet du matin ou Trajet en famille — chacune avec son profil audio propre.</string>
+    <string name="oobe_scanner_enable_title">Activer l\'onglet Scanner</string>
+    <string name="oobe_scanner_enable_body">Ajoute le cadran Scanner à la barre inférieure et à Android Auto. Désactivable à tout moment.</string>
+    <string name="oobe_scanner_starters_title">Créer des stations de départ (facultatif)</string>
 </resources>

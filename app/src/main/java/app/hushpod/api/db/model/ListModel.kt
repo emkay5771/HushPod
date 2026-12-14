@@ -5,8 +5,10 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import app.hushpod.R
+import java.util.UUID
 
 enum class SystemLists(
     val id: Int,
@@ -19,7 +21,10 @@ enum class SystemLists(
 }
 
 @Entity(
-    tableName = "list"
+    tableName = "list",
+    indices = [
+        Index(value = ["sync_uuid"], unique = true)
+    ]
 )
 data class ListModel(
     @PrimaryKey(true)
@@ -36,15 +41,31 @@ data class ListModel(
     @ColumnInfo("createdAt")
     val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo("isSystemList")
-    val isSystemList: Boolean = false
+    val isSystemList: Boolean = false,
+    @ColumnInfo(name = "icon_id")
+    val iconId: String? = null,
+    @ColumnInfo(name = "accent_color")
+    val accentColor: String? = null,
+    @ColumnInfo(name = "show_on_scanner", defaultValue = "0")
+    val showOnScanner: Boolean = false,
+    @ColumnInfo(name = "remove_played", defaultValue = "0")
+    val removePlayed: Boolean = false,
+    @ColumnInfo(name = "resume_episode_id")
+    val resumeEpisodeId: String? = null,
+    @ColumnInfo(name = "sync_uuid", defaultValue = "")
+    val syncUuid: String = UUID.randomUUID().toString(),
+    @ColumnInfo(name = "updated_at", defaultValue = "0")
+    val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "deleted_at")
+    val deletedAt: Long? = null
 ) {
     fun systemList(): SystemLists? {
         if(!isSystemList) return null
-        return SystemLists.entries.first { it.id == id }
+        return SystemLists.entries.firstOrNull { it.id == id }
     }
 
     fun getImageUrls(): List<String> {
-        return imageUrls?.split("\n")
+        return imageUrls?.split("\n")?.filter { it.isNotBlank() }
             ?: listOf()
     }
 }

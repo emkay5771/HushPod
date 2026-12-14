@@ -1,3 +1,16 @@
+# HushPod v1.2.0
+
+## Scanner by HushPod — Personal Podcast Radio Stations
+- **Tactile radio dials & one-tap channels**: Turn your podcast subscriptions and folders into personal radio stations like **Morning Commute**, **Quick Listens**, or **Family Carpool**. Choose between three tactile layouts—**Thumb-Arc Flywheel**, **Band & Jog-Wheel**, and **Modern Dock**—complete with subtle mechanical detent ticks, warm station-lock feedback, and Material 3 Expressive tonal palettes.
+- **Smart show classification & 5 station modes**: Automatically distinguishes daily news shows (latest episode only), serialized stories (oldest unplayed in order), and evergreen shows (newest unplayed), with 5 playback modes (**My show order**, **Take turns**, **Newest first**, **Shortest first**, and **Surprise me**), duration and recency filters, custom radio-day rollover hours, and one-way folder sync.
+- **Per-station Clean Audio profiles & instant Match-Once switching**: Each station can carry its own Clean Audio profile (**Kid-safe**, **Clean commute**, **Balanced**, **Original audio**, or custom filter/sponsor/speed overrides) plus a temporary **Just this episode** override in the player HushPod sheet. Episodes are matched once across all tiers so switching between stations applies new filter levels in memory immediately without re-processing.
+- **Strict `Wait until checked` protection & background pre-warming**: Stations with **Wait until checked** hold unchecked audio until filtering is ready (or progressively verified ahead of the playhead), clamp forward scrubbing to the checked boundary, and automatically pre-download and pre-filter top upcoming station episodes during periodic refreshes.
+- **Unified Lineup & Up Next + independent station resume**: Each station remembers its own in-progress episode and playhead independently of your manual **Up Next** queue, supports **Play next in [Station]** detours and **Skip for today** dismissals with one-tap restore, and adds a swipeable station rail to both the mini-player and full player.
+- **Android Auto `Stations` tab & voice tuning**: Adds a dedicated **Stations** root tab in Android Auto with 2×2 mosaic station tiles, `Up Next`, and opted-in playlists, plus voice tuning (*"Play Family Carpool"*).
+- **Open station sharing & portability**: Share any station via a zero-tracking `https://hushpod.app/s#...` preview link or `.hushstation.json` file (automatically stripping private or tokenized member RSS URLs), or export and import stations as standard OPML 2.0 folders.
+
+---
+
 # HushPod v1.1.1
 
 ## Fixes

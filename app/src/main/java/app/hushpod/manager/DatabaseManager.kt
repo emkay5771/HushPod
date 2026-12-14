@@ -15,6 +15,7 @@ import app.hushpod.automute.engine.WorkerMode
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.api.db.ALL_MIGRATIONS
 import app.hushpod.api.db.AppDatabase
+import app.hushpod.background.PlaybackStatePrefs
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -32,7 +33,7 @@ const val SETTINGS_BACKUP_NAME = "settings.preferences_pb"
 const val HUSHCAST_CONFIG_BACKUP_NAME = "hushcast_config.json"
 const val DATABASE_EXTENSION = "podiumdb"
 
-internal const val MAX_APP_DB_VERSION = 22
+internal const val MAX_APP_DB_VERSION = 23
 internal const val MAX_AUTOMUTE_DB_VERSION = 5
 
 val DATABASE_BACKUP_FILES = arrayOf(
@@ -55,7 +56,8 @@ data class HushCastBackupConfig(
     val desktopWorkerFingerprint: String = "",
     val autoDownloadMethod: String = DownloadAnalysisMethod.AUTO.name,
     val lastPlayingEpisodeId: String? = null,
-    val whisperModelTier: String? = null
+    val whisperModelTier: String? = null,
+    val activeSource: String = PlaybackStatePrefs.SOURCE_UP_NEXT
 )
 
 class DatabaseManager {
@@ -137,7 +139,8 @@ class DatabaseManager {
                     desktopWorkerFingerprint = HushCastPrefs.getDesktopWorkerFingerprint(appCtx),
                     autoDownloadMethod = HushCastPrefs.getAutoDownloadMethod(appCtx).name,
                     lastPlayingEpisodeId = playbackPrefs.getString("last_playing_episode_id", null),
-                    whisperModelTier = HushCastPrefs.getWhisperModelTier(appCtx).name
+                    whisperModelTier = HushCastPrefs.getWhisperModelTier(appCtx).name,
+                    activeSource = PlaybackStatePrefs.loadActiveSource(appCtx)
                 )
                 val configBytes = backupJson.encodeToString(hushCastConfig).toByteArray(Charsets.UTF_8)
 
@@ -360,6 +363,7 @@ class DatabaseManager {
                         } else {
                             playbackPrefs.edit().remove("last_playing_episode_id").apply()
                         }
+                        PlaybackStatePrefs.saveActiveSource(appCtx, cfg.activeSource)
                     }
                 }
             } finally {

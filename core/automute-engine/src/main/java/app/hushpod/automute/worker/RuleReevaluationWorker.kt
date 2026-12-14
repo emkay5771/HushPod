@@ -8,6 +8,8 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.hushpod.automute.dsp.MuteActionMode
+import app.hushpod.automute.matcher.BuiltInFilters
+import app.hushpod.automute.matcher.WordMatcher
 import app.hushpod.automute.pipeline.AutoMuteAnalyzer
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.storage.toDomain
@@ -15,6 +17,10 @@ import app.hushpod.automute.storage.toDomain
 /**
  * Re-evaluates mute rules across all cached episode word indices in the background
  * using ID-only queries (E15).
+ *
+ * Since 1.2.0 (Scanner Stage 1), compiles the full union of enabled custom rules +
+ * [BuiltInFilters.ALL_BUILT_IN_RULES] once so every cached episode stores the complete
+ * match-once segment set for zero-write station profile switching.
  */
 class RuleReevaluationWorker(
     appContext: Context,
@@ -32,18 +38,10 @@ class RuleReevaluationWorker(
         val db = AutoMuteDatabase.getInstance(applicationContext)
         val analyzer = AutoMuteAnalyzer(applicationContext, db)
         val customRules = db.dao().getEnabledRules().map { it.toDomain() }
-        // The user's words plus the built-in filter words, per episode: a podcast can have its
-        // own profanity level.  One compiled set per distinct setting.
-        val compiledBySettings = HashMap<app.hushpod.automute.matcher.FilterSettings, app.hushpod.automute.matcher.WordMatcher.CompiledRules>()
-        fun compiledFor(episodeId: String): app.hushpod.automute.matcher.WordMatcher.CompiledRules {
-            val settings = app.hushpod.automute.engine.HushCastPrefs.effectiveFilterSettings(applicationContext, episodeId)
-            return compiledBySettings.getOrPut(settings) {
-                app.hushpod.automute.matcher.WordMatcher.compileRules(
-                    customRules + app.hushpod.automute.matcher.BuiltInFilters.rulesFor(settings),
-                    defaultActionMode
-                )
-            }
-        }
+        val compiledAll = WordMatcher.compileRules(
+            customRules + BuiltInFilters.ALL_BUILT_IN_RULES,
+            defaultActionMode
+        )
         val refs = db.dao().getAllWordIndexRefs()
         val currentSha = db.dao().getAllStatuses().associate { it.episodeId to it.fileSha256 }
         for (ref in refs) {
@@ -52,13 +50,13 @@ class RuleReevaluationWorker(
             val sha = currentSha[ref.episodeId]
             if (!sha.isNullOrBlank() && sha != ref.fileSha256) continue
             // Rules matching SRT/VTT words with estimated times get widened windows here; the
-            // words are re-aligned with Whisper the next time the episode is analyzed or played.
+            // words are re-aligned lazily with Whisper when played with an active rule.
             analyzer.reevaluateMuteRulesWithCompiled(
                 fileSha256 = ref.fileSha256,
                 episodeId = ref.episodeId,
                 prePadMs = prePadMs,
                 postPadMs = postPadMs,
-                compiled = compiledFor(ref.episodeId)
+                compiled = compiledAll
             )
         }
         return Result.success()

@@ -34,8 +34,8 @@ data class PodcastSubscriptionModel(
     @ColumnInfo("cacheContentLength")
     val cacheContentLength: String = "",
     /**
-     * Which version of the feed extras (transcripts, chapters) was last applied from a full,
-     * unconditional fetch.  Below [FEED_EXTRAS_VERSION] the next refresh skips the ETag /
+     * Which version of the feed extras (transcripts, chapters, podcast:guid) was last applied from
+     * a full, unconditional fetch. Below [FEED_EXTRAS_VERSION] the next refresh skips the ETag /
      * Last-Modified headers once, so feeds that keep answering 304 still get their extras.
      */
     @ColumnInfo("extrasVersion", defaultValue = "0")
@@ -46,7 +46,7 @@ data class PodcastSubscriptionModel(
  * Bump to make every podcast re-read its feed extras once (e.g. after a parser change).
  *
  * 2 (1.0.45): the 1.0.43 metadata (seasons, people, funding, categories, trailer, explicit,
- * soundbites, the new feed URL) and the 1.0.45 parser fixes.  Without it, a subscription whose
- * feed hasn't changed since 1.0.43 keeps answering 304 and never gets any of them.
+ * soundbites, the new feed URL) and the 1.0.45 parser fixes.
+ * 3 (1.2.0): channel-level `<podcast:guid>` for Scanner station portability & show matching.
  */
-const val FEED_EXTRAS_VERSION = 2
+const val FEED_EXTRAS_VERSION = 3
