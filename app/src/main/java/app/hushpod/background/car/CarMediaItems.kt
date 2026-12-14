@@ -150,11 +150,13 @@ class CarMediaItems(private val context: Context) {
                     if (artworkUri != null) setArtworkUri(artworkUri)
                     else setArtworkUri(resourceUri(R.drawable.ic_car_stations))
                 }
-                .setIsBrowsable(false)
+                .setIsBrowsable(true)
                 .setIsPlayable(true)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
                 .setExtras(
                     Bundle().apply {
+                        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+                        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
                         if (groupTitle != null) {
                             putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, groupTitle)
                         }

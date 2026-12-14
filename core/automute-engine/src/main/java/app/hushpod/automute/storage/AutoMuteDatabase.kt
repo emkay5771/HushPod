@@ -305,6 +305,9 @@ interface AutoMuteDao {
     @Query("SELECT * FROM ad_segments WHERE episodeId = :episodeId ORDER BY startMs ASC")
     fun observeAdSegmentsByEpisode(episodeId: String): Flow<List<AdSegmentEntity>>
 
+    @Query("SELECT * FROM ad_segments WHERE episodeId IN (:episodeIds) AND isHighConfidence = 1 ORDER BY startMs ASC")
+    suspend fun getHighConfidenceAdSegmentsForEpisodes(episodeIds: List<String>): List<AdSegmentEntity>
+
     @Query("SELECT * FROM mute_rules ORDER BY category ASC, pattern ASC")
     fun observeRules(): Flow<List<MuteRuleEntity>>
 
@@ -380,6 +383,9 @@ interface AutoMuteDao {
 
     @Query("SELECT * FROM podcast_ad_policy WHERE podcastOrigin = :origin LIMIT 1")
     fun observePodcastAdPolicy(origin: String): Flow<PodcastAdPolicyEntity?>
+
+    @Query("SELECT * FROM podcast_ad_policy")
+    suspend fun getAllPodcastAdPolicies(): List<PodcastAdPolicyEntity>
 
     @Query("DELETE FROM podcast_ad_policy WHERE podcastOrigin = :origin")
     suspend fun deletePodcastAdPolicy(origin: String)
@@ -848,10 +854,13 @@ fun resolveMuteWindows(
     defaultActionMode: MuteActionMode,
     activeFilterSettings: FilterSettings? = null
 ): List<MuteWindow> {
-    val filtered = if (activeFilterSettings == null) {
-        segments
-    } else {
-        segments.filter { seg -> BuiltInFilters.isRuleActiveFor(seg.ruleId, activeFilterSettings) }
+    val filtered = segments.filter { seg ->
+        if (!seg.enabled) return@filter false
+        if (!BuiltInFilters.isBuiltInId(seg.ruleId)) {
+            val rule = rulesById[seg.ruleId]
+            if (rule != null && !rule.enabled) return@filter false
+        }
+        activeFilterSettings == null || BuiltInFilters.isRuleActiveFor(seg.ruleId, activeFilterSettings)
     }
     val mapped = filtered.map { seg ->
         val rule = rulesById[seg.ruleId]

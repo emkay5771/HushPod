@@ -93,7 +93,8 @@ data class StationLineupResult(
     val countBadgeText: String
         get() = when {
             primaryItems.isEmpty() && continuationItems.isEmpty() -> "0"
-            hasInfiniteContinuation && continuationItems.isNotEmpty() -> "${primaryItems.size}+"
+            effectiveFallback == StationFallback.KEEP_PLAYING &&
+                station.recencyFilterEnum == StationRecencyFilter.ANYTIME -> "∞"
             else -> primaryItems.size.toString()
         }
 }
@@ -202,10 +203,14 @@ object StationSelectionEngine {
             StationScope.SELECTED_SHOWS -> details.orderedShows.filter { it.origin in podcastsByOrigin }
         }
 
+        val episodesOnlyByOrigin = HashMap<String, List<app.hushpod.api.db.model.PodcastEpisodeModel>>(episodesByOrigin.size)
+        for ((origin, bundles) in episodesByOrigin) {
+            episodesOnlyByOrigin[origin] = bundles.map { it.episode }
+        }
         val classifiedByOrigin = HashMap<String, ClassifiedShow>(stationShows.size)
         for (show in stationShows) {
             val pod = podcastsByOrigin[show.origin] ?: continue
-            val eps = episodesByOrigin[show.origin].orEmpty().map { it.episode }
+            val eps = episodesOnlyByOrigin[show.origin].orEmpty()
             classifiedByOrigin[show.origin] = ShowTypeClassifier.classify(pod, eps, nowMs, zoneId)
         }
 
@@ -265,8 +270,8 @@ object StationSelectionEngine {
                 if (hours <= 0) "New today · Just now" else "New today · ${hours}h ago"
             } else null
 
-            val showEpisodes = episodesByOrigin[podcast.origin].orEmpty().map { it.episode }
-            val waitHint = if (freshBadge == null) {
+            val waitHint = if (freshBadge == null && kind == LineupEntryKind.FRESH) {
+                val showEpisodes = episodesOnlyByOrigin[podcast.origin].orEmpty()
                 ShowTypeClassifier.estimateUpcomingDropHint(bundle.episode, showEpisodes, nowMs, zoneId)
             } else null
 
@@ -289,14 +294,26 @@ object StationSelectionEngine {
         val resumeId = station.resumeEpisodeId?.takeIf { it.isNotBlank() }
         if (resumeId != null && resumeId !in dismissedIds) {
             val resumeBundle = allEpisodesById[resumeId]
-            val resumePod = resumeBundle?.let { podcastsByOrigin[it.episode.origin] }
+            val resumePod = resumeBundle?.let {
+                podcastsByOrigin[it.episode.origin] ?: PodcastModel(
+                    origin = it.episode.origin,
+                    link = it.episode.link,
+                    title = it.episode.podcastTitle,
+                    description = "",
+                    author = it.episode.author,
+                    imageUrl = it.episode.imageUrl.orEmpty(),
+                    imageSeedColor = it.episode.imageSeedColor,
+                    languageCode = "",
+                    fileSize = 0L
+                )
+            }
             if (resumeBundle != null &&
                 resumePod != null &&
                 resumeBundle.playState?.played != true &&
                 (!station.downloadedOnly || isDownloaded(resumeBundle))
             ) {
                 val stType = classifiedByOrigin[resumePod.origin]?.type
-                    ?: ShowTypeClassifier.classify(resumePod, episodesByOrigin[resumePod.origin].orEmpty().map { it.episode }, nowMs, zoneId).type
+                    ?: ShowTypeClassifier.classify(resumePod, episodesOnlyByOrigin[resumePod.origin].orEmpty(), nowMs, zoneId).type
                 usedEpisodeIds += resumeId
                 primaryItems += makeItem(resumeBundle, resumePod, LineupEntryKind.RESUME, stType)
             }
@@ -378,9 +395,13 @@ object StationSelectionEngine {
                         rawBundles.filter { it.episode.id !in usedEpisodeIds && passesBaseEligibility(it) }
                     )
                     val pacing = show.serializedPacingEnum
+                    val playedOneToday = rawBundles.any {
+                        it.playState?.played == true && it.playState.lastUpdate >= dayStartCutoffMs
+                    }
                     val fresh = when {
                         station.modeEnum == StationMode.CATCH_UP -> eligibleAll
                         pacing == SerializedPacing.CONTINUOUS -> eligibleAll
+                        playedOneToday -> emptyList()
                         else -> eligibleAll.take(1)
                     }
                     val freshIds = fresh.mapTo(HashSet()) { it.episode.id }
@@ -403,7 +424,9 @@ object StationSelectionEngine {
                             chrono.take(1) to chrono.drop(1)
                         }
                         station.recencyFilterEnum == StationRecencyFilter.ANYTIME &&
-                            (station.modeEnum == StationMode.MY_ORDER || station.modeEnum == StationMode.NEWEST_FIRST) -> {
+                            (station.modeEnum == StationMode.MY_ORDER ||
+                                station.modeEnum == StationMode.NEWEST_FIRST ||
+                                station.modeEnum == StationMode.SHORTEST_FIRST) -> {
                             // Cadence-aware under ANYTIME: latest unplayed episode per show is "fresh"
                             // (with multi-part earlier-part-first check so Part 1 plays before Part 2!).
                             val multiOrdered = fixLatestMultiPartFirst(pod.origin, recencyMatched)
@@ -412,7 +435,7 @@ object StationSelectionEngine {
                             top to multiOrdered.filterNot { it.episode.id in topIds }
                         }
                         else -> {
-                            // Explicit recency filter (e.g. TODAY / PAST_WEEK) or SHORTEST_FIRST: all recency-matching unplayed episodes are fresh candidates
+                            // Explicit recency filter (e.g. TODAY / PAST_WEEK): all recency-matching unplayed episodes are fresh candidates
                             val multiOrdered = fixLatestMultiPartFirst(pod.origin, recencyMatched)
                             val freshIds = multiOrdered.mapTo(HashSet()) { it.episode.id }
                             val older = eligibleBase.filterNot { it.episode.id in freshIds }
@@ -460,23 +483,10 @@ object StationSelectionEngine {
                         flat += Triple(b, entry.podcast, entry.classified.type)
                     }
                 }
-                val sorted = flat.sortedWith(
-                    Comparator { a, b ->
-                        // Keep same-show multi-part / serial order intact when both are in fresh candidates
-                        if (a.first.episode.origin == b.first.episode.origin) {
-                            val ka = ShowTypeClassifier.extractMultiPartKey(a.first.episode.origin, a.first.episode.title)
-                            val kb = ShowTypeClassifier.extractMultiPartKey(b.first.episode.origin, b.first.episode.title)
-                            if (ka != null && kb != null && ka.normalizedStem == kb.normalizedStem && ka.partNumber != kb.partNumber) {
-                                return@Comparator ka.partNumber.compareTo(kb.partNumber)
-                            }
-                            if (a.third == ResolvedShowType.SERIAL) {
-                                return@Comparator a.first.episode.pubDate.compareTo(b.first.episode.pubDate)
-                            }
-                        }
-                        b.first.episode.pubDate.compareTo(a.first.episode.pubDate)
-                    }
-                )
-                sorted.mapNotNull { (b, pod, type) ->
+                // Transitive global sort by pubDate DESC, then preserve same-show serial & multi-part order in-place.
+                val sortedDesc = flat.sortedByDescending { it.first.episode.pubDate }
+                val ordered = preserveShowStoryAndArcOrder(sortedDesc, serialOrder = true)
+                ordered.mapNotNull { (b, pod, type) ->
                     if (usedEpisodeIds.add(b.episode.id)) makeItem(b, pod, LineupEntryKind.FRESH, type) else null
                 }
             }
@@ -494,15 +504,13 @@ object StationSelectionEngine {
                         it.first.episode.duration <= 0
                     }.thenBy {
                         val d = it.first.episode.duration
-                        if (d <= 0) Int.MAX_VALUE else {
-                            val played = (it.first.playState?.state ?: 0).coerceAtLeast(0)
-                            (d - played).coerceAtLeast(1)
-                        }
+                        if (d <= 0) Int.MAX_VALUE else d
                     }.thenByDescending {
                         it.first.episode.pubDate
                     }
                 )
-                sorted.mapNotNull { (b, pod, type) ->
+                val ordered = preserveShowStoryAndArcOrder(sorted, serialOrder = true)
+                ordered.mapNotNull { (b, pod, type) ->
                     if (usedEpisodeIds.add(b.episode.id)) makeItem(b, pod, LineupEntryKind.FRESH, type) else null
                 }
             }
@@ -518,9 +526,11 @@ object StationSelectionEngine {
                 }
                 val sorted = flat.sortedWith(
                     compareBy<Triple<PodcastEpisodeBundle, PodcastModel, ResolvedShowType>> { it.first.episode.pubDate }
+                        .thenBy { it.first.episode.season ?: Int.MAX_VALUE }
                         .thenBy { it.first.episode.episodeNumber ?: Int.MAX_VALUE }
                 )
-                sorted.mapNotNull { (b, pod, type) ->
+                val ordered = preserveShowStoryAndArcOrder(sorted, serialOrder = true)
+                ordered.mapNotNull { (b, pod, type) ->
                     if (usedEpisodeIds.add(b.episode.id)) makeItem(b, pod, LineupEntryKind.FRESH, type) else null
                 }
             }
@@ -597,7 +607,8 @@ object StationSelectionEngine {
     }
 
     /**
-     * Reorders multi-part groups within a chronological list so Part 1 always precedes Part 2.
+     * Reorders multi-part groups within a chronological list so Part 1 always precedes Part 2
+     * (bounded within a 45-day window per arc).
      */
     private fun orderMultiPartEarlierFirst(
         origin: String,
@@ -619,6 +630,68 @@ object StationSelectionEngine {
             val queue = key?.let { sortedByStem[it.normalizedStem] }
             if (queue != null && queue.isNotEmpty()) queue.removeFirst() else b
         }
+    }
+
+    /**
+     * Post-sort in-place reordering across occupied slot indices:
+     * - For SERIAL shows, orders that show's items by season -> episodeNumber -> multi-part -> pubDate ASC.
+     * - For EPISODIC multi-part arcs (within 45 days), orders Part 1 -> Part 2 -> ...
+     */
+    private fun preserveShowStoryAndArcOrder(
+        items: List<Triple<PodcastEpisodeBundle, PodcastModel, ResolvedShowType>>,
+        serialOrder: Boolean
+    ): List<Triple<PodcastEpisodeBundle, PodcastModel, ResolvedShowType>> {
+        if (items.size <= 1) return items
+        val result = items.toMutableList()
+        if (serialOrder) {
+            val serialSlotsByOrigin = LinkedHashMap<String, MutableList<Int>>()
+            items.forEachIndexed { idx, (_, pod, type) ->
+                if (type == ResolvedShowType.SERIAL) {
+                    serialSlotsByOrigin.getOrPut(pod.origin) { ArrayList() }.add(idx)
+                }
+            }
+            for ((origin, slots) in serialSlotsByOrigin) {
+                if (slots.size <= 1) continue
+                val ordered = orderMultiPartEarlierFirst(
+                    origin,
+                    slots.map { result[it].first }.sortedWith(
+                        compareBy<PodcastEpisodeBundle> { it.episode.season == null }
+                            .thenBy { it.episode.season ?: Int.MAX_VALUE }
+                            .thenBy { it.episode.episodeNumber == null }
+                            .thenBy { it.episode.episodeNumber ?: Int.MAX_VALUE }
+                            .thenBy { it.episode.pubDate }
+                    )
+                ).associateBy { it.episode.id }
+                val slotByEpisodeId = slots.associate { result[it].first.episode.id to result[it] }
+                val sortedItems = ordered.keys.mapNotNull { slotByEpisodeId[it] }
+                slots.forEachIndexed { i, slotIdx ->
+                    sortedItems.getOrNull(i)?.let { result[slotIdx] = it }
+                }
+            }
+        }
+        // Multi-part arcs across non-serial shows
+        val arcSlotsByStem = LinkedHashMap<String, MutableList<Int>>()
+        result.forEachIndexed { idx, (b, pod, type) ->
+            if (type != ResolvedShowType.SERIAL) {
+                val key = ShowTypeClassifier.extractMultiPartKey(pod.origin, b.episode.title)
+                if (key != null) {
+                    arcSlotsByStem.getOrPut(key.normalizedStem) { ArrayList() }.add(idx)
+                }
+            }
+        }
+        for ((stem, slots) in arcSlotsByStem) {
+            if (slots.size <= 1) continue
+            val anchorPub = result[slots.first()].first.episode.pubDate
+            if (slots.any { kotlin.math.abs(result[it].first.episode.pubDate - anchorPub) > 45L * DAY_MS }) continue
+            val origin = result[slots.first()].second.origin
+            val ordered = slots.map { result[it] }.sortedWith(
+                compareBy<Triple<PodcastEpisodeBundle, PodcastModel, ResolvedShowType>> {
+                    ShowTypeClassifier.extractMultiPartKey(origin, it.first.episode.title)?.partNumber ?: Int.MAX_VALUE
+                }.thenBy { it.first.episode.pubDate }
+            )
+            slots.forEachIndexed { i, slotIdx -> result[slotIdx] = ordered[i] }
+        }
+        return result
     }
 
     /**

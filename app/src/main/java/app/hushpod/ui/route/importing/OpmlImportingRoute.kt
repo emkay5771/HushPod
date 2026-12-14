@@ -132,7 +132,8 @@ fun OpmlImportingRoute(
         },
         bottomBar = {
             AnimatedVisibility(
-                visible = vm.state.value is State.SelectOutlines && vm.selectedOrigins.isNotEmpty(),
+                visible = vm.state.value is State.SelectOutlines &&
+                    (vm.selectedOrigins.isNotEmpty() || (vm.detectedStationGroups.isNotEmpty() && vm.importFoldersAsStations.value)),
                 enter = app.hushpod.ui.theme.AppMotion.slideUpIn(),
                 exit = app.hushpod.ui.theme.AppMotion.slideDownOut()
             ) {

@@ -49,9 +49,32 @@ class CarLibrary(
         CarIds.TAB_PODCASTS, CarIds.LEGACY_LOCAL -> podcasts()
         CarIds.TAB_DOWNLOADS -> downloads()
         CarIds.LEGACY_CONTINUE -> episodeRows(continuing(), mixed = true)
-        else -> if (parentId.startsWith(CarIds.PODCAST_PREFIX)) {
-            podcastEpisodes(parentId.removePrefix(CarIds.PODCAST_PREFIX))
-        } else emptyList()
+        CarIds.CHANNEL_UP_NEXT -> upNext()
+        else -> when {
+            parentId.startsWith(CarIds.STATION_PREFIX) ->
+                channelEpisodes(app.hushpod.background.ActivePlaybackSource.Station(parentId.removePrefix(CarIds.STATION_PREFIX)))
+            parentId.startsWith(CarIds.LIST_PREFIX) -> {
+                val listId = parentId.removePrefix(CarIds.LIST_PREFIX).toIntOrNull()
+                if (listId != null) channelEpisodes(app.hushpod.background.ActivePlaybackSource.Playlist(listId)) else emptyList()
+            }
+            parentId.startsWith(CarIds.PODCAST_PREFIX) ->
+                podcastEpisodes(parentId.removePrefix(CarIds.PODCAST_PREFIX))
+            else -> emptyList()
+        }
+    }
+
+    private suspend fun channelEpisodes(source: app.hushpod.background.ActivePlaybackSource): List<MediaItem> {
+        val ctx = context ?: return emptyList()
+        val settingsRepo = app.hushpod.SettingsRepository(ctx)
+        val playlist = app.hushpod.scanner.PlaybackOrchestrator.buildPlaylistForSource(ctx, db, settingsRepo, source)
+            ?: return emptyList()
+        val epIds = playlist.mediaItems.mapNotNull {
+            it.mediaMetadata.extras?.getString(app.hushpod.api.db.model.MediaMetadataExtra.EPISODE_ID.name)
+        }
+        if (epIds.isEmpty()) return emptyList()
+        val byId = db.podcastEpisodes().getByIds(epIds).associateBy { it.episode.id }
+        val ordered = epIds.mapNotNull { byId[it] }
+        return episodeRows(ordered, mixed = true)
     }
 
     /** One item by id, for the car's "get item" requests. */
@@ -60,13 +83,29 @@ class CarLibrary(
         mediaId.startsWith("tab:") -> items.tabs(scannerEnabled = isScannerEnabled()).firstOrNull { it.mediaId == mediaId }
         mediaId == CarIds.CHANNEL_UP_NEXT ||
             mediaId.startsWith(CarIds.STATION_PREFIX) ||
-            mediaId.startsWith(CarIds.LIST_PREFIX) -> stationsTab().firstOrNull { it.mediaId == mediaId }
+            mediaId.startsWith(CarIds.LIST_PREFIX) -> singleStationChannelItem(mediaId)
         mediaId.startsWith(CarIds.PODCAST_PREFIX) ->
             db.podcasts().getSync(mediaId.removePrefix(CarIds.PODCAST_PREFIX))?.let { items.podcast(it) }
         mediaId.startsWith(CarIds.EPISODE_PREFIX) ->
             db.podcastEpisodes().getSyncNullable(mediaId.removePrefix(CarIds.EPISODE_PREFIX))
                 ?.let { episodeRows(listOf(it), mixed = true).firstOrNull() }
         else -> null
+    }
+
+    private suspend fun singleStationChannelItem(mediaId: String): MediaItem? {
+        val ctx = context ?: return null
+        val settingsRepo = app.hushpod.SettingsRepository(ctx)
+        val channels = app.hushpod.scanner.PlaybackOrchestrator.getOrderedDialChannels(db, settingsRepo)
+        val targetSourceRaw = when {
+            mediaId == CarIds.CHANNEL_UP_NEXT -> app.hushpod.background.ActivePlaybackSource.UpNext.raw
+            mediaId.startsWith(CarIds.STATION_PREFIX) -> mediaId
+            mediaId.startsWith(CarIds.LIST_PREFIX) -> mediaId
+            else -> return null
+        }
+        val ch = channels.firstOrNull { it.source.raw == targetSourceRaw } ?: return null
+        val podcastsByOrigin = db.podcasts().allSync().associateBy { it.origin }
+        val activeRaw = app.hushpod.background.PlaybackStatePrefs.loadActiveSource(ctx)
+        return buildStationChannelMediaItem(ctx, ch, podcastsByOrigin, activeRaw)
     }
 
     private suspend fun stationsTab(): List<MediaItem> {
@@ -77,58 +116,67 @@ class CarLibrary(
         val activeRaw = app.hushpod.background.PlaybackStatePrefs.loadActiveSource(ctx)
 
         return channels.map { ch ->
-            val isOnAir = ch.source.raw == activeRaw
-            val sub = buildString {
-                if (isOnAir) append("On air · ")
-                append(ch.subtitle)
-                if (ch.badgeCountText != "0") append(" · ${ch.badgeCountText} ep")
+            buildStationChannelMediaItem(ctx, ch, podcastsByOrigin, activeRaw)
+        }
+    }
+
+    private suspend fun buildStationChannelMediaItem(
+        ctx: android.content.Context,
+        ch: app.hushpod.scanner.DialChannelDescriptor,
+        podcastsByOrigin: Map<String, PodcastModel>,
+        activeRaw: String
+    ): MediaItem {
+        val isOnAir = ch.source.raw == activeRaw
+        val sub = buildString {
+            if (isOnAir) append("On air · ")
+            append(ch.subtitle)
+            if (ch.badgeCountText != "0") append(" · ${ch.badgeCountText} ep")
+        }
+        return when (val src = ch.source) {
+            is app.hushpod.background.ActivePlaybackSource.UpNext -> {
+                items.stationChannel(
+                    mediaId = CarIds.CHANNEL_UP_NEXT,
+                    title = ch.title,
+                    subtitle = sub,
+                    artworkUri = items.resourceUri(R.drawable.ic_car_up_next),
+                    groupTitle = items.string(R.string.car_tab_stations)
+                )
             }
-            when (val src = ch.source) {
-                is app.hushpod.background.ActivePlaybackSource.UpNext -> {
-                    items.stationChannel(
-                        mediaId = CarIds.CHANNEL_UP_NEXT,
-                        title = ch.title,
-                        subtitle = sub,
-                        artworkUri = items.resourceUri(R.drawable.ic_car_up_next),
-                        groupTitle = items.string(R.string.car_tab_stations)
-                    )
-                }
-                is app.hushpod.background.ActivePlaybackSource.Station -> {
-                    val artUrls = ch.stationDetails?.orderedShows
-                        ?.mapNotNull { podcastsByOrigin[it.origin]?.imageUrl }
-                        ?.filter { it.isNotBlank() }
-                        .orEmpty()
-                        .ifEmpty { podcastsByOrigin.values.map { it.imageUrl }.filter { it.isNotBlank() }.take(4) }
-                    val mosaicUri = StationMosaicProvider.getOrCreateMosaicUri(
-                        context = ctx,
-                        stationKey = src.stationId,
-                        accentColorHex = ch.accentColor,
-                        artworkUrls = artUrls
-                    )
-                    items.stationChannel(
-                        mediaId = CarIds.station(src.stationId),
-                        title = ch.title,
-                        subtitle = sub,
-                        artworkUri = mosaicUri,
-                        groupTitle = items.string(R.string.car_tab_stations)
-                    )
-                }
-                is app.hushpod.background.ActivePlaybackSource.Playlist -> {
-                    val artUrls = ch.playlist?.getImageUrls().orEmpty()
-                    val mosaicUri = StationMosaicProvider.getOrCreateMosaicUri(
-                        context = ctx,
-                        stationKey = "list_${src.listId}",
-                        accentColorHex = ch.accentColor,
-                        artworkUrls = artUrls
-                    )
-                    items.stationChannel(
-                        mediaId = CarIds.playlist(src.listId),
-                        title = ch.title,
-                        subtitle = sub,
-                        artworkUri = mosaicUri,
-                        groupTitle = items.string(R.string.car_tab_stations)
-                    )
-                }
+            is app.hushpod.background.ActivePlaybackSource.Station -> {
+                val artUrls = ch.stationDetails?.orderedShows
+                    ?.mapNotNull { podcastsByOrigin[it.origin]?.imageUrl }
+                    ?.filter { it.isNotBlank() }
+                    .orEmpty()
+                    .ifEmpty { podcastsByOrigin.values.map { it.imageUrl }.filter { it.isNotBlank() }.take(4) }
+                val mosaicUri = StationMosaicProvider.getOrCreateMosaicUri(
+                    context = ctx,
+                    stationKey = src.stationId,
+                    accentColorHex = ch.accentColor,
+                    artworkUrls = artUrls
+                )
+                items.stationChannel(
+                    mediaId = CarIds.station(src.stationId),
+                    title = ch.title,
+                    subtitle = sub,
+                    artworkUri = mosaicUri,
+                    groupTitle = items.string(R.string.car_tab_stations)
+                )
+            }
+            is app.hushpod.background.ActivePlaybackSource.Playlist -> {
+                val artUrls = ch.playlist?.getImageUrls().orEmpty()
+                val mosaicUri = StationMosaicProvider.getOrCreateMosaicUri(
+                    context = ctx,
+                    stationKey = "list_${src.listId}",
+                    accentColorHex = ch.accentColor,
+                    artworkUrls = artUrls
+                )
+                items.stationChannel(
+                    mediaId = CarIds.playlist(src.listId),
+                    title = ch.title,
+                    subtitle = sub,
+                    artworkUri = mosaicUri,
+                    groupTitle = items.string(R.string.car_tab_stations)
+                )
             }
         }
     }
@@ -139,7 +187,7 @@ class CarLibrary(
         if (!isScannerEnabled()) return null
         val settingsRepo = app.hushpod.SettingsRepository(ctx)
         val channels = app.hushpod.scanner.PlaybackOrchestrator.getOrderedDialChannels(db, settingsRepo)
-        val cleaned = query.replace(Regex("\b(?:station|radio|playlist|channel)\b", RegexOption.IGNORE_CASE), " ").trim()
+        val cleaned = query.replace(Regex("""\b(?:station|radio|playlist|channel)\b""", RegexOption.IGNORE_CASE), " ").trim()
         return CarVoice.matchPodcast(cleaned.ifBlank { query }, channels.map { it.source to it.title })
     }
 
@@ -201,6 +249,11 @@ class CarLibrary(
     suspend fun search(query: String): List<MediaItem> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
+        val channelMatches = if (isScannerEnabled()) {
+            stationsTab().filter {
+                it.mediaMetadata.title?.toString()?.contains(q, ignoreCase = true) == true
+            }
+        } else emptyList()
         val podcastsTitle = items.string(R.string.car_tab_podcasts)
         val podcasts = db.podcastSubscriptions().getByNewEpisodes(limit = 500, offset = 0)
             .map { it.podcast }
@@ -212,7 +265,7 @@ class CarLibrary(
             db.podcastEpisodes().searchForCar(q, MAX_SEARCH_EPISODES).map { CarSections.Row(it, episodesTitle) },
             mixed = true
         )
-        return podcasts + episodes
+        return channelMatches + podcasts + episodes
     }
 
     /**

@@ -58,16 +58,15 @@ object PlaybackStatePrefs {
         parseSource(loadActiveSource(context)) is ActivePlaybackSource.UpNext
 
     fun loadActiveSource(context: Context): String {
+        if (initialized) return _activeSourceFlow.value
         val raw = context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_ACTIVE_SOURCE, SOURCE_UP_NEXT)
             ?.takeIf { it.isNotBlank() }
             ?: SOURCE_UP_NEXT
         val normalized = parseSource(raw).raw
-        if (!initialized) {
-            _activeSourceFlow.value = normalized
-            initialized = true
-        }
+        _activeSourceFlow.value = normalized
+        initialized = true
         return normalized
     }
 
@@ -87,6 +86,7 @@ object PlaybackStatePrefs {
 
     fun saveLastPlayingEpisodeId(context: Context, episodeId: String?) {
         if (episodeId.isNullOrBlank()) return
+        if (!isUpNextActive(context)) return
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()

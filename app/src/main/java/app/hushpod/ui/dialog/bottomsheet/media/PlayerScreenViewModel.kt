@@ -13,6 +13,7 @@ import app.hushpod.automute.dsp.ReadinessBadge
 import app.hushpod.automute.engine.Segment
 import app.hushpod.automute.engine.Word
 import app.hushpod.automute.storage.AdSegmentEntity
+import app.hushpod.automute.storage.allMatchableRules
 import app.hushpod.automute.storage.effectiveRules
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.storage.BlobCodec
@@ -140,10 +141,25 @@ class PlayerScreenViewModel(application: Application) : AndroidViewModel(applica
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val muteSegmentsScoped: StateFlow<EpisodeScoped<List<MuteSegmentEntity>>> = _episodeId
-        .flatMapLatest { id ->
-            if (id.isBlank()) flowOf(EpisodeScoped(id, emptyList()))
-            else autoMuteDb.dao().observeMuteSegmentsByEpisode(id).map { EpisodeScoped(id, it) }
+    val muteSegmentsScoped: StateFlow<EpisodeScoped<List<MuteSegmentEntity>>> = kotlinx.coroutines.flow.combine(
+        _episodeId,
+        HushCastEngineBridge.resolvedAudioPolicyFlow
+    ) { id, policy -> id to policy }
+        .flatMapLatest { (id, policy) ->
+            if (id.isBlank()) {
+                flowOf(EpisodeScoped(id, emptyList()))
+            } else {
+                val activeFilters = policy?.filterSettings
+                    ?: app.hushpod.automute.engine.HushCastPrefs.effectiveFilterSettings(getApplication(), id)
+                autoMuteDb.dao().observeMuteSegmentsByEpisode(id).map { segs ->
+                    EpisodeScoped(
+                        id,
+                        segs.filter { seg ->
+                            app.hushpod.automute.matcher.BuiltInFilters.isRuleActiveFor(seg.ruleId, activeFilters)
+                        }
+                    )
+                }
+            }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EpisodeScoped("", emptyList()))
 
@@ -515,7 +531,7 @@ class PlayerScreenViewModel(application: Application) : AndroidViewModel(applica
                 val sha = autoMuteDb.dao().getStatus(epId)?.fileSha256
                 if (!sha.isNullOrBlank()) {
                     val precision = app.hushpod.automute.engine.HushCastPrefs.getMuteTimingPrecision(getApplication())
-                    val rules = autoMuteDb.dao().effectiveRules(getApplication(), epId)
+                    val rules = autoMuteDb.dao().allMatchableRules()
                     val compiled = app.hushpod.automute.matcher.WordMatcher.compileRules(rules, actionMode)
                     app.hushpod.automute.pipeline.AutoMuteAnalyzer(getApplication(), autoMuteDb)
                         .reevaluateMuteRulesWithCompiled(
@@ -533,8 +549,14 @@ class PlayerScreenViewModel(application: Application) : AndroidViewModel(applica
                                 getApplication(), epId, file.absolutePath, actionMode
                             )
                         }
+                    val activeFilters = HushCastEngineBridge.resolvedAudioPolicyFlow.value?.filterSettings
+                        ?: app.hushpod.automute.engine.HushCastPrefs.effectiveFilterSettings(getApplication(), epId)
                     // Same resolver as PlaybackService, so rules that follow the global mode do here too.
-                    val updated = autoMuteDb.dao().loadResolvedMuteWindows(sha, HushCastEngineBridge.defaultActionMode)
+                    val updated = autoMuteDb.dao().loadResolvedMuteWindows(
+                        sha,
+                        HushCastEngineBridge.defaultActionMode,
+                        activeFilterSettings = activeFilters
+                    )
                     HushCastEngineBridge.autoMuteProcessor.updateWindows(updated)
                 }
             }
@@ -553,8 +575,14 @@ class PlayerScreenViewModel(application: Application) : AndroidViewModel(applica
             if (HushCastEngineBridge.currentEpisodeId == epId) {
                 val sha = autoMuteDb.dao().getStatus(epId)?.fileSha256
                 if (!sha.isNullOrBlank()) {
+                    val activeFilters = HushCastEngineBridge.resolvedAudioPolicyFlow.value?.filterSettings
+                        ?: app.hushpod.automute.engine.HushCastPrefs.effectiveFilterSettings(getApplication(), epId)
                     // Same resolver as PlaybackService, so rules that follow the global mode do here too.
-                    val updated = autoMuteDb.dao().loadResolvedMuteWindows(sha, HushCastEngineBridge.defaultActionMode)
+                    val updated = autoMuteDb.dao().loadResolvedMuteWindows(
+                        sha,
+                        HushCastEngineBridge.defaultActionMode,
+                        activeFilterSettings = activeFilters
+                    )
                     HushCastEngineBridge.autoMuteProcessor.updateWindows(updated)
                 }
             }

@@ -57,6 +57,7 @@ class NewEpisodesViewModel(
             db.podcastEpisodePlayStates().upsertPlayed(item.episode.id, played)
             if (played) {
                 db.podcastEpisodes().unnewAndUpdateNewEpisodesCount(item.episode.origin, item.episode.id)
+                app.hushpod.scanner.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, item.episode.id)
             } else {
                 db.podcastEpisodes().newAndUpdateNewEpisodesCount(item.episode.origin, item.episode.id)
             }

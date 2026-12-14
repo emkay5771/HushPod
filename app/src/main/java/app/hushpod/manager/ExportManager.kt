@@ -24,7 +24,8 @@ class ExportManager(
 
         val outlines = StationPortabilityManager.buildOpmlOutlinesWithStations(
             podcasts = podcasts,
-            stations = stations
+            stations = stations,
+            excludePrivateFeeds = false
         )
 
         val dateCreated = ZonedDateTime.now().format(

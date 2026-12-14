@@ -262,7 +262,15 @@ class MediaLibrarySessionCallback(
         if (playerCommand == Player.COMMAND_SEEK_TO_PREVIOUS && service.headsetPrevAction == HeadsetPrevAction.SKIP_BACK) {
             session.player.seekBack()
             return SessionResult.RESULT_INFO_SKIPPED
-        } else if (playerCommand == Player.COMMAND_SEEK_TO_NEXT) {
+        } else if (playerCommand == Player.COMMAND_SEEK_TO_NEXT || playerCommand == Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) {
+            val isCar = controller.packageName == "com.google.android.projection.gearhead" ||
+                controller.packageName == "com.google.android.gms" ||
+                playerCommand == Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM
+            val activeSource = PlaybackStatePrefs.loadParsedActiveSource(service)
+            if (isCar && (activeSource is ActivePlaybackSource.Station || activeSource is ActivePlaybackSource.Playlist)) {
+                scope.future { service.dismissCurrentStationEpisode() }
+                return SessionResult.RESULT_INFO_SKIPPED
+            }
             when (service.headsetNextAction) {
                 HeadsetNextAction.SKIP_FORWARD -> {
                     session.player.seekForward()
@@ -275,7 +283,7 @@ class MediaLibrarySessionCallback(
                     return SessionResult.RESULT_INFO_SKIPPED
                 }
                 HeadsetNextAction.NEXT_EPISODE -> {
-                    if (PlaybackStatePrefs.loadParsedActiveSource(service) is ActivePlaybackSource.Station) {
+                    if (activeSource is ActivePlaybackSource.Station || activeSource is ActivePlaybackSource.Playlist) {
                         scope.future { service.dismissCurrentStationEpisode() }
                         return SessionResult.RESULT_INFO_SKIPPED
                     }
@@ -387,6 +395,7 @@ class MediaLibrarySessionCallback(
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         return scope.future(Dispatchers.IO) {
             val items = service.carLibrary.children(parentId)
+            app.hushpod.background.car.StationMosaicProvider.grantReadPermission(service, browser.packageName, items)
             LibraryResult.ofItemList(ImmutableList.copyOf(CarSections.page(items, page, pageSize)), params)
         }
     }
@@ -397,8 +406,10 @@ class MediaLibrarySessionCallback(
         mediaId: String
     ): ListenableFuture<LibraryResult<MediaItem>> {
         return scope.future(Dispatchers.IO) {
-            service.carLibrary.item(mediaId)?.let { LibraryResult.ofItem(it, null) }
-                ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+            service.carLibrary.item(mediaId)?.let { item ->
+                app.hushpod.background.car.StationMosaicProvider.grantReadPermission(service, browser.packageName, listOf(item))
+                LibraryResult.ofItem(item, null)
+            } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
         }
     }
 
@@ -451,8 +462,34 @@ class MediaLibrarySessionCallback(
         return scope.future(Dispatchers.IO) {
             if (isVoiceRequest(mediaItems)) {
                 val query = mediaItems.single().requestMetadata.searchQuery.orEmpty()
+                val matchedChannel = service.carLibrary.resolveVoiceChannel(query)
+                if (matchedChannel != null) {
+                    val tuned = tuneCarChannel(mediaSession, matchedChannel)
+                    if (tuned != null) return@future tuned.mediaItems
+                }
                 val bundle = resolveVoiceOrNotify(query) ?: throw NoSuchElementException(query)
                 return@future listOf(bundle.createMediaItem(service))
+            }
+            val single = mediaItems.singleOrNull()
+            if (single != null && single.localConfiguration == null) {
+                when {
+                    single.mediaId == CarIds.CHANNEL_UP_NEXT -> {
+                        val tuned = tuneCarChannel(mediaSession, ActivePlaybackSource.UpNext)
+                        if (tuned != null) return@future tuned.mediaItems
+                    }
+                    single.mediaId.startsWith(CarIds.STATION_PREFIX) -> {
+                        val stId = single.mediaId.removePrefix(CarIds.STATION_PREFIX)
+                        val tuned = tuneCarChannel(mediaSession, ActivePlaybackSource.Station(stId))
+                        if (tuned != null) return@future tuned.mediaItems
+                    }
+                    single.mediaId.startsWith(CarIds.LIST_PREFIX) -> {
+                        val listId = single.mediaId.removePrefix(CarIds.LIST_PREFIX).toIntOrNull()
+                        if (listId != null) {
+                            val tuned = tuneCarChannel(mediaSession, ActivePlaybackSource.Playlist(listId))
+                            if (tuned != null) return@future tuned.mediaItems
+                        }
+                    }
+                }
             }
             mediaItems.mapNotNull { item ->
                 if (item.localConfiguration != null) return@mapNotNull item
@@ -618,7 +655,6 @@ class MediaLibrarySessionCallback(
                 durationMs = if (snap.finished) snap.positionMs else Long.MAX_VALUE,
                 playbackState = if (snap.finished) Player.STATE_ENDED else Player.STATE_READY
             )
-            PlaybackStatePrefs.saveActiveSource(service, PlaybackStatePrefs.SOURCE_UP_NEXT)
         }
         // When switching from a station/playlist or fresh start, load the saved Up Next rather than copying station items into Up Next!
         val upNext = if (snap.currentId == null || wasNonUpNext) {
@@ -630,15 +666,16 @@ class MediaLibrarySessionCallback(
             service.db.podcastEpisodes().unnewAndUpdateNewEpisodesCount(bundle.episode.origin, id)
         }
 
+        val upNextSrc = PlaybackStatePrefs.SOURCE_UP_NEXT
         val items = ArrayList<MediaItem>()
         var startPositionMs = ((bundle.playState?.state ?: 0) * 1000L).coerceAtLeast(0L)
         val keepOld = !wasNonUpNext && snap.currentId != null && snap.currentId != id && !snap.finished
         if (snap.currentId == id) {
             // The car tapped what's already playing: carry on from here, not from the last save.
             startPositionMs = snap.positionMs
-            items += bundle.createMediaItem(service).withResumeAt(snap.positionMs)
+            items += bundle.createMediaItem(service, activeSource = upNextSrc).withResumeAt(snap.positionMs)
         } else {
-            items += bundle.createMediaItem(service)
+            items += bundle.createMediaItem(service, activeSource = upNextSrc)
         }
 
         if (keepOld) {
@@ -646,7 +683,7 @@ class MediaLibrarySessionCallback(
             if (snap.positionMs > 0L) {
                 service.db.podcastEpisodePlayStates().saveState(oldId, (snap.positionMs / 1000L).toInt().coerceAtLeast(1))
             }
-            service.db.podcastEpisodes().getSyncNullable(oldId)?.createMediaItem(service)?.let { old ->
+            service.db.podcastEpisodes().getSyncNullable(oldId)?.createMediaItem(service, activeSource = upNextSrc)?.let { old ->
                 items += old.withResumeAt(snap.positionMs)
             }
         }
@@ -655,10 +692,11 @@ class MediaLibrarySessionCallback(
         val rest = upNext.filter { it !in skip }.distinct()
         if (rest.isNotEmpty()) {
             val byId = service.db.podcastEpisodes().getByIds(rest).associateBy { it.episode.id }
-            rest.mapNotNullTo(items) { byId[it]?.createMediaItem(service) }
+            rest.mapNotNullTo(items) { byId[it]?.createMediaItem(service, activeSource = upNextSrc) }
         }
 
         service.db.playbackQueue().replaceQueue(items.drop(1).mapNotNull { it.getEpisodeId() })
+        PlaybackStatePrefs.saveActiveSource(service, upNextSrc)
         return MediaSession.MediaItemsWithStartPosition(items, 0, startPositionMs)
     }
 

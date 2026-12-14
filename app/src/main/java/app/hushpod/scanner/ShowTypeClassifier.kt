@@ -56,7 +56,9 @@ object ShowTypeClassifier {
         // "Title — Part 2", "Title: Pt. 2", "(Part 2)", "Part 2: Subtitle"
         Regex("^(.*?)[\\s:—\\-|(]*(?:part|pt\\.?)\\s*(\\d{1,2})(?:\\s*of\\s*\\d{1,2})?[)\\s:—\\-|]*(.*)$", RegexOption.IGNORE_CASE),
         // "Title (2/3)"
-        Regex("^(.*?)\\s*\\((\\d{1,2})\\s*/\\s*\\d{1,2}\\)\\s*$", RegexOption.IGNORE_CASE)
+        Regex("^(.*?)\\s*\\((\\d{1,2})\\s*/\\s*\\d{1,2}\\)\\s*$", RegexOption.IGNORE_CASE),
+        // Trailing numeral: "Supernova in the East 1", "Supernova in the East II" -> numeric
+        Regex("^(.{4,}?)\\s+(\\d{1,2})\\s*$")
     )
 
     fun classify(
@@ -132,7 +134,7 @@ object ShowTypeClassifier {
             val lower = title.lowercase(Locale.ROOT)
             if (lower.startsWith("out today")) {
                 val rest = title.drop("out today".length).trimStart()
-                if (rest.isNotEmpty() && rest[0] !in charArrayOf(':', '—', '-', '|')) {
+                if (rest.isNotEmpty() && rest[0] !in charArrayOf(':', '—', '-', '|', '!')) {
                     return false
                 }
             }
@@ -156,7 +158,9 @@ object ShowTypeClassifier {
             val prefix = match.groupValues.getOrElse(1) { "" }.trim()
             val partNum = match.groupValues.getOrElse(2) { "" }.toIntOrNull() ?: continue
             if (partNum <= 0) continue
-            val stemSource = prefix.ifBlank { origin }
+            // Avoid mistaking a year (e.g. "2026") or large episode number at end of title for a 2-digit part
+            if (regex == PART_PATTERNS.last() && partNum > 20) continue
+            val stemSource = prefix.ifBlank { "$origin::__leading_part__" }
             val normalizedStem = stemSource
                 .lowercase(Locale.ROOT)
                 .replace(Regex("[^a-z0-9]+"), " ")
@@ -208,5 +212,81 @@ object ShowTypeClassifier {
         val sampleTime = today.atTime(medianHour, 0).atZone(zoneId)
         val formattedTime = DateTimeFormatter.ofPattern("h:00 a", Locale.US).format(sampleTime)
         return "New ~$formattedTime · Dismiss to wait"
+    }
+
+    /** Relative release age label for lineup / editorial cards (e.g. "Today", "Yesterday", "3d ago"). */
+    fun formatRelativeReleaseAge(
+        pubDateMs: Long,
+        nowMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String {
+        if (pubDateMs <= 0L) return ""
+        val epDate = Instant.ofEpochMilli(pubDateMs).atZone(zoneId).toLocalDate()
+        val today = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate()
+        val days = java.time.temporal.ChronoUnit.DAYS.between(epDate, today).toInt()
+        return when {
+            days <= 0 -> "Today"
+            days == 1 -> "Yesterday"
+            days < 14 -> "${days}d ago"
+            else -> "${days / 7}w ago"
+        }
+    }
+
+    /**
+     * Passive cadence insight shown in the Station Wizard/Editor Live Preview
+     * (e.g. "Daily drops by ~7:00 AM · plus 2 weekly shows (Tue & Fri)").
+     */
+    fun computeCadenceInsight(
+        podcasts: List<PodcastModel>,
+        episodesByOrigin: Map<String, List<PodcastEpisodeModel>>,
+        nowMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String? {
+        if (podcasts.isEmpty()) return null
+        val dailyHours = ArrayList<Int>()
+        val weeklyDays = LinkedHashSet<java.time.DayOfWeek>()
+        var serialCount = 0
+        var weeklyCount = 0
+
+        for (pod in podcasts) {
+            val eps = episodesByOrigin[pod.origin].orEmpty()
+            val cls = classify(pod, eps, nowMs, zoneId)
+            when (cls.type) {
+                ResolvedShowType.SERIAL -> serialCount++
+                ResolvedShowType.NEWS -> {
+                    val recent = eps.filter { !isTrailerOrPromo(it) && it.pubDate > 0L }.take(10)
+                    recent.mapTo(dailyHours) { Instant.ofEpochMilli(it.pubDate).atZone(zoneId).hour }
+                }
+                ResolvedShowType.EPISODIC -> {
+                    if (cls.distinctReleaseDays14d >= 4) {
+                        val recent = eps.filter { !isTrailerOrPromo(it) && it.pubDate > 0L }.take(10)
+                        recent.mapTo(dailyHours) { Instant.ofEpochMilli(it.pubDate).atZone(zoneId).hour }
+                    } else {
+                        weeklyCount++
+                        val recent = eps.filter { !isTrailerOrPromo(it) && it.pubDate > 0L }.take(6)
+                        recent.firstOrNull()?.let {
+                            weeklyDays += Instant.ofEpochMilli(it.pubDate).atZone(zoneId).dayOfWeek
+                        }
+                    }
+                }
+            }
+        }
+
+        val parts = ArrayList<String>(3)
+        if (dailyHours.isNotEmpty()) {
+            val medianH = dailyHours.sorted()[dailyHours.size / 2]
+            val t = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate().atTime(medianH, 0)
+            parts += "Daily drops by ~${DateTimeFormatter.ofPattern("h:00 a", Locale.US).format(t)}"
+        }
+        if (weeklyCount > 0) {
+            val dayNames = weeklyDays.take(3).joinToString(" & ") {
+                it.getDisplayName(java.time.format.TextStyle.SHORT, Locale.US)
+            }
+            parts += if (dayNames.isNotEmpty()) "$weeklyCount weekly ($dayNames)" else "$weeklyCount weekly"
+        }
+        if (serialCount > 0) {
+            parts += "$serialCount serialized"
+        }
+        return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 }

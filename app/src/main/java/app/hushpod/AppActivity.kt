@@ -256,10 +256,20 @@ class AppActivity : ComponentActivity() {
                 dataStr.startsWith("https://", ignoreCase = true) ||
                 dataStr.startsWith("hushpod://", ignoreCase = true))
         ) {
-            val decoded = StationPortabilityManager.decodePayload(dataStr)
             intent.data = null
-            if (decoded != null) {
-                pendingStationImport = decoded
+            lifecycleScope.launch {
+                val decoded = withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    StationPortabilityManager.decodePayload(dataStr)
+                }
+                if (decoded != null) {
+                    pendingStationImport = decoded
+                } else {
+                    android.widget.Toast.makeText(
+                        this@AppActivity,
+                        "Invalid or corrupted station link",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
             }
             return
         }
@@ -274,12 +284,22 @@ class AppActivity : ComponentActivity() {
                     it.contains("hushpod.app/s#", ignoreCase = true) ||
                         it.contains("hushpod://station#", ignoreCase = true)
                 } ?: sharedText
-                val decoded = StationPortabilityManager.decodePayload(urlToken)
-                if (decoded != null) {
-                    intent.removeExtra(Intent.EXTRA_TEXT)
-                    pendingStationImport = decoded
-                    return
+                intent.removeExtra(Intent.EXTRA_TEXT)
+                lifecycleScope.launch {
+                    val decoded = withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        StationPortabilityManager.decodePayload(urlToken)
+                    }
+                    if (decoded != null) {
+                        pendingStationImport = decoded
+                    } else {
+                        android.widget.Toast.makeText(
+                            this@AppActivity,
+                            "Invalid or corrupted station link",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
+                return
             }
         }
 
@@ -290,18 +310,30 @@ class AppActivity : ComponentActivity() {
         intent.clipData = null
 
         lifecycleScope.launch {
-            val stationPayload = withContext(Dispatchers.IO) {
+            val fileResult = withContext(Dispatchers.IO) {
                 tryParseStationFileUri(uri)
             }
-            if (stationPayload != null) {
-                pendingStationImport = stationPayload
-            } else {
-                pendingOpmlUri = uri
+            when (fileResult) {
+                is StationFileParseResult.Success -> pendingStationImport = fileResult.payload
+                is StationFileParseResult.CorruptJson -> {
+                    android.widget.Toast.makeText(
+                        this@AppActivity,
+                        "Could not read station file (corrupt or too large)",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+                StationFileParseResult.NotStationFile -> pendingOpmlUri = uri
             }
         }
     }
 
-    private fun tryParseStationFileUri(uri: Uri): HushStationSharePayload? {
+    private sealed interface StationFileParseResult {
+        data class Success(val payload: HushStationSharePayload) : StationFileParseResult
+        data object CorruptJson : StationFileParseResult
+        data object NotStationFile : StationFileParseResult
+    }
+
+    private fun tryParseStationFileUri(uri: Uri): StationFileParseResult {
         val displayName = runCatching {
             contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
                 if (c.moveToFirst()) c.getString(0) else null
@@ -310,23 +342,38 @@ class AppActivity : ComponentActivity() {
         val pathHint = (displayName + " " + uri.lastPathSegment.orEmpty()).lowercase()
         val looksJsonByName = pathHint.contains(".hushstation") || pathHint.endsWith(".json")
 
+        val maxBytes = 512 * 1024
+        var exceededLimit = false
         val headText = runCatching {
             contentResolver.openInputStream(uri)?.use { stream ->
-                val bytes = ByteArray(256 * 1024)
+                val buffer = ByteArray(maxBytes + 1)
                 var total = 0
-                while (total < bytes.size) {
-                    val read = stream.read(bytes, total, bytes.size - total)
+                while (total < buffer.size) {
+                    val read = stream.read(buffer, total, buffer.size - total)
                     if (read <= 0) break
                     total += read
                 }
-                String(bytes, 0, total, Charsets.UTF_8)
+                if (total > maxBytes) {
+                    exceededLimit = true
+                    null
+                } else {
+                    String(buffer, 0, total, Charsets.UTF_8)
+                }
             }
         }.getOrNull()?.trim().orEmpty()
 
-        if (headText.startsWith("{") || (looksJsonByName && headText.isNotEmpty() && !headText.startsWith("<"))) {
-            return StationPortabilityManager.decodePayload(headText)
+        if (exceededLimit && looksJsonByName) {
+            return StationFileParseResult.CorruptJson
         }
-        return null
+        if (headText.startsWith("{") || (looksJsonByName && headText.isNotEmpty() && !headText.startsWith("<"))) {
+            val decoded = StationPortabilityManager.decodePayload(headText)
+            return if (decoded != null) {
+                StationFileParseResult.Success(decoded)
+            } else {
+                StationFileParseResult.CorruptJson
+            }
+        }
+        return if (looksJsonByName) StationFileParseResult.CorruptJson else StationFileParseResult.NotStationFile
     }
 
     private fun handleWorkerPairingIntent(intent: Intent?) {

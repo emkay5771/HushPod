@@ -29,8 +29,11 @@ class SingularPodcastUpdateWork(
             val response = fetchPodcastClient.fetchNoCache(oldPodcast.fetchFeedUrl())
 
             if (response !is FetchPodcastClientResult.Success) {
-                val err = (response as? FetchPodcastClientResult.Failure)?.e
-                    ?: Exception("Feed refresh failed")
+                val failure = response as? FetchPodcastClientResult.Failure
+                if (failure?.httpStatusCode == 401 || failure?.httpStatusCode == 403) {
+                    db.podcasts().setPrivateFeed(oldPodcast.origin, true)
+                }
+                val err = failure?.e ?: Exception("Feed refresh failed")
                 return Result.failure(err)
             }
 
@@ -98,9 +101,10 @@ class SingularPodcastUpdateWork(
             if (subscription != null && subscription.extrasVersion != FEED_EXTRAS_VERSION) {
                 db.podcastSubscriptions().setExtrasVersion(podcast.origin, FEED_EXTRAS_VERSION)
             }
-            runCatching {
-                app.hushpod.scanner.StationPrewarmScheduler.prewarmAllStationsIfEligible(context, db)
-            }.onFailure { if (it is CancellationException) throw it }
+            app.hushpod.scanner.StationPrewarmScheduler.enqueueAsync(
+                context = context,
+                onlyForOrigin = podcast.origin
+            )
 
             // Chapters last, without holding up the caller (the podcast screen's refresh).
             EpisodeChapterHelper.launchCandidateChapterFetch(db, chapterCandidates)

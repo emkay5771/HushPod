@@ -139,9 +139,11 @@ object StationPortabilityManager {
         "glow.fm"
     )
 
-    // Matches >=24-char random hex or base64url tokens in URL path segments (without spaces or common words)
+    // Matches >=24-char random hex, UUIDv4, or base64url tokens in URL path segments
     private val HEX_TOKEN_SEGMENT = Regex("^[0-9a-fA-F]{24,}$")
+    private val UUID_TOKEN_SEGMENT = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
     private val BASE64_TOKEN_SEGMENT = Regex("^[A-Za-z0-9_-]{24,}$")
+    private const val MAX_DECOMPRESSED_BYTES = 512 * 1024
 
     /**
      * Checks whether a podcast or feed URL appears to contain private/member credentials or tokens.
@@ -168,7 +170,7 @@ object StationPortabilityManager {
         // 2. Known member-only private feed hosts / endpoints
         if (PRIVATE_HOST_SUFFIXES.any { host == it || host.endsWith(".$it") }) return true
         if ((host == "substack.com" || host.endsWith(".substack.com")) &&
-            pathLower.contains("/api/v1/podcast/private")
+            (pathLower.contains("/api/v1/podcast/private") || pathLower.contains("/private/"))
         ) {
             return true
         }
@@ -178,17 +180,24 @@ object StationPortabilityManager {
         if (rawQuery.isNotBlank()) {
             for (pair in rawQuery.split("&")) {
                 val key = pair.substringBefore("=").trim().lowercase(Locale.ROOT)
-                if (key in PRIVATE_QUERY_KEYS) return true
+                if (key in PRIVATE_QUERY_KEYS ||
+                    key.contains("token") ||
+                    key.contains("secret") ||
+                    key.contains("auth") ||
+                    key.contains("pass")
+                ) {
+                    return true
+                }
             }
         }
 
-        // 4. >=24-char random hex or mixed-case/digit base64url token path segments
+        // 4. >=24-char random hex, UUID, or mixed-case/digit base64url token path segments
         //    (exclude ordinary human-readable slug segments like "the-vergecast-podcast-feed")
         val segments = path.split("/").filter { it.length >= 24 }
         for (seg in segments) {
             val baseSeg = seg.substringBefore(".")
             if (baseSeg.length < 24) continue
-            if (HEX_TOKEN_SEGMENT.matches(baseSeg)) return true
+            if (HEX_TOKEN_SEGMENT.matches(baseSeg) || UUID_TOKEN_SEGMENT.matches(baseSeg)) return true
             if (BASE64_TOKEN_SEGMENT.matches(baseSeg)) {
                 val hasDigit = baseSeg.any { it.isDigit() }
                 val hasUpper = baseSeg.any { it.isUpperCase() }
@@ -391,7 +400,8 @@ object StationPortabilityManager {
         payload: HushStationSharePayload,
         resolvedOriginsInOrder: List<String>,
         sortOrder: Int,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        matchedDtosByOrigin: Map<String, HushStationShowDto> = emptyMap()
     ): Pair<StationModel, List<StationShowModel>> {
         val stationId = UUID.randomUUID().toString()
         val audio = payload.audioProfile
@@ -423,7 +433,8 @@ object StationPortabilityManager {
             it.feedUrl.trim().normalizeOrigin().lowercase(Locale.ROOT)
         }
         val shows = resolvedOriginsInOrder.distinct().mapIndexed { idx, origin ->
-            val dto = dtoByNormalizedUrl[origin.normalizeOrigin().lowercase(Locale.ROOT)]
+            val dto = matchedDtosByOrigin[origin]
+                ?: dtoByNormalizedUrl[origin.normalizeOrigin().lowercase(Locale.ROOT)]
             StationShowModel(
                 stationId = stationId,
                 origin = origin,
@@ -436,22 +447,23 @@ object StationPortabilityManager {
     }
 
     /**
-     * Converts active stations into OPML 2.0 nested `<outline text="Station Name">` groups (excluding private feeds),
-     * followed by ungrouped public subscriptions so any standard podcast app imports folders cleanly.
+     * Converts active stations into OPML 2.0 nested `<outline text="Station Name">` groups (excluding private feeds
+     * when [excludePrivateFeeds] is true), followed by ungrouped subscriptions.
      */
     fun buildOpmlOutlinesWithStations(
         podcasts: List<PodcastModel>,
-        stations: List<StationWithDetails>
+        stations: List<StationWithDetails>,
+        excludePrivateFeeds: Boolean = true
     ): List<OpmlOutline> {
-        val publicPodcasts = podcasts.filterNot { isPrivatePodcast(it) }
-        val publicByOrigin = publicPodcasts.associateBy { it.origin }
+        val eligiblePodcasts = if (excludePrivateFeeds) podcasts.filterNot { isPrivatePodcast(it) } else podcasts
+        val eligibleByOrigin = eligiblePodcasts.associateBy { it.origin }
         val groupedOrigins = HashSet<String>()
         val stationOutlines = ArrayList<OpmlOutline>()
 
         for (details in stations) {
             if (details.station.scopeEnum != StationScope.SELECTED_SHOWS) continue
             val children = details.orderedShows.mapNotNull { s ->
-                val pod = publicByOrigin[s.origin] ?: return@mapNotNull null
+                val pod = eligibleByOrigin[s.origin] ?: return@mapNotNull null
                 groupedOrigins += pod.origin
                 pod.toOpmlOutline()
             }
@@ -464,7 +476,7 @@ object StationPortabilityManager {
             }
         }
 
-        val ungrouped = publicPodcasts
+        val ungrouped = eligiblePodcasts
             .filterNot { it.origin in groupedOrigins }
             .map { it.toOpmlOutline() }
 
@@ -497,12 +509,25 @@ object StationPortabilityManager {
         return groups
     }
 
+    private fun readBoundedUtf8(input: java.io.InputStream): String? {
+        val buf = ByteArray(4096)
+        val out = java.io.ByteArrayOutputStream()
+        var total = 0
+        while (true) {
+            val n = input.read(buf)
+            if (n <= 0) break
+            total += n
+            if (total > MAX_DECOMPRESSED_BYTES) return null
+            out.write(buf, 0, n)
+        }
+        val text = out.toString(Charsets.UTF_8.name())
+        return text.takeIf { it.trimStart().startsWith("{") }
+    }
+
     private fun tryInflateRawDeflate(bytes: ByteArray): String? = runCatching {
         val inflater = Inflater(/* nowrap = */ true)
         try {
-            InflaterInputStream(ByteArrayInputStream(bytes), inflater).use {
-                it.readBytes().toString(Charsets.UTF_8)
-            }.takeIf { it.trimStart().startsWith("{") }
+            InflaterInputStream(ByteArrayInputStream(bytes), inflater).use { readBoundedUtf8(it) }
         } finally {
             inflater.end()
         }
@@ -511,17 +536,13 @@ object StationPortabilityManager {
     private fun tryInflateZlib(bytes: ByteArray): String? = runCatching {
         val inflater = Inflater(/* nowrap = */ false)
         try {
-            InflaterInputStream(ByteArrayInputStream(bytes), inflater).use {
-                it.readBytes().toString(Charsets.UTF_8)
-            }.takeIf { it.trimStart().startsWith("{") }
+            InflaterInputStream(ByteArrayInputStream(bytes), inflater).use { readBoundedUtf8(it) }
         } finally {
             inflater.end()
         }
     }.getOrNull()
 
     private fun tryGunzip(bytes: ByteArray): String? = runCatching {
-        GZIPInputStream(ByteArrayInputStream(bytes)).use {
-            it.readBytes().toString(Charsets.UTF_8)
-        }.takeIf { it.trimStart().startsWith("{") }
+        GZIPInputStream(ByteArrayInputStream(bytes)).use { readBoundedUtf8(it) }
     }.getOrNull()
 }

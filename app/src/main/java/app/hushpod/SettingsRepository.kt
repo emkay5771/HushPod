@@ -365,6 +365,7 @@ object SettingsKeys {
     val SCANNER_BOTTOM_BAR_MIGRATED = booleanPreferencesKey("scanner_bottom_bar_migrated_v1")
     val SCANNER_FIVE_TAB_HINT_PENDING = booleanPreferencesKey("scanner_five_tab_hint_pending")
     val SCANNER_FIVE_TAB_HINT_DISMISSED = booleanPreferencesKey("scanner_five_tab_hint_dismissed")
+    val SCANNER_UP_NEXT_LAST_ADDED_AT = longPreferencesKey("scanner_up_next_last_added_at")
 }
 
 class SettingsRepository(val context: Context) {
@@ -1423,6 +1424,17 @@ class SettingsRepository(val context: Context) {
 
         suspend fun setScannerEnabled(enabled: Boolean) = dataStore.edit { preferences ->
             preferences[SettingsKeys.SCANNER_ENABLED] = enabled
+            if (enabled) {
+                val customRaw = preferences[SettingsKeys.APPEARANCE_BOTTOM_BAR_ITEMS]
+                if (!customRaw.isNullOrBlank()) {
+                    val tokens = customRaw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                    if ("SCANNER" !in tokens && tokens.size < 5) {
+                        val mutable = tokens.toMutableList()
+                        mutable.add(1.coerceAtMost(mutable.size), "SCANNER")
+                        preferences[SettingsKeys.APPEARANCE_BOTTOM_BAR_ITEMS] = mutable.take(5).joinToString(",")
+                    }
+                }
+            }
         }
 
         val scannerLayout: Flow<ScannerLayout> = dataStore.data.map { preferences ->
@@ -1505,6 +1517,14 @@ class SettingsRepository(val context: Context) {
             val pending = preferences[SettingsKeys.SCANNER_FIVE_TAB_HINT_PENDING] ?: false
             val dismissed = preferences[SettingsKeys.SCANNER_FIVE_TAB_HINT_DISMISSED] ?: false
             pending && !dismissed
+        }
+
+        val upNextLastAddedAt: Flow<Long> = dataStore.data.map { preferences ->
+            preferences[SettingsKeys.SCANNER_UP_NEXT_LAST_ADDED_AT] ?: 0L
+        }
+
+        suspend fun recordUpNextAdded(epochMs: Long = System.currentTimeMillis()) = dataStore.edit { preferences ->
+            preferences[SettingsKeys.SCANNER_UP_NEXT_LAST_ADDED_AT] = epochMs
         }
 
         suspend fun dismissFiveTabHint() = dataStore.edit { preferences ->

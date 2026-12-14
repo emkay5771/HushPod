@@ -116,6 +116,9 @@ object HushCastPrefs {
     fun isWaitForFilteringBeforePlay(context: Context): Boolean =
         prefs(context).getBoolean(KEY_WAIT_FOR_FILTERING_BEFORE_PLAY, false)
 
+    fun waitForFilteringBeforePlayFlow(context: Context): Flow<Boolean> =
+        prefsFlow(context) { isWaitForFilteringBeforePlay(context) }
+
     fun setWaitForFilteringBeforePlay(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_WAIT_FOR_FILTERING_BEFORE_PLAY, enabled).apply()
     }

@@ -82,11 +82,7 @@ data class ResolvedAudioPolicy(
     val speedTier: PolicySourceTier
 ) {
     val isAnyProtectionActive: Boolean
-        get() = (wordMutingEnabled && (
-            filterSettings.profanity != ProfanityLevel.OFF ||
-                filterSettings.explicit ||
-                filterSettings.religious
-            )) || adPolicy != AdPolicyMode.OFF
+        get() = wordMutingEnabled || adPolicy != AdPolicyMode.OFF
 }
 
 /**
@@ -117,15 +113,29 @@ object AudioPolicyResolver {
         val ep = episodeOverride?.takeIf { !episodeId.isNullOrBlank() && it.episodeId == episodeId && it.hasAnyOverride }
 
         // 1. Profanity level & word muting enabled
+        val hasStationFilterOverride = activeStation != null &&
+            (activeStation.filterLevel != null || activeStation.filterExplicit != null || activeStation.filterReligious != null)
+        val lowerWordMutingFallback = podcastWordMuting ?: if (podcastProfanityLevel != null) true else globalWordMuting
         val (resolvedWordMuting, filterTier) = when {
             ep?.wordMutingEnabled != null -> ep.wordMutingEnabled to PolicySourceTier.EPISODE_ONE_OFF
-            ep?.filterLevel != null -> (ep.filterLevel != ProfanityLevel.OFF || ep.filterExplicit == true || ep.filterReligious == true || globalWordMuting) to PolicySourceTier.EPISODE_ONE_OFF
-            activeStation != null && (activeStation.filterLevel != null || activeStation.filterExplicit != null || activeStation.filterReligious != null) -> {
-                if (activeStation.isOriginalAudioPreset) {
-                    false to PolicySourceTier.STATION
-                } else {
-                    true to PolicySourceTier.STATION
+            ep?.filterLevel != null || ep?.filterExplicit != null || ep?.filterReligious != null -> {
+                val enabled = ep.filterLevel != ProfanityLevel.OFF ||
+                    ep.filterExplicit == true ||
+                    ep.filterReligious == true ||
+                    lowerWordMutingFallback
+                enabled to PolicySourceTier.EPISODE_ONE_OFF
+            }
+            hasStationFilterOverride -> {
+                val st = activeStation!!
+                val stationBuiltInOff = st.filterLevel == ProfanityLevel.OFF &&
+                    st.filterExplicit == false &&
+                    st.filterReligious == false
+                val enabled = when {
+                    st.isOriginalAudioPreset -> false
+                    stationBuiltInOff -> lowerWordMutingFallback
+                    else -> true
                 }
+                enabled to PolicySourceTier.STATION
             }
             podcastWordMuting != null -> podcastWordMuting to PolicySourceTier.PODCAST
             podcastProfanityLevel != null -> true to PolicySourceTier.PODCAST

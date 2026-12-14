@@ -163,8 +163,14 @@ object PreviewPlayer {
         val podcastOverride = request.podcastOrigin?.let { settings.hushCast.podcastWordMuting(it).firstOrNull() }
         val globalWordMuting = settings.hushCast.wordMutingEnabled.first()
         val mode = settings.hushCast.muteActionMode.firstOrNull() ?: HushCastEngineBridge.defaultActionMode
+        val activeFilters = HushCastEngineBridge.resolvedAudioPolicyFlow.value?.filterSettings
+            ?: app.hushpod.automute.engine.HushCastPrefs.effectiveFilterSettings(context, episodeId)
         val windows = withContext(Dispatchers.IO) {
-            AutoMuteDatabase.getInstance(context).dao().loadResolvedMuteWindowsByEpisode(episodeId, mode)
+            AutoMuteDatabase.getInstance(context).dao().loadResolvedMuteWindowsByEpisode(
+                episodeId = episodeId,
+                defaultActionMode = mode,
+                activeFilterSettings = activeFilters
+            )
         }
         if (!previewMutesWords(previewMuting, globalWordMuting, podcastOverride, windows.isNotEmpty())) return null
 

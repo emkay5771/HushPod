@@ -25,7 +25,8 @@ enum class MediaMetadataExtra {
     RESUME_AT,
     IS_DOWNLOAD,
     SKIP_BEGINNING,
-    SKIP_ENDING
+    SKIP_ENDING,
+    ACTIVE_SOURCE
 }
 
 @Entity(
@@ -106,7 +107,8 @@ data class PodcastEpisodeModel(
     @android.annotation.SuppressLint("RestrictedApi")
     fun createMediaItem(
         context: Context,
-        playState: PodcastEpisodePlayStateModel? = null
+        playState: PodcastEpisodePlayStateModel? = null,
+        activeSource: String? = null
     ): MediaItem {
         val downloadFile = craftDownloadFile(context, createDir = false)
         val isDownload = downloadFile.exists()
@@ -128,6 +130,9 @@ data class PodcastEpisodeModel(
                             putString(MediaMetadataExtra.AUDIO_URL.name, audioUrl)
                             putInt(MediaMetadataExtra.IMAGE_SEED_COLOR.name, imageSeedColor)
                             putBoolean(MediaMetadataExtra.IS_DOWNLOAD.name, isDownload)
+                            if (!activeSource.isNullOrBlank()) {
+                                putString(MediaMetadataExtra.ACTIVE_SOURCE.name, activeSource)
+                            }
                             if(playState != null) putLong(
                                 MediaMetadataExtra.RESUME_AT.name,
                                 playState.state * 1000L

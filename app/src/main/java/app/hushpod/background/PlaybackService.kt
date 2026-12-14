@@ -318,33 +318,43 @@ class PlaybackService : MediaLibraryService() {
                 val epId = key?.episodeId
                 val podcastSpeedFlow = if (origin.isNullOrBlank()) flowOf(0f) else settingsRepository.behavior.podcastPlaybackSpeed(origin)
                 val podcastWordFlow = if (origin.isNullOrBlank()) flowOf<Boolean?>(null) else settingsRepository.hushCast.podcastWordMuting(origin)
+                val podcastLevelFlow = if (origin.isNullOrBlank()) flowOf<app.hushpod.automute.matcher.ProfanityLevel?>(null) else app.hushpod.automute.engine.HushCastPrefs.podcastProfanityLevelFlow(this@PlaybackService, origin)
+                val podcastAdFlow = if (origin.isNullOrBlank()) flowOf(null) else autoMuteDb.dao().observePodcastAdPolicy(origin)
                 val stationFlow = if (parsedSource is ActivePlaybackSource.Station) {
                     db.stations().observeStation(parsedSource.stationId)
                 } else {
                     flowOf(null)
                 }
-                combine(
-                    stationFlow,
+                val prefsGroup = combine(
+                    settingsRepository.behavior.playerPlaybackSpeed,
+                    settingsRepository.hushCast.wordMutingEnabled,
+                    settingsRepository.hushCast.adPolicyMode,
+                    app.hushpod.automute.engine.HushCastPrefs.filterSettingsFlow(this@PlaybackService),
+                    app.hushpod.automute.engine.HushCastPrefs.waitForFilteringBeforePlayFlow(this@PlaybackService)
+                ) { gSpeed, gWord, gAd, gFilters, gWait ->
+                    listOf<Any?>(gSpeed, gWord, gAd, gFilters, gWait)
+                }
+                val podGroup = combine(
                     podcastSpeedFlow,
                     podcastWordFlow,
-                    settingsRepository.behavior.playerPlaybackSpeed,
-                    combine(
-                        settingsRepository.hushCast.wordMutingEnabled,
-                        settingsRepository.hushCast.adPolicyMode
-                    ) { wm, ad -> wm to ad }
-                ) { stationDetails, podSpeed, podWord, globalSpeed, (globalWord, globalAd) ->
-                    val podAd = if (!origin.isNullOrBlank()) {
-                        withContext(Dispatchers.IO) {
-                            autoMuteDb.dao().getPodcastAdPolicy(origin)?.policyMode?.let {
-                                runCatching { AdPolicyMode.valueOf(it) }.getOrNull()
-                            }
-                        }
-                    } else null
-                    val podLevel = if (!origin.isNullOrBlank()) {
-                        app.hushpod.automute.engine.HushCastPrefs.getPodcastProfanityLevel(this@PlaybackService, origin)
-                    } else null
-                    val globalFilters = app.hushpod.automute.engine.HushCastPrefs.getFilterSettings(this@PlaybackService)
-                    val globalWait = app.hushpod.automute.engine.HushCastPrefs.isWaitForFilteringBeforePlay(this@PlaybackService)
+                    podcastLevelFlow,
+                    podcastAdFlow
+                ) { pSpeed, pWord, pLevel, pAdEntity ->
+                    listOf<Any?>(pSpeed, pWord, pLevel, pAdEntity)
+                }
+                combine(stationFlow, podGroup, prefsGroup) { stationDetails, podVals, prefVals ->
+                    val podSpeed = podVals[0] as Float
+                    val podWord = podVals[1] as Boolean?
+                    val podLevel = podVals[2] as app.hushpod.automute.matcher.ProfanityLevel?
+                    val podAdEntity = podVals[3] as app.hushpod.automute.storage.PodcastAdPolicyEntity?
+                    val podAd = podAdEntity?.policyMode?.let {
+                        runCatching { AdPolicyMode.valueOf(it) }.getOrNull()
+                    }
+                    val globalSpeed = prefVals[0] as Float
+                    val globalWord = prefVals[1] as Boolean
+                    val globalAd = prefVals[2] as AdPolicyMode
+                    val globalFilters = prefVals[3] as app.hushpod.automute.matcher.FilterSettings
+                    val globalWait = prefVals[4] as Boolean
                     app.hushpod.scanner.AudioPolicyResolver.resolve(
                         episodeId = epId,
                         episodeOverride = epOverride,
@@ -385,8 +395,25 @@ class PlaybackService : MediaLibraryService() {
                 if (policy.holdUntilClean && exoPlayer.playWhenReady) {
                     maybeHoldPlaybackForFiltering(activeId, exoPlayer.currentPosition)
                 } else if (!policy.holdUntilClean) {
-                    HushCastEngineBridge.checkedAudioCeilingMs = -1L
+                    val wasWaiting = HushCastEngineBridge.waitingForFilteringEpisodeId.value != null
+                    cancelFilteringWait()
+                    pausingForFiltering = false
+                    if (wasWaiting && currentPlayerEpisodeId == activeId) {
+                        exoPlayer.play()
+                    }
                 }
+            }
+        }
+        scope.launch {
+            combine(
+                settingsRepository.scanner.scannerEnabled.distinctUntilChanged(),
+                settingsRepository.scanner.showPlaylistsOnScanner.distinctUntilChanged(),
+                db.stations().observeActiveStations()
+            ) { _, _, _ -> Unit }.collect {
+                carCommands?.listsChanged()
+                (mediaSession as? MediaLibrarySession)?.notifyChildrenChanged(
+                    app.hushpod.background.car.CarIds.ROOT, 1, null
+                )
             }
         }
         scope.launch {
@@ -452,39 +479,11 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             settingsRepository.hushCast.wordMutingEnabled.distinctUntilChanged().collect { enabled ->
                 HushCastEngineBridge.wordMutingEnabled = enabled
-                val tierPolicy = HushCastEngineBridge.resolvedAudioPolicyFlow.value
-                if (tierPolicy != null) {
-                    HushCastEngineBridge.autoMuteProcessor.isEnabled = tierPolicy.wordMutingEnabled
-                } else {
-                    val origin = getOrigin()
-                    val podcastOverride = if (origin != null) {
-                        withContext(Dispatchers.IO) {
-                            settingsRepository.hushCast.podcastWordMuting(origin).firstOrNull()
-                        }
-                    } else null
-                    HushCastEngineBridge.autoMuteProcessor.isEnabled = podcastOverride ?: enabled
-                }
             }
         }
         scope.launch {
             settingsRepository.hushCast.adPolicyMode.distinctUntilChanged().collect { mode ->
                 HushCastEngineBridge.defaultAdPolicy = mode
-                val tierPolicy = HushCastEngineBridge.resolvedAudioPolicyFlow.value
-                if (tierPolicy != null) {
-                    HushCastEngineBridge.adSkipObserver.policyMode = tierPolicy.adPolicy
-                } else {
-                    val origin = getOrigin()
-                    val podcastOverride = if (origin != null) {
-                        withContext(Dispatchers.IO) {
-                            autoMuteDb.dao().getPodcastAdPolicy(origin)?.policyMode?.let {
-                                runCatching { AdPolicyMode.valueOf(it) }.getOrNull()
-                            }
-                        }
-                    } else null
-                    HushCastEngineBridge.adSkipObserver.policyMode = podcastOverride ?: mode
-                }
-                checkActiveSkipsNow()
-                schedulePositionCallbacks()
             }
         }
 
@@ -546,10 +545,18 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             downloadedEpisodeEvents.collect { downloadedId ->
                 carCommands?.listsChanged()
+                val activeSrc = PlaybackStatePrefs.loadActiveSource(this@PlaybackService)
                 val (bundle, localItem) = withContext(Dispatchers.IO) {
                     val b = db.podcastEpisodes().getSyncNullable(downloadedId) ?: return@withContext null
-                    b to b.createMediaItem(this@PlaybackService)
+                    b to b.createMediaItem(this@PlaybackService, activeSource = activeSrc)
                 } ?: return@collect
+                if (HushCastEngineBridge.waitingForFilteringEpisodeId.value == downloadedId) {
+                    withContext(Dispatchers.IO) {
+                        app.hushpod.scanner.PlaybackOrchestrator.kickOffUrgentCleanAudio(
+                            this@PlaybackService, db, bundle, HushCastEngineBridge.defaultActionMode
+                        )
+                    }
+                }
 
                 val p = mediaSession?.player
                 if (p != null) {
@@ -1117,8 +1124,13 @@ class PlaybackService : MediaLibraryService() {
             hasLoadedPlaylist = true
         }
         if (!hasLoadedPlaylist) return
-        // Source separation: only write to playbackQueue (Up Next) when Up Next is the active source!
+        // Source separation: only write to playbackQueue (Up Next) when Up Next is active AND items belong to Up Next!
         if (!PlaybackStatePrefs.isUpNextActive(this)) return
+        val allUpNextOrUntagged = (0 until p.mediaItemCount).all { i ->
+            val tag = p.getMediaItemAt(i).mediaMetadata.extras?.getString(MediaMetadataExtra.ACTIVE_SOURCE.name)
+            tag == null || tag == PlaybackStatePrefs.SOURCE_UP_NEXT
+        }
+        if (!allUpNextOrUntagged) return
         val currentIdx = p.currentMediaItemIndex
         val upNext = if (p.mediaItemCount > 0 && currentIdx >= 0) {
             (currentIdx + 1 until p.mediaItemCount).mapNotNull { p.getMediaItemAt(it).getEpisodeId() }
@@ -1138,21 +1150,24 @@ class PlaybackService : MediaLibraryService() {
     suspend fun tuneToSource(
         targetRaw: String,
         autoPlay: Boolean = true,
-        specificEpisodeId: String? = null
+        specificEpisodeId: String? = null,
+        skipSaveOutgoing: Boolean = false
     ): Boolean {
         val p = mediaSession?.player ?: return false
         val outgoing = PlaybackStatePrefs.loadParsedActiveSource(this)
         val incoming = PlaybackStatePrefs.parseSource(targetRaw)
 
-        app.hushpod.scanner.PlaybackOrchestrator.saveOutgoingPlayerState(
-            context = this,
-            db = db,
-            outgoingSource = outgoing,
-            currentEpisodeId = p.currentMediaItem?.getEpisodeId(),
-            currentPositionMs = p.currentPosition,
-            durationMs = p.duration,
-            playbackState = p.playbackState
-        )
+        if (!skipSaveOutgoing) {
+            app.hushpod.scanner.PlaybackOrchestrator.saveOutgoingPlayerState(
+                context = this,
+                db = db,
+                outgoingSource = outgoing,
+                currentEpisodeId = p.currentMediaItem?.getEpisodeId(),
+                currentPositionMs = p.currentPosition,
+                durationMs = p.duration,
+                playbackState = p.playbackState
+            )
+        }
 
         val resolved = app.hushpod.scanner.PlaybackOrchestrator.buildPlaylistForSource(
             context = this,
@@ -1205,8 +1220,17 @@ class PlaybackService : MediaLibraryService() {
      */
     suspend fun dismissCurrentStationEpisode(): Boolean {
         val parsed = PlaybackStatePrefs.loadParsedActiveSource(this)
-        if (parsed !is ActivePlaybackSource.Station) return false
         val p = mediaSession?.player ?: return false
+        if (parsed is ActivePlaybackSource.Playlist) {
+            val curIdx = p.currentMediaItemIndex
+            if (curIdx in 0 until (p.mediaItemCount - 1)) {
+                p.seekToNextMediaItem()
+                p.play()
+                return true
+            }
+            return false
+        }
+        if (parsed !is ActivePlaybackSource.Station) return false
         val epId = p.currentMediaItem?.getEpisodeId() ?: return false
 
         app.hushpod.scanner.PlaybackOrchestrator.dismissEpisodeFromStation(
@@ -1223,7 +1247,7 @@ class PlaybackService : MediaLibraryService() {
             p.play()
             return true
         }
-        return tuneToSource(parsed.raw, autoPlay = true)
+        return tuneToSource(parsed.raw, autoPlay = true, skipSaveOutgoing = true)
     }
 
     private fun onEpisodeStarted(mediaItem: MediaItem?) {
@@ -1319,9 +1343,8 @@ class PlaybackService : MediaLibraryService() {
             val policy = withContext(Dispatchers.IO) { resolveCurrentAudioPolicy(episodeId, origin) }
             val parsedSource = PlaybackStatePrefs.loadParsedActiveSource(this@PlaybackService)
             val isStrictStationHold = parsedSource is ActivePlaybackSource.Station && policy.holdUntilClean
-            val globalWait = app.hushpod.automute.engine.HushCastPrefs.isWaitForFilteringBeforePlay(this@PlaybackService)
 
-            if (!policy.holdUntilClean && !globalWait) {
+            if (!policy.holdUntilClean) {
                 HushCastEngineBridge.checkedAudioCeilingMs = -1L
                 HushCastEngineBridge.waitingForFilteringEpisodeId.value = null
                 return@launch
@@ -1332,12 +1355,8 @@ class PlaybackService : MediaLibraryService() {
                 return@launch
             }
 
-            val wordProt = policy.wordMutingEnabled && (
-                policy.filterSettings.profanity != app.hushpod.automute.matcher.ProfanityLevel.OFF ||
-                    policy.filterSettings.explicit ||
-                    policy.filterSettings.religious
-                )
-            val sponsorProt = policy.adPolicy != AdPolicyMode.OFF
+            val wordProt = policy.wordMutingEnabled
+            val sponsorProt = policy.adPolicy == AdPolicyMode.AUTO_SKIP
 
             val autoMuteDao = autoMuteDb.dao()
             val status = withContext(Dispatchers.IO) { autoMuteDao.getStatus(episodeId) }
@@ -1345,14 +1364,14 @@ class PlaybackService : MediaLibraryService() {
             val isFullyReady = status?.badge == app.hushpod.automute.dsp.ReadinessBadge.READY.name
             val isWordReady = isFullyReady || status?.badge == app.hushpod.automute.dsp.ReadinessBadge.WORD_MUTE_READY.name
 
-            if (isFullyReady || (!isStrictStationHold && hasError)) {
+            if (isFullyReady) {
                 HushCastEngineBridge.checkedAudioCeilingMs = -1L
                 HushCastEngineBridge.waitingForFilteringEpisodeId.value = null
                 return@launch
             }
 
             // Can we play immediately within progressive word-checked audio (when sponsor hold isn't blocking)?
-            val sponsorRequiresFullReady = isStrictStationHold && sponsorProt
+            val sponsorRequiresFullReady = sponsorProt
             val processedNow = app.hushpod.automute.pipeline.AutoMuteAnalyzer.processedUpToMsByEpisode.value[episodeId] ?: 0L
             val neededMs = positionMs + 5_000L
 
@@ -1371,14 +1390,15 @@ class PlaybackService : MediaLibraryService() {
             // Part 3: If on a station with hold_until_clean, check if a later candidate in the player timeline is already ready!
             if (isStrictStationHold && player.mediaItemCount > 1) {
                 val curIdx = player.currentMediaItemIndex.coerceAtLeast(0)
+                // Snapshot MediaItems on Main thread before entering Dispatchers.IO!
+                val upcomingItems = ((curIdx + 1) until player.mediaItemCount).mapNotNull { idx ->
+                    val item = player.getMediaItemAt(idx)
+                    item.getEpisodeId()?.let { id -> Triple(idx, id, item.getResumeAt() ?: 0L) }
+                }
                 val readyNextIdx = withContext(Dispatchers.IO) {
                     val statuses = autoMuteDao.getAllStatuses().associateBy { it.episodeId }
                     val procMap = app.hushpod.automute.pipeline.AutoMuteAnalyzer.processedUpToMsByEpisode.value
-                    ((curIdx + 1) until player.mediaItemCount).firstOrNull { idx ->
-                        val nextItem = withContext(Dispatchers.Main) {
-                            if (idx < player.mediaItemCount) player.getMediaItemAt(idx) else null
-                        } ?: return@firstOrNull false
-                        val nextId = nextItem.getEpisodeId() ?: return@firstOrNull false
+                    upcomingItems.firstOrNull { (_, nextId, resumeMs) ->
                         val st = statuses[nextId]
                         if (!st?.errorMessage.isNullOrBlank()) return@firstOrNull false
                         val badge = st?.badge?.let { runCatching { app.hushpod.automute.dsp.ReadinessBadge.valueOf(it) }.getOrNull() }
@@ -1388,9 +1408,9 @@ class PlaybackService : MediaLibraryService() {
                         } else {
                             badge == app.hushpod.automute.dsp.ReadinessBadge.READY ||
                                 badge == app.hushpod.automute.dsp.ReadinessBadge.WORD_MUTE_READY ||
-                                (procMap[nextId] ?: 0L) >= 5_000L
+                                (procMap[nextId] ?: 0L) >= (resumeMs + 5_000L)
                         }
-                    }
+                    }?.first
                 }
                 if (readyNextIdx != null) {
                     // Kick off analysis for the skipped unready item so we can return to it later
@@ -1422,7 +1442,7 @@ class PlaybackService : MediaLibraryService() {
             player.pause()
             HushCastEngineBridge.waitingForFilteringEpisodeId.value = episodeId
 
-            // Part 4: Under strict hold, an error NEVER unlocks playback (stays paused instead of playing dirty audio).
+            // Part 4: Under hold_until_clean, an error NEVER unlocks unchecked playback (stays paused).
             kotlinx.coroutines.flow.combine(
                 autoMuteDao.observeStatus(episodeId),
                 app.hushpod.automute.pipeline.AutoMuteAnalyzer.processedUpToMsByEpisode
@@ -1430,13 +1450,13 @@ class PlaybackService : MediaLibraryService() {
                 val badge = st?.badge
                 val err = !st?.errorMessage.isNullOrBlank()
                 val procMs = processedMap[episodeId] ?: 0L
-                HushCastEngineBridge.checkedAudioCeilingMs = if (badge == app.hushpod.automute.dsp.ReadinessBadge.READY.name) -1L else procMs
+                val fullyCleared = badge == app.hushpod.automute.dsp.ReadinessBadge.READY.name ||
+                    (!sponsorRequiresFullReady && badge == app.hushpod.automute.dsp.ReadinessBadge.WORD_MUTE_READY.name)
+                HushCastEngineBridge.checkedAudioCeilingMs = if (fullyCleared) -1L else procMs
                 when {
-                    err -> !isStrictStationHold
+                    err -> false
                     sponsorRequiresFullReady -> badge == app.hushpod.automute.dsp.ReadinessBadge.READY.name
-                    else -> badge == app.hushpod.automute.dsp.ReadinessBadge.READY.name ||
-                        badge == app.hushpod.automute.dsp.ReadinessBadge.WORD_MUTE_READY.name ||
-                        procMs >= neededMs
+                    else -> fullyCleared || procMs >= neededMs
                 }
             }.first { it }
 
@@ -1451,7 +1471,7 @@ class PlaybackService : MediaLibraryService() {
     /**
      * Part 1 of `hold_until_clean`: while an episode is playing progressively ahead of full completion,
      * monitors playback every 500ms so if the playhead catches within 2s of `processedUpToMs`, it pauses
-     * and resumes automatically once the next chunk finishes.
+     * immediately on Main and resumes automatically once the next chunk finishes.
      */
     private fun startCheckedBoundaryMonitor(episodeId: String) {
         checkedBoundaryMonitorJob?.cancel()
@@ -1468,7 +1488,12 @@ class PlaybackService : MediaLibraryService() {
                 val ceiling = app.hushpod.automute.pipeline.AutoMuteAnalyzer.processedUpToMsByEpisode.value[episodeId] ?: 0L
                 HushCastEngineBridge.checkedAudioCeilingMs = ceiling
                 val p = mediaSession?.player
-                if (p != null && p.isPlaying && ceiling < Long.MAX_VALUE && p.currentPosition >= (ceiling - 2_000L).coerceAtLeast(0L)) {
+                val speed = p?.playbackParameters?.speed?.coerceAtLeast(1f) ?: 1f
+                val guardMarginMs = (2_000L * speed).toLong()
+                if (p != null && p.isPlaying && ceiling < Long.MAX_VALUE && p.currentPosition >= (ceiling - guardMarginMs).coerceAtLeast(0L)) {
+                    pausingForFiltering = true
+                    p.pause()
+                    HushCastEngineBridge.waitingForFilteringEpisodeId.value = episodeId
                     maybeHoldPlaybackForFiltering(episodeId, p.currentPosition)
                     break
                 }
@@ -1607,7 +1632,9 @@ class PlaybackService : MediaLibraryService() {
                         }
                         // If a station or playlist reached the end of its 50-item page or needs rollover/fallback:
                         val activeParsed = PlaybackStatePrefs.loadParsedActiveSource(this@PlaybackService)
-                        if (activeParsed is ActivePlaybackSource.Station || activeParsed is ActivePlaybackSource.Playlist) {
+                        if (!sleepTimerEndOfEpisode &&
+                            (activeParsed is ActivePlaybackSource.Station || activeParsed is ActivePlaybackSource.Playlist)
+                        ) {
                             val nextPage = app.hushpod.scanner.PlaybackOrchestrator.buildPlaylistForSource(
                                 context = this@PlaybackService,
                                 db = db,
@@ -1868,6 +1895,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        cancelFilteringWait()
+        HushCastEngineBridge.publishResolvedAudioPolicy(null)
         app.hushpod.automute.engine.AnalysisThrottle.playbackActive = false
         updatePlayStateHandler.removeCallbacks(updatePlayStateRunnable)
         sleepTimerHandler.removeCallbacksAndMessages(null)

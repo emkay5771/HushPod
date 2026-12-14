@@ -183,6 +183,33 @@ interface PodcastEpisodeDao {
     @Query("SELECT * FROM podcastEpisode WHERE origin=:origin ORDER BY pubDate DESC LIMIT :limit OFFSET :offset")
     suspend fun get(origin: String, limit: Int, offset: Int): List<PodcastEpisodeBundle>
 
+    @Transaction
+    @Query(
+        """
+        SELECT e.* FROM podcastEpisode e
+        LEFT JOIN podcastEpisodePlayState ps ON ps.episodeId = e.id
+        WHERE e.origin IN (:origins) AND COALESCE(ps.played, 0) = 0
+        ORDER BY e.pubDate DESC
+        """
+    )
+    suspend fun getUnplayedByOrigins(origins: List<String>): List<PodcastEpisodeBundle>
+
+    @Transaction
+    @Query(
+        """
+        SELECT e.* FROM podcastEpisode e
+        INNER JOIN podcastEpisodeDownload d ON d.episodeId = e.id
+        LEFT JOIN podcastEpisodePlayState ps ON ps.episodeId = e.id
+        WHERE e.origin IN (:origins) AND d.state = :downloadedState AND COALESCE(ps.played, 0) = 0
+        ORDER BY e.pubDate DESC
+        """
+    )
+    suspend fun getDownloadedUnplayedByOrigins(origins: List<String>, downloadedState: Int): List<PodcastEpisodeBundle>
+
+    @Transaction
+    @Query("SELECT * FROM podcastEpisode WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<String>): List<PodcastEpisodeBundle>
+
     // ---- Android Auto lists (capped, no paging) ----
 
     /** Car: a serial show from its start, season by season (no season last), oldest first. */
@@ -249,10 +276,6 @@ interface PodcastEpisodeDao {
 
     @Query("SELECT id FROM podcastEpisode WHERE origin=:origin")
     suspend fun getEpisodeIds(origin: String): List<String>
-
-    @Transaction
-    @Query("SELECT * FROM podcastEpisode WHERE id IN (:ids)")
-    suspend fun getByIds(ids: List<String>): List<PodcastEpisodeBundle>
 
     @Transaction
     @Query("SELECT * FROM podcastEpisode WHERE id=:id")

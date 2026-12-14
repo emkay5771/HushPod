@@ -24,7 +24,7 @@ enum class StationMode(val dbValue: String, val label: String, val description: 
     MY_ORDER("MY_ORDER", "My order", "Follows your show order from top to bottom"),
     NEWEST_FIRST("NEWEST_FIRST", "Newest first", "Plays the latest unplayed drop across shows"),
     SHORTEST_FIRST("SHORTEST_FIRST", "Shortest first", "Starts with the quickest listens first"),
-    CATCH_UP("CATCH_UP", "Oldest first", "Works chronologically through your backlog");
+    CATCH_UP("CATCH_UP", "Catch up", "Works chronologically through your backlog");
 
     companion object {
         fun fromDb(raw: String?): StationMode =
@@ -68,10 +68,10 @@ enum class StationRecencyFilter(val dbValue: String, val label: String) {
 }
 
 enum class StationFallback(val dbValue: String, val label: String) {
-    KEEP_PLAYING("KEEP_PLAYING", "Keep playing older unplayed"),
-    ROLLOVER_STATION("ROLLOVER_STATION", "Roll over to another station"),
-    RETURN_TO_UP_NEXT("RETURN_TO_UP_NEXT", "Return to Up Next"),
-    STOP("STOP", "Stop playback");
+    KEEP_PLAYING("KEEP_PLAYING", "Keep playing"),
+    ROLLOVER_STATION("ROLLOVER_STATION", "Another station"),
+    RETURN_TO_UP_NEXT("RETURN_TO_UP_NEXT", "My Up Next"),
+    STOP("STOP", "Stop playing");
 
     companion object {
         fun fromDb(raw: String?): StationFallback =
@@ -91,8 +91,8 @@ enum class ShowOrderingOverride(val dbValue: String, val label: String) {
 }
 
 enum class SerializedPacing(val dbValue: String, val label: String) {
-    ONE_PER_CYCLE("ONE_PER_CYCLE", "One episode per round"),
-    CONTINUOUS("CONTINUOUS", "Binge continuously");
+    ONE_PER_CYCLE("ONE_PER_CYCLE", "1 ep / day"),
+    CONTINUOUS("CONTINUOUS", "All in order");
 
     companion object {
         fun fromDb(raw: String?): SerializedPacing =
@@ -126,9 +126,9 @@ data class StationModel(
     @ColumnInfo(name = "name")
     val name: String,
     @ColumnInfo(name = "icon_id")
-    val iconId: String = "radio",
+    val iconId: String = "Coffee",
     @ColumnInfo(name = "accent_color")
-    val accentColor: String = "#5EEAD4",
+    val accentColor: String = "#D0BCFF",
     @ColumnInfo(name = "sort_order")
     val sortOrder: Int = 0,
     @ColumnInfo(name = "scope")

@@ -2,9 +2,12 @@ package app.hushpod.scanner
 
 import android.content.Context
 import android.os.Bundle
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.room.withTransaction
+import app.hushpod.SettingsKeys
 import app.hushpod.SettingsRepository
 import app.hushpod.api.db.AppDatabase
 import app.hushpod.api.db.model.ListModel
@@ -21,13 +24,13 @@ import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.ReadinessBadge
 import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.pipeline.AutoMuteAnalyzer
+import app.hushpod.automute.storage.AdSegmentEntity
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.worker.EpisodeAnalysisWorker
 import app.hushpod.background.ActivePlaybackSource
 import app.hushpod.background.HushCastEngineBridge
 import app.hushpod.background.PlaybackStatePrefs
 import app.hushpod.manager.DownloadManager
-import app.hushpod.utils.getEpisodeId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -66,6 +69,167 @@ object PlaybackOrchestrator {
     const val EXTRA_AUTO_PLAY = "auto_play"
     const val EXTRA_DIRECTION = "direction"
 
+    internal suspend fun loadEpisodesByOriginBatched(
+        db: AppDatabase,
+        origins: Collection<String>,
+        extraEpisodeIds: Collection<String> = emptyList()
+    ): Map<String, List<PodcastEpisodeBundle>> {
+        val cleanOrigins = origins.filter { it.isNotBlank() }.distinct()
+        val episodesByOrigin = HashMap<String, MutableList<PodcastEpisodeBundle>>(cleanOrigins.size)
+        for (chunk in cleanOrigins.chunked(250)) {
+            for (bundle in db.podcastEpisodes().getUnplayedByOrigins(chunk)) {
+                episodesByOrigin.getOrPut(bundle.episode.origin) { ArrayList() }.add(bundle)
+            }
+        }
+        val cleanIds = extraEpisodeIds.filter { it.isNotBlank() }.distinct()
+        if (cleanIds.isNotEmpty()) {
+            val existingIds = episodesByOrigin.values.flatten().mapTo(HashSet()) { it.episode.id }
+            val missingIds = cleanIds.filter { it !in existingIds }
+            for (chunk in missingIds.chunked(250)) {
+                for (bundle in db.podcastEpisodes().getByIds(chunk)) {
+                    episodesByOrigin.getOrPut(bundle.episode.origin) { ArrayList() }.add(bundle)
+                }
+            }
+        }
+        return episodesByOrigin
+    }
+
+    internal suspend fun computeReadinessMap(
+        context: Context,
+        bundles: Collection<PodcastEpisodeBundle>,
+        includeSponsorSavings: Boolean,
+        checkDiskFiles: Boolean
+    ): Map<String, EpisodeCleanReadiness> {
+        if (bundles.isEmpty()) return emptyMap()
+        val appCtx = context.applicationContext
+        val autoMuteDao = AutoMuteDatabase.getInstance(appCtx).dao()
+        val statusesById = autoMuteDao.getAllStatuses().associateBy { it.episodeId }
+        val processedMap = AutoMuteAnalyzer.processedUpToMsByEpisode.value
+        val adSegmentsByEpisode = if (includeSponsorSavings) {
+            val out = HashMap<String, List<AdSegmentEntity>>()
+            for (chunk in bundles.map { it.episode.id }.distinct().chunked(250)) {
+                for (seg in autoMuteDao.getHighConfidenceAdSegmentsForEpisodes(chunk)) {
+                    out.getOrPut(seg.episodeId) { ArrayList() }.let { (it as MutableList).add(seg) }
+                }
+            }
+            out
+        } else {
+            emptyMap()
+        }
+
+        val readinessMap = HashMap<String, EpisodeCleanReadiness>(bundles.size)
+        for (bundle in bundles) {
+            val epId = bundle.episode.id
+            if (epId in readinessMap) continue
+            val st = statusesById[epId]
+            val badge = st?.badge?.let { runCatching { ReadinessBadge.valueOf(it) }.getOrNull() }
+                ?: ReadinessBadge.NOT_PROCESSED
+            val playedMs = ((bundle.playState?.state ?: 0) * 1000L).coerceAtLeast(0L)
+            val savedMs = if (includeSponsorSavings) {
+                adSegmentsByEpisode[epId].orEmpty().sumOf { seg ->
+                    val start = maxOf(seg.startMs, playedMs)
+                    (seg.endMs - start).coerceAtLeast(0L)
+                }
+            } else {
+                0L
+            }
+            val downloadedOnDisk = if (checkDiskFiles &&
+                bundle.download?.state == PodcastEpisodeDownloadState.DOWNLOADED.value
+            ) {
+                val f = bundle.episode.craftDownloadFile(appCtx, createDir = false)
+                f.exists() && f.length() > 0L
+            } else {
+                bundle.download?.state == PodcastEpisodeDownloadState.DOWNLOADED.value
+            }
+            readinessMap[epId] = EpisodeCleanReadiness(
+                episodeId = epId,
+                badge = badge,
+                hasError = !st?.errorMessage.isNullOrBlank(),
+                processedUpToMs = processedMap[epId] ?: 0L,
+                sponsorSkipSavingsSec = (savedMs / 1000L).toInt().coerceAtLeast(0),
+                isDownloadedOnDisk = downloadedOnDisk
+            )
+        }
+        return readinessMap
+    }
+
+    /**
+     * Resolves a playlist's items in order:
+     * - Episode items (`isPodcast == false`) play in list order.
+     * - Podcast items (`isPodcast == true`) resolve to that show's next eligible episode via [ShowTypeClassifier].
+     */
+    suspend fun resolvePlaylistBundles(
+        db: AppDatabase,
+        listId: Int,
+        specificStartEpisodeId: String? = null
+    ): List<PodcastEpisodeBundle> = withContext(Dispatchers.IO) {
+        val listItems = db.listItems().getAllSync(listId)
+        if (listItems.isEmpty()) return@withContext emptyList()
+
+        val directEpIds = listItems.mapNotNull { item ->
+            if (!item.listItem.isPodcast) item.listItem.contentId else null
+        }.distinct()
+        val directById = if (directEpIds.isNotEmpty()) {
+            directEpIds.chunked(250).flatMap { db.podcastEpisodes().getByIds(it) }.associateBy { it.episode.id }
+        } else {
+            emptyMap()
+        }
+
+        val showOrigins = listItems.mapNotNull { item ->
+            if (item.listItem.isPodcast) item.listItem.contentId else null
+        }.distinct()
+        val episodesByOrigin = if (showOrigins.isNotEmpty()) {
+            loadEpisodesByOriginBatched(db, showOrigins)
+        } else {
+            emptyMap()
+        }
+        val podcastsByOrigin = if (showOrigins.isNotEmpty()) {
+            db.podcasts().allSync().filter { it.origin in showOrigins }.associateBy { it.origin }
+        } else {
+            emptyMap()
+        }
+
+        val nowMs = System.currentTimeMillis()
+        val usedIds = HashSet<String>()
+        val out = ArrayList<PodcastEpisodeBundle>(listItems.size)
+
+        for (item in listItems) {
+            if (!item.listItem.isPodcast) {
+                val b = directById[item.listItem.contentId] ?: continue
+                if (b.playState?.played != true || b.episode.id == specificStartEpisodeId) {
+                    if (usedIds.add(b.episode.id)) out += b
+                }
+            } else {
+                val origin = item.listItem.contentId
+                val pod = podcastsByOrigin[origin] ?: continue
+                val raw = episodesByOrigin[origin].orEmpty()
+                    .filter { it.playState?.played != true && !ShowTypeClassifier.isTrailerOrPromo(it.episode) }
+                if (raw.isEmpty()) continue
+                val classified = ShowTypeClassifier.classify(pod, raw.map { it.episode }, nowMs)
+                val nextBundle = when (classified.type) {
+                    ResolvedShowType.SERIAL -> raw.sortedWith(
+                        compareBy<PodcastEpisodeBundle> { it.episode.season == null }
+                            .thenBy { it.episode.season ?: Int.MAX_VALUE }
+                            .thenBy { it.episode.episodeNumber == null }
+                            .thenBy { it.episode.episodeNumber ?: Int.MAX_VALUE }
+                            .thenBy { it.episode.pubDate }
+                    ).firstOrNull { it.episode.id !in usedIds }
+                    ResolvedShowType.NEWS -> raw.maxByOrNull { it.episode.pubDate }?.takeIf { b ->
+                        val ageOk = !classified.isAutoClassified ||
+                            (nowMs - b.episode.pubDate <= ShowTypeClassifier.AUTO_NEWS_MAX_AGE_MS)
+                        ageOk && b.episode.id !in usedIds
+                    }
+                    ResolvedShowType.EPISODIC -> raw.sortedByDescending { it.episode.pubDate }
+                        .firstOrNull { it.episode.id !in usedIds }
+                }
+                if (nextBundle != null && usedIds.add(nextBundle.episode.id)) {
+                    out += nextBundle
+                }
+            }
+        }
+        out
+    }
+
     /**
      * Ordered list of channels on the Scanner dial:
      * Slot 0: `Up Next` (`upnext`)
@@ -76,7 +240,9 @@ object PlaybackOrchestrator {
         db: AppDatabase,
         settingsRepository: SettingsRepository
     ): List<DialChannelDescriptor> = withContext(Dispatchers.IO) {
-        val showPlaylists = settingsRepository.scanner.showPlaylistsOnScanner.first()
+        val prefs = settingsRepository.dataStore.data.first()
+        val showPlaylists = prefs[SettingsKeys.SCANNER_SHOW_PLAYLISTS] ?: true
+        val upNextLastAddedAt = prefs[SettingsKeys.SCANNER_UP_NEXT_LAST_ADDED_AT] ?: 0L
         val seenTimestamps = settingsRepository.scanner.channelSeenTimestamps.first()
 
         val upNextRows = db.playbackQueue().getQueueSync()
@@ -89,17 +255,16 @@ object PlaybackOrchestrator {
             podcasts.mapTo(HashSet()) { it.origin }
         } else {
             stations.flatMapTo(HashSet()) { s -> s.shows.map { it.origin } }
+        }.filter { it in subscribedOrigins }
+        val extraIds = stations.flatMap { s ->
+            listOfNotNull(s.station.resumeEpisodeId) + s.detours.map { it.episodeId } + s.dismissals.map { it.episodeId }
         }
-        val episodesByOrigin = HashMap<String, List<PodcastEpisodeBundle>>(neededOrigins.size)
-        for (origin in neededOrigins) {
-            if (origin in subscribedOrigins) {
-                episodesByOrigin[origin] = db.podcastEpisodes().get(origin, limit = 40, offset = 0)
-            }
-        }
+        val episodesByOrigin = loadEpisodesByOriginBatched(db, neededOrigins, extraIds)
 
         val out = ArrayList<DialChannelDescriptor>(1 + stations.size + playlists.size)
 
         // Slot 0: Up Next
+        val upNextSeenAt = seenTimestamps[ActivePlaybackSource.UpNext.raw] ?: 0L
         out += DialChannelDescriptor(
             source = ActivePlaybackSource.UpNext,
             title = "Up Next",
@@ -107,7 +272,7 @@ object PlaybackOrchestrator {
             iconId = "UpNext",
             accentColor = "#F7B98B",
             badgeCountText = upNextRows.size.toString(),
-            hasUnseen = false
+            hasUnseen = upNextRows.isNotEmpty() && upNextLastAddedAt > upNextSeenAt
         )
 
         // Stations
@@ -140,14 +305,16 @@ object PlaybackOrchestrator {
             val source = ActivePlaybackSource.Playlist(list.id)
             val displayName = if (list.isSystemList && list.id == -2) "Favorites" else list.name
             val seenAt = seenTimestamps[source.raw] ?: 0L
+            val resolvedItems = resolvePlaylistBundles(db, list.id)
+            val newestPub = resolvedItems.maxOfOrNull { it.episode.pubDate } ?: 0L
             out += DialChannelDescriptor(
                 source = source,
                 title = displayName,
                 subtitle = "Playlist",
                 iconId = list.iconId ?: if (list.id == -2) "Heart" else "Playlist",
                 accentColor = list.accentColor ?: "#93C5FD",
-                badgeCountText = list.itemCount.toString(),
-                hasUnseen = list.updatedAt > seenAt && list.itemCount > 0,
+                badgeCountText = resolvedItems.size.toString(),
+                hasUnseen = resolvedItems.isNotEmpty() && maxOf(list.createdAt, newestPub) > seenAt && list.updatedAt > seenAt,
                 playlist = list
             )
         }
@@ -159,7 +326,7 @@ object PlaybackOrchestrator {
      * Persists outgoing station/playlist resume anchor & current episode playhead before switching channels.
      */
     suspend fun saveOutgoingPlayerState(
-        context: Context,
+        @Suppress("UNUSED_PARAMETER") context: Context,
         db: AppDatabase,
         outgoingSource: ActivePlaybackSource,
         currentEpisodeId: String?,
@@ -210,24 +377,37 @@ object PlaybackOrchestrator {
         when (targetSource) {
             is ActivePlaybackSource.UpNext -> {
                 val queued = db.playbackQueue().getQueueSync()
-                val lastId = specificStartEpisodeId
-                    ?: PlaybackStatePrefs.loadLastPlayingEpisodeId(appCtx)
-                    ?: queued.firstOrNull()?.episodeId
-
-                val ids = buildList {
-                    if (!lastId.isNullOrBlank()) add(lastId)
-                    queued.forEach { if (it.episodeId != lastId) add(it.episodeId) }
+                val rawLastId = specificStartEpisodeId ?: PlaybackStatePrefs.loadLastPlayingEpisodeId(appCtx)
+                val queueIds = queued.map { it.episodeId }
+                val allIds = buildList {
+                    if (!rawLastId.isNullOrBlank()) add(rawLastId)
+                    queueIds.forEach { if (it != rawLastId) add(it) }
                 }
-                if (ids.isEmpty()) return@withContext null
-                val byId = db.podcastEpisodes().getByIds(ids).associateBy { it.episode.id }
-                val orderedBundles = ids.mapNotNull { byId[it] }
+                if (allIds.isEmpty()) return@withContext null
+                val byId = allIds.chunked(250).flatMap { db.podcastEpisodes().getByIds(it) }.associateBy { it.episode.id }
+
+                val validLastId = if (specificStartEpisodeId != null) {
+                    specificStartEpisodeId
+                } else {
+                    rawLastId?.takeIf { id ->
+                        val b = byId[id]
+                        b != null && b.playState?.played != true
+                    }
+                }
+                val orderedIds = buildList {
+                    if (!validLastId.isNullOrBlank()) add(validLastId)
+                    queueIds.forEach { if (it != validLastId) add(it) }
+                }
+                val orderedBundles = orderedIds.mapNotNull { byId[it] }
                 if (orderedBundles.isEmpty()) return@withContext null
 
                 val first = orderedBundles.first()
                 val startPosMs = if (first.playState?.played == true) 0L else ((first.playState?.state ?: 0) * 1000L).coerceAtLeast(0L)
                 ResolvedPlaybackPlaylist(
                     source = ActivePlaybackSource.UpNext,
-                    mediaItems = orderedBundles.map { it.createMediaItem(appCtx).withResumeFromState(it) },
+                    mediaItems = orderedBundles.map {
+                        it.createMediaItem(appCtx, activeSource = ActivePlaybackSource.UpNext.raw).withResumeFromState(it)
+                    },
                     startIndex = 0,
                     startPositionMs = startPosMs
                 )
@@ -235,16 +415,7 @@ object PlaybackOrchestrator {
 
             is ActivePlaybackSource.Playlist -> {
                 val listModel = db.lists().getSync(targetSource.listId) ?: return@withContext null
-                val listItems = db.listItems().getAllSync(targetSource.listId)
-                val episodeBundles = listItems.mapNotNull { item ->
-                    if (item.listItem.isPodcast) null else item.episode?.let { ep ->
-                        db.podcastEpisodes().getSyncNullable(ep.id)
-                    }
-                }.filter { bundle ->
-                    // Unplayed episodes, or the explicitly requested/resumed episode
-                    bundle.playState?.played != true || bundle.episode.id == specificStartEpisodeId
-                }
-
+                val episodeBundles = resolvePlaylistBundles(db, targetSource.listId, specificStartEpisodeId)
                 if (episodeBundles.isEmpty()) return@withContext null
 
                 val anchorId = specificStartEpisodeId ?: listModel.resumeEpisodeId
@@ -259,7 +430,9 @@ object PlaybackOrchestrator {
                 val startPosMs = if (first.playState?.played == true) 0L else ((first.playState?.state ?: 0) * 1000L).coerceAtLeast(0L)
                 ResolvedPlaybackPlaylist(
                     source = targetSource,
-                    mediaItems = paged.map { it.createMediaItem(appCtx).withResumeFromState(it) },
+                    mediaItems = paged.map {
+                        it.createMediaItem(appCtx, activeSource = targetSource.raw).withResumeFromState(it)
+                    },
                     startIndex = 0,
                     startPositionMs = startPosMs
                 )
@@ -277,40 +450,44 @@ object PlaybackOrchestrator {
                 val neededOrigins = if (details.station.scopeEnum == StationScope.ALL_SHOWS) {
                     podcasts.mapTo(HashSet()) { it.origin }
                 } else {
-                    (details.shows.map { it.origin } +
-                        details.detours.mapNotNull { db.podcastEpisodes().getSyncNullable(it.episodeId)?.episode?.origin })
-                        .toHashSet()
+                    details.shows.mapTo(HashSet()) { it.origin }
                 }
-                val episodesByOrigin = HashMap<String, List<PodcastEpisodeBundle>>(neededOrigins.size)
-                for (origin in neededOrigins) {
-                    episodesByOrigin[origin] = db.podcastEpisodes().get(origin, limit = 100, offset = 0)
+                val extraIds = buildList {
+                    details.station.resumeEpisodeId?.takeIf { it.isNotBlank() }?.let { add(it) }
+                    details.detours.forEach { add(it.episodeId) }
+                    details.dismissals.forEach { add(it.episodeId) }
                 }
+                val episodesByOrigin = loadEpisodesByOriginBatched(db, neededOrigins, extraIds)
+
+                val allBundles = episodesByOrigin.values.flatten()
+                val prefs = settingsRepository.dataStore.data.first()
+                val globalWordMuting = prefs[SettingsKeys.HUSHCAST_WORD_MUTING_ENABLED] ?: true
+                val globalAdPolicy = runCatching {
+                    prefs[SettingsKeys.HUSHCAST_AD_POLICY_MODE]?.let { AdPolicyMode.valueOf(it) }
+                }.getOrNull() ?: HushCastEngineBridge.defaultAdPolicy
+                val globalSpeed = prefs[SettingsKeys.BEHAVIOR_PLAYER_PLAYBACK_SPEED] ?: 1.0f
+                val globalFilters = HushCastPrefs.getFilterSettings(appCtx)
+                val globalWait = HushCastPrefs.isWaitForFilteringBeforePlay(appCtx)
 
                 val autoMuteDao = AutoMuteDatabase.getInstance(appCtx).dao()
-                val statusesById = autoMuteDao.getAllStatuses().associateBy { it.episodeId }
-                val processedMap = AutoMuteAnalyzer.processedUpToMsByEpisode.value
+                val podcastAdPolicies = autoMuteDao.getAllPodcastAdPolicies().associateBy { it.podcastOrigin }
 
-                val readinessMap = HashMap<String, EpisodeCleanReadiness>()
-                episodesByOrigin.values.flatten().forEach { bundle ->
-                    val epId = bundle.episode.id
-                    val st = statusesById[epId]
-                    val badge = st?.badge?.let { runCatching { ReadinessBadge.valueOf(it) }.getOrNull() }
-                        ?: ReadinessBadge.NOT_PROCESSED
-                    val localFile = bundle.episode.craftDownloadFile(appCtx, createDir = false)
-                    readinessMap[epId] = EpisodeCleanReadiness(
-                        episodeId = epId,
-                        badge = badge,
-                        hasError = !st?.errorMessage.isNullOrBlank(),
-                        processedUpToMs = processedMap[epId] ?: 0L,
-                        isDownloadedOnDisk = localFile.exists() && localFile.length() > 0L
-                    )
-                }
-
-                val globalSpeed = settingsRepository.behavior.playerPlaybackSpeed.first()
-                val podcastSpeeds = HashMap<String, Float>()
+                val podcastSpeeds = HashMap<String, Float>(podcasts.size)
                 for (pod in podcasts) {
-                    podcastSpeeds[pod.origin] = settingsRepository.behavior.podcastPlaybackSpeed(pod.origin).first()
+                    val speedKey = floatPreferencesKey("podcast_playback_speed_${pod.origin.hashCode()}")
+                    val speed = prefs[speedKey] ?: 0f
+                    if (speed > 0f) podcastSpeeds[pod.origin] = speed
                 }
+
+                val stationAdEffective = details.station.adPolicy?.let {
+                    runCatching { AdPolicyMode.valueOf(it) }.getOrNull()
+                } ?: globalAdPolicy
+                val readinessMap = computeReadinessMap(
+                    context = appCtx,
+                    bundles = allBundles,
+                    includeSponsorSavings = stationAdEffective == AdPolicyMode.AUTO_SKIP,
+                    checkDiskFiles = details.station.downloadedOnly || details.station.holdUntilClean
+                )
 
                 val lineup = StationSelectionEngine.buildLineup(
                     details = details,
@@ -352,10 +529,6 @@ object PlaybackOrchestrator {
 
                 val pagedCandidates = candidates.take(StationSelectionEngine.PAGE_LIMIT)
                 val stationProfile = StationAudioProfile.fromStation(details.station)
-                val globalWordMuting = settingsRepository.hushCast.wordMutingEnabled.first()
-                val globalFilters = HushCastPrefs.getFilterSettings(appCtx)
-                val globalAdPolicy = settingsRepository.hushCast.adPolicyMode.first()
-                val globalWait = HushCastPrefs.isWaitForFilteringBeforePlay(appCtx)
 
                 var chosenStartIndex = 0
                 var holdingAllUnchecked = false
@@ -366,9 +539,10 @@ object PlaybackOrchestrator {
                 if (details.station.holdUntilClean && specificStartEpisodeId == null) {
                     val readyIdx = pagedCandidates.indexOfFirst { bundle ->
                         val origin = bundle.episode.origin
-                        val podWord = settingsRepository.hushCast.podcastWordMuting(origin).first()
+                        val podWordKey = booleanPreferencesKey("podcast_word_muting_${origin.hashCode()}")
+                        val podWord = prefs[podWordKey]
                         val podLevel = HushCastPrefs.getPodcastProfanityLevel(appCtx, origin)
-                        val podAd = autoMuteDao.getPodcastAdPolicy(origin)?.policyMode?.let {
+                        val podAd = podcastAdPolicies[origin]?.policyMode?.let {
                             runCatching { AdPolicyMode.valueOf(it) }.getOrNull()
                         }
                         val policy = AudioPolicyResolver.resolve(
@@ -385,12 +559,8 @@ object PlaybackOrchestrator {
                             globalSpeed = globalSpeed,
                             globalWaitForFiltering = globalWait
                         )
-                        val wordProt = policy.wordMutingEnabled && (
-                            policy.filterSettings.profanity != app.hushpod.automute.matcher.ProfanityLevel.OFF ||
-                                policy.filterSettings.explicit ||
-                                policy.filterSettings.religious
-                            )
-                        val sponsorProt = policy.adPolicy != AdPolicyMode.OFF
+                        val wordProt = policy.wordMutingEnabled
+                        val sponsorProt = policy.adPolicy == AdPolicyMode.AUTO_SKIP
                         val startMs = ((bundle.playState?.state ?: 0) * 1000L).coerceAtLeast(0L)
                         val readiness = readinessMap[bundle.episode.id] ?: EpisodeCleanReadiness(bundle.episode.id)
                         readiness.isReadyForStrictHold(wordProt, sponsorProt, startMs)
@@ -424,7 +594,9 @@ object PlaybackOrchestrator {
 
                 ResolvedPlaybackPlaylist(
                     source = targetSource,
-                    mediaItems = orderedForPlayer.map { it.createMediaItem(appCtx).withResumeFromState(it) },
+                    mediaItems = orderedForPlayer.map {
+                        it.createMediaItem(appCtx, activeSource = targetSource.raw).withResumeFromState(it)
+                    },
                     startIndex = 0,
                     startPositionMs = startPosMs,
                     holdingAllUnchecked = holdingAllUnchecked
@@ -539,7 +711,7 @@ object PlaybackOrchestrator {
     }
 
     /**
-     * Global completion cleanup across all stations and auto-removing playlists whenever an episode is finished.
+     * Global completion cleanup across Up Next, all stations, and auto-removing playlists whenever an episode is finished.
      */
     suspend fun onEpisodeCompletedGlobally(
         db: AppDatabase,
@@ -547,6 +719,7 @@ object PlaybackOrchestrator {
         nowMs: Long = System.currentTimeMillis()
     ) = withContext(Dispatchers.IO) {
         db.withTransaction {
+            db.playbackQueue().remove(episodeId)
             db.stations().onEpisodeCompletedGlobally(episodeId, nowMs)
             db.lists().clearResumeForCompletedEpisode(episodeId, nowMs)
             db.listItems().removeCompletedEpisodeFromAutoRemoveLists(episodeId)

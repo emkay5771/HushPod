@@ -81,7 +81,12 @@ interface FetchPodcastClientResult {
         val reason: String
     ) : FetchPodcastClientResult
 
-    data class Failure(val e: Exception) : FetchPodcastClientResult
+    class HttpStatusException(val statusCode: Int, message: String) : Exception(message)
+
+    data class Failure(
+        val e: Exception,
+        val httpStatusCode: Int? = (e as? HttpStatusException)?.statusCode
+    ) : FetchPodcastClientResult
 }
 
 class FetchPodcastClient(
@@ -121,7 +126,10 @@ class FetchPodcastClient(
         }
 
         if (response.status != HttpStatusCode.OK) {
-            throw Exception("UNHANDLED STATUS CODE ${response.status}")
+            throw FetchPodcastClientResult.HttpStatusException(
+                response.status.value,
+                "UNHANDLED STATUS CODE ${response.status}"
+            )
         }
 
         val tmpFile = withContext(Dispatchers.IO) {

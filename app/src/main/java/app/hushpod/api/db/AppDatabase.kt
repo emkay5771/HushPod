@@ -548,7 +548,7 @@ val MIGRATION_22_23 = object : Migration(22, 23) {
         }
         for (listId in rowsToBackfill) {
             val uuid = if (listId == -2) "system-list-favorites" else UUID.randomUUID().toString()
-            db.execSQL("UPDATE `list` SET `sync_uuid` = '$uuid' WHERE `id` = $listId")
+            db.execSQL("UPDATE `list` SET `sync_uuid` = ? WHERE `id` = ?", arrayOf<Any>(uuid, listId))
         }
 
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_list_sync_uuid` ON `list` (`sync_uuid`)")

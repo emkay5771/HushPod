@@ -93,6 +93,14 @@ class HushCastSessionPlayer(
                     }
                 }
             }
+            Player.COMMAND_SEEK_TO_MEDIA_ITEM -> {
+                if (mediaItemIndex == player.currentMediaItemIndex && positionMs > player.currentPosition) {
+                    val clamped = clampToCheckedCeiling(positionMs)
+                    if (clamped != positionMs) {
+                        return super.handleSeek(mediaItemIndex, clamped, seekCommand)
+                    }
+                }
+            }
             else -> Unit
         }
         return super.handleSeek(mediaItemIndex, positionMs, seekCommand)

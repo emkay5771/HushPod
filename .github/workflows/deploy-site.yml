@@ -59,9 +59,13 @@ jobs:
               }
           ]
 
+          play_raw = os.environ.get("PLAY_APP_SIGNING_SHA256", "")
+          if not play_raw.strip():
+              print("::warning::PLAY_APP_SIGNING_SHA256 is empty; assetlinks.json will omit Play signing fingerprint.")
+
           prod_fps = []
           for fp in (
-              parse_fingerprints(os.environ.get("PLAY_APP_SIGNING_SHA256", ""))
+              parse_fingerprints(play_raw)
               + parse_fingerprints(os.environ.get("FOSS_FDROID_SHA256", ""))
           ):
               if fp not in prod_fps:

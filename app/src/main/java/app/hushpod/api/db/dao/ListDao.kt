@@ -104,11 +104,10 @@ interface ListDao {
         updatedAt: Long = System.currentTimeMillis()
     )
 
-    @Query("UPDATE list SET resume_episode_id = :episodeId, updated_at = :updatedAt WHERE id = :id")
+    @Query("UPDATE list SET resume_episode_id = :episodeId WHERE id = :id AND resume_episode_id IS NOT :episodeId")
     suspend fun setResumeEpisodeId(
         id: Int,
-        episodeId: String?,
-        updatedAt: Long = System.currentTimeMillis()
+        episodeId: String?
     )
 
     @Query("UPDATE list SET resume_episode_id = NULL, updated_at = :updatedAt WHERE resume_episode_id = :episodeId")

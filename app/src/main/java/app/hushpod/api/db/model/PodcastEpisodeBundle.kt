@@ -19,8 +19,9 @@ data class PodcastEpisodeBundle(
     val download: PodcastEpisodeDownloadModel? = null
 ) {
     fun createMediaItem(
-        context: Context
+        context: Context,
+        activeSource: String? = null
     ): MediaItem {
-        return episode.createMediaItem(context, playState)
+        return episode.createMediaItem(context, playState, activeSource)
     }
 }

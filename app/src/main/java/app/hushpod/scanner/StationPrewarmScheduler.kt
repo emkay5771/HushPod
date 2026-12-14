@@ -1,9 +1,20 @@
 package app.hushpod.scanner
 
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.BatteryManager
 import android.util.Log
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import app.hushpod.SettingsRepository
 import app.hushpod.api.db.AppDatabase
 import app.hushpod.api.db.model.PodcastEpisodeBundle
@@ -15,6 +26,7 @@ import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.ReadinessBadge
 import app.hushpod.automute.engine.DownloadAnalysisMethod
 import app.hushpod.automute.engine.HushCastPrefs
+import app.hushpod.automute.engine.WorkerMode
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.worker.EpisodeAnalysisWorker
 import app.hushpod.manager.DownloadManager
@@ -30,12 +42,47 @@ import kotlinx.coroutines.flow.first
 object StationPrewarmScheduler {
 
     private const val TAG = "StationPrewarm"
+    private const val UNIQUE_WORK_PREFIX = "scanner_station_prewarm"
+    internal const val KEY_STATION_ID = "station_id"
+    internal const val KEY_ORIGIN = "podcast_origin"
+
+    fun enqueueAsync(
+        context: Context,
+        onlyStationId: String? = null,
+        onlyForOrigin: String? = null
+    ) {
+        val appCtx = context.applicationContext
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.UNMETERED)
+            .build()
+        val data = workDataOf(
+            KEY_STATION_ID to onlyStationId,
+            KEY_ORIGIN to onlyForOrigin
+        )
+        val req = OneTimeWorkRequestBuilder<StationPrewarmWorker>()
+            .setConstraints(constraints)
+            .setInputData(data)
+            .build()
+        val workName = when {
+            !onlyStationId.isNullOrBlank() -> "${UNIQUE_WORK_PREFIX}_st_$onlyStationId"
+            !onlyForOrigin.isNullOrBlank() -> "${UNIQUE_WORK_PREFIX}_or_${onlyForOrigin.hashCode()}"
+            else -> UNIQUE_WORK_PREFIX
+        }
+        runCatching {
+            WorkManager.getInstance(appCtx).enqueueUniqueWork(
+                workName,
+                ExistingWorkPolicy.REPLACE,
+                req
+            )
+        }.onFailure { Log.w(TAG, "Failed to enqueue pre-warm worker", it) }
+    }
 
     suspend fun prewarmAllStationsIfEligible(
         context: Context,
         db: AppDatabase,
         settingsRepository: SettingsRepository = SettingsRepository(context),
-        onlyStationId: String? = null
+        onlyStationId: String? = null,
+        onlyForOrigin: String? = null
     ): Int {
         val appCtx = context.applicationContext
         if (!settingsRepository.scanner.scannerEnabled.first()) return 0
@@ -43,12 +90,18 @@ object StationPrewarmScheduler {
         val allowMetered = settingsRepository.behavior.downloadMetered.first()
         if (!isNetworkEligible(appCtx, allowMetered)) return 0
 
-        val stations: List<StationWithDetails> = if (onlyStationId != null) {
+        val stations: List<StationWithDetails> = if (!onlyStationId.isNullOrBlank()) {
             listOfNotNull(db.stations().getStationSync(onlyStationId))
         } else {
             db.stations().getActiveStationsSync()
         }
-        val activeTargets = stations.filter { (it.station.keepOfflineCount ?: 0) > 0 && !it.station.downloadedOnly }
+        val activeTargets = stations.filter { st ->
+            (st.station.keepOfflineCount ?: 0) > 0 &&
+                !st.station.downloadedOnly &&
+                (onlyForOrigin.isNullOrBlank() ||
+                    st.station.scopeEnum == StationScope.ALL_SHOWS ||
+                    st.shows.any { it.origin == onlyForOrigin })
+        }
         if (activeTargets.isEmpty()) return 0
 
         val subscribedOriginSet = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
@@ -59,17 +112,22 @@ object StationPrewarmScheduler {
             subscribedPodcasts.mapTo(HashSet()) { it.origin }
         } else {
             activeTargets.flatMapTo(HashSet()) { st -> st.shows.map { it.origin } }
+                .filterTo(HashSet()) { it in subscribedOriginSet }
         }
+        if (neededOrigins.isEmpty()) return 0
 
         val episodesByOrigin = HashMap<String, List<PodcastEpisodeBundle>>(neededOrigins.size)
-        for (origin in neededOrigins) {
-            if (origin in subscribedOriginSet) {
-                episodesByOrigin[origin] = db.podcastEpisodes().get(origin, limit = 60, offset = 0)
+        for (chunk in neededOrigins.chunked(250)) {
+            for (bundle in db.podcastEpisodes().getUnplayedByOrigins(chunk)) {
+                episodesByOrigin.getOrPut(bundle.episode.origin) { ArrayList() }.let { list ->
+                    (list as MutableList).add(bundle)
+                }
             }
         }
 
         val autoMuteDao = AutoMuteDatabase.getInstance(appCtx).dao()
         val statusesById = autoMuteDao.getAllStatuses().associateBy { it.episodeId }
+        val podcastAdPolicies = autoMuteDao.getAllPodcastAdPolicies().associateBy { it.podcastOrigin }
         val globalWordMuting = settingsRepository.hushCast.wordMutingEnabled.first()
         val globalFilters = HushCastPrefs.getFilterSettings(appCtx)
         val globalAdPolicy = settingsRepository.hushCast.adPolicyMode.first()
@@ -77,6 +135,9 @@ object StationPrewarmScheduler {
         val globalWait = HushCastPrefs.isWaitForFilteringBeforePlay(appCtx)
         val muteActionMode = settingsRepository.hushCast.muteActionMode.first()
         val autoMethod = HushCastPrefs.getAutoDownloadMethod(appCtx)
+        val workerActive = HushCastPrefs.getWorkerMode(appCtx) != WorkerMode.OFF
+        val chargingOnly = HushCastPrefs.isAnalyzeOnlyWhileCharging(appCtx)
+        val chargingNow = !chargingOnly || isDeviceCharging(appCtx)
 
         var scheduledCount = 0
         val processedEpisodeIds = HashSet<String>()
@@ -91,27 +152,18 @@ object StationPrewarmScheduler {
             )
             val topCandidates = lineup.allPlayableItems.take(targetCount)
             val stationProfile = StationAudioProfile.fromStation(details.station)
-            val resolvedStationPolicy = AudioPolicyResolver.resolve(
-                episodeId = null,
-                episodeOverride = null,
-                activeStation = stationProfile,
-                podcastWordMuting = null,
-                podcastProfanityLevel = null,
-                podcastAdPolicy = null,
-                podcastSpeed = null,
-                globalWordMuting = globalWordMuting,
-                globalFilters = globalFilters,
-                globalAdPolicy = globalAdPolicy,
-                globalSpeed = globalSpeed,
-                globalWaitForFiltering = globalWait
-            )
 
             for (item in topCandidates) {
                 val epId = item.bundle.episode.id
                 if (!processedEpisodeIds.add(epId)) continue
 
+                val dlState = item.bundle.download?.state
+                if (dlState == PodcastEpisodeDownloadState.DOWNLOADING.value) {
+                    continue
+                }
+
                 val localFile = item.bundle.episode.craftDownloadFile(appCtx, createDir = false)
-                val isDownloaded = item.bundle.download?.state == PodcastEpisodeDownloadState.DOWNLOADED.value &&
+                val isDownloaded = dlState == PodcastEpisodeDownloadState.DOWNLOADED.value &&
                     localFile.exists() && localFile.length() > 0L
 
                 if (!isDownloaded) {
@@ -127,14 +179,36 @@ object StationPrewarmScheduler {
                     continue
                 }
 
-                // Already downloaded on disk: ensure Clean Audio analysis has run if station/global protection needs it
-                val needsProtection = resolvedStationPolicy.isAnyProtectionActive ||
-                    details.station.holdUntilClean ||
-                    globalAdPolicy != AdPolicyMode.OFF
+                val origin = item.bundle.episode.origin
+                val podWord = settingsRepository.hushCast.podcastWordMuting(origin).first()
+                val podLevel = HushCastPrefs.getPodcastProfanityLevel(appCtx, origin)
+                val podAd = podcastAdPolicies[origin]?.policyMode?.let {
+                    runCatching { AdPolicyMode.valueOf(it) }.getOrNull()
+                }
+                val resolvedPolicy = AudioPolicyResolver.resolve(
+                    episodeId = epId,
+                    episodeOverride = null,
+                    activeStation = stationProfile,
+                    podcastWordMuting = podWord,
+                    podcastProfanityLevel = podLevel,
+                    podcastAdPolicy = podAd,
+                    podcastSpeed = null,
+                    globalWordMuting = globalWordMuting,
+                    globalFilters = globalFilters,
+                    globalAdPolicy = globalAdPolicy,
+                    globalSpeed = globalSpeed,
+                    globalWaitForFiltering = globalWait
+                )
+
+                val needsProtection = resolvedPolicy.isAnyProtectionActive || details.station.holdUntilClean
                 if (!needsProtection || autoMethod == DownloadAnalysisMethod.SKIP_ANALYSIS) continue
+                if (workerActive || !chargingNow) continue
 
                 val status = statusesById[epId]
-                if (status?.badge == ReadinessBadge.READY.name || status?.badge == ReadinessBadge.ANALYZING.name) {
+                if (status?.badge == ReadinessBadge.READY.name ||
+                    status?.badge == ReadinessBadge.ANALYZING.name ||
+                    !status?.errorMessage.isNullOrBlank()
+                ) {
                     continue
                 }
 
@@ -154,20 +228,46 @@ object StationPrewarmScheduler {
             }
         }
 
-        if (scheduledCount > 0) {
-            Log.i(TAG, "Pre-warmed $scheduledCount episode download/analysis job(s) across ${activeTargets.size} station(s)")
-        }
         return scheduledCount
     }
 
+    private fun isDeviceCharging(context: Context): Boolean {
+        val status = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        return status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
+    }
+
     private fun isNetworkEligible(context: Context, allowMetered: Boolean): Boolean {
-        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
         val network = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(network) ?: return false
         if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return false
-        if (allowMetered) return true
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) &&
-            (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+        if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING).not() &&
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+        ) {
+            return false
+        }
+        val isUnmetered = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        return isUnmetered || allowMetered
+    }
+}
+
+class StationPrewarmWorker(
+    appContext: Context,
+    params: WorkerParameters
+) : CoroutineWorker(appContext, params) {
+    override suspend fun doWork(): Result {
+        val db = app.hushpod.manager.DatabaseManager.build(applicationContext)
+        val stationId = inputData.getString(StationPrewarmScheduler.KEY_STATION_ID)
+        val origin = inputData.getString(StationPrewarmScheduler.KEY_ORIGIN)
+        StationPrewarmScheduler.prewarmAllStationsIfEligible(
+            context = applicationContext,
+            db = db,
+            onlyStationId = stationId,
+            onlyForOrigin = origin
+        )
+        return Result.success()
     }
 }

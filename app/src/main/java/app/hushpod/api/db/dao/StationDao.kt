@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import app.hushpod.api.db.model.StationDetourModel
 import app.hushpod.api.db.model.StationDismissalModel
 import app.hushpod.api.db.model.StationModel
@@ -36,7 +37,7 @@ interface StationDao {
     @Query("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM station WHERE deleted_at IS NULL")
     suspend fun nextSortOrder(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertStation(station: StationModel)
 
     @Update
@@ -87,7 +88,7 @@ interface StationDao {
         }
     }
 
-    @Query("UPDATE station SET resume_episode_id = :episodeId, updated_at = :now WHERE id = :stationId")
+    @Query("UPDATE station SET resume_episode_id = :episodeId, updated_at = :now WHERE id = :stationId AND resume_episode_id IS NOT :episodeId")
     suspend fun setResumeEpisodeId(
         stationId: String,
         episodeId: String?,

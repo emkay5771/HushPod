@@ -176,12 +176,16 @@ class PartialSynchronizationWorker(
                         return@forEach
                     }
 
+                    val isPlayed = action.total == action.position
                     db.podcastEpisodePlayStates().set(
                         episodeId = episode.episode.id,
                         state = action.position ?: 0,
-                        played = action.total == action.position,
+                        played = isPlayed,
                         lastUpdate = action.timestampUnix
                     )
+                    if (isPlayed) {
+                        app.hushpod.scanner.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, episode.episode.id)
+                    }
 
                     Log.d(
                         "PartialSynchronizationWorker",

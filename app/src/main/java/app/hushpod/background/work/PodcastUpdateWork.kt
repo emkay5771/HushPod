@@ -196,6 +196,9 @@ class PodcastUpdateWork(
                                     dataUsage.addAndGet(HEADER_OVERHEAD)
                                     failedPodcasts.incrementAndGet()
                                     firstError.compareAndSet(null, response.e)
+                                    if (response.httpStatusCode == 401 || response.httpStatusCode == 403) {
+                                        db.podcasts().setPrivateFeed(origin, true)
+                                    }
                                 }
                             }
                         } catch (c: CancellationException) {

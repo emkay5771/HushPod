@@ -4,6 +4,7 @@ import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.dsp.ReadinessBadge
 import app.hushpod.automute.matcher.WordMatcher
 import app.hushpod.automute.storage.AdSegmentEntity
+import app.hushpod.automute.storage.allMatchableRules
 import app.hushpod.automute.storage.effectiveRules
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.storage.BlobCodec
@@ -482,13 +483,14 @@ object DesktopWorkerClient {
             )
         )
 
-        val rules = dao.effectiveRules(context, episodeId)
+        val rules = dao.allMatchableRules()
         val windows = WordMatcher.matchWords(
             words = bundle.wordIndexBlob.words,
             rules = rules,
             prePadMs = prePadMs,
             postPadMs = postPadMs,
-            defaultActionMode = defaultActionMode
+            defaultActionMode = defaultActionMode,
+            mergeAcrossRules = false
         )
         dao.deleteMuteSegmentsByEpisode(episodeId)
         dao.replaceMuteSegments(

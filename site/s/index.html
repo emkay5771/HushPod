@@ -268,6 +268,7 @@
       font-weight: 700;
       padding: 0.28rem 0.65rem;
       border-radius: 999px;
+      color: var(--on-surface);
       background: var(--surface-container);
       text-decoration: none;
       flex-shrink: 0;
@@ -375,11 +376,12 @@
   <script>
     (function () {
       const MODE_LABELS = {
-        my_order: "My show order",
-        round_robin: "Take turns",
+        my_order: "My order",
+        round_robin: "My order",
         newest_first: "Newest first",
         shortest_first: "Shortest first",
-        surprise_me: "Surprise me"
+        catch_up: "Catch up",
+        surprise_me: "Newest first"
       };
       const DURATION_LABELS = {
         under_15m: "Under 15m",
@@ -426,8 +428,8 @@
         try {
           const ds = new DecompressionStream(format);
           const writer = ds.writable.getWriter();
-          writer.write(bytes);
-          writer.close();
+          writer.write(bytes).catch(() => {});
+          writer.close().catch(() => {});
           const buf = await new Response(ds.readable).arrayBuffer();
           return new TextDecoder("utf-8", { fatal: true }).decode(buf);
         } catch (_) {
@@ -455,23 +457,27 @@
       }
 
       function formatAudioSummary(ap) {
-        if (!ap) return "Default Clean Audio";
+        if (!ap) return "Use default";
         const parts = [];
         if (ap.filter_level === "STRICT" && ap.filter_explicit && ap.filter_religious) {
-          parts.push("Kid-safe");
+          parts.push("Family-friendly");
         } else if (ap.filter_level === "OFF" && ap.filter_explicit === false && ap.filter_religious === false && ap.ad_policy === "OFF") {
           parts.push("Original audio");
+        } else if (ap.filter_level === "OFF" && ap.filter_explicit === false && ap.filter_religious === false && ap.ad_policy === "AUTO_SKIP") {
+          parts.push("Ads only");
+        } else if (ap.filter_level === "MODERATE") {
+          parts.push("Balanced");
         } else if (ap.filter_level) {
-          const map = { STRICT: "Strict filter", STANDARD: "Standard filter", MODERATE: "Balanced filter", LIGHT: "Light filter", MILD: "Light filter", OFF: "Muting off" };
+          const map = { STRICT: "Strict", STANDARD: "Standard", MODERATE: "Balanced", LIGHT: "Light", MILD: "Light", OFF: "Muting off" };
           parts.push(map[ap.filter_level] || ap.filter_level);
         }
-        if (ap.ad_policy === "AUTO_SKIP") parts.push("Auto-skip ads");
+        if (ap.ad_policy === "AUTO_SKIP" && parts[0] !== "Ads only") parts.push("Auto-skip ads");
         else if (ap.ad_policy === "MARK_ONLY") parts.push("Mark ads");
-        if (typeof ap.speed === "number" && ap.speed > 0) {
+        if (typeof ap.speed === "number" && ap.speed > 0 && Math.abs(ap.speed - 1.0) > 0.01) {
           parts.push(Number(ap.speed.toFixed(2)) + "×");
         }
         if (ap.hold_until_clean) parts.push("Wait until checked");
-        return parts.length ? parts.join(" · ") : "Custom Clean Audio";
+        return parts.length ? parts.join(" · ") : "Use default";
       }
 
       function makeChip(text, cls) {
@@ -528,8 +534,9 @@
           pillsEl.appendChild(makeChip(allRec[recKey]));
         }
 
+        const safePayload = rawPayload.replace(/[\s<>"'`]/g, "");
         const openBtn = document.getElementById("openInAppBtn");
-        openBtn.href = "hushpod://station#" + rawPayload;
+        openBtn.href = "hushpod://station#" + safePayload;
 
         const shows = Array.isArray(station.shows) ? station.shows : [];
         const heading = document.getElementById("showsHeading");
