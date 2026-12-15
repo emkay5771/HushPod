@@ -70,17 +70,21 @@ fun ListEditBottomSheet(
     val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(initial = true)
     val vm = remember(state.listId.intValue) { ListEditBottomSheetViewModel() }
 
-    val list = db.lists().get(state.listId.intValue)
-        .collectAsState(null)
+    val list by remember(db, state.listId.intValue) {
+        db.lists().get(state.listId.intValue)
+    }.collectAsState(null)
 
-    val isSystemList = list.value?.isSystemList == true
-    val systemListLabel = list.value?.systemList()?.label?.let { stringResource(it) }
+    val isSystemList = list?.isSystemList == true
+    val systemListLabel = list?.systemList()?.label?.let { stringResource(it) }
 
     var showIconPicker by remember { mutableStateOf(false) }
     var showCustomColorDialog by remember { mutableStateOf(false) }
+    var hydratedListId by remember(state.listId.intValue) { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(list.value) {
-        val loaded = list.value ?: return@LaunchedEffect
+    LaunchedEffect(list?.id) {
+        val loaded = list ?: return@LaunchedEffect
+        if (hydratedListId == loaded.id) return@LaunchedEffect
+        hydratedListId = loaded.id
         vm.name.value = loaded.name
         vm.description.value = loaded.description
         vm.iconId.value = loaded.iconId ?: "Headphones"
@@ -186,7 +190,7 @@ fun ListEditBottomSheet(
                                 vm.edit(db, state.listId.intValue, isSystemList = isSystemList)
                             }
                         ) {
-                            Text(stringResource(R.string.common_action_edit))
+                            Text("Save")
                         }
                     }
 

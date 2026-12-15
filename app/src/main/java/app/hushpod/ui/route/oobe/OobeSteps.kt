@@ -1098,8 +1098,16 @@ internal fun OobeScannerStep(
     scannerEnabled: Boolean,
     onScannerEnabledChange: (Boolean) -> Unit,
     selectedTemplateIds: Set<String>,
+    pickedShowTitles: List<String> = emptyList(),
     onToggleTemplate: (String) -> Unit
 ) {
+    val db = app.hushpod.ui.helper.LocalDatabase.current
+    val existingSubCount by androidx.compose.runtime.produceState(initialValue = 0, db) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { db.podcastSubscriptions().allSortedByLastUpdate().size }.getOrDefault(0)
+        }
+    }
+    val totalShowsReady = existingSubCount + pickedShowTitles.size
     val templates = app.hushpod.scanner.StationSelectionEngine.STARTER_TEMPLATES
 
     LazyColumn(
@@ -1167,17 +1175,39 @@ internal fun OobeScannerStep(
 
         if (scannerEnabled) {
             item {
-                Text(
-                    text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_starters_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_starters_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    val readinessLine = if (totalShowsReady > 0) {
+                        "$totalShowsReady ${if (totalShowsReady == 1) "show" else "shows"} ready for your stations"
+                    } else {
+                        "Pick shows later or start with dynamic all-shows stations"
+                    }
+                    Text(
+                        text = readinessLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             itemsIndexed(templates, key = { _, t -> t.id }) { index, tmpl ->
                 val checked = tmpl.id in selectedTemplateIds
-                val palette = app.hushpod.scanner.ScannerPalette.derive(tmpl.accentColor)
-                val iconVec = app.hushpod.ui.scanner.ScannerIcons.resolve(tmpl.iconId)
+                val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+                val palette = remember(tmpl.accentColor, isDark) {
+                    app.hushpod.scanner.ScannerPalette.derive(tmpl.accentColor, isDark = isDark)
+                }
+                val iconVec = remember(tmpl.iconId) {
+                    app.hushpod.ui.scanner.ScannerIcons.resolve(tmpl.iconId)
+                }
+                val supportText = if (tmpl.id == "family_carpool" && pickedShowTitles.isNotEmpty()) {
+                    "${tmpl.subtitle} · Includes ${pickedShowTitles.take(3).joinToString(", ")}"
+                } else {
+                    tmpl.subtitle
+                }
                 SegmentedListItem(
                     selected = checked,
                     onClick = { onToggleTemplate(tmpl.id) },
@@ -1201,7 +1231,7 @@ internal fun OobeScannerStep(
                         Text(tmpl.name, style = MaterialTheme.typography.titleSmall)
                     },
                     supportingContent = {
-                        Text(tmpl.subtitle, style = MaterialTheme.typography.bodySmall)
+                        Text(supportText, style = MaterialTheme.typography.bodySmall)
                     },
                     trailingContent = {
                         Checkbox(

@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,7 +61,7 @@ import app.hushpod.ui.theme.Typography
 import app.hushpod.ui.vm.list.ListCreateBottomSheetState
 import app.hushpod.ui.vm.list.ListCreateBottomSheetViewModel
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ListCreateBottomSheet(
     onDismiss: () -> Unit
@@ -251,10 +253,10 @@ internal fun PlaylistAppearanceAndScannerControls(
                     }
                 }
 
-                Row(
+                FlowRow(
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ScannerPalette.PRESETS.forEach { preset ->
                         val selected = preset.accentHex.equals(accentColor, ignoreCase = true)

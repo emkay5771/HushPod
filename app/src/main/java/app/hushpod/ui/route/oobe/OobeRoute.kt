@@ -276,11 +276,19 @@ fun OobeRoute(
         savedFilterConfig = edited
     }
 
-    /** Skip: keeps whatever was already saved, and lets a running download finish. */
+    /** Skip: keeps whatever was already saved (including Step 4 show picks & filter config), and lets a running download finish. */
     fun skipOobe() {
         if (finishing) return
         finishing = true
         scope.launch {
+            runCatching { persistFilterChanges() }
+            if (selectedShowIds.isNotEmpty()) {
+                val shows = OobeStarterShows.selectedShows(selectedShowIds)
+                val manager = PodcastManager(db)
+                withContext(Dispatchers.IO) {
+                    shows.forEach { show -> runCatching { manager.addPodcast(show.feedUrl, null) } }
+                }
+            }
             settingsRepository.hushCast.setOobeCompleted(true)
             finishing = false
             onComplete()
@@ -312,15 +320,21 @@ fun OobeRoute(
                         for (p in pods) {
                             epMap[p.origin] = db.podcastEpisodes().get(p.origin, limit = 30, offset = 0)
                         }
-                        val existingNames = db.stations().getActiveStationsSync()
-                            .mapTo(HashSet()) { it.station.name.trim().lowercase(java.util.Locale.ROOT) }
+                        fun canonicalName(raw: String): String =
+                            raw.trim().lowercase(java.util.Locale.ROOT).replace(Regex("[^a-z0-9]+"), " ").trim()
+                        val existingStations = db.stations().getActiveStationsSync()
+                        val existingNames = existingStations.mapTo(HashSet()) { canonicalName(it.station.name) }
+                        val existingIds = existingStations.mapTo(HashSet()) { it.station.id }
                         var nextOrder = db.stations().nextSortOrder()
                         for (tmpl in app.hushpod.scanner.StationSelectionEngine.STARTER_TEMPLATES) {
                             if (tmpl.id !in selectedStarterStationIds) continue
-                            if (tmpl.name.trim().lowercase(java.util.Locale.ROOT) in existingNames) continue
+                            val cname = canonicalName(tmpl.name)
+                            if (cname in existingNames || tmpl.id in existingIds) continue
                             val (station, stationShows) = tmpl.build(pods, epMap, nextOrder++)
+                            if (canonicalName(station.name) in existingNames) continue
                             db.stations().saveStationWithShows(station, stationShows)
-                            existingNames += station.name.trim().lowercase(java.util.Locale.ROOT)
+                            existingNames += canonicalName(station.name)
+                            existingIds += station.id
                         }
                     }
                 }
@@ -726,6 +740,7 @@ fun OobeRoute(
                             scannerEnabledChoice = enabled
                         },
                         selectedTemplateIds = selectedStarterStationIds,
+                        pickedShowTitles = OobeStarterShows.selectedShows(selectedShowIds).map { it.title },
                         onToggleTemplate = { id ->
                             selectedStarterStationIds = if (id in selectedStarterStationIds) {
                                 selectedStarterStationIds - id

@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -38,6 +40,7 @@ object PodcastGridOrganization {
     private val _state = MutableStateFlow(PodcastGridState())
     val state: StateFlow<PodcastGridState> = _state.asStateFlow()
     private val ioScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+    private val writeMutex = Mutex()
 
     @Volatile
     private var initialized = false
@@ -91,6 +94,7 @@ object PodcastGridOrganization {
         val encoded = json.encodeToString(next)
         val appContext = context.applicationContext
         ioScope.launch {
+            writeMutex.withLock {
             SettingsRepository(appContext).appearance.setPodcastGridStateRaw(encoded)
             if (changedFolderIds.isNotEmpty() || deletedFolderIds.isNotEmpty()) {
                 runCatching {
@@ -103,6 +107,7 @@ object PodcastGridOrganization {
                         stationDao.syncFolderShowsOneWay(changedId, folder.origins)
                     }
                 }
+            }
             }
         }
     }

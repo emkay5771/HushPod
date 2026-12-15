@@ -46,17 +46,7 @@ fun PodcastEpisodeQueueButton(
     val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(initial = true)
     val activeSourceRaw by PlaybackStatePrefs.activeSourceFlow.collectAsState()
     val activeSource = remember(activeSourceRaw) { PlaybackStatePrefs.parseSource(activeSourceRaw) }
-    val activeStationId = (activeSource as? ActivePlaybackSource.Station)?.stationId
-    val stations by remember(db, scannerEnabled, activeStationId != null) {
-        if (scannerEnabled && activeStationId != null) {
-            db.stations().observeActiveStations()
-        } else {
-            kotlinx.coroutines.flow.flowOf(emptyList())
-        }
-    }.collectAsState(initial = emptyList())
-    val activeStation = remember(stations, activeStationId) {
-        activeStationId?.let { id -> stations.firstOrNull { it.station.id == id } }
-    }
+    val activeStation = app.hushpod.ui.scanner.LocalActiveScannerStation.current
 
     val isCurrentlyPlaying = vm.metadataEpisodeId == bundle.episode.id
     val inUpNext = activeSource is ActivePlaybackSource.UpNext && vm.queue.contains(bundle.episode.id)

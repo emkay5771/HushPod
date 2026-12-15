@@ -258,9 +258,7 @@ fun FolderBottomSheet(
                 }
                 LazyColumn(
                     state = editListState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -354,9 +352,7 @@ fun FolderBottomSheet(
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -467,7 +463,11 @@ fun FolderBottomSheet(
                 showMakeStationWizard = false
                 android.widget.Toast.makeText(
                     context,
-                    "Created station “${created.name}” linked to ${folder.name}",
+                    if (created.sourceFolderId == folder.id) {
+                        "Created station “${created.name}” linked to ${folder.name}"
+                    } else {
+                        "Created station “${created.name}”"
+                    },
                     android.widget.Toast.LENGTH_SHORT
                 ).show()
             },

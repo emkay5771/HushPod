@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -316,7 +317,8 @@ interface SwipeableItemActions {
         inQueue: Boolean? = null
     ) : SwipeableItemAction(
         style = {
-            val activeSource = PlaybackStatePrefs.parseSource(PlaybackStatePrefs.activeSourceFlow.value)
+            val activeSourceRaw by PlaybackStatePrefs.activeSourceFlow.collectAsState()
+            val activeSource = PlaybackStatePrefs.parseSource(activeSourceRaw)
             val queued = (activeSource is ActivePlaybackSource.UpNext) &&
                 (inQueue ?: playerVm.queue.contains(bundle.episode.id))
             SwipeableItemActionStyle(
@@ -370,7 +372,7 @@ interface SwipeableItemActions {
                         if (chosenPref == null) {
                             return@inner SwipeableItemActionResult(
                                 isDismissed = false,
-                                message = "Cancelled",
+                                message = "",
                                 onUndo = {},
                                 showUndo = false
                             )
@@ -467,7 +469,8 @@ interface SwipeableItemActions {
             }
         },
         label = {
-            val activeSource = PlaybackStatePrefs.parseSource(PlaybackStatePrefs.activeSourceFlow.value)
+            val activeSourceRaw by PlaybackStatePrefs.activeSourceFlow.collectAsState()
+            val activeSource = PlaybackStatePrefs.parseSource(activeSourceRaw)
             val queued = (activeSource is ActivePlaybackSource.UpNext) &&
                 (inQueue ?: playerVm.queue.contains(bundle.episode.id))
             when {
@@ -477,7 +480,8 @@ interface SwipeableItemActions {
             }
         },
         shortLabel = {
-            val activeSource = PlaybackStatePrefs.parseSource(PlaybackStatePrefs.activeSourceFlow.value)
+            val activeSourceRaw by PlaybackStatePrefs.activeSourceFlow.collectAsState()
+            val activeSource = PlaybackStatePrefs.parseSource(activeSourceRaw)
             val queued = (activeSource is ActivePlaybackSource.UpNext) &&
                 (inQueue ?: playerVm.queue.contains(bundle.episode.id))
             when {
