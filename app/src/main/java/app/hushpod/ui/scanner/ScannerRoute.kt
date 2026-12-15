@@ -1892,13 +1892,14 @@ private fun ThumbArcFlywheelStage(
                     else -> 24f
                 }
                 val scaledDetentPx = (26.dp.toPx() * 1.22f) * (dynStepDeg / 24f)
+                val ticksPerDetent = (dynStepDeg / 6f).coerceAtLeast(1f)
                 dialDragGestures(
                     pos = pos,
                     count = { latestChannels.size },
                     loop = { latestLoop },
                     committedIndex = { latestCommitted },
                     detentPx = scaledDetentPx,
-                    tickPx = scaledDetentPx / 4f,
+                    tickPx = scaledDetentPx / ticksPerDetent,
                     glideMs = 300,
                     motionEnabled = { latestMotion },
                     setDragging = { dragging.value = it },
@@ -1926,9 +1927,10 @@ private fun ThumbArcFlywheelStage(
             total == 4 -> 30f
             else -> 24f
         }
-        val subStepDeg = stepDeg / 4f
+        val subStepDeg = 6f
+        val ticksPerDetent = (stepDeg / subStepDeg).roundToInt().coerceAtLeast(1)
 
-        // 1. Dot ring (stops spaced dynamically for small station counts) turning with the dial, plus the fixed needle.
+        // 1. Full -78°..+78° dot arc (a small tick every 6° around the whole bezel) + station stops at stepDeg.
         Canvas(modifier = Modifier.fillMaxSize()) {
             val p = pos.value
             fun pt(deg: Float, r: Float): Offset {
@@ -1947,17 +1949,22 @@ private fun ThumbArcFlywheelStage(
                     if (seen.add(idx)) slot else null
                 }.sorted()
             } else emptyList()
-            for (i in dotSlots.indices) {
-                val slot = dotSlots[i]
-                val stopDeg = (slot - p) * stepDeg
-                if (i < dotSlots.lastIndex && dotSlots[i + 1] == slot + 1) {
-                    for (j in 1..3) {
-                        val d = stopDeg + j * subStepDeg
-                        val e = edge(d)
-                        if (e <= 0f) continue
-                        drawCircle(hw.dotInactive.copy(alpha = hw.dotInactive.alpha * e), 1.4.dp.toPx(), pt(d, dotRadius))
-                    }
+            val stopDegs = dotSlots.map { (it - p) * stepDeg }
+
+            // Draw full continuous 6° small-dot arc across -78°..+78°, skipping positions occupied by a station stop.
+            val phaseDeg = ((-p * stepDeg) % subStepDeg + subStepDeg) % subStepDeg
+            var d = -78f + phaseDeg
+            while (d <= 78f) {
+                val e = edge(d)
+                if (e > 0f && stopDegs.none { kotlin.math.abs(it - d) < 2.5f }) {
+                    drawCircle(hw.dotInactive.copy(alpha = hw.dotInactive.alpha * e), 1.4.dp.toPx(), pt(d, dotRadius))
                 }
+                d += subStepDeg
+            }
+
+            // Draw station stop dots.
+            for (slot in dotSlots) {
+                val stopDeg = (slot - p) * stepDeg
                 val e = edge(stopDeg)
                 if (e <= 0f) continue
                 val dist = kotlin.math.abs(slot - p)
@@ -1981,11 +1988,11 @@ private fun ThumbArcFlywheelStage(
             val rt = ripple.value
             if (rt < 1f) {
                 val stopDeg = (rippleSlot.intValue - p) * stepDeg
-                for (j in 0..2) {
+                for (j in 0 until minOf(3, ticksPerDetent)) {
                     val ms = rt * 280f
                     if (ms >= j * 70f && ms <= j * 70f + 140f) {
-                        val d = stopDeg - rippleDir.intValue * (subStepDeg * (3 - j))
-                        if (edge(d) > 0f) drawCircle(palette.accent.copy(alpha = 0.95f), 2.8.dp.toPx(), pt(d, dotRadius))
+                        val rd = stopDeg - rippleDir.intValue * (subStepDeg * (3 - j))
+                        if (edge(rd) > 0f) drawCircle(palette.accent.copy(alpha = 0.95f), 2.8.dp.toPx(), pt(rd, dotRadius))
                     }
                 }
             }
