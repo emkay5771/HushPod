@@ -140,13 +140,17 @@ else
   while IFS= read -r so_file; do
     SO_COUNT=$((SO_COUNT + 1))
     # Every LOAD segment must have Align >= 0x4000 (16384)
-    BAD_LOADS=$("$READELF_BIN" -lW "$so_file" | awk '
-      $1 == "LOAD" {
-        align = $NF
-        if (align ~ /^0x/) { val = strtonum(align) } else { val = align + 0 }
-        if (val < 16384) print align
-      }
-    ')
+    BAD_LOADS=$("$READELF_BIN" -lW "$so_file" | python3 -c '
+import sys
+for line in sys.stdin:
+    parts = line.split()
+    if parts and parts[0] == "LOAD":
+        try:
+            if int(parts[-1], 0) < 16384:
+                print(parts[-1])
+        except ValueError:
+            pass
+')
     if [[ -n "$BAD_LOADS" ]]; then
       echo "ERROR: $(basename "$so_file") has LOAD segment(s) with < 16 KB alignment: $BAD_LOADS" >&2
       UNALIGNED=$((UNALIGNED + 1))

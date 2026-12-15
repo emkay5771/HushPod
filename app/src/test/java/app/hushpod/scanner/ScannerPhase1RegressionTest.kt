@@ -1,0 +1,285 @@
+package app.hushpod.scanner
+
+import app.hushpod.api.db.model.PodcastEpisodeBundle
+import app.hushpod.api.db.model.PodcastEpisodeModel
+import app.hushpod.api.db.model.PodcastEpisodePlayStateModel
+import app.hushpod.api.db.model.PodcastModel
+import app.hushpod.api.db.model.SerializedPacing
+import app.hushpod.api.db.model.ShowOrderingOverride
+import app.hushpod.api.db.model.StationFallback
+import app.hushpod.api.db.model.StationMode
+import app.hushpod.api.db.model.StationModel
+import app.hushpod.api.db.model.StationRecencyFilter
+import app.hushpod.api.db.model.StationScope
+import app.hushpod.api.db.model.StationShowModel
+import app.hushpod.api.db.model.StationWithDetails
+import app.hushpod.automute.dsp.AdPolicyMode
+import app.hushpod.automute.matcher.FilterSettings
+import app.hushpod.automute.matcher.ProfanityLevel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ScannerPhase1RegressionTest {
+
+    private fun pod(origin: String, title: String = origin, itunesType: String = "") = PodcastModel(
+        origin = origin,
+        link = "https://example.com/$origin",
+        title = title,
+        description = "",
+        author = "Host",
+        imageUrl = "https://example.com/$origin.png",
+        imageSeedColor = 0,
+        languageCode = "en",
+        fileSize = 0L,
+        feedUrl = "https://example.com/$origin/rss.xml",
+        itunesType = itunesType
+    )
+
+    private fun ep(
+        id: String,
+        origin: String,
+        title: String,
+        pubDate: Long,
+        duration: Int = 1200,
+        season: Int? = null,
+        epNum: Int? = null,
+        played: Boolean = false,
+        lastUpdate: Long = 0L
+    ): PodcastEpisodeBundle = PodcastEpisodeBundle(
+        episode = PodcastEpisodeModel(
+            id = id,
+            guid = id,
+            origin = origin,
+            link = "https://example.com/$id",
+            title = title,
+            description = "",
+            imageUrl = null,
+            author = "Host",
+            podcastTitle = origin,
+            imageSeedColor = 0,
+            audioUrl = "https://example.com/$id.mp3",
+            pubDate = pubDate,
+            duration = duration,
+            season = season,
+            episodeNumber = epNum
+        ),
+        playState = PodcastEpisodePlayStateModel(
+            episodeId = id,
+            state = 0,
+            played = played,
+            lastUpdate = lastUpdate
+        )
+    )
+
+    @Test
+    fun newestFirst_isTransitiveAcrossMixedMultiPartAndSingleEpisodes() {
+        val now = 1_700_000_000_000L
+        val pods = (1..42).map { pod("p$it", "Show $it") }
+        val epMap = HashMap<String, List<PodcastEpisodeBundle>>()
+        for (i in 1..42) {
+            val list = ArrayList<PodcastEpisodeBundle>()
+            for (j in 1..4) {
+                val title = when (j) {
+                    1 -> "Arc A Part 1"
+                    2 -> "Arc A Part 2"
+                    3 -> "Arc A Part 3"
+                    else -> "Standalone $i-$j"
+                }
+                list += ep(
+                    id = "ep_${i}_$j",
+                    origin = "p$i",
+                    title = title,
+                    pubDate = now - (i * 100L + j * 10L) * 60_000L
+                )
+            }
+            epMap["p$i"] = list
+        }
+
+        val st = StationModel(
+            id = "s1",
+            name = "Mixed",
+            scope = StationScope.ALL_SHOWS.dbValue,
+            mode = StationMode.NEWEST_FIRST.dbValue
+        )
+        // Would throw IllegalArgumentException if comparator violated transitivity
+        val lineup = StationSelectionEngine.buildLineup(
+            details = StationWithDetails(station = st, shows = emptyList()),
+            subscribedPodcasts = pods,
+            episodesByOrigin = epMap,
+            nowMs = now
+        )
+        assertTrue(lineup.primaryItems.size >= 40)
+    }
+
+    @Test
+    fun keepPlayingAnytime_showsInfiniteCountBadge() {
+        val now = 1_700_000_000_000L
+        val pods = listOf(pod("p1"))
+        val epMap = mapOf("p1" to listOf(ep("e1", "p1", "Ep 1", now - 10_000L)))
+        val st = StationModel(
+            id = "s_inf",
+            name = "Endless",
+            scope = StationScope.ALL_SHOWS.dbValue,
+            mode = StationMode.NEWEST_FIRST.dbValue,
+            recencyFilter = StationRecencyFilter.ANYTIME.dbValue,
+            fallback = StationFallback.KEEP_PLAYING.dbValue
+        )
+        val lineup = StationSelectionEngine.buildLineup(
+            details = StationWithDetails(station = st, shows = emptyList()),
+            subscribedPodcasts = pods,
+            episodesByOrigin = epMap,
+            nowMs = now
+        )
+        assertEquals("∞", lineup.countBadgeText)
+    }
+
+    @Test
+    fun serialOnePerCycle_skipsShowWhenEpisodePlayedAfterDayStartCutoff() {
+        val now = 1_700_050_000_000L
+        val pods = listOf(pod("serial1", "Story", itunesType = "serial"))
+        val epMap = mapOf(
+            "serial1" to listOf(
+                ep("s_e1", "serial1", "Ep 1", now - 200_000_000L, season = 1, epNum = 1, played = true, lastUpdate = now - 1_000L),
+                ep("s_e2", "serial1", "Ep 2", now - 100_000_000L, season = 1, epNum = 2, played = false)
+            )
+        )
+        val st = StationModel(
+            id = "st_serial",
+            name = "Serial",
+            scope = StationScope.SELECTED_SHOWS.dbValue,
+            mode = StationMode.MY_ORDER.dbValue,
+            dayStartHour = 0
+        )
+        val show = StationShowModel(
+            stationId = "st_serial",
+            origin = "serial1",
+            priorityRank = 0,
+            serializedPacing = SerializedPacing.ONE_PER_CYCLE.dbValue
+        )
+        val lineup = StationSelectionEngine.buildLineup(
+            details = StationWithDetails(station = st, shows = listOf(show)),
+            subscribedPodcasts = pods,
+            episodesByOrigin = epMap,
+            nowMs = now
+        )
+        assertTrue(lineup.primaryItems.isEmpty())
+    }
+
+    @Test
+    fun showTypeClassifier_detectsTrailingNumeralAndPartPrefixWithoutCollision() {
+        val e1 = ShowTypeClassifier.extractMultiPartKey("p1", "Deep Dive: History Part 1: Origins")
+        val e2 = ShowTypeClassifier.extractMultiPartKey("p1", "Deep Dive: History Part 2: Expansion")
+        val unrelated = ShowTypeClassifier.extractMultiPartKey("p1", "Part 1: Something Else")
+        assertNotNull(e1)
+        assertNotNull(e2)
+        assertEquals(e1?.normalizedStem, e2?.normalizedStem)
+        if (unrelated != null) {
+            assertNotEquals(e1?.normalizedStem, unrelated.normalizedStem)
+        }
+
+        val trailing1 = ShowTypeClassifier.extractMultiPartKey("p1", "The Great War 1")
+        val trailing2 = ShowTypeClassifier.extractMultiPartKey("p1", "The Great War 2")
+        assertNotNull(trailing1)
+        assertNotNull(trailing2)
+        assertEquals(trailing1?.normalizedStem, trailing2?.normalizedStem)
+    }
+
+    @Test
+    fun audioPolicyResolver_adsOnlyPreservesWordMutingOffAndCustomWordsCountAsProtection() {
+        val stAdsOnly = StationModel(
+            id = "s_ads",
+            name = "Ads Only",
+            filterLevel = ProfanityLevel.OFF.name,
+            filterExplicit = false,
+            filterReligious = false,
+            adPolicy = AdPolicyMode.AUTO_SKIP.name
+        )
+        val resolvedAdsOnly = AudioPolicyResolver.resolve(
+            episodeId = "e1",
+            episodeOverride = null,
+            activeStation = StationAudioProfile.fromStation(stAdsOnly),
+            podcastWordMuting = null,
+            podcastProfanityLevel = null,
+            podcastAdPolicy = null,
+            podcastSpeed = null,
+            globalWordMuting = true,
+            globalFilters = FilterSettings(),
+            globalAdPolicy = AdPolicyMode.OFF,
+            globalSpeed = 1.0f,
+            globalWaitForFiltering = false
+        )
+        assertEquals(ProfanityLevel.OFF, resolvedAdsOnly.filterSettings.profanity)
+        assertFalse(resolvedAdsOnly.filterSettings.explicit)
+        assertFalse(resolvedAdsOnly.filterSettings.religious)
+        assertEquals(AdPolicyMode.AUTO_SKIP, resolvedAdsOnly.adPolicy)
+        assertTrue(resolvedAdsOnly.isAnyProtectionActive)
+
+        val resolvedAdsOnlyNoGlobal = AudioPolicyResolver.resolve(
+            episodeId = "e1",
+            episodeOverride = null,
+            activeStation = StationAudioProfile.fromStation(stAdsOnly),
+            podcastWordMuting = null,
+            podcastProfanityLevel = null,
+            podcastAdPolicy = null,
+            podcastSpeed = null,
+            globalWordMuting = false,
+            globalFilters = FilterSettings(),
+            globalAdPolicy = AdPolicyMode.OFF,
+            globalSpeed = 1.0f,
+            globalWaitForFiltering = false
+        )
+        assertFalse(resolvedAdsOnlyNoGlobal.wordMutingEnabled)
+        assertEquals(AdPolicyMode.AUTO_SKIP, resolvedAdsOnlyNoGlobal.adPolicy)
+        assertTrue(resolvedAdsOnlyNoGlobal.isAnyProtectionActive)
+
+        val resolvedCustomWords = AudioPolicyResolver.resolve(
+            episodeId = "e2",
+            episodeOverride = null,
+            activeStation = null,
+            podcastWordMuting = null,
+            podcastProfanityLevel = null,
+            podcastAdPolicy = null,
+            podcastSpeed = null,
+            globalWordMuting = true,
+            globalFilters = FilterSettings(profanity = ProfanityLevel.OFF, explicit = true),
+            globalAdPolicy = AdPolicyMode.OFF,
+            globalSpeed = 1.0f,
+            globalWaitForFiltering = false
+        )
+        assertTrue(resolvedCustomWords.isAnyProtectionActive)
+    }
+
+    @Test
+    fun portability_sanitizesPrivateUrlsAndRetainsGuidOverrides() {
+        assertTrue(StationPortabilityManager.isPrivateFeedUrl("https://api.patreon.com/rss/abc?auth=secret123"))
+        assertTrue(StationPortabilityManager.isPrivateFeedUrl("https://example.substack.com/private/feed.xml"))
+        assertTrue(StationPortabilityManager.isPrivateFeedUrl("https://feeds.example.com/550e8400-e29b-41d4-a716-446655440000/rss"))
+        assertFalse(StationPortabilityManager.isPrivateFeedUrl("https://feeds.npr.org/510289/podcast.xml"))
+
+        val payload = HushStationSharePayload(
+            name = "Shared",
+            shows = listOf(
+                HushStationShowDto(
+                    title = "Show 1",
+                    feedUrl = "https://feeds.npr.org/510289/podcast.xml",
+                    orderingOverride = ShowOrderingOverride.OLDEST_FIRST.dbValue,
+                    serializedPacing = SerializedPacing.ONE_PER_CYCLE.dbValue
+                )
+            )
+        )
+        val (_, shows) = StationPortabilityManager.toStationEntities(
+            payload = payload,
+            resolvedOriginsInOrder = listOf("origin-guid-matched"),
+            sortOrder = 0,
+            matchedDtosByOrigin = mapOf("origin-guid-matched" to payload.shows.first())
+        )
+        assertEquals(ShowOrderingOverride.OLDEST_FIRST.dbValue, shows.first().orderingOverride)
+        assertEquals(SerializedPacing.ONE_PER_CYCLE.dbValue, shows.first().serializedPacing)
+        assertNull(StationPortabilityManager.decodePayload("not a valid payload"))
+    }
+}
