@@ -10,7 +10,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -104,7 +103,7 @@ fun NowPlayingChannelPopover(
     transition.targetState = expanded
     if (!transition.currentState && !transition.targetState) return
 
-    val isDark = isSystemInDarkTheme()
+    val isDark = ScannerPalette.isAppDarkTheme()
     val peach = if (isDark) Color(0xFFF7B98B) else Color(0xFF8F4C1C)
 
     val channels = buildList {

@@ -59,7 +59,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -1115,7 +1114,7 @@ private data class ScannerHardwarePalette(
 
 @Composable
 private fun rememberScannerHardwarePalette(): ScannerHardwarePalette {
-    val isDark = isSystemInDarkTheme()
+    val isDark = ScannerPalette.isAppDarkTheme()
     return remember(isDark) {
         if (isDark) {
             ScannerHardwarePalette(
@@ -1197,7 +1196,7 @@ private fun TactileTunerDeck(
     onSelectIndex: (Int, Int) -> Unit
 ) {
     val context = LocalContext.current
-    val isDark = isSystemInDarkTheme()
+    val isDark = ScannerPalette.isAppDarkTheme()
     val hw = rememberScannerHardwarePalette()
     val vfdAccent = palette.accent
     val stationCount = (channels.size - 1).coerceAtLeast(0)
@@ -2904,7 +2903,7 @@ private fun OnAirEditorialCard(
     val nowPlayingVisible = LocalNowPlayingVisible.current
     val boundsTransform = remember(motionEnabled) { scannerSharedBoundsTransform(motionEnabled) }
 
-    val isDark = isSystemInDarkTheme()
+    val isDark = ScannerPalette.isAppDarkTheme()
     val onCard = onCardTextColor(isDark)
     val context = LocalContext.current
     var adSegments by remember { mutableStateOf<List<Pair<Long, Long>>>(emptyList()) }
@@ -3347,7 +3346,7 @@ private fun ComingUpNextPreviewCard(
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Medium,
                 // Mockup: the fixed HushPod peach (--hp-peach), not the dynamic theme primary.
-                color = if (isSystemInDarkTheme()) Color(0xFFF7B98B) else Color(0xFF8F4C1C)
+                color = if (ScannerPalette.isAppDarkTheme()) Color(0xFFF7B98B) else Color(0xFF8F4C1C)
             )
         }
 

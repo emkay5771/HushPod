@@ -1,6 +1,7 @@
 package app.hushpod.scanner
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import kotlin.math.roundToInt
 
 data class TonalStationPalette(
@@ -40,8 +41,12 @@ object ScannerPalette {
     )
 
     @androidx.compose.runtime.Composable
+    fun isAppDarkTheme(): Boolean =
+        androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    @androidx.compose.runtime.Composable
     fun deriveForTheme(rawHex: String?): TonalStationPalette {
-        val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+        val isDark = isAppDarkTheme()
         return derive(rawHex, isDark = isDark)
     }
 

@@ -302,4 +302,46 @@ object ShowTypeClassifier {
         }
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
+
+    /**
+     * Per-show estimated release timing / cadence subtitle for the visual show organizer
+     * (e.g. "Daily · drops ~6:00 AM", "Tue & Fri · ~9:00 AM", "Plays in order").
+     */
+    fun computeShowCadenceLabel(
+        podcast: PodcastModel,
+        episodes: List<PodcastEpisodeModel>,
+        nowMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String {
+        val cls = classify(podcast, episodes, nowMs, zoneId)
+        val recent = episodes.filter { !isTrailerOrPromo(it) && it.pubDateMs > 0L }.take(10)
+        val medianTimeLabel = recent
+            .map { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).hour }
+            .takeIf { it.isNotEmpty() }
+            ?.let { hours ->
+                val medianH = hours.sorted()[hours.size / 2]
+                val t = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate().atTime(medianH, 0)
+                "~${DateTimeFormatter.ofPattern("h:00 a", Locale.US).format(t)}"
+            }
+        return when (cls.type) {
+            ResolvedShowType.SERIAL -> "Plays in order"
+            ResolvedShowType.NEWS -> if (medianTimeLabel != null) "Daily · drops $medianTimeLabel" else "Daily news"
+            ResolvedShowType.EPISODIC -> {
+                if (cls.distinctReleaseDays14d >= 4) {
+                    if (medianTimeLabel != null) "Daily · drops $medianTimeLabel" else "Daily"
+                } else {
+                    val days = recent.take(6)
+                        .map { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).dayOfWeek }
+                        .distinct()
+                        .take(2)
+                        .joinToString(" & ") { it.getDisplayName(java.time.format.TextStyle.SHORT, Locale.US) }
+                    when {
+                        days.isNotEmpty() && medianTimeLabel != null -> "$days · $medianTimeLabel"
+                        days.isNotEmpty() -> "Weekly · $days"
+                        else -> "Episodic"
+                    }
+                }
+            }
+        }
+    }
 }

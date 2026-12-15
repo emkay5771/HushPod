@@ -641,45 +641,27 @@ fun NewStationWizardSheet(
                             }
                         }
 
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = palette.container.copy(alpha = 0.55f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { footerPreviewExpanded = !footerPreviewExpanded }
-                        ) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Preview · ${previewLineup?.countBadgeText ?: "0"} ep · ${formatListeningSecondsShort(previewLineup?.totalPrimaryAdjustedSec ?: 0)}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = palette.accent
-                                    )
-                                    Icon(
-                                        imageVector = if (footerPreviewExpanded) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
-                                        contentDescription = "Toggle preview",
-                                        tint = palette.accent,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                        LiveLineupPreviewCard(
+                            title = "Lineup preview",
+                            countText = previewLineup?.countBadgeText ?: "0",
+                            durationText = formatListeningSecondsShort(previewLineup?.totalPrimaryAdjustedSec ?: 0),
+                            items = previewLineup?.primaryItems.orEmpty().take(5),
+                            accentColor = palette.accent,
+                            containerColor = palette.container,
+                            collapsible = true,
+                            initialExpanded = false,
+                            onResetFilters = if (
+                                durationFilter != StationDurationFilter.ANY ||
+                                recencyFilter != StationRecencyFilter.ANYTIME ||
+                                downloadedOnly
+                            ) {
+                                {
+                                    durationFilter = StationDurationFilter.ANY
+                                    recencyFilter = StationRecencyFilter.ANYTIME
+                                    downloadedOnly = false
                                 }
-                                AnimatedVisibility(visible = footerPreviewExpanded) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        previewLineup?.primaryItems.orEmpty().take(3).forEach { item ->
-                                            Text(
-                                                text = "• ${item.bundle.episode.title}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                            } else null
+                        )
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -708,20 +690,13 @@ fun NewStationWizardSheet(
                             )
                         }
                         Text("Play style", style = MaterialTheme.typography.labelLarge)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            StationMode.entries.forEach { m ->
-                                val modeEnabled = !(stationScope == StationScope.ALL_SHOWS && m == StationMode.MY_ORDER)
-                                FilterChip(
-                                    selected = mode == m,
-                                    enabled = modeEnabled,
-                                    onClick = { mode = m },
-                                    label = { Text(m.label) }
-                                )
-                            }
-                        }
+                        StationPlayStyleGrid(
+                            selected = mode,
+                            allShowsScope = stationScope == StationScope.ALL_SHOWS,
+                            accentColor = palette.accent,
+                            accentOnColor = palette.accentOn,
+                            onSelect = { mode = it }
+                        )
                         Text(
                             text = if (stationScope == StationScope.ALL_SHOWS) {
                                 "${mode.description} (My order is only available for Selected shows)"
@@ -730,87 +705,126 @@ fun NewStationWizardSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        Text("Clean Audio preset", style = MaterialTheme.typography.labelLarge)
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(
-                                AudioPresetChoice.DEFAULT,
-                                AudioPresetChoice.FAMILY,
-                                AudioPresetChoice.BALANCED,
-                                AudioPresetChoice.ADS_ONLY,
-                                AudioPresetChoice.ORIGINAL
-                            ).forEach { preset ->
-                                val selected = wizardPreset == preset
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (selected) palette.container else MaterialTheme.colorScheme.surfaceContainer,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .border(
-                                            width = if (selected) 1.5.dp else 1.dp,
-                                            color = if (selected) palette.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                            shape = RoundedCornerShape(12.dp)
+                        if (stationScope == StationScope.SELECTED_SHOWS && mode == StationMode.MY_ORDER && selectedOrigins.isNotEmpty()) {
+                            val wizOrderListState = rememberLazyListState()
+                            val wizReorderState = rememberReorderableLazyListState(wizOrderListState) { from, to ->
+                                if (from.index in selectedOrigins.indices && to.index in selectedOrigins.indices) {
+                                    sourceFolderId = null
+                                    selectedOrigins.add(to.index, selectedOrigins.removeAt(from.index))
+                                }
+                            }
+                            Text(
+                                text = "Show order (drag to reorder)",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.accent
+                            )
+                            LazyColumn(
+                                state = wizOrderListState,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 64.dp, max = 180.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                itemsIndexed(selectedOrigins, key = { _, origin -> origin }) { idx, origin ->
+                                    val pod = podcasts.firstOrNull { it.origin == origin } ?: return@itemsIndexed
+                                    val cadenceLabel = remember(pod.origin, episodesByOrigin) {
+                                        ShowTypeClassifier.computeShowCadenceLabel(
+                                            pod,
+                                            episodesByOrigin[pod.origin].orEmpty().map { it.episode }
                                         )
-                                        .clickable {
-                                            when (preset) {
-                                                AudioPresetChoice.DEFAULT -> {
-                                                    filterLevel = null; filterExplicit = null; filterReligious = null; adPolicy = null
+                                    }
+                                    ReorderableItem(wizReorderState, key = origin) { isDragging ->
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            shadowElevation = if (isDragging) 6.dp else 0.dp,
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.DragHandle,
+                                                    contentDescription = "Reorder show",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier
+                                                        .padding(end = 6.dp)
+                                                        .draggableHandle()
+                                                )
+                                                ShimmerAsyncImage(
+                                                    modifier = Modifier
+                                                        .size(32.dp)
+                                                        .clip(RoundedCornerShape(8.dp)),
+                                                    model = pod.imageUrl,
+                                                    contentDescription = null,
+                                                    contentScale = ContentScale.Crop,
+                                                    targetSizePx = 96
+                                                )
+                                                Spacer(Modifier.width(10.dp))
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = pod.fetchTitle(),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        fontWeight = FontWeight.Medium,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = cadenceLabel,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
                                                 }
-                                                AudioPresetChoice.FAMILY -> {
-                                                    filterLevel = ProfanityLevel.STRICT.name
-                                                    filterExplicit = true
-                                                    filterReligious = true
-                                                    adPolicy = AdPolicyMode.AUTO_SKIP.name
-                                                    holdUntilClean = true
+                                                IconButton(
+                                                    onClick = {
+                                                        sourceFolderId = null
+                                                        selectedOrigins.removeAt(idx)
+                                                    },
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(Icons.Rounded.Close, contentDescription = "Remove show", modifier = Modifier.size(16.dp))
                                                 }
-                                                AudioPresetChoice.BALANCED -> {
-                                                    filterLevel = ProfanityLevel.STANDARD.name
-                                                    filterExplicit = false
-                                                    filterReligious = false
-                                                    adPolicy = AdPolicyMode.AUTO_SKIP.name
-                                                }
-                                                AudioPresetChoice.ADS_ONLY -> {
-                                                    filterLevel = ProfanityLevel.OFF.name
-                                                    filterExplicit = false
-                                                    filterReligious = false
-                                                    adPolicy = AdPolicyMode.AUTO_SKIP.name
-                                                }
-                                                AudioPresetChoice.ORIGINAL -> {
-                                                    filterLevel = ProfanityLevel.OFF.name
-                                                    filterExplicit = false
-                                                    filterReligious = false
-                                                    adPolicy = AdPolicyMode.OFF.name
-                                                }
-                                                AudioPresetChoice.CUSTOM -> Unit
                                             }
                                         }
-                                ) {
-                                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                        Text(
-                                            text = preset.label,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = if (selected) palette.accent else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = preset.summary,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
                                     }
                                 }
                             }
                         }
 
-                        // Anchored Speed Dropdown
+                        // Compact 2×2 Clean Audio preset grid + inline Speed chip (matches mockup)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Station speed", style = MaterialTheme.typography.labelLarge)
+                            Text("What to filter", style = MaterialTheme.typography.labelLarge)
                             Box {
-                                OutlinedButton(onClick = { speedMenuOpen = true }) {
-                                    Text(formatStationSpeed(speed))
-                                    Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .clickable { speedMenuOpen = true }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Speed: ${formatStationSpeed(speed)}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Icon(
+                                            Icons.Rounded.ArrowDropDown,
+                                            contentDescription = "Station speed",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
                                 DropdownMenu(
                                     expanded = speedMenuOpen,
@@ -831,6 +845,102 @@ fun NewStationWizardSheet(
                                 }
                             }
                         }
+                        val applyPreset: (AudioPresetChoice) -> Unit = { preset ->
+                            when (preset) {
+                                AudioPresetChoice.DEFAULT -> {
+                                    filterLevel = null; filterExplicit = null; filterReligious = null; adPolicy = null
+                                }
+                                AudioPresetChoice.FAMILY -> {
+                                    filterLevel = ProfanityLevel.STRICT.name
+                                    filterExplicit = true
+                                    filterReligious = true
+                                    adPolicy = AdPolicyMode.AUTO_SKIP.name
+                                    holdUntilClean = true
+                                }
+                                AudioPresetChoice.BALANCED -> {
+                                    filterLevel = ProfanityLevel.STANDARD.name
+                                    filterExplicit = false
+                                    filterReligious = false
+                                    adPolicy = AdPolicyMode.AUTO_SKIP.name
+                                }
+                                AudioPresetChoice.ADS_ONLY -> {
+                                    filterLevel = ProfanityLevel.OFF.name
+                                    filterExplicit = false
+                                    filterReligious = false
+                                    adPolicy = AdPolicyMode.AUTO_SKIP.name
+                                }
+                                AudioPresetChoice.ORIGINAL -> {
+                                    filterLevel = ProfanityLevel.OFF.name
+                                    filterExplicit = false
+                                    filterReligious = false
+                                    adPolicy = AdPolicyMode.OFF.name
+                                }
+                                AudioPresetChoice.CUSTOM -> Unit
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(
+                                AudioPresetChoice.DEFAULT to AudioPresetChoice.FAMILY,
+                                AudioPresetChoice.BALANCED to AudioPresetChoice.ADS_ONLY
+                            ).forEach { (left, right) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf(left, right).forEach { preset ->
+                                        val selected = wizardPreset == preset
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (selected) palette.accent else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable { applyPreset(preset) }
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.padding(vertical = 9.dp, horizontal = 8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = preset.label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                    color = if (selected) palette.accentOn else MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            val origSelected = wizardPreset == AudioPresetChoice.ORIGINAL
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (origSelected) palette.accent else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { applyPreset(AudioPresetChoice.ORIGINAL) }
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 7.dp, horizontal = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = AudioPresetChoice.ORIGINAL.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (origSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (origSelected) palette.accentOn else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = wizardPreset.summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
 
                         // Collapsed Refine episodes drawer
                         Surface(
@@ -846,7 +956,41 @@ fun NewStationWizardSheet(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Refine episodes", style = MaterialTheme.typography.labelLarge)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Refine episodes", style = MaterialTheme.typography.labelLarge, color = palette.accent)
+                                        Text(
+                                            "(optional)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    val activePills = buildList {
+                                        if (durationFilter != StationDurationFilter.ANY) add(durationFilter.label)
+                                        if (recencyFilter != StationRecencyFilter.ANYTIME) add(recencyFilter.label)
+                                        if (downloadedOnly) add("Downloaded")
+                                        if (holdUntilClean) add("Checked")
+                                    }
+                                    if (!refineExpanded && activePills.isNotEmpty()) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            activePills.take(2).forEach { pill ->
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = palette.container
+                                                ) {
+                                                    Text(
+                                                        text = pill,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = palette.accent,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                     Icon(
                                         imageVector = if (refineExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                                         contentDescription = "Toggle episode filters"
@@ -895,45 +1039,27 @@ fun NewStationWizardSheet(
                             }
                         }
 
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = palette.container.copy(alpha = 0.55f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { footerPreviewExpanded = !footerPreviewExpanded }
-                        ) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Preview · ${previewLineup?.countBadgeText ?: "0"} ep · ${formatListeningSecondsShort(previewLineup?.totalPrimaryAdjustedSec ?: 0)}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = palette.accent
-                                    )
-                                    Icon(
-                                        imageVector = if (footerPreviewExpanded) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
-                                        contentDescription = "Toggle preview",
-                                        tint = palette.accent,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                        LiveLineupPreviewCard(
+                            title = "Lineup preview",
+                            countText = previewLineup?.countBadgeText ?: "0",
+                            durationText = formatListeningSecondsShort(previewLineup?.totalPrimaryAdjustedSec ?: 0),
+                            items = previewLineup?.primaryItems.orEmpty().take(5),
+                            accentColor = palette.accent,
+                            containerColor = palette.container,
+                            collapsible = true,
+                            initialExpanded = false,
+                            onResetFilters = if (
+                                durationFilter != StationDurationFilter.ANY ||
+                                recencyFilter != StationRecencyFilter.ANYTIME ||
+                                downloadedOnly
+                            ) {
+                                {
+                                    durationFilter = StationDurationFilter.ANY
+                                    recencyFilter = StationRecencyFilter.ANYTIME
+                                    downloadedOnly = false
                                 }
-                                AnimatedVisibility(visible = footerPreviewExpanded) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        previewLineup?.primaryItems.orEmpty().take(3).forEach { item ->
-                                            Text(
-                                                text = "• ${item.bundle.episode.title}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                            } else null
+                        )
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1076,7 +1202,9 @@ fun NewStationWizardSheet(
                             durationText = formatListeningSecondsShort(previewLineup?.totalPrimaryAdjustedSec ?: 0),
                             items = previewLineup?.primaryItems.orEmpty().take(5),
                             accentColor = palette.accent,
-                            containerColor = palette.container
+                            containerColor = palette.container,
+                            collapsible = false,
+                            initialExpanded = true
                         )
 
                         Row(
@@ -1387,7 +1515,20 @@ fun StationEditorSheet(
                     cadenceInsight = cadenceInsight,
                     items = previewLineup?.primaryItems.orEmpty().take(6),
                     accentColor = palette.accent,
-                    containerColor = palette.container
+                    containerColor = palette.container,
+                    collapsible = true,
+                    initialExpanded = false,
+                    onResetFilters = if (
+                        durationFilter != StationDurationFilter.ANY ||
+                        recencyFilter != StationRecencyFilter.ANYTIME ||
+                        downloadedOnly
+                    ) {
+                        {
+                            durationFilter = StationDurationFilter.ANY
+                            recencyFilter = StationRecencyFilter.ANYTIME
+                            downloadedOnly = false
+                        }
+                    } else null
                 )
 
                 Column(
@@ -1561,12 +1702,26 @@ fun StationEditorSheet(
                                                 targetSizePx = 96
                                             )
                                             Spacer(Modifier.width(10.dp))
-                                            Text(
-                                                text = pod.fetchTitle(),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f)
-                                            )
+                                            val cadenceLabel = remember(pod.origin, episodesByOrigin) {
+                                                ShowTypeClassifier.computeShowCadenceLabel(
+                                                    pod,
+                                                    episodesByOrigin[pod.origin].orEmpty().map { it.episode }
+                                                )
+                                            }
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    text = pod.fetchTitle(),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = cadenceLabel,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                             IconButton(
                                                 onClick = {
                                                     sourceFolderId = null
@@ -1603,17 +1758,13 @@ fun StationEditorSheet(
 
                 // Play Mode & Filters
                 Text("Play order & filters", style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StationMode.entries.forEach { m ->
-                        val enabled = !(stationScope == StationScope.ALL_SHOWS && m == StationMode.MY_ORDER)
-                        FilterChip(
-                            selected = mode == m,
-                            enabled = enabled,
-                            onClick = { mode = m },
-                            label = { Text(m.label) }
-                        )
-                    }
-                }
+                StationPlayStyleGrid(
+                    selected = mode,
+                    allShowsScope = stationScope == StationScope.ALL_SHOWS,
+                    accentColor = palette.accent,
+                    accentOnColor = palette.accentOn,
+                    onSelect = { mode = it }
+                )
                 Text(mode.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                 Text("Episode length", style = MaterialTheme.typography.labelLarge)
@@ -1955,6 +2106,61 @@ fun StationEditorSheet(
 }
 
 @Composable
+private fun StationPlayStyleGrid(
+    selected: StationMode,
+    allShowsScope: Boolean,
+    accentColor: Color,
+    accentOnColor: Color,
+    onSelect: (StationMode) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(
+            StationMode.MY_ORDER to StationMode.NEWEST_FIRST,
+            StationMode.SHORTEST_FIRST to StationMode.CATCH_UP
+        ).forEach { (left, right) ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf(left, right).forEach { m ->
+                    val enabled = !(allShowsScope && m == StationMode.MY_ORDER)
+                    val isSelected = selected == m
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = when {
+                            isSelected -> accentColor
+                            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = enabled) { onSelect(m) }
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 9.dp, horizontal = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = m.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = when {
+                                    isSelected -> accentOnColor
+                                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun LiveLineupPreviewCard(
     title: String,
     countText: String,
@@ -1962,8 +2168,13 @@ internal fun LiveLineupPreviewCard(
     cadenceInsight: String? = null,
     items: List<app.hushpod.scanner.StationLineupItem>,
     accentColor: Color,
-    containerColor: Color
+    containerColor: Color,
+    collapsible: Boolean = true,
+    initialExpanded: Boolean = false,
+    onResetFilters: (() -> Unit)? = null
 ) {
+    var expanded by remember(initialExpanded) { mutableStateOf(initialExpanded) }
+    val showBody = !collapsible || expanded
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = containerColor.copy(alpha = 0.72f),
@@ -1976,7 +2187,9 @@ internal fun LiveLineupPreviewCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (collapsible) Modifier.clickable { expanded = !expanded } else Modifier),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1985,11 +2198,24 @@ internal fun LiveLineupPreviewCard(
                     style = MaterialTheme.typography.labelLarge,
                     color = accentColor
                 )
-                Text(
-                    text = "$countText ep · $durationText",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "$countText ep · $durationText",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (collapsible) {
+                        Icon(
+                            imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = if (expanded) "Hide preview" else "Show preview",
+                            tint = accentColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
             if (!cadenceInsight.isNullOrBlank()) {
                 Text(
@@ -1998,53 +2224,89 @@ internal fun LiveLineupPreviewCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (items.isEmpty()) {
-                Text(
-                    text = "No matching unplayed episodes right now.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 148.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    itemsIndexed(items, key = { _, it -> it.bundle.episode.id }) { idx, item ->
-                        val isDownloaded = item.bundle.download?.state == app.hushpod.api.db.model.PodcastEpisodeDownloadState.DOWNLOADED.value
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = "${idx + 1}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = accentColor
-                            )
-                            Column(Modifier.weight(1f)) {
+            AnimatedVisibility(visible = showBody) {
+                if (items.isEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "No matching unplayed episodes right now.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (onResetFilters != null) {
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                shape = CircleShape,
+                                color = accentColor.copy(alpha = 0.18f),
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onResetFilters)
+                            ) {
                                 Text(
-                                    text = item.bundle.episode.title,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${item.podcast.fetchTitle()} · ${formatListeningSecondsShort(item.adjustedRemainingSec)}",
+                                    text = "Reset filters",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accentColor,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
-                            if (isDownloaded) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = "Downloaded",
-                                    tint = accentColor,
-                                    modifier = Modifier.size(16.dp)
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 168.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        itemsIndexed(items, key = { _, it -> it.bundle.episode.id }) { idx, item ->
+                            val isDownloaded = item.bundle.download?.state == app.hushpod.api.db.model.PodcastEpisodeDownloadState.DOWNLOADED.value
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "${idx + 1}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = accentColor
                                 )
+                                ShimmerAsyncImage(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(6.dp)),
+                                    model = item.bundle.episode.imageUrl ?: item.podcast.imageUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    targetSizePx = 84
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.bundle.episode.title,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${item.podcast.fetchTitle()} · ${formatListeningSecondsShort(item.adjustedRemainingSec)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (isDownloaded) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = "Downloaded",
+                                        tint = accentColor,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                     }

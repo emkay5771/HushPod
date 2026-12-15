@@ -1250,7 +1250,12 @@ class PlaybackService : MediaLibraryService() {
             return false
         }
 
+        android.util.Log.i(
+            "HushCastTune",
+            "tuneToSource target=${resolved.source.raw} autoPlay=$autoPlay startIdx=${resolved.startIndex} startPosMs=${resolved.startPositionMs} items=${resolved.mediaItems.size}"
+        )
         p.setMediaItems(resolved.mediaItems, resolved.startIndex, resolved.startPositionMs)
+        p.playWhenReady = autoPlay
         p.prepare()
         if (autoPlay) {
             p.play()
