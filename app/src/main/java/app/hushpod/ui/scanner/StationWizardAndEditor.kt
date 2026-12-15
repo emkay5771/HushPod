@@ -36,6 +36,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -344,26 +346,53 @@ fun NewStationWizardSheet(
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = when (step) {
-                            1 -> "New station · Pick a starting point"
-                            2 -> "New station · Shows & play order"
-                            else -> "New station · Name & look"
-                        },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "$step / 3",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                // Wizard Top Bar + Clickable 3-Step Progress Bar (matching scanner_mockups.html)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = { if (step > 1) step -= 1 else onDismiss() },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(if (step > 1) "Back" else "Cancel")
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "New Station",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Step $step of 3",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(56.dp))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(1, 2, 3).forEach { idx ->
+                            val active = idx <= step
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(6.dp)
+                                    .clip(CircleShape)
+                                    .background(if (active) palette.accent else MaterialTheme.colorScheme.surfaceContainerHighest)
+                                    .clickable {
+                                        if (idx <= step || stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty()) {
+                                            step = idx
+                                        }
+                                    }
+                            )
+                        }
+                    }
                 }
 
                 AnimatedContent(
@@ -371,79 +400,82 @@ fun NewStationWizardSheet(
                     transitionSpec = { fadeIn() togetherWith fadeOut() },
                     label = "wizardStep"
                 ) { currentStep ->
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (currentStep) {
                     1 -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "What should this station play?",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Start from a quick starter or tap any shows below.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        var selectedTemplateId by remember { mutableStateOf<String?>(null) }
                         Text(
-                            text = "Start with a smart preset, or pick shows & folders directly.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = "Quick starters",
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        var selectedTemplateId by remember { mutableStateOf<String?>(null) }
-                        StationSelectionEngine.STARTER_TEMPLATES.forEach { tpl ->
-                            val tplPal = ScannerPalette.deriveForTheme(tpl.accentColor)
-                            val isSelected = selectedTemplateId == tpl.id
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = if (isSelected) tplPal.container else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(
-                                        width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) tplPal.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                        shape = RoundedCornerShape(16.dp)
-                                    )
-                                    .clickable {
-                                        selectedTemplateId = tpl.id
-                                        val (built, shows) = tpl.build(podcasts, episodesByOrigin, 0)
-                                        name = built.name
-                                        iconId = built.iconId
-                                        accentHex = built.accentColor
-                                        stationScope = built.scopeEnum
-                                        mode = built.modeEnum
-                                        durationFilter = built.durationFilterEnum
-                                        recencyFilter = built.recencyFilterEnum
-                                        dayStartHour = built.dayStartHour
-                                        fallback = built.fallbackEnum
-                                        downloadedOnly = built.downloadedOnly
-                                        keepOfflineCount = built.keepOfflineCount
-                                        filterLevel = built.filterLevel
-                                        filterExplicit = built.filterExplicit
-                                        filterReligious = built.filterReligious
-                                        adPolicy = built.adPolicy
-                                        speed = built.speed
-                                        holdUntilClean = built.holdUntilClean
-                                        sourceFolderId = null
-                                        selectedOrigins.clear()
-                                        selectedOrigins.addAll(shows.map { it.origin })
-                                    }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(StationSelectionEngine.STARTER_TEMPLATES, key = { it.id }) { tpl ->
+                                val tplPal = ScannerPalette.deriveForTheme(tpl.accentColor)
+                                val isSelected = selectedTemplateId == tpl.id
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isSelected) tplPal.container else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier
+                                        .border(
+                                            width = if (isSelected) 1.5.dp else 1.dp,
+                                            color = if (isSelected) tplPal.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                            shape = CircleShape
+                                        )
+                                        .clickable {
+                                            selectedTemplateId = tpl.id
+                                            val (built, shows) = tpl.build(podcasts, episodesByOrigin, 0)
+                                            name = built.name
+                                            iconId = built.iconId
+                                            accentHex = built.accentColor
+                                            stationScope = built.scopeEnum
+                                            mode = built.modeEnum
+                                            durationFilter = built.durationFilterEnum
+                                            recencyFilter = built.recencyFilterEnum
+                                            dayStartHour = built.dayStartHour
+                                            fallback = built.fallbackEnum
+                                            downloadedOnly = built.downloadedOnly
+                                            keepOfflineCount = built.keepOfflineCount
+                                            filterLevel = built.filterLevel
+                                            filterExplicit = built.filterExplicit
+                                            filterReligious = built.filterReligious
+                                            adPolicy = built.adPolicy
+                                            speed = built.speed
+                                            holdUntilClean = built.holdUntilClean
+                                            sourceFolderId = null
+                                            selectedOrigins.clear()
+                                            selectedOrigins.addAll(shows.map { it.origin })
+                                        }
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(tplPal.container)
-                                            .border(1.dp, tplPal.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
-                                        contentAlignment = Alignment.Center
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Icon(
                                             imageVector = ScannerIcons.resolve(tpl.iconId),
                                             contentDescription = null,
                                             tint = tplPal.accent,
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
-                                    }
-                                    Column(Modifier.weight(1f)) {
-                                        Text(tpl.name, style = MaterialTheme.typography.titleMedium)
                                         Text(
-                                            tpl.subtitle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            text = tpl.name,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (isSelected) tplPal.accent else MaterialTheme.colorScheme.onSurface
                                         )
                                     }
                                 }
