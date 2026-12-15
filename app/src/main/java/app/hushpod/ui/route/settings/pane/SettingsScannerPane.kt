@@ -78,6 +78,7 @@ fun SettingsScannerPane(
     val scannerLayout by settingsRepository.scanner.scannerLayout.collectAsState(initial = ScannerLayout.THUMB_ARC)
     val showPlaylists by settingsRepository.scanner.showPlaylistsOnScanner.collectAsState(initial = true)
     val sfxEnabled by settingsRepository.scanner.sfxEnabled.collectAsState(initial = true)
+    val hapticsEnabled by settingsRepository.scanner.hapticsEnabled.collectAsState(initial = true)
     val motionEnabled by settingsRepository.scanner.tuneMotionEnabled.collectAsState(initial = true)
     val loopEnabled by settingsRepository.scanner.loopAroundEnabled.collectAsState(initial = true)
     val swipePref by settingsRepository.scanner.swipeQueuePreference.collectAsState(initial = SwipeQueuePreference.ASK)
@@ -118,7 +119,7 @@ fun SettingsScannerPane(
                         },
                         icon = { Icon(Icons.Rounded.Radio, contentDescription = null) },
                         label = "Enable Scanner",
-                        description = "Shows the Scanner dial in your bottom bar, player rail, and Android Auto Stations tab",
+                        description = "Show the Scanner tab and station switcher",
                         index = pos.index,
                         count = pos.count
                     )
@@ -134,7 +135,7 @@ fun SettingsScannerPane(
                         },
                         icon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, contentDescription = null) },
                         label = "Show playlists on Scanner",
-                        description = "Playlists opted in via \"Show on Scanner\" appear as channels on the dial",
+                        description = "Include enabled playlists as dial channels",
                         index = pos.index,
                         count = pos.count
                     )
@@ -149,7 +150,7 @@ fun SettingsScannerPane(
                         label = "Dial style",
                         supportingContent = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Choose the physical tuner control shown on the Scanner tab")
+                                Text("Choose how you tune between stations")
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     ScannerLayout.entries.forEach { layout ->
                                         FilterChip(
@@ -179,8 +180,24 @@ fun SettingsScannerPane(
                             }
                         },
                         icon = { Icon(Icons.Rounded.GraphicEq, contentDescription = null) },
-                        label = "Tuning click & lock sounds",
-                        description = "Subtle mechanical detent clicks and warm station lock chime (no radio static)",
+                        label = "Tuning sounds",
+                        description = "Play subtle clicks and a lock chime when tuning",
+                        index = pos.index,
+                        count = pos.count
+                    )
+                }
+                row { pos ->
+                    SettingsSwitchListItem(
+                        modifier = Modifier.alpha(if (scannerEnabled) 1f else 0.45f),
+                        checked = hapticsEnabled,
+                        onCheckedChange = { on ->
+                            if (scannerEnabled) {
+                                scope.launch { settingsRepository.scanner.setHapticsEnabled(on) }
+                            }
+                        },
+                        icon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
+                        label = "Haptic feedback",
+                        description = "Vibrate on dial ticks and station lock",
                         index = pos.index,
                         count = pos.count
                     )
@@ -196,7 +213,7 @@ fun SettingsScannerPane(
                         },
                         icon = { Icon(Icons.Rounded.MotionPhotosOn, contentDescription = null) },
                         label = "Tuning animations",
-                        description = "Directional channel transitions (automatically off when system Reduce Motion is enabled)",
+                        description = "Animate dial and card transitions",
                         index = pos.index,
                         count = pos.count
                     )
@@ -212,7 +229,7 @@ fun SettingsScannerPane(
                         },
                         icon = { Icon(Icons.Rounded.Loop, contentDescription = null) },
                         label = "Loop around dial ends",
-                        description = "Wrap from your last channel back to Up Next when stepping right",
+                        description = "Wrap from the last station back to the first",
                         index = pos.index,
                         count = pos.count
                     )
@@ -285,7 +302,7 @@ fun SettingsScannerPane(
         NewStationWizardSheet(
             db = db,
             settingsRepository = settingsRepository,
-            onStationCreated = { showCreateWizard = false },
+            onStationCreated = { _, _ -> showCreateWizard = false },
             onDismiss = { showCreateWizard = false }
         )
     }

@@ -275,6 +275,7 @@ fun ScannerRoute(
     val scannerLayout by settingsRepository.scanner.scannerLayout.collectAsState(initial = ScannerLayout.THUMB_ARC)
     val showPlaylists by settingsRepository.scanner.showPlaylistsOnScanner.collectAsState(initial = true)
     val sfxEnabled by settingsRepository.scanner.sfxEnabled.collectAsState(initial = true)
+    val hapticsEnabled by settingsRepository.scanner.hapticsEnabled.collectAsState(initial = true)
     val userMotionEnabled by settingsRepository.scanner.tuneMotionEnabled.collectAsState(initial = true)
     val loopAround by settingsRepository.scanner.loopAroundEnabled.collectAsState(initial = true)
     val motionEnabled = rememberScannerMotionEnabled(userMotionEnabled)
@@ -385,7 +386,7 @@ fun ScannerRoute(
         // The UI moves at once (the pref feeds activeSourceFlow); the service tune waits until the user stops
         // turning, so flipping through five stations sends one tune instead of five overlapping ones.
         PlaybackStatePrefs.saveActiveSource(context, target.source.raw)
-        ScannerFeedback.fireTuneEngage(context, sfxEnabled, targetIdx)
+        ScannerFeedback.fireTuneEngage(context, sfxEnabled, targetIdx, hapticsEnabled)
         pendingTune[0]?.cancel()
         pendingTune[0] = playerVm.viewModelScope.launch {
             delay(TUNE_SETTLE_MS)
@@ -555,7 +556,7 @@ fun ScannerRoute(
                                         db.stations().saveStationWithShows(st, shows)
                                         st
                                     }
-                                    ScannerFeedback.fireStationLock(context, sfxEnabled, 1)
+                                    ScannerFeedback.fireStationLock(context, sfxEnabled, 1, hapticsEnabled)
                                     playerVm.tuneSource(PlaybackStatePrefs.stationSource(created.id), autoPlay = true)
                                 }
                             },
@@ -710,10 +711,10 @@ fun ScannerRoute(
         NewStationWizardSheet(
             db = db,
             settingsRepository = settingsRepository,
-            onStationCreated = { created ->
+            onStationCreated = { created, autoPlay ->
                 showNewStationWizard = false
-                ScannerFeedback.fireStationLock(context, sfxEnabled, channels.size)
-                playerVm.tuneSource(PlaybackStatePrefs.stationSource(created.id), autoPlay = true)
+                ScannerFeedback.fireStationLock(context, sfxEnabled, channels.size, hapticsEnabled)
+                playerVm.tuneSource(PlaybackStatePrefs.stationSource(created.id), autoPlay = autoPlay)
             },
             onDismiss = { showNewStationWizard = false }
         )
@@ -1878,18 +1879,26 @@ private fun ThumbArcFlywheelStage(
         modifier = Modifier
             .fillMaxWidth()
             .systemGestureExclusion()
-            .height(142.dp)
+            .height(174.dp)
             // Mockup `#arc2DialStage` is overflow:hidden; the lower half of the bezel sits below the well.
             .clipToBounds()
             .then(accessibleModifier)
-            .pointerInput(Unit) {
+            .pointerInput(total) {
+                val dynStepDeg = when {
+                    total <= 1 -> 24f
+                    total == 2 -> 48f
+                    total == 3 -> 36f
+                    total == 4 -> 30f
+                    else -> 24f
+                }
+                val scaledDetentPx = (26.dp.toPx() * 1.22f) * (dynStepDeg / 24f)
                 dialDragGestures(
                     pos = pos,
                     count = { latestChannels.size },
                     loop = { latestLoop },
                     committedIndex = { latestCommitted },
-                    detentPx = 26.dp.toPx(),
-                    tickPx = 10.dp.toPx(),
+                    detentPx = scaledDetentPx,
+                    tickPx = scaledDetentPx / 4f,
                     glideMs = 300,
                     motionEnabled = { latestMotion },
                     setDragging = { dragging.value = it },
@@ -1907,11 +1916,19 @@ private fun ThumbArcFlywheelStage(
         val density = LocalDensity.current
         val stageW = with(density) { maxWidth.toPx() }
         val cx = stageW / 2f
-        val cy = with(density) { 140.dp.toPx() }
-        val dotRadius = with(density) { 104.dp.toPx() }
-        val iconRadius = with(density) { 124.dp.toPx() }
+        val cy = with(density) { 171.dp.toPx() }
+        val dotRadius = with(density) { 127.dp.toPx() }
+        val iconRadius = with(density) { 151.dp.toPx() }
+        val stepDeg = when {
+            total <= 1 -> 24f
+            total == 2 -> 48f
+            total == 3 -> 36f
+            total == 4 -> 30f
+            else -> 24f
+        }
+        val subStepDeg = stepDeg / 4f
 
-        // 1. Dot ring (every 6°, stops every 24°) turning with the dial, plus the fixed needle.
+        // 1. Dot ring (stops spaced dynamically for small station counts) turning with the dial, plus the fixed needle.
         Canvas(modifier = Modifier.fillMaxSize()) {
             val p = pos.value
             fun pt(deg: Float, r: Float): Offset {
@@ -1920,15 +1937,26 @@ private fun ThumbArcFlywheelStage(
             }
             fun edge(deg: Float) = ((78f - kotlin.math.abs(deg)) / 10f).coerceIn(0f, 1f)
             val base = kotlin.math.floor(p).toInt()
-            for (slot in (base - 4)..(base + 4)) {
-                if (!loop && (slot < 0 || slot > total - 1)) continue
-                val stopDeg = (slot - p) * 24f
-                for (j in 1..3) {
-                    val d = stopDeg + j * 6f
-                    if (!loop && slot == total - 1) break
-                    val e = edge(d)
-                    if (e <= 0f) continue
-                    drawCircle(hw.dotInactive.copy(alpha = hw.dotInactive.alpha * e), 1.2.dp.toPx(), pt(d, dotRadius))
+            val dotSlots = if (total > 0) {
+                val offsets = listOf(0, 1, -1, 2, -2, 3, -3, 4, -4)
+                val seen = HashSet<Int>()
+                offsets.mapNotNull { o ->
+                    val slot = base + o
+                    if (!loop && (slot < 0 || slot > total - 1)) return@mapNotNull null
+                    val idx = Math.floorMod(slot, total)
+                    if (seen.add(idx)) slot else null
+                }.sorted()
+            } else emptyList()
+            for (i in dotSlots.indices) {
+                val slot = dotSlots[i]
+                val stopDeg = (slot - p) * stepDeg
+                if (i < dotSlots.lastIndex && dotSlots[i + 1] == slot + 1) {
+                    for (j in 1..3) {
+                        val d = stopDeg + j * subStepDeg
+                        val e = edge(d)
+                        if (e <= 0f) continue
+                        drawCircle(hw.dotInactive.copy(alpha = hw.dotInactive.alpha * e), 1.4.dp.toPx(), pt(d, dotRadius))
+                    }
                 }
                 val e = edge(stopDeg)
                 if (e <= 0f) continue
@@ -1941,35 +1969,35 @@ private fun ThumbArcFlywheelStage(
                 }
                 val c = pt(stopDeg, dotRadius)
                 if (activeness > 0f) {
-                    drawCircle(palette.accent.copy(alpha = 0.28f * activeness), 7.5.dp.toPx(), c)
+                    drawCircle(palette.accent.copy(alpha = 0.28f * activeness), 9.dp.toPx(), c)
                 }
                 drawCircle(
                     color = androidx.compose.ui.graphics.lerp(hw.dotStopInactive.copy(alpha = hw.dotStopInactive.alpha * fade), palette.accent, activeness)
                         .let { it.copy(alpha = it.alpha * e) },
-                    radius = (3.2f + 1.2f * activeness).dp.toPx(),
+                    radius = (3.8f + 1.4f * activeness).dp.toPx(),
                     center = c
                 )
             }
             val rt = ripple.value
             if (rt < 1f) {
-                val stopDeg = (rippleSlot.intValue - p) * 24f
+                val stopDeg = (rippleSlot.intValue - p) * stepDeg
                 for (j in 0..2) {
                     val ms = rt * 280f
                     if (ms >= j * 70f && ms <= j * 70f + 140f) {
-                        val d = stopDeg - rippleDir.intValue * (18f - 6f * j)
-                        if (edge(d) > 0f) drawCircle(palette.accent.copy(alpha = 0.95f), 2.4.dp.toPx(), pt(d, dotRadius))
+                        val d = stopDeg - rippleDir.intValue * (subStepDeg * (3 - j))
+                        if (edge(d) > 0f) drawCircle(palette.accent.copy(alpha = 0.95f), 2.8.dp.toPx(), pt(d, dotRadius))
                     }
                 }
             }
 
-            // Needle: 2 x 10dp at y = 42dp with an 8px glow.
-            val needleTop = 42.dp.toPx()
-            val needleBottom = needleTop + 10.dp.toPx()
-            drawLine(palette.accent.copy(alpha = 0.30f), Offset(cx, needleTop), Offset(cx, needleBottom), 6.dp.toPx(), StrokeCap.Round)
-            drawLine(palette.accent, Offset(cx, needleTop), Offset(cx, needleBottom), 2.dp.toPx(), StrokeCap.Round)
+            // Needle: scaled proportionally at y = 51dp.
+            val needleTop = 51.dp.toPx()
+            val needleBottom = needleTop + 12.dp.toPx()
+            drawLine(palette.accent.copy(alpha = 0.30f), Offset(cx, needleTop), Offset(cx, needleBottom), 7.dp.toPx(), StrokeCap.Round)
+            drawLine(palette.accent, Offset(cx, needleTop), Offset(cx, needleBottom), 2.4.dp.toPx(), StrokeCap.Round)
         }
 
-        // 2. Station icons on the outer band (radius 124dp, 24dp buttons). Positions are read in the
+        // 2. Station icons on the outer band (radius 151dp, 28dp buttons). Positions are read in the
         //    layout phase, so turning the dial only re-runs placement, not composition.
         if (total > 0) {
             val offsets = listOf(0, 1, -1, 2, -2, 3, -3)
@@ -1980,7 +2008,7 @@ private fun ThumbArcFlywheelStage(
                 val idx = Math.floorMod(slot, total)
                 if (used.add(idx)) slot else null
             }
-            val btnHalfPx = with(density) { 12.dp.toPx() }
+            val btnHalfPx = with(density) { 14.dp.toPx() }
             slots.forEach { slot ->
                 key(slot) {
                     val stIdx = Math.floorMod(slot, total)
@@ -1989,7 +2017,7 @@ private fun ThumbArcFlywheelStage(
                     Box(
                         modifier = Modifier
                             .offset {
-                                val deg = (slot - pos.value) * 24f
+                                val deg = (slot - pos.value) * stepDeg
                                 val rad = (deg - 90.0) * (PI / 180.0)
                                 IntOffset(
                                     (cx + iconRadius * cos(rad).toFloat() - btnHalfPx).roundToInt(),
@@ -1998,14 +2026,14 @@ private fun ThumbArcFlywheelStage(
                             }
                             .graphicsLayer {
                                 val dist = kotlin.math.abs(slot - pos.value)
-                                val deg = dist * 24f
+                                val deg = dist * stepDeg
                                 alpha = (when {
                                     dist <= 1f -> 1f - 0.15f * dist
                                     dist <= 2f -> 0.85f - 0.33f * (dist - 1f)
                                     else -> 0.52f
                                 } * ((78f - deg) / 10f).coerceIn(0f, 1f))
                             }
-                            .size(24.dp)
+                            .size(28.dp)
                             .clip(CircleShape)
                             .background(if (isCur) hw.iconActiveBg else Color.Transparent)
                             .clickable { latestSelect(stIdx, if (slot >= center) 1 else -1) },
@@ -2015,23 +2043,20 @@ private fun ThumbArcFlywheelStage(
                             imageVector = ScannerIcons.resolve(ch.iconId),
                             contentDescription = ch.title,
                             tint = if (isCur) palette.accent else hw.iconInactive,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
             }
         }
 
-        // 3. Half-recessed flywheel: 184dp bezel (top at y = 54dp), 148dp knurled cap turning with the finger, 64dp hub.
-        // The bezel is taller than the 142dp stage. A bare requiredSize is centred over the clamped
-        // height, which lifted it about 21dp: it covered the needle, looked oversized and sat off-centre
-        // from the dot ring. Unbounded top alignment keeps its top at 54dp, as in the mockup.
+        // 3. Half-recessed flywheel: 224dp bezel (top at y = 66dp), 180dp knurled cap, scaled proportionally (1.22x).
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = 54.dp)
+                .offset(y = 66.dp)
                 .wrapContentHeight(align = Alignment.Top, unbounded = true)
-                .requiredSize(184.dp)
+                .requiredSize(224.dp)
                 .drawBehind {
                     drawCircle(
                         Brush.radialGradient(
@@ -2046,7 +2071,7 @@ private fun ThumbArcFlywheelStage(
         ) {
             Box(
                 modifier = Modifier
-                    .requiredSize(148.dp)
+                    .requiredSize(180.dp)
                     .clip(CircleShape)
                     .background(Brush.sweepGradient(hw.capColors))
                     .border(1.dp, Color.White.copy(alpha = if (isDark) 0.18f else 0.6f), CircleShape),

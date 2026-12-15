@@ -459,7 +459,7 @@ fun FolderBottomSheet(
             db = db,
             settingsRepository = settingsRepository,
             initialFolder = folder,
-            onStationCreated = { created ->
+            onStationCreated = { created, _ ->
                 showMakeStationWizard = false
                 android.widget.Toast.makeText(
                     context,

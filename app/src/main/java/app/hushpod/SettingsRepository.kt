@@ -358,6 +358,7 @@ object SettingsKeys {
     val SCANNER_LAYOUT = stringPreferencesKey("scanner_layout")
     val SCANNER_SHOW_PLAYLISTS = booleanPreferencesKey("scanner_show_playlists")
     val SCANNER_SFX_ENABLED = booleanPreferencesKey("scanner_sfx_enabled")
+    val SCANNER_HAPTICS_ENABLED = booleanPreferencesKey("scanner_haptics_enabled")
     val SCANNER_TUNE_MOTION_ENABLED = booleanPreferencesKey("scanner_tune_motion_enabled")
     val SCANNER_LOOP_AROUND_ENABLED = booleanPreferencesKey("scanner_loop_around_enabled")
     val SCANNER_SWIPE_QUEUE_PREF = stringPreferencesKey("scanner_swipe_queue_pref")
@@ -1461,6 +1462,14 @@ class SettingsRepository(val context: Context) {
 
         suspend fun setSfxEnabled(enabled: Boolean) = dataStore.edit { preferences ->
             preferences[SettingsKeys.SCANNER_SFX_ENABLED] = enabled
+        }
+
+        val hapticsEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
+            preferences[SettingsKeys.SCANNER_HAPTICS_ENABLED] ?: true
+        }
+
+        suspend fun setHapticsEnabled(enabled: Boolean) = dataStore.edit { preferences ->
+            preferences[SettingsKeys.SCANNER_HAPTICS_ENABLED] = enabled
         }
 
         val tuneMotionEnabled: Flow<Boolean> = dataStore.data.map { preferences ->

@@ -160,7 +160,29 @@ fun UnifiedLineupSheet(
     }
     var playlistBundles by remember { mutableStateOf(if (targetPlaylist != null) seedPlaylistBundles.orEmpty() else emptyList()) }
     var upNextBundles by remember { mutableStateOf(seedUpNext.orEmpty()) }
+    var readinessByEpId by remember { mutableStateOf<Map<String, app.hushpod.automute.dsp.ReadinessBadge>>(emptyMap()) }
     var refreshNonce by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(stationLineup, upNextBundles, refreshNonce) {
+        val ids = buildList {
+            stationLineup?.primaryItems?.forEach { add(it.bundle.episode.id) }
+            upNextBundles.forEach { add(it.episode.id) }
+        }.distinct()
+        if (ids.isEmpty()) return@LaunchedEffect
+        val map = withContext(Dispatchers.IO) {
+            val dao = app.hushpod.automute.storage.AutoMuteDatabase.getInstance(context).dao()
+            val out = HashMap<String, app.hushpod.automute.dsp.ReadinessBadge>(ids.size)
+            for (chunk in ids.chunked(500)) {
+                for (st in dao.getStatusesForEpisodes(chunk)) {
+                    val b = runCatching { app.hushpod.automute.dsp.ReadinessBadge.valueOf(st.badge) }
+                        .getOrDefault(app.hushpod.automute.dsp.ReadinessBadge.NOT_PROCESSED)
+                    out[st.episodeId] = b
+                }
+            }
+            out
+        }
+        readinessByEpId = map
+    }
     var showClearAllConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(targetStationDetails, targetPlaylist, activeSourceRaw, playerVm.metadataEpisodeId, playerVm.queue.toList(), refreshNonce) {
@@ -504,6 +526,13 @@ fun UnifiedLineupSheet(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
+                                        QueueReadinessAction(
+                                            db = db,
+                                            bundle = item.bundle,
+                                            badge = readinessByEpId[item.bundle.episode.id]
+                                                ?: app.hushpod.automute.dsp.ReadinessBadge.NOT_PROCESSED,
+                                            onTriggered = { refreshNonce++ }
+                                        )
                                         IconButton(
                                             onClick = {
                                                 if (isNowOnAir) {
@@ -811,6 +840,13 @@ fun UnifiedLineupSheet(
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
+                                                QueueReadinessAction(
+                                                    db = db,
+                                                    bundle = bundle,
+                                                    badge = readinessByEpId[bundle.episode.id]
+                                                        ?: app.hushpod.automute.dsp.ReadinessBadge.NOT_PROCESSED,
+                                                    onTriggered = { refreshNonce++ }
+                                                )
                                                 IconButton(
                                                     onClick = {
                                                         if (isUpNextActive) {
@@ -863,5 +899,73 @@ fun UnifiedLineupSheet(
                 TextButton(onClick = { showClearAllConfirm = false }) { Text("Cancel") }
             }
         )
+    }
+}
+
+@Composable
+private fun QueueReadinessAction(
+    db: app.hushpod.api.db.AppDatabase,
+    bundle: PodcastEpisodeBundle,
+    badge: app.hushpod.automute.dsp.ReadinessBadge,
+    onTriggered: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    when (badge) {
+        app.hushpod.automute.dsp.ReadinessBadge.READY -> {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+            ) {
+                Text(
+                    text = "Hushed",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        }
+        app.hushpod.automute.dsp.ReadinessBadge.ANALYZING,
+        app.hushpod.automute.dsp.ReadinessBadge.WORD_MUTE_READY -> {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
+            ) {
+                Text(
+                    text = "Processing…",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        }
+        else -> {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable {
+                        scope.launch {
+                            app.hushpod.ui.hushcast.HushCastAnalyze.start(
+                                context = context,
+                                db = db,
+                                episodeId = bundle.episode.id,
+                                actionMode = app.hushpod.automute.dsp.MuteActionMode.HARD_SILENCE
+                            )
+                            onTriggered()
+                        }
+                    }
+            ) {
+                Text(
+                    text = "Process",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
     }
 }

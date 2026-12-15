@@ -130,19 +130,19 @@ object ScannerFeedback {
     /**
      * Station engagement, as in the mockup: a detent tick now and the lock thud 45ms later.
      */
-    fun fireTuneEngage(context: Context, sfxEnabled: Boolean, channelIndex: Int) {
+    fun fireTuneEngage(context: Context, sfxEnabled: Boolean, channelIndex: Int, hapticsEnabled: Boolean = true) {
         val appCtx = context.applicationContext
         lastTickWallMs = 0L
-        fireDetentTick(appCtx, sfxEnabled)
-        mainHandler.postDelayed({ fireStationLock(appCtx, sfxEnabled, channelIndex) }, 45L)
+        fireDetentTick(appCtx, sfxEnabled, hapticsEnabled)
+        mainHandler.postDelayed({ fireStationLock(appCtx, sfxEnabled, channelIndex, hapticsEnabled) }, 45L)
     }
 
-    fun fireDetentTick(context: Context, sfxEnabled: Boolean) {
+    fun fireDetentTick(context: Context, sfxEnabled: Boolean, hapticsEnabled: Boolean = true) {
         val now = System.currentTimeMillis()
         if (now - lastTickWallMs < 24L) return
         lastTickWallMs = now
 
-        vibrateLightTick(context)
+        if (hapticsEnabled) vibrateLightTick(context)
         if (sfxEnabled) {
             ensureSoundPoolInitialized(context)
             val id = tickSoundId
@@ -153,8 +153,8 @@ object ScannerFeedback {
         }
     }
 
-    fun fireStationLock(context: Context, sfxEnabled: Boolean, channelIndex: Int = 0) {
-        vibrateStationLock(context)
+    fun fireStationLock(context: Context, sfxEnabled: Boolean, channelIndex: Int = 0, hapticsEnabled: Boolean = true) {
+        if (hapticsEnabled) vibrateStationLock(context)
         if (sfxEnabled) {
             ensureSoundPoolInitialized(context)
             val clamped = channelIndex.coerceIn(0, 12)

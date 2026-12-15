@@ -574,54 +574,36 @@ fun Main(
             }
         }
 
-        val playerEnterSpec = if (scannerMotionEnabled) {
-            tween<Float>(durationMillis = 320, easing = app.hushpod.ui.scanner.M3E_EMPHASIZED_DECELERATE)
-        } else {
-            snap()
-        }
-        val playerSlideSpec = if (scannerMotionEnabled) {
-            tween<IntOffset>(durationMillis = 320, easing = app.hushpod.ui.scanner.M3E_EMPHASIZED_DECELERATE)
-        } else {
-            snap()
-        }
-        AnimatedVisibility(
-            visible = vm.showMediaPlayerBottomSheet.value,
-            enter = fadeIn(playerEnterSpec) + slideInVertically(playerSlideSpec) { it / 10 },
-            exit = fadeOut(playerEnterSpec) + slideOutVertically(playerSlideSpec) { it / 10 }
-        ) {
-            CompositionLocalProvider(
-                app.hushpod.ui.scanner.LocalPlayerAnimatedVisibilityScope provides this
-            ) {
-                MediaPlayerBottomSheet(
-                    asInWindowOverlay = true,
-                    onOpenEpisode = { origin, id ->
-                        vm.showMediaPlayerBottomSheet.value = false
+        if (vm.showMediaPlayerBottomSheet.value) {
+            MediaPlayerBottomSheet(
+                asInWindowOverlay = false,
+                onOpenEpisode = { origin, id ->
+                    vm.showMediaPlayerBottomSheet.value = false
 
-                        scope.launch {
-                            listDetailNavigator.navigateTo(
-                                pane = ThreePaneScaffoldRole.Primary,
-                                contentKey = DetailPaneKey.EpisodeKey(
-                                    episodeOrigin = origin,
-                                    episodeId = id
-                                )
+                    scope.launch {
+                        listDetailNavigator.navigateTo(
+                            pane = ThreePaneScaffoldRole.Primary,
+                            contentKey = DetailPaneKey.EpisodeKey(
+                                episodeOrigin = origin,
+                                episodeId = id
                             )
-                        }
-                    },
-                    onOpenPodcast = { origin ->
-                        vm.showMediaPlayerBottomSheet.value = false
+                        )
+                    }
+                },
+                onOpenPodcast = { origin ->
+                    vm.showMediaPlayerBottomSheet.value = false
 
-                        scope.launch {
-                            listDetailNavigator.navigateTo(
-                                pane = ThreePaneScaffoldRole.Primary,
-                                contentKey = DetailPaneKey.PodcastKey(
-                                    origin = origin
-                                )
+                    scope.launch {
+                        listDetailNavigator.navigateTo(
+                            pane = ThreePaneScaffoldRole.Primary,
+                            contentKey = DetailPaneKey.PodcastKey(
+                                origin = origin
                             )
-                        }
-                    },
-                    onDismiss = { vm.showMediaPlayerBottomSheet.value = false }
-                )
-            }
+                        )
+                    }
+                },
+                onDismiss = { vm.showMediaPlayerBottomSheet.value = false }
+            )
         }
 
         if (showQueueBottomSheet.value) {

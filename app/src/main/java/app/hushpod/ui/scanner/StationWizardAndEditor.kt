@@ -224,7 +224,7 @@ fun NewStationWizardSheet(
     db: AppDatabase,
     settingsRepository: SettingsRepository,
     initialFolder: PodcastFolder? = null,
-    onStationCreated: (StationModel) -> Unit,
+    onStationCreated: (StationModel, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -266,7 +266,7 @@ fun NewStationWizardSheet(
     var speed by remember { mutableStateOf<Float?>(null) }
     var holdUntilClean by remember { mutableStateOf(false) }
     var downloadedOnly by remember { mutableStateOf(false) }
-    var keepOfflineCount by remember { mutableStateOf<Int?>(5) }
+    var keepOfflineCount by remember { mutableStateOf<Int?>(null) }
     var sourceFolderId by remember { mutableStateOf(initialFolder?.id) }
 
     var showSearchQuery by remember { mutableStateOf("") }
@@ -359,9 +359,8 @@ fun NewStationWizardSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Wizard Top Bar + Clickable 3-Step Progress Bar (matching scanner_mockups.html)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -423,6 +422,11 @@ fun NewStationWizardSheet(
 
                 // Shared-axis step change: forward slides in from the right, Back from the left, and the
                 // sheet height follows with the same emphasized curve instead of jumping.
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                ) {
                 AnimatedContent(
                     targetState = step,
                     transitionSpec = {
@@ -679,17 +683,6 @@ fun NewStationWizardSheet(
                             } else null
                         )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            Button(
-                                enabled = stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty(),
-                                onClick = { step = 2 }
-                            ) {
-                                Text("Next →")
-                            }
-                        }
                     }
 
                     2 -> {
@@ -721,16 +714,21 @@ fun NewStationWizardSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        if (stationScope == StationScope.SELECTED_SHOWS && mode == StationMode.MY_ORDER && selectedOrigins.isNotEmpty()) {
+                        if (stationScope == StationScope.SELECTED_SHOWS && selectedOrigins.isNotEmpty()) {
                             val wizOrderListState = rememberLazyListState()
                             val wizReorderState = rememberReorderableLazyListState(wizOrderListState) { from, to ->
                                 if (from.index in selectedOrigins.indices && to.index in selectedOrigins.indices) {
                                     sourceFolderId = null
+                                    mode = StationMode.MY_ORDER
                                     selectedOrigins.add(to.index, selectedOrigins.removeAt(from.index))
                                 }
                             }
                             Text(
-                                text = "Show order (drag to reorder)",
+                                text = if (mode == StationMode.MY_ORDER) {
+                                    "Show order (drag to reorder)"
+                                } else {
+                                    "Show order (drag to switch to My order)"
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = palette.accent
                             )
@@ -1047,6 +1045,45 @@ fun NewStationWizardSheet(
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text("Keep ready offline", style = MaterialTheme.typography.bodySmall)
+                                                Text(
+                                                    "Pre-downloads & filters upcoming episodes on Wi-Fi",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            Switch(
+                                                checked = (keepOfflineCount ?: 0) > 0,
+                                                onCheckedChange = { enabled ->
+                                                    keepOfflineCount = if (enabled) 5 else null
+                                                }
+                                            )
+                                        }
+                                        if ((keepOfflineCount ?: 0) > 0) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    "Keep ahead:",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                listOf(3, 5, 10).forEach { cnt ->
+                                                    FilterChip(
+                                                        selected = keepOfflineCount == cnt,
+                                                        onClick = { keepOfflineCount = cnt },
+                                                        label = { Text("Next $cnt") }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
                                             Text("Wait until checked", style = MaterialTheme.typography.bodySmall)
                                             Switch(checked = holdUntilClean, onCheckedChange = { holdUntilClean = it })
                                         }
@@ -1077,19 +1114,6 @@ fun NewStationWizardSheet(
                             } else null
                         )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            TextButton(onClick = { step = 1 }) { Text("Back") }
-                            Button(
-                                enabled = stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty(),
-                                onClick = { step = 3 }
-                            ) {
-                                Text("Next →")
-                            }
-                        }
                     }
 
                     3 -> {
@@ -1223,56 +1247,84 @@ fun NewStationWizardSheet(
                             initialExpanded = true
                         )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    }
+                }
+                }
+                } // end scrollable body
+
+                // Pinned sticky footer: stays anchored even when Refine episodes or Lineup preview expands.
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                val createStation: (Boolean) -> Unit = { autoPlay ->
+                    saving = true
+                    scope.launch {
+                        val created = withContext(Dispatchers.IO) {
+                            val nextOrder = db.stations().nextSortOrder()
+                            val id = UUID.randomUUID().toString()
+                            val st = StationModel(
+                                id = id,
+                                name = name.trim().ifBlank { "My Station" },
+                                iconId = iconId,
+                                accentColor = accentHex,
+                                sortOrder = nextOrder,
+                                scope = stationScope.dbValue,
+                                mode = mode.dbValue,
+                                durationFilter = durationFilter.dbValue,
+                                recencyFilter = recencyFilter.dbValue,
+                                dayStartHour = dayStartHour,
+                                fallback = fallback.dbValue,
+                                downloadedOnly = downloadedOnly,
+                                keepOfflineCount = keepOfflineCount,
+                                filterLevel = filterLevel,
+                                filterExplicit = filterExplicit,
+                                filterReligious = filterReligious,
+                                adPolicy = adPolicy,
+                                speed = speed,
+                                holdUntilClean = holdUntilClean,
+                                sourceFolderId = sourceFolderId
+                            )
+                            val shows = if (stationScope == StationScope.SELECTED_SHOWS) {
+                                selectedOrigins.distinct().mapIndexed { idx, origin ->
+                                    StationShowModel(stationId = id, origin = origin, priorityRank = idx)
+                                }
+                            } else emptyList()
+                            db.stations().saveStationWithShows(st, shows)
+                            if ((keepOfflineCount ?: 0) > 0) {
+                                StationPrewarmScheduler.enqueueAsync(context, onlyStationId = id)
+                            }
+                            st
+                        }
+                        saving = false
+                        onStationCreated(created, autoPlay)
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (step > 1) {
+                        TextButton(onClick = { step -= 1 }) { Text("Back") }
+                    } else {
+                        Spacer(Modifier.width(1.dp))
+                    }
+                    if (step < 3) {
+                        Button(
+                            enabled = stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty(),
+                            onClick = { step += 1 }
                         ) {
-                            TextButton(onClick = { step = 2 }) { Text("Back") }
+                            Text("Next →")
+                        }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(
+                                enabled = !saving && (stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty()),
+                                onClick = { createStation(false) }
+                            ) {
+                                Text("Create")
+                            }
                             Button(
                                 enabled = !saving && (stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty()),
-                                onClick = {
-                                    saving = true
-                                    scope.launch {
-                                        val created = withContext(Dispatchers.IO) {
-                                            val nextOrder = db.stations().nextSortOrder()
-                                            val id = UUID.randomUUID().toString()
-                                            val st = StationModel(
-                                                id = id,
-                                                name = name.trim().ifBlank { "My Station" },
-                                                iconId = iconId,
-                                                accentColor = accentHex,
-                                                sortOrder = nextOrder,
-                                                scope = stationScope.dbValue,
-                                                mode = mode.dbValue,
-                                                durationFilter = durationFilter.dbValue,
-                                                recencyFilter = recencyFilter.dbValue,
-                                                dayStartHour = dayStartHour,
-                                                fallback = fallback.dbValue,
-                                                downloadedOnly = downloadedOnly,
-                                                keepOfflineCount = keepOfflineCount,
-                                                filterLevel = filterLevel,
-                                                filterExplicit = filterExplicit,
-                                                filterReligious = filterReligious,
-                                                adPolicy = adPolicy,
-                                                speed = speed,
-                                                holdUntilClean = holdUntilClean,
-                                                sourceFolderId = sourceFolderId
-                                            )
-                                            val shows = if (stationScope == StationScope.SELECTED_SHOWS) {
-                                                selectedOrigins.distinct().mapIndexed { idx, origin ->
-                                                    StationShowModel(stationId = id, origin = origin, priorityRank = idx)
-                                                }
-                                            } else emptyList()
-                                            db.stations().saveStationWithShows(st, shows)
-                                            StationPrewarmScheduler.enqueueAsync(context, onlyStationId = id)
-                                            st
-                                        }
-                                        saving = false
-                                        onStationCreated(created)
-                                    }
-                                },
-                                // Mockup: "Create & Play" takes the station's chosen colour.
+                                onClick = { createStation(true) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = palette.accent,
                                     contentColor = palette.accentOn
@@ -1286,7 +1338,6 @@ fun NewStationWizardSheet(
                             }
                         }
                     }
-                }
                 }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -2323,8 +2374,15 @@ internal fun LiveLineupPreviewCard(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    val isSerial = item.showType == ResolvedShowType.SERIAL
+                                    val subLine = buildString {
+                                        if (isSerial) append("Serial · ")
+                                        append(item.podcast.fetchTitle())
+                                        append(" · ")
+                                        append(formatListeningSecondsShort(item.adjustedRemainingSec))
+                                    }
                                     Text(
-                                        text = "${item.podcast.fetchTitle()} · ${formatListeningSecondsShort(item.adjustedRemainingSec)}",
+                                        text = subLine,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
