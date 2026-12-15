@@ -199,6 +199,11 @@ import kotlin.math.sin
  * - Editorial On Air card + active policy pills + inline `Skip ep ⏭` station dismiss + "Coming up next" preview
  * - Shared `⋮` menu (`Show playlists on Scanner`, `Edit playlist settings…`, `Scanner settings…`, `Turn off Scanner` w/ Undo)
  */
+private object ScannerTabCache {
+    @Volatile
+    var lastChannels: List<DialChannelDescriptor> = emptyList()
+}
+
 @Composable
 fun ScannerRoute(
     onOpenScannerSettings: () -> Unit,
@@ -230,7 +235,7 @@ fun ScannerRoute(
     val scannerLists by remember(db) { db.lists().observeScannerLists() }.collectAsState(initial = emptyList())
     val seenTimestamps by settingsRepository.scanner.channelSeenTimestamps.collectAsState(initial = emptyMap())
 
-    var channels by remember { mutableStateOf<List<DialChannelDescriptor>>(emptyList()) }
+    var channels by remember { mutableStateOf(ScannerTabCache.lastChannels) }
     var focusedLineup by remember { mutableStateOf<StationLineupResult?>(null) }
     var upNextPreview by remember { mutableStateOf<List<PodcastEpisodeBundle>>(emptyList()) }
     var playlistPreview by remember { mutableStateOf<List<PodcastEpisodeBundle>>(emptyList()) }
@@ -325,7 +330,9 @@ fun ScannerRoute(
             listOf(chList, lineupResult, playlistResult, upNextResult)
         }
         @Suppress("UNCHECKED_CAST")
-        channels = newChannels as List<DialChannelDescriptor>
+        val resolvedChannels = newChannels as List<DialChannelDescriptor>
+        ScannerTabCache.lastChannels = resolvedChannels
+        channels = resolvedChannels
         focusedLineup = newLineup as StationLineupResult?
         @Suppress("UNCHECKED_CAST")
         playlistPreview = newPlaylist as List<PodcastEpisodeBundle>
