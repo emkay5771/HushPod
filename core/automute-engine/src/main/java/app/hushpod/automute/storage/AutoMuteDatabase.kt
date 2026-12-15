@@ -405,6 +405,13 @@ interface AutoMuteDao {
     @Query("SELECT * FROM episode_analysis_status")
     suspend fun getAllStatuses(): List<EpisodeAnalysisStatusEntity>
 
+    @Query("SELECT * FROM episode_analysis_status WHERE episodeId IN (:episodeIds)")
+    suspend fun getStatusesForEpisodes(episodeIds: List<String>): List<EpisodeAnalysisStatusEntity>
+
+    /** Ready episodes analysed by an older pipeline (the background re-run's candidates). */
+    @Query("SELECT * FROM episode_analysis_status WHERE badge = :readyBadge AND pipelineVersion < :currentPipelineVersion AND fileSha256 != ''")
+    suspend fun getReadyStatusesBelowPipeline(readyBadge: String, currentPipelineVersion: Int): List<EpisodeAnalysisStatusEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertInsights(insights: EpisodeInsightsEntity)
 

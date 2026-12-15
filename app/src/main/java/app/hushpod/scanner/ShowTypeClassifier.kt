@@ -8,6 +8,19 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/**
+ * The episode's publish time in epoch **milliseconds**, which is what every Scanner rule works in.
+ * `podcastEpisode.pubDate` is stored in epoch **seconds** (`parsePubDate` returns `epochSecond`, and
+ * `formatPubDate` reads it with `ofEpochSecond`), so reading it raw put every episode in January 1970:
+ * Today/24h/week/month filters matched nothing, "New today" never showed, auto-news aged out at once,
+ * cadence detection saw no recent drops and unseen dots compared seconds with milliseconds.
+ * Values that already look like milliseconds (after March 1973) pass through unchanged.
+ */
+val PodcastEpisodeModel.pubDateMs: Long
+    get() = normalizePubDateMs(pubDate)
+
+fun normalizePubDateMs(raw: Long): Long = if (raw in 1L until 100_000_000_000L) raw * 1000L else raw
+
 enum class ResolvedShowType {
     NEWS,
     SERIAL,
@@ -69,10 +82,10 @@ object ShowTypeClassifier {
     ): ClassifiedShow {
         val cutoff14d = nowMs - FOURTEEN_DAYS_MS
         val recentNonTrailers = episodes.filter { ep ->
-            ep.pubDate in cutoff14d..(nowMs + 86_400_000L) && !isTrailerOrPromo(ep)
+            ep.pubDateMs in cutoff14d..(nowMs + 86_400_000L) && !isTrailerOrPromo(ep)
         }
         val distinctDays = recentNonTrailers
-            .map { Instant.ofEpochMilli(it.pubDate).atZone(zoneId).toLocalDate() }
+            .map { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).toLocalDate() }
             .distinct()
             .size
 
@@ -182,29 +195,29 @@ object ShowTypeClassifier {
         zoneId: ZoneId = ZoneId.systemDefault()
     ): String? {
         val nowZoned = Instant.ofEpochMilli(nowMs).atZone(zoneId)
-        val epDate = Instant.ofEpochMilli(episode.pubDate).atZone(zoneId).toLocalDate()
+        val epDate = Instant.ofEpochMilli(episode.pubDateMs).atZone(zoneId).toLocalDate()
         val today = nowZoned.toLocalDate()
         if (epDate != today.minusDays(1)) return null
 
         val nonTrailers = recentShowEpisodes
-            .filter { !isTrailerOrPromo(it) && it.pubDate > 0L }
-            .sortedByDescending { it.pubDate }
+            .filter { !isTrailerOrPromo(it) && it.pubDateMs > 0L }
+            .sortedByDescending { it.pubDateMs }
             .take(14)
         if (nonTrailers.size < 5) return null
         // Already dropped an episode today? No wait hint needed.
-        if (nonTrailers.any { Instant.ofEpochMilli(it.pubDate).atZone(zoneId).toLocalDate() == today }) {
+        if (nonTrailers.any { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).toLocalDate() == today }) {
             return null
         }
 
         val distinctDays14d = nonTrailers
-            .filter { it.pubDate >= nowMs - FOURTEEN_DAYS_MS }
-            .map { Instant.ofEpochMilli(it.pubDate).atZone(zoneId).toLocalDate() }
+            .filter { it.pubDateMs >= nowMs - FOURTEEN_DAYS_MS }
+            .map { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).toLocalDate() }
             .distinct()
             .size
         if (distinctDays14d < 4) return null
 
         val releaseHours = nonTrailers
-            .map { Instant.ofEpochMilli(it.pubDate).atZone(zoneId).hour }
+            .map { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).hour }
             .sorted()
         val medianHour = releaseHours[releaseHours.size / 2]
         if (medianHour < nowZoned.hour) return null
@@ -254,18 +267,18 @@ object ShowTypeClassifier {
             when (cls.type) {
                 ResolvedShowType.SERIAL -> serialCount++
                 ResolvedShowType.NEWS -> {
-                    val recent = eps.filter { !isTrailerOrPromo(it) && it.pubDate > 0L }.take(10)
-                    recent.mapTo(dailyHours) { Instant.ofEpochMilli(it.pubDate).atZone(zoneId).hour }
+                    val recent = eps.filter { !isTrailerOrPromo(it) && it.pubDateMs > 0L }.take(10)
+                    recent.mapTo(dailyHours) { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).hour }
                 }
                 ResolvedShowType.EPISODIC -> {
                     if (cls.distinctReleaseDays14d >= 4) {
-                        val recent = eps.filter { !isTrailerOrPromo(it) && it.pubDate > 0L }.take(10)
-                        recent.mapTo(dailyHours) { Instant.ofEpochMilli(it.pubDate).atZone(zoneId).hour }
+                        val recent = eps.filter { !isTrailerOrPromo(it) && it.pubDateMs > 0L }.take(10)
+                        recent.mapTo(dailyHours) { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).hour }
                     } else {
                         weeklyCount++
-                        val recent = eps.filter { !isTrailerOrPromo(it) && it.pubDate > 0L }.take(6)
+                        val recent = eps.filter { !isTrailerOrPromo(it) && it.pubDateMs > 0L }.take(6)
                         recent.firstOrNull()?.let {
-                            weeklyDays += Instant.ofEpochMilli(it.pubDate).atZone(zoneId).dayOfWeek
+                            weeklyDays += Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).dayOfWeek
                         }
                     }
                 }

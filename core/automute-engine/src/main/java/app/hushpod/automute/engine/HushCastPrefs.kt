@@ -12,6 +12,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -228,6 +229,15 @@ object HushCastPrefs {
     /** What the built-in filters mute for one episode: the global settings, with its podcast's own level. */
     fun effectiveFilterSettings(context: Context, episodeId: String): FilterSettings =
         BuiltInFilters.effective(getFilterSettings(context), podcastProfanityLevels(context), episodeId)
+
+    /**
+     * [effectiveFilterSettings] for one episode, read off the main thread and updated as the
+     * settings change (F7: the mini player read SharedPreferences on the main thread in composition).
+     */
+    fun effectiveFilterSettingsFlow(context: Context, episodeId: String): Flow<FilterSettings> =
+        prefsFlow(context) { effectiveFilterSettings(context, episodeId) }
+            .distinctUntilChanged()
+            .flowOn(kotlinx.coroutines.Dispatchers.IO)
 
     /** The global filter settings, updated as they change. */
     fun filterSettingsFlow(context: Context): Flow<FilterSettings> = prefsFlow(context) { getFilterSettings(context) }

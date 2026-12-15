@@ -85,6 +85,7 @@ class EpisodeAnalysisWorker(
         }
 
         return analysisSemaphore.withPermit {
+            queuedBehind = countQueuedBehind()
             runCatching {
                 setForeground(createForegroundInfo(notificationId, displayTitle, "Analyzing episode…", 0))
             }
@@ -93,6 +94,9 @@ class EpisodeAnalysisWorker(
             android.util.Log.i("HushCastPerf", "Worker start: ep=$episodeId quick=$quickMode bytes=${audioFile.length()}")
 
             var lastNotifPct = 0
+            var lastNotifStage = ""
+            var lastNotifMs = 0L
+            var lastQueueCountMs = android.os.SystemClock.uptimeMillis()
             try {
                 analyzer.analyzeEpisode(
                     episodeId = episodeId,
@@ -103,10 +107,25 @@ class EpisodeAnalysisWorker(
                     feedTranscriptMime = feedTranscriptMime,
                     defaultActionMode = actionMode,
                     onProgress = { p ->
+                        // F2: progress arrived several times a second (7 posts in one second as
+                        // analysis started) and the system sheds posts past 5/s. Post only when
+                        // something visible changed: progress at most once a second, a new stage
+                        // at most 4 times a second.
                         val clampedPct = maxOf(lastNotifPct, p.percent.coerceIn(0, 100))
-                        lastNotifPct = clampedPct
-                        runCatching {
-                            setForegroundAsync(createForegroundInfo(notificationId, displayTitle, p.stage, clampedPct))
+                        val now = android.os.SystemClock.uptimeMillis()
+                        val stageChanged = p.stage != lastNotifStage
+                        val changed = stageChanged || clampedPct != lastNotifPct
+                        if (changed && now - lastNotifMs >= (if (stageChanged) 250L else 1_000L)) {
+                            lastNotifPct = clampedPct
+                            lastNotifStage = p.stage
+                            lastNotifMs = now
+                            if (now - lastQueueCountMs >= 10_000L) {
+                                lastQueueCountMs = now
+                                queuedBehind = countQueuedBehind()
+                            }
+                            runCatching {
+                                setForegroundAsync(createForegroundInfo(notificationId, displayTitle, p.stage, clampedPct))
+                            }
                         }
                     }
                 )
@@ -206,6 +225,16 @@ class EpisodeAnalysisWorker(
         Result.success()
     }
 
+    /** Other analyses waiting behind this one (they each post their own notification when they start). */
+    @Volatile
+    private var queuedBehind = 0
+
+    private fun countQueuedBehind(): Int = runCatching {
+        WorkManager.getInstance(applicationContext)
+            .getWorkInfosByTag(ANALYSIS_QUEUE_NAME).get(2, TimeUnit.SECONDS)
+            .count { it.id != id && !it.state.isFinished && REALIGN_TAG !in it.tags }
+    }.getOrDefault(0)
+
     private fun createForegroundInfo(
         notificationId: Int,
         episodeTitle: String,
@@ -241,8 +270,23 @@ class EpisodeAnalysisWorker(
             .setShortCriticalText(chipText)
             .setProgress(100, clamped, clamped == 0)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cancelIntent)
-        if (clamped > 0) {
-            builder.setSubText("$clamped%")
+        // F1: four episodes queue behind one lock, so cancelling the running one let the next one
+        // start and post its own notification half a second later, which read as Cancel not
+        // working. With others waiting, say so and offer to stop them all.
+        val waiting = queuedBehind
+        if (waiting > 0) {
+            builder.addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                "Stop all",
+                AnalysisStopAllReceiver.pendingIntent(applicationContext)
+            )
+        }
+        val subText = listOfNotNull(
+            if (clamped > 0) "$clamped%" else null,
+            if (waiting > 0) "$waiting more queued" else null
+        ).joinToString(" · ")
+        if (subText.isNotEmpty()) {
+            builder.setSubText(subText)
         }
         if (launchPendingIntent != null) {
             builder.setContentIntent(launchPendingIntent)
@@ -564,6 +608,20 @@ class EpisodeAnalysisWorker(
         fun cancelAll(context: Context) {
             WorkManager.getInstance(context).cancelAllWorkByTag(ANALYSIS_QUEUE_NAME)
         }
+
+        /**
+         * How long automatic analysis (on play, on tune, the charging prewarm) leaves an episode
+         * alone after the user cancels it (F1). Before this, the next play or tune re-queued a
+         * cancelled episode within seconds. The explicit Analyze buttons are not held.
+         */
+        const val USER_CANCEL_HOLD_MS = 12L * 60L * 60L * 1000L
+
+        fun isHeldByUserCancel(
+            status: EpisodeAnalysisStatusEntity?,
+            nowMs: Long = System.currentTimeMillis()
+        ): Boolean = status != null &&
+            status.stageLabel.startsWith("Cancelled") &&
+            nowMs - status.updatedAt in 0 until USER_CANCEL_HOLD_MS
 
         fun isRerunEligible(
             isCharging: Boolean,

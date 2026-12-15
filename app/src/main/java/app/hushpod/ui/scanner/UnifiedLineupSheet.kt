@@ -107,6 +107,11 @@ import kotlinx.coroutines.withContext
 @Composable
 fun UnifiedLineupSheet(
     focusedStationId: String? = null,
+    seedStation: StationWithDetails? = null,
+    seedLineup: StationLineupResult? = null,
+    seedPlaylist: app.hushpod.api.db.model.ListModel? = null,
+    seedPlaylistBundles: List<PodcastEpisodeBundle>? = null,
+    seedUpNext: List<PodcastEpisodeBundle>? = null,
     onOpenEpisode: (origin: String, id: String) -> Unit,
     onEditStation: ((StationWithDetails) -> Unit)? = null,
     onDismiss: () -> Unit
@@ -120,8 +125,12 @@ fun UnifiedLineupSheet(
 
     val activeSourceRaw by PlaybackStatePrefs.activeSourceFlow.collectAsState()
     val activeSource = remember(activeSourceRaw) { PlaybackStatePrefs.parseSource(activeSourceRaw) }
-    val allStations by remember(db) { db.stations().observeActiveStations() }.collectAsState(initial = emptyList())
-    val scannerLists by remember(db) { db.lists().observeScannerLists() }.collectAsState(initial = emptyList())
+    // Seeded with the Scanner's station so the channel tab is there on the first frame (F8); it used to
+    // appear a frame or two later and flip the selected tab.
+    val allStations by remember(db) { db.stations().observeActiveStations() }
+        .collectAsState(initial = listOfNotNull(seedStation))
+    val scannerLists by remember(db) { db.lists().observeScannerLists() }
+        .collectAsState(initial = listOfNotNull(seedPlaylist))
 
     val targetStationDetails: StationWithDetails? = remember(focusedStationId, activeSource, allStations) {
         when {
@@ -146,9 +155,11 @@ fun UnifiedLineupSheet(
         )
     }
 
-    var stationLineup by remember { mutableStateOf<StationLineupResult?>(null) }
-    var playlistBundles by remember { mutableStateOf<List<PodcastEpisodeBundle>>(emptyList()) }
-    var upNextBundles by remember { mutableStateOf<List<PodcastEpisodeBundle>>(emptyList()) }
+    var stationLineup by remember {
+        mutableStateOf(seedLineup?.takeIf { it.station.id == targetStationDetails?.station?.id })
+    }
+    var playlistBundles by remember { mutableStateOf(if (targetPlaylist != null) seedPlaylistBundles.orEmpty() else emptyList()) }
+    var upNextBundles by remember { mutableStateOf(seedUpNext.orEmpty()) }
     var refreshNonce by remember { mutableIntStateOf(0) }
     var showClearAllConfirm by remember { mutableStateOf(false) }
 

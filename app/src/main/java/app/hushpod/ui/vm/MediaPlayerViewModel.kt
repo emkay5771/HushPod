@@ -501,9 +501,12 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
             if (autoMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.SKIP_ANALYSIS) return@launch
 
             val autoMuteDao = app.hushpod.automute.storage.AutoMuteDatabase.getInstance(appCtx).dao()
-            val existingBadge = autoMuteDao.getStatus(bundle.episode.id)?.badge
+            val existingStatus = autoMuteDao.getStatus(bundle.episode.id)
+            val existingBadge = existingStatus?.badge
             if (existingBadge == app.hushpod.automute.dsp.ReadinessBadge.READY.name ||
-                existingBadge == app.hushpod.automute.dsp.ReadinessBadge.ANALYZING.name
+                existingBadge == app.hushpod.automute.dsp.ReadinessBadge.ANALYZING.name ||
+                // The user cancelled this one recently (F1): playing it doesn't restart analysis.
+                app.hushpod.automute.worker.EpisodeAnalysisWorker.isHeldByUserCancel(existingStatus)
             ) {
                 return@launch
             }

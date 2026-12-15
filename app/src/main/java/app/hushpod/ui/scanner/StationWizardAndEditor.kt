@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -378,13 +379,22 @@ fun NewStationWizardSheet(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         listOf(1, 2, 3).forEach { idx ->
-                            val active = idx <= step
+                            // Mockup: done steps in the accent at .6, the current step solid, colour eased over 150ms.
+                            val segColor by androidx.compose.animation.animateColorAsState(
+                                targetValue = when {
+                                    idx < step -> palette.accent.copy(alpha = 0.6f)
+                                    idx == step -> palette.accent
+                                    else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                },
+                                animationSpec = tween(150),
+                                label = "wizardSegment"
+                            )
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(6.dp)
                                     .clip(CircleShape)
-                                    .background(if (active) palette.accent else MaterialTheme.colorScheme.surfaceContainerHighest)
+                                    .background(segColor)
                                     .clickable {
                                         if (idx <= step || stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty()) {
                                             step = idx
@@ -395,9 +405,23 @@ fun NewStationWizardSheet(
                     }
                 }
 
+                // Shared-axis step change: forward slides in from the right, Back from the left, and the
+                // sheet height follows with the same emphasized curve instead of jumping.
                 AnimatedContent(
                     targetState = step,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                        val spec = tween<androidx.compose.ui.unit.IntOffset>(300, easing = M3E_EMPHASIZED_DECELERATE)
+                        (androidx.compose.animation.slideInHorizontally(spec) { (it * 0.18f).toInt() * dir } +
+                            fadeIn(tween(210, delayMillis = 60)))
+                            .togetherWith(
+                                androidx.compose.animation.slideOutHorizontally(spec) { -(it * 0.18f).toInt() * dir } +
+                                    fadeOut(tween(90))
+                            )
+                            .using(androidx.compose.animation.SizeTransform(clip = false) { _, _ ->
+                                tween(300, easing = M3E_EMPHASIZED_DECELERATE)
+                            })
+                    },
                     label = "wizardStep"
                 ) { currentStep ->
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -665,12 +689,24 @@ fun NewStationWizardSheet(
                                 enabled = stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty(),
                                 onClick = { step = 2 }
                             ) {
-                                Text("Next")
+                                Text("Next →")
                             }
                         }
                     }
 
                     2 -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "How should it play & sound?",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Pick a play style and audio filter—you can tweak these anytime.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Text("Play style", style = MaterialTheme.typography.labelLarge)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -909,12 +945,24 @@ fun NewStationWizardSheet(
                                 enabled = stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty(),
                                 onClick = { step = 3 }
                             ) {
-                                Text("Next")
+                                Text("Next →")
                             }
                         }
                     }
 
                     3 -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Make it yours",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Name your station, pick a look, and check what’s lined up.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1079,7 +1127,12 @@ fun NewStationWizardSheet(
                                         saving = false
                                         onStationCreated(created)
                                     }
-                                }
+                                },
+                                // Mockup: "Create & Play" takes the station's chosen colour.
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.accent,
+                                    contentColor = palette.accentOn
+                                )
                             ) {
                                 if (saving) {
                                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)

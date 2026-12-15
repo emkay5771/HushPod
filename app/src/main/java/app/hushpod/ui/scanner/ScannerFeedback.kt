@@ -120,6 +120,23 @@ object ScannerFeedback {
         }
     }
 
+    /** Loads the tick/lock samples ahead of time so the first turn of the dial is not silent. */
+    fun prewarm(context: Context) {
+        ensureSoundPoolInitialized(context)
+    }
+
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    /**
+     * Station engagement, as in the mockup: a detent tick now and the lock thud 45ms later.
+     */
+    fun fireTuneEngage(context: Context, sfxEnabled: Boolean, channelIndex: Int) {
+        val appCtx = context.applicationContext
+        lastTickWallMs = 0L
+        fireDetentTick(appCtx, sfxEnabled)
+        mainHandler.postDelayed({ fireStationLock(appCtx, sfxEnabled, channelIndex) }, 45L)
+    }
+
     fun fireDetentTick(context: Context, sfxEnabled: Boolean) {
         val now = System.currentTimeMillis()
         if (now - lastTickWallMs < 24L) return

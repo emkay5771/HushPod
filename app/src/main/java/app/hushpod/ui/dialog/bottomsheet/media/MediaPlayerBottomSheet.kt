@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.rounded.ArrowDropDown
@@ -614,10 +615,16 @@ fun MediaPlayerBottomSheet(
         val playerSheetHost: @Composable (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) -> Unit = { inner ->
             if (asInWindowOverlay) {
                 BackHandler(enabled = !showTranscriptOverlay) { onDismiss() }
+                // Drag-to-dismiss that follows the finger (the old handle jumped closed after 84dp with no
+                // tracking, a step back from ModalBottomSheet). Released past 120dp or flung down: dismiss;
+                // otherwise spring back.
+                val dragOffset = remember { androidx.compose.animation.core.Animatable(0f) }
+                val dragScope = rememberCoroutineScope()
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
                         .fillMaxSize()
+                        .graphicsLayer { translationY = dragOffset.value }
                         .statusBarsPadding()
                         .navigationBarsPadding()
                 ) {
@@ -626,14 +633,30 @@ fun MediaPlayerBottomSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .pointerInput(Unit) {
-                                    var dragY = 0f
+                                    val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
                                     detectVerticalDragGestures(
-                                        onDragStart = { dragY = 0f },
-                                        onVerticalDrag = { _, dy ->
-                                            dragY += dy
-                                            if (dragY > 84.dp.toPx()) {
+                                        onDragStart = { tracker.resetTracking() },
+                                        onVerticalDrag = { change, dy ->
+                                            change.consume()
+                                            tracker.addPosition(change.uptimeMillis, change.position)
+                                            dragScope.launch { dragOffset.snapTo((dragOffset.value + dy).coerceAtLeast(0f)) }
+                                        },
+                                        onDragEnd = {
+                                            val vy = tracker.calculateVelocity().y
+                                            if (dragOffset.value > 120.dp.toPx() || vy > 1200.dp.toPx()) {
                                                 onDismiss()
+                                                dragScope.launch {
+                                                    delay(360)
+                                                    dragOffset.snapTo(0f)
+                                                }
+                                            } else {
+                                                dragScope.launch {
+                                                    dragOffset.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f))
+                                                }
                                             }
+                                        },
+                                        onDragCancel = {
+                                            dragScope.launch { dragOffset.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) }
                                         }
                                     )
                                 }
@@ -881,6 +904,8 @@ fun MediaPlayerBottomSheet(
                                 color = pillContainer,
                                 border = androidx.compose.foundation.BorderStroke(1.dp, pillAccent.copy(alpha = 0.35f)),
                                 modifier = pillSharedMod
+                                    // Same height as "Skip ep" so the two line up (they were 36dp and 30dp).
+                                    .height(36.dp)
                                     .pointerInput(totalDialChannels, scannerSfxEnabled, activeChannelIndex) {
                                         if (totalDialChannels <= 1) return@pointerInput
                                         val thresholdPx = 44.dp.toPx()
@@ -910,9 +935,9 @@ fun MediaPlayerBottomSheet(
                                     }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                    modifier = Modifier.padding(horizontal = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     IconButton(
                                         enabled = totalDialChannels > 1,
@@ -932,8 +957,8 @@ fun MediaPlayerBottomSheet(
                                     Row(
                                         modifier = Modifier
                                             .clip(CircleShape)
-                                            .clickable { showChannelSwitcher = true }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            .clickable { showChannelSwitcher = !showChannelSwitcher }
+                                            .padding(horizontal = 6.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
@@ -950,10 +975,18 @@ fun MediaPlayerBottomSheet(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        // Mockup ▾ turns over while the panel is open (200ms).
+                                        val chevronTurn by androidx.compose.animation.core.animateFloatAsState(
+                                            targetValue = if (showChannelSwitcher) 180f else 0f,
+                                            animationSpec = androidx.compose.animation.core.tween(200),
+                                            label = "np_switch_chevron"
+                                        )
                                         Icon(
                                             imageVector = Icons.Rounded.ArrowDropDown,
                                             contentDescription = "Switch channel",
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .graphicsLayer { rotationZ = chevronTurn }
                                         )
                                     }
                                     IconButton(
@@ -974,71 +1007,26 @@ fun MediaPlayerBottomSheet(
                                 }
                             }
 
-                            androidx.compose.material3.DropdownMenu(
+                            // F6: the mockup's floating "Switch station" panel instead of a plain dropdown.
+                            app.hushpod.ui.scanner.NowPlayingChannelPopover(
                                 expanded = showChannelSwitcher,
-                                onDismissRequest = { showChannelSwitcher = false }
-                            ) {
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text("Up Next") },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, contentDescription = null) },
-                                    trailingIcon = {
-                                        if (activeSource is app.hushpod.background.ActivePlaybackSource.UpNext) {
-                                            Icon(Icons.Rounded.Check, contentDescription = "Active")
-                                        }
-                                    },
-                                    onClick = {
-                                        showChannelSwitcher = false
-                                        app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(context, scannerSfxEnabled, 0)
-                                        vm.tuneSource(app.hushpod.background.PlaybackStatePrefs.SOURCE_UP_NEXT, autoPlay = vm.isPlaying)
+                                onDismiss = { showChannelSwitcher = false },
+                                activeSource = activeSource,
+                                stations = scannerStations,
+                                playlists = scannerPlaylists,
+                                favoritesTitle = favTitle,
+                                currentEpisodeId = episodeId.ifBlank { null },
+                                db = appDb,
+                                settingsRepository = settingsRepository,
+                                onSelect = { idx, raw ->
+                                    showChannelSwitcher = false
+                                    if (idx != activeChannelIndex) {
+                                        app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(context, scannerSfxEnabled, idx)
+                                        val isUpNext = raw == app.hushpod.background.PlaybackStatePrefs.SOURCE_UP_NEXT
+                                        vm.tuneSource(raw, autoPlay = if (isUpNext) vm.isPlaying else true)
                                     }
-                                )
-                                scannerStations.forEachIndexed { idx, st ->
-                                    val chPal = app.hushpod.scanner.ScannerPalette.deriveForTheme(st.station.accentColor)
-                                    val selected = (activeSource as? app.hushpod.background.ActivePlaybackSource.Station)?.stationId == st.station.id
-                                    androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text(st.station.name) },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = app.hushpod.ui.scanner.ScannerIcons.resolve(st.station.iconId),
-                                                contentDescription = null,
-                                                tint = chPal.accent
-                                            )
-                                        },
-                                        trailingIcon = {
-                                            if (selected) Icon(Icons.Rounded.Check, contentDescription = "Active", tint = chPal.accent)
-                                        },
-                                        onClick = {
-                                            showChannelSwitcher = false
-                                            app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(context, scannerSfxEnabled, 1 + idx)
-                                            vm.tuneSource(app.hushpod.background.PlaybackStatePrefs.stationSource(st.station.id), autoPlay = true)
-                                        }
-                                    )
                                 }
-                                scannerPlaylists.forEachIndexed { idx, pl ->
-                                    val plPal = app.hushpod.scanner.ScannerPalette.deriveForTheme(pl.accentColor)
-                                    val selected = (activeSource as? app.hushpod.background.ActivePlaybackSource.Playlist)?.listId == pl.id
-                                    val plLabel = if (pl.systemList() != null) favTitle else pl.name
-                                    androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text(plLabel) },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = pl.systemList()?.icon
-                                                    ?: app.hushpod.ui.scanner.ScannerIcons.resolve(pl.iconId ?: "Headphones"),
-                                                contentDescription = null,
-                                                tint = plPal.accent
-                                            )
-                                        },
-                                        trailingIcon = {
-                                            if (selected) Icon(Icons.Rounded.Check, contentDescription = "Active", tint = plPal.accent)
-                                        },
-                                        onClick = {
-                                            showChannelSwitcher = false
-                                            app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(context, scannerSfxEnabled, 1 + scannerStations.size + idx)
-                                            vm.tuneSource(app.hushpod.background.PlaybackStatePrefs.listSource(pl.id), autoPlay = true)
-                                        }
-                                    )
-                                }
-                            }
+                            )
                         }
 
                         onSkipStationEpisodeCallback?.let { skipCb ->
@@ -1047,11 +1035,12 @@ fun MediaPlayerBottomSheet(
                                 color = pillContainer,
                                 border = androidx.compose.foundation.BorderStroke(1.dp, pillAccent.copy(alpha = 0.35f)),
                                 modifier = Modifier
+                                    .height(36.dp)
                                     .clip(CircleShape)
                                     .clickable(onClick = skipCb)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -1073,102 +1062,110 @@ fun MediaPlayerBottomSheet(
                     }
                 }
 
-                AnimatedVisibility(
-                    visible = !showTranscriptOverlay && isCheckingCleanAudio,
-                    enter = expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
-                        fadeIn(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
-                    exit = shrinkVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
-                        fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec())
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(14.dp),
-                                    strokeWidth = 2.dp
-                                )
-                                Text(
-                                    text = "On air · Checking audio…",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
-                        }
-                    }
-                }
-
-                dismissedStationUndo?.let { (stId, dismissedEpId) ->
-                    LaunchedEffect(dismissedEpId) {
-                        delay(6_000L)
-                        if (dismissedStationUndo?.second == dismissedEpId) {
-                            dismissedStationUndo = null
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.inverseSurface
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "Skipped until tomorrow",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-                                TextButton(
-                                    onClick = {
-                                        dismissedStationUndo = null
-                                        scope.launch {
-                                            withContext(Dispatchers.IO) {
-                                                app.hushpod.scanner.PlaybackOrchestrator.restoreDismissedEpisode(
-                                                    db = appDb,
-                                                    stationId = stId,
-                                                    episodeId = dismissedEpId
-                                                )
-                                            }
-                                            if (app.hushpod.background.PlaybackStatePrefs.activeSourceFlow.value == "station:$stId") {
-                                                vm.tuneSource("station:$stId", autoPlay = vm.isPlaying)
-                                            }
-                                        }
-                                    }
-                                ) {
-                                    Text("Undo", color = MaterialTheme.colorScheme.inversePrimary)
-                                }
-                            }
-                        }
-                    }
-                }
-
                 // Main content area: Two-Pane on unfolded foldables/tablets, or Pager on phones
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                 ) {
+                    // "Checking audio…" and "Skipped until tomorrow · Undo" float over the artwork instead of
+                    // pushing artwork and transport down (spec: the pill row never shifts the layout).
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .zIndex(2f)
+                    ) {
+                        AnimatedVisibility(
+                            visible = !showTranscriptOverlay && isCheckingCleanAudio,
+                            enter = expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                                fadeIn(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+                            exit = shrinkVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                                fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec())
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(14.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                        Text(
+                                            text = "On air · Checking audio…",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        dismissedStationUndo?.let { (stId, dismissedEpId) ->
+                            LaunchedEffect(dismissedEpId) {
+                                delay(6_000L)
+                                if (dismissedStationUndo?.second == dismissedEpId) {
+                                    dismissedStationUndo = null
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.inverseSurface
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "Skipped until tomorrow",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.inverseOnSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        TextButton(
+                                            onClick = {
+                                                dismissedStationUndo = null
+                                                scope.launch {
+                                                    withContext(Dispatchers.IO) {
+                                                        app.hushpod.scanner.PlaybackOrchestrator.restoreDismissedEpisode(
+                                                            db = appDb,
+                                                            stationId = stId,
+                                                            episodeId = dismissedEpId
+                                                        )
+                                                    }
+                                                    if (app.hushpod.background.PlaybackStatePrefs.activeSourceFlow.value == "station:$stId") {
+                                                        vm.tuneSource("station:$stId", autoPlay = vm.isPlaying)
+                                                    }
+                                                }
+                                            }
+                                        ) {
+                                            Text("Undo", color = MaterialTheme.colorScheme.inversePrimary)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (isTwoPanePlayer) {
                         val leftWeight = resolveTwoPaneLeftWeight(sheetWidthDp, verticalHinge != null)
                         val density = androidx.compose.ui.platform.LocalDensity.current

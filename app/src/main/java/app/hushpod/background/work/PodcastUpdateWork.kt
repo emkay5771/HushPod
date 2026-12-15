@@ -269,8 +269,12 @@ class PodcastUpdateWork(
         }
 
         val autoMuteDb = app.hushpod.automute.storage.AutoMuteDatabase.getInstance(context)
+        // F4: only the rows that can qualify, not the whole status table on every refresh.
         val staleStatuses = app.hushpod.automute.worker.EpisodeAnalysisWorker.findStaleEpisodesForRerun(
-            autoMuteDb.dao().getAllStatuses()
+            autoMuteDb.dao().getReadyStatusesBelowPipeline(
+                app.hushpod.automute.dsp.ReadinessBadge.READY.name,
+                app.hushpod.automute.pipeline.AutoMuteAnalyzer.CURRENT_PIPELINE_VERSION
+            )
         )
         if (staleStatuses.isEmpty()) return
 

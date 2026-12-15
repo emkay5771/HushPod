@@ -117,6 +117,38 @@ class ScannerPhase1RegressionTest {
     }
 
     @Test
+    fun pubDateStoredInSeconds_isReadAsMilliseconds() {
+        // podcastEpisode.pubDate holds epoch SECONDS (parsePubDate returns epochSecond).
+        val now = 1_765_700_000_000L
+        val twoHoursAgoSec = (now - 2L * 3_600_000L) / 1000L
+        val tenDaysAgoSec = (now - 10L * 86_400_000L) / 1000L
+        val pods = listOf(pod("p1"))
+        val epMap = mapOf(
+            "p1" to listOf(
+                ep("fresh", "p1", "Today's episode", twoHoursAgoSec),
+                ep("old", "p1", "Older episode", tenDaysAgoSec)
+            )
+        )
+        val st = StationModel(
+            id = "s_today",
+            name = "Today",
+            scope = StationScope.ALL_SHOWS.dbValue,
+            mode = StationMode.NEWEST_FIRST.dbValue,
+            recencyFilter = StationRecencyFilter.LAST_24H.dbValue
+        )
+        val lineup = StationSelectionEngine.buildLineup(
+            details = StationWithDetails(station = st, shows = emptyList()),
+            subscribedPodcasts = pods,
+            episodesByOrigin = epMap,
+            nowMs = now
+        )
+        assertEquals(listOf("fresh"), lineup.primaryItems.map { it.bundle.episode.id })
+        assertEquals(now - 2L * 3_600_000L, normalizePubDateMs(twoHoursAgoSec))
+        assertEquals(now, normalizePubDateMs(now))
+        assertEquals(0L, normalizePubDateMs(0L))
+    }
+
+    @Test
     fun keepPlayingAnytime_showsInfiniteCountBadge() {
         val now = 1_700_000_000_000L
         val pods = listOf(pod("p1"))

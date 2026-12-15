@@ -236,14 +236,14 @@ object StationSelectionEngine {
             // Serial shows never skip episodes due to recency_filter.
             if (classified.type == ResolvedShowType.SERIAL) return true
             if (classified.type == ResolvedShowType.NEWS && classified.isAutoClassified) {
-                if (nowMs - bundle.episode.pubDate > ShowTypeClassifier.AUTO_NEWS_MAX_AGE_MS) return false
+                if (nowMs - bundle.episode.pubDateMs > ShowTypeClassifier.AUTO_NEWS_MAX_AGE_MS) return false
             }
             return when (station.recencyFilterEnum) {
                 StationRecencyFilter.ANYTIME -> true
-                StationRecencyFilter.TODAY -> bundle.episode.pubDate >= dayStartCutoffMs
-                StationRecencyFilter.LAST_24H -> (nowMs - bundle.episode.pubDate) <= DAY_MS
-                StationRecencyFilter.PAST_WEEK -> (nowMs - bundle.episode.pubDate) <= 7L * DAY_MS
-                StationRecencyFilter.PAST_MONTH -> (nowMs - bundle.episode.pubDate) <= 30L * DAY_MS
+                StationRecencyFilter.TODAY -> bundle.episode.pubDateMs >= dayStartCutoffMs
+                StationRecencyFilter.LAST_24H -> (nowMs - bundle.episode.pubDateMs) <= DAY_MS
+                StationRecencyFilter.PAST_WEEK -> (nowMs - bundle.episode.pubDateMs) <= 7L * DAY_MS
+                StationRecencyFilter.PAST_MONTH -> (nowMs - bundle.episode.pubDateMs) <= 30L * DAY_MS
             }
         }
 
@@ -264,8 +264,8 @@ object StationSelectionEngine {
             showType: ResolvedShowType,
             continuationReason: String? = null
         ): StationLineupItem {
-            val ageMs = (nowMs - bundle.episode.pubDate).coerceAtLeast(0L)
-            val freshBadge = if (bundle.episode.pubDate >= dayStartCutoffMs && ageMs <= 18L * HOUR_MS) {
+            val ageMs = (nowMs - bundle.episode.pubDateMs).coerceAtLeast(0L)
+            val freshBadge = if (bundle.episode.pubDateMs >= dayStartCutoffMs && ageMs <= 18L * HOUR_MS) {
                 val hours = (ageMs / HOUR_MS).toInt()
                 if (hours <= 0) "New today · Just now" else "New today · ${hours}h ago"
             } else null
@@ -351,7 +351,7 @@ object StationSelectionEngine {
                         .thenBy { it.episode.season ?: Int.MAX_VALUE }
                         .thenBy { it.episode.episodeNumber == null }
                         .thenBy { it.episode.episodeNumber ?: Int.MAX_VALUE }
-                        .thenBy { it.episode.pubDate }
+                        .thenBy { it.episode.pubDateMs }
                 )
             )
         }
@@ -370,7 +370,7 @@ object StationSelectionEngine {
             val pod = podcastsByOrigin[show.origin] ?: continue
             val classified = classifiedByOrigin[show.origin] ?: continue
             val rawBundles = episodesByOrigin[show.origin].orEmpty()
-                .sortedByDescending { it.episode.pubDate }
+                .sortedByDescending { it.episode.pubDateMs }
 
             when (classified.type) {
                 ResolvedShowType.NEWS -> {
@@ -416,11 +416,11 @@ object StationSelectionEngine {
 
                     val (fresh, cont) = when {
                         station.modeEnum == StationMode.CATCH_UP -> {
-                            val chrono = orderMultiPartEarlierFirst(pod.origin, recencyMatched.sortedBy { it.episode.pubDate })
+                            val chrono = orderMultiPartEarlierFirst(pod.origin, recencyMatched.sortedBy { it.episode.pubDateMs })
                             chrono to emptyList()
                         }
                         overrideOrder == ShowOrderingOverride.OLDEST_FIRST -> {
-                            val chrono = orderMultiPartEarlierFirst(pod.origin, recencyMatched.sortedBy { it.episode.pubDate })
+                            val chrono = orderMultiPartEarlierFirst(pod.origin, recencyMatched.sortedBy { it.episode.pubDateMs })
                             chrono.take(1) to chrono.drop(1)
                         }
                         station.recencyFilterEnum == StationRecencyFilter.ANYTIME &&
@@ -484,7 +484,7 @@ object StationSelectionEngine {
                     }
                 }
                 // Transitive global sort by pubDate DESC, then preserve same-show serial & multi-part order in-place.
-                val sortedDesc = flat.sortedByDescending { it.first.episode.pubDate }
+                val sortedDesc = flat.sortedByDescending { it.first.episode.pubDateMs }
                 val ordered = preserveShowStoryAndArcOrder(sortedDesc, serialOrder = true)
                 ordered.mapNotNull { (b, pod, type) ->
                     if (usedEpisodeIds.add(b.episode.id)) makeItem(b, pod, LineupEntryKind.FRESH, type) else null
@@ -506,7 +506,7 @@ object StationSelectionEngine {
                         val d = it.first.episode.duration
                         if (d <= 0) Int.MAX_VALUE else d
                     }.thenByDescending {
-                        it.first.episode.pubDate
+                        it.first.episode.pubDateMs
                     }
                 )
                 val ordered = preserveShowStoryAndArcOrder(sorted, serialOrder = true)
@@ -525,7 +525,7 @@ object StationSelectionEngine {
                     }
                 }
                 val sorted = flat.sortedWith(
-                    compareBy<Triple<PodcastEpisodeBundle, PodcastModel, ResolvedShowType>> { it.first.episode.pubDate }
+                    compareBy<Triple<PodcastEpisodeBundle, PodcastModel, ResolvedShowType>> { it.first.episode.pubDateMs }
                         .thenBy { it.first.episode.season ?: Int.MAX_VALUE }
                         .thenBy { it.first.episode.episodeNumber ?: Int.MAX_VALUE }
                 )
@@ -573,10 +573,10 @@ object StationSelectionEngine {
                         StationMode.SHORTEST_FIRST -> flat.sortedWith(
                             compareBy<Triple<PodcastEpisodeBundle, PodcastModel, ResolvedShowType>> { it.first.episode.duration <= 0 }
                                 .thenBy { if (it.first.episode.duration <= 0) Int.MAX_VALUE else it.first.episode.duration }
-                                .thenByDescending { it.first.episode.pubDate }
+                                .thenByDescending { it.first.episode.pubDateMs }
                         )
-                        StationMode.CATCH_UP -> flat.sortedBy { it.first.episode.pubDate }
-                        else -> flat.sortedByDescending { it.first.episode.pubDate }
+                        StationMode.CATCH_UP -> flat.sortedBy { it.first.episode.pubDateMs }
+                        else -> flat.sortedByDescending { it.first.episode.pubDateMs }
                     }
                     for ((b, pod, type) in sorted) {
                         if (b.episode.id in usedEpisodeIds) continue
@@ -621,7 +621,7 @@ object StationSelectionEngine {
             byStem.getOrPut(key.normalizedStem) { ArrayList() }.add(key.partNumber to b)
         }
         val sortedByStem = byStem.filterValues { it.size > 1 }.mapValues { (_, list) ->
-            ArrayDeque(list.sortedWith(compareBy<Pair<Int, PodcastEpisodeBundle>> { it.first }.thenBy { it.second.episode.pubDate }).map { it.second })
+            ArrayDeque(list.sortedWith(compareBy<Pair<Int, PodcastEpisodeBundle>> { it.first }.thenBy { it.second.episode.pubDateMs }).map { it.second })
         }
         if (sortedByStem.isEmpty()) return bundles
 
@@ -659,7 +659,7 @@ object StationSelectionEngine {
                             .thenBy { it.episode.season ?: Int.MAX_VALUE }
                             .thenBy { it.episode.episodeNumber == null }
                             .thenBy { it.episode.episodeNumber ?: Int.MAX_VALUE }
-                            .thenBy { it.episode.pubDate }
+                            .thenBy { it.episode.pubDateMs }
                     )
                 ).associateBy { it.episode.id }
                 val slotByEpisodeId = slots.associate { result[it].first.episode.id to result[it] }
@@ -681,13 +681,13 @@ object StationSelectionEngine {
         }
         for ((stem, slots) in arcSlotsByStem) {
             if (slots.size <= 1) continue
-            val anchorPub = result[slots.first()].first.episode.pubDate
-            if (slots.any { kotlin.math.abs(result[it].first.episode.pubDate - anchorPub) > 45L * DAY_MS }) continue
+            val anchorPub = result[slots.first()].first.episode.pubDateMs
+            if (slots.any { kotlin.math.abs(result[it].first.episode.pubDateMs - anchorPub) > 45L * DAY_MS }) continue
             val origin = result[slots.first()].second.origin
             val ordered = slots.map { result[it] }.sortedWith(
                 compareBy<Triple<PodcastEpisodeBundle, PodcastModel, ResolvedShowType>> {
                     ShowTypeClassifier.extractMultiPartKey(origin, it.first.episode.title)?.partNumber ?: Int.MAX_VALUE
-                }.thenBy { it.first.episode.pubDate }
+                }.thenBy { it.first.episode.pubDateMs }
             )
             slots.forEachIndexed { i, slotIdx -> result[slotIdx] = ordered[i] }
         }
@@ -716,9 +716,9 @@ object StationSelectionEngine {
                     .filter { other ->
                         other.episode.id !in emitted &&
                             keyed[other]?.normalizedStem == key.normalizedStem &&
-                            kotlin.math.abs(other.episode.pubDate - b.episode.pubDate) <= 45L * DAY_MS
+                            kotlin.math.abs(other.episode.pubDateMs - b.episode.pubDateMs) <= 45L * DAY_MS
                     }
-                    .sortedWith(compareBy<PodcastEpisodeBundle> { keyed[it]?.partNumber ?: Int.MAX_VALUE }.thenBy { it.episode.pubDate })
+                    .sortedWith(compareBy<PodcastEpisodeBundle> { keyed[it]?.partNumber ?: Int.MAX_VALUE }.thenBy { it.episode.pubDateMs })
                 for (arcItem in sameArc) {
                     if (emitted.add(arcItem.episode.id)) out += arcItem
                 }
@@ -746,7 +746,7 @@ object StationSelectionEngine {
                     val cls = ShowTypeClassifier.classify(pod, eps, nowMs, zone)
                     val cats = pod.categoriesJson.lowercase(Locale.ROOT)
                     val morningDrops = eps.take(10).count {
-                        val h = Instant.ofEpochMilli(it.pubDate).atZone(zone).hour
+                        val h = Instant.ofEpochMilli(it.pubDateMs).atZone(zone).hour
                         h in 3..11
                     }
                     cls.type == ResolvedShowType.NEWS ||

@@ -44,7 +44,11 @@ data class DialChannelDescriptor(
     val badgeCountText: String,
     val hasUnseen: Boolean,
     val stationDetails: StationWithDetails? = null,
-    val playlist: ListModel? = null
+    val playlist: ListModel? = null,
+    /** Station lineup built together with the dial, so the Scanner can show any channel's card without another query. */
+    val lineup: StationLineupResult? = null,
+    /** First few unplayed items for Up Next / playlist channels (same purpose as [lineup]). */
+    val previewBundles: List<PodcastEpisodeBundle> = emptyList()
 )
 
 data class ResolvedPlaybackPlaylist(
@@ -68,6 +72,7 @@ object PlaybackOrchestrator {
     const val EXTRA_SOURCE_RAW = "source_raw"
     const val EXTRA_AUTO_PLAY = "auto_play"
     const val EXTRA_DIRECTION = "direction"
+    private const val PREVIEW_ROWS = 5
 
     internal suspend fun loadEpisodesByOriginBatched(
         db: AppDatabase,
@@ -103,7 +108,11 @@ object PlaybackOrchestrator {
         if (bundles.isEmpty()) return emptyMap()
         val appCtx = context.applicationContext
         val autoMuteDao = AutoMuteDatabase.getInstance(appCtx).dao()
-        val statusesById = autoMuteDao.getAllStatuses().associateBy { it.episodeId }
+        // Only the rows for these episodes (every tune used to read the whole status table).
+        val statusesById = HashMap<String, app.hushpod.automute.storage.EpisodeAnalysisStatusEntity>()
+        for (chunk in bundles.map { it.episode.id }.distinct().chunked(500)) {
+            autoMuteDao.getStatusesForEpisodes(chunk).associateByTo(statusesById) { it.episodeId }
+        }
         val processedMap = AutoMuteAnalyzer.processedUpToMsByEpisode.value
         val adSegmentsByEpisode = if (includeSponsorSavings) {
             val out = HashMap<String, List<AdSegmentEntity>>()
@@ -212,14 +221,14 @@ object PlaybackOrchestrator {
                             .thenBy { it.episode.season ?: Int.MAX_VALUE }
                             .thenBy { it.episode.episodeNumber == null }
                             .thenBy { it.episode.episodeNumber ?: Int.MAX_VALUE }
-                            .thenBy { it.episode.pubDate }
+                            .thenBy { it.episode.pubDateMs }
                     ).firstOrNull { it.episode.id !in usedIds }
-                    ResolvedShowType.NEWS -> raw.maxByOrNull { it.episode.pubDate }?.takeIf { b ->
+                    ResolvedShowType.NEWS -> raw.maxByOrNull { it.episode.pubDateMs }?.takeIf { b ->
                         val ageOk = !classified.isAutoClassified ||
-                            (nowMs - b.episode.pubDate <= ShowTypeClassifier.AUTO_NEWS_MAX_AGE_MS)
+                            (nowMs - b.episode.pubDateMs <= ShowTypeClassifier.AUTO_NEWS_MAX_AGE_MS)
                         ageOk && b.episode.id !in usedIds
                     }
-                    ResolvedShowType.EPISODIC -> raw.sortedByDescending { it.episode.pubDate }
+                    ResolvedShowType.EPISODIC -> raw.sortedByDescending { it.episode.pubDateMs }
                         .firstOrNull { it.episode.id !in usedIds }
                 }
                 if (nextBundle != null && usedIds.add(nextBundle.episode.id)) {
@@ -236,6 +245,23 @@ object PlaybackOrchestrator {
      * Slots 1..M: Active Stations (`station:<id>`)
      * Slots M+1..K: Enabled Playlists (`list:<id>`) when `showPlaylistsOnScanner == true`
      */
+    /**
+     * Dial order (Up Next, active stations, Scanner playlists) without building any lineup.
+     * Stepping to the adjacent channel only needs the order; [getOrderedDialChannels] builds
+     * every station's lineup and is far too heavy to run on each ‹ / › press.
+     */
+    suspend fun getOrderedDialSources(
+        db: AppDatabase,
+        settingsRepository: SettingsRepository
+    ): List<ActivePlaybackSource> = withContext(Dispatchers.IO) {
+        val showPlaylists = settingsRepository.dataStore.data.first()[SettingsKeys.SCANNER_SHOW_PLAYLISTS] ?: true
+        buildList {
+            add(ActivePlaybackSource.UpNext)
+            db.stations().getActiveStationsSync().forEach { add(ActivePlaybackSource.Station(it.station.id)) }
+            if (showPlaylists) db.lists().getScannerListsSync().forEach { add(ActivePlaybackSource.Playlist(it.id)) }
+        }
+    }
+
     suspend fun getOrderedDialChannels(
         db: AppDatabase,
         settingsRepository: SettingsRepository
@@ -260,6 +286,7 @@ object PlaybackOrchestrator {
             listOfNotNull(s.station.resumeEpisodeId) + s.detours.map { it.episodeId } + s.dismissals.map { it.episodeId }
         }
         val episodesByOrigin = loadEpisodesByOriginBatched(db, neededOrigins, extraIds)
+        val globalSpeed = prefs[SettingsKeys.BEHAVIOR_PLAYER_PLAYBACK_SPEED] ?: 1f
 
         val out = ArrayList<DialChannelDescriptor>(1 + stations.size + playlists.size)
 
@@ -272,7 +299,12 @@ object PlaybackOrchestrator {
             iconId = "UpNext",
             accentColor = "#F7B98B",
             badgeCountText = upNextRows.size.toString(),
-            hasUnseen = upNextRows.isNotEmpty() && upNextLastAddedAt > upNextSeenAt
+            hasUnseen = upNextRows.isNotEmpty() && upNextLastAddedAt > upNextSeenAt,
+            previewBundles = run {
+                val ids = upNextRows.take(PREVIEW_ROWS).map { it.episodeId }
+                val byId = if (ids.isEmpty()) emptyMap() else db.podcastEpisodes().getByIds(ids).associateBy { it.episode.id }
+                ids.mapNotNull { byId[it] }
+            }
         )
 
         // Stations
@@ -282,12 +314,13 @@ object PlaybackOrchestrator {
                 details = details,
                 subscribedPodcasts = podcasts,
                 episodesByOrigin = episodesByOrigin,
+                effectiveSpeedForPodcast = { details.station.speed ?: globalSpeed },
                 continuationLimit = 4
             )
             val seenAt = seenTimestamps[source.raw] ?: 0L
             val newestPubDate = lineup.primaryItems
                 .filter { it.kind == LineupEntryKind.FRESH }
-                .maxOfOrNull { it.bundle.episode.pubDate } ?: 0L
+                .maxOfOrNull { it.bundle.episode.pubDateMs } ?: 0L
             out += DialChannelDescriptor(
                 source = source,
                 title = details.station.name,
@@ -296,7 +329,8 @@ object PlaybackOrchestrator {
                 accentColor = details.station.accentColor,
                 badgeCountText = lineup.countBadgeText,
                 hasUnseen = newestPubDate > seenAt && lineup.primaryItems.isNotEmpty(),
-                stationDetails = details
+                stationDetails = details,
+                lineup = lineup
             )
         }
 
@@ -306,7 +340,7 @@ object PlaybackOrchestrator {
             val displayName = if (list.isSystemList && list.id == -2) "Favorites" else list.name
             val seenAt = seenTimestamps[source.raw] ?: 0L
             val resolvedItems = resolvePlaylistBundles(db, list.id)
-            val newestPub = resolvedItems.maxOfOrNull { it.episode.pubDate } ?: 0L
+            val newestPub = resolvedItems.maxOfOrNull { it.episode.pubDateMs } ?: 0L
             out += DialChannelDescriptor(
                 source = source,
                 title = displayName,
@@ -315,7 +349,8 @@ object PlaybackOrchestrator {
                 accentColor = list.accentColor ?: "#93C5FD",
                 badgeCountText = resolvedItems.size.toString(),
                 hasUnseen = resolvedItems.isNotEmpty() && maxOf(list.createdAt, newestPub) > seenAt && list.updatedAt > seenAt,
-                playlist = list
+                playlist = list,
+                previewBundles = resolvedItems.asSequence().filter { it.playState?.played != true }.take(PREVIEW_ROWS).toList()
             )
         }
 
@@ -660,6 +695,8 @@ object PlaybackOrchestrator {
         val autoMuteDao = AutoMuteDatabase.getInstance(context).dao()
         val status = autoMuteDao.getStatus(bundle.episode.id)
         if (status?.badge == ReadinessBadge.READY.name || status?.badge == ReadinessBadge.ANALYZING.name) return
+        // The user cancelled this episode's analysis recently (F1): tuning to it doesn't restart it.
+        if (EpisodeAnalysisWorker.isHeldByUserCancel(status)) return
         runCatching {
             val feedTranscript = FeedTranscriptFetcher.fetchBestForAnalysis(bundle.episode)
             EpisodeAnalysisWorker.enqueueAnalyzeNow(

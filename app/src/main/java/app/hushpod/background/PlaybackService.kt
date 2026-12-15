@@ -277,7 +277,7 @@ class PlaybackService : MediaLibraryService() {
             strings = carItems.strings,
             sessionPlayer = player,
             session = { mediaSession },
-            onButtonsChanged = { mediaSession?.setMediaButtonPreferences(buildMediaButtons(exoPlayer)) },
+            onButtonsChanged = { publishMediaButtons() },
             jumpToNextChapter = { jumpToNextChapter() },
             onListsChanged = { mediaSession?.let { sessionCallback?.notifyCarListsChanged(it) } }
         ).also { player.addListener(it.playerListener) }
@@ -302,7 +302,7 @@ class PlaybackService : MediaLibraryService() {
             exoPlayer.setSeekForwardIncrementMs(fwdInc)
             // Speed is applied by the per-item speed observer below (I7).
             exoPlayer.skipSilenceEnabled = trimSilence
-            mediaSession?.setMediaButtonPreferences(buildMediaButtons(exoPlayer))
+            publishMediaButtons()
         }
 
         // 4-Tier Audio Policy & Speed Observer: Episode One-Off > Active Station > Per-Podcast > Global
@@ -626,13 +626,13 @@ class PlaybackService : MediaLibraryService() {
     fun updateSeekBackIncrement(incrementMs: Long) {
         currentSeekBackIncrementMs = incrementMs
         exoPlayer.setSeekBackIncrementMs(incrementMs)
-        mediaSession?.setMediaButtonPreferences(buildMediaButtons(exoPlayer))
+        publishMediaButtons()
     }
 
     fun updateSeekForwardIncrement(incrementMs: Long) {
         currentSeekForwardIncrementMs = incrementMs
         exoPlayer.setSeekForwardIncrementMs(incrementMs)
-        mediaSession?.setMediaButtonPreferences(buildMediaButtons(exoPlayer))
+        publishMediaButtons()
     }
 
     private var loadHushCastJob: Job? = null
@@ -891,11 +891,31 @@ class PlaybackService : MediaLibraryService() {
     }
 
     companion object {
+        private const val NOTIFICATION_MIN_INTERVAL_MS = 250L
         private val downloadedEpisodeEvents = MutableSharedFlow<String>(extraBufferCapacity = 16)
 
         fun notifyEpisodeDownloaded(episodeId: String) {
             downloadedEpisodeEvents.tryEmit(episodeId)
         }
+    }
+
+    private var lastMediaButtonsKey: String? = null
+
+    /**
+     * Sets the session's buttons only when they actually changed (F2). Every playback-parameter
+     * change (each per-item speed tier during a tune) and every car refresh used to push an
+     * identical list, and each push re-posts the media notification.
+     */
+    private fun publishMediaButtons() {
+        val session = mediaSession ?: return
+        val buttons = buildMediaButtons(exoPlayer)
+        val key = buttons.joinToString("|") { b ->
+            "${b.displayName}/${b.icon}/${b.iconResId}/${b.iconUri}/${b.playerCommand}/" +
+                "${b.sessionCommand?.customAction}/${b.isEnabled}/${b.slots}/${b.extras}"
+        }
+        if (key == lastMediaButtonsKey) return
+        lastMediaButtonsKey = key
+        session.setMediaButtonPreferences(buttons)
     }
 
     fun buildMediaButtons(player: ExoPlayer): List<CommandButton> {
@@ -1157,7 +1177,16 @@ class PlaybackService : MediaLibraryService() {
     ): Boolean {
         val p = mediaSession?.player ?: return false
         val gen = tuneGeneration.incrementAndGet()
-        val outgoing = PlaybackStatePrefs.loadParsedActiveSource(this)
+        // The outgoing channel is the one whose item is actually loaded, not the saved pref: the Scanner
+        // (and an earlier, superseded tune) save the new source optimistically, so the pref may already
+        // name the incoming channel or an intermediate one. Trusting it would skip the resume save, or
+        // store this episode as another station's resume episode.
+        val loadedTag = p.currentMediaItem?.mediaMetadata?.extras?.getString(MediaMetadataExtra.ACTIVE_SOURCE.name)
+        val outgoing = if (!loadedTag.isNullOrBlank()) {
+            PlaybackStatePrefs.parseSource(loadedTag)
+        } else {
+            PlaybackStatePrefs.loadParsedActiveSource(this)
+        }
         val incoming = PlaybackStatePrefs.parseSource(targetRaw)
 
         // Optimistically persist the incoming source immediately so rapid taps/drags and
@@ -1208,10 +1237,10 @@ class PlaybackService : MediaLibraryService() {
     }
 
     suspend fun tuneAdjacentChannel(direction: Int, autoPlay: Boolean = true): Boolean {
-        val channels = app.hushpod.scanner.PlaybackOrchestrator.getOrderedDialChannels(db, settingsRepository)
+        val channels = app.hushpod.scanner.PlaybackOrchestrator.getOrderedDialSources(db, settingsRepository)
         if (channels.size <= 1) return false
         val currentRaw = PlaybackStatePrefs.loadActiveSource(this)
-        val currentIdx = channels.indexOfFirst { it.source.raw == currentRaw }.takeIf { it >= 0 } ?: 0
+        val currentIdx = channels.indexOfFirst { it.raw == currentRaw }.takeIf { it >= 0 } ?: 0
         val loop = settingsRepository.scanner.loopAroundEnabled.first()
         val rawNext = currentIdx + (if (direction >= 0) 1 else -1)
         val nextIdx = if (loop) {
@@ -1220,7 +1249,7 @@ class PlaybackService : MediaLibraryService() {
             rawNext.coerceIn(0, channels.lastIndex)
         }
         if (nextIdx == currentIdx) return false
-        return tuneToSource(channels[nextIdx].source.raw, autoPlay = autoPlay)
+        return tuneToSource(channels[nextIdx].raw, autoPlay = autoPlay)
     }
 
     /**
@@ -1406,7 +1435,11 @@ class PlaybackService : MediaLibraryService() {
                     item.getEpisodeId()?.let { id -> Triple(idx, id, item.getResumeAt() ?: 0L) }
                 }
                 val readyNextIdx = withContext(Dispatchers.IO) {
-                    val statuses = autoMuteDao.getAllStatuses().associateBy { it.episodeId }
+                    // F4: only the upcoming items' rows, not the whole status table.
+                    val statuses = HashMap<String, app.hushpod.automute.storage.EpisodeAnalysisStatusEntity>()
+                    for (chunk in upcomingItems.map { it.second }.distinct().chunked(500)) {
+                        autoMuteDao.getStatusesForEpisodes(chunk).associateByTo(statuses) { it.episodeId }
+                    }
                     val procMap = app.hushpod.automute.pipeline.AutoMuteAnalyzer.processedUpToMsByEpisode.value
                     upcomingItems.firstOrNull { (_, nextId, resumeMs) ->
                         val st = statuses[nextId]
@@ -1707,7 +1740,7 @@ class PlaybackService : MediaLibraryService() {
                 // I7: no settings write here.  This fires for per-podcast speeds and slider previews
                 // too, and used to overwrite the global speed with them.  The speed sheet and
                 // applyUserSpeed() save to the chosen scope themselves.
-                mediaSession?.setMediaButtonPreferences(buildMediaButtons(exoPlayer))
+                publishMediaButtons()
                 super.onPlaybackParametersChanged(playbackParameters)
             }
 
@@ -1904,7 +1937,44 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    // ---- Media notification throttle (F2) ----------------------------------------------------
+    // Media3 re-posts the media notification on every session change; one tune (items, metadata,
+    // buffering, ready, artwork, buttons) posted it 5-9 times in under a second, and the system
+    // drops posts past 5/s, so the shade could keep a stale title or play state. While the
+    // foreground state is unchanged, post at most every 250 ms and always post the latest state at
+    // the end of a burst. A change between foreground and background (play/pause) posts at once.
+    private val notificationThrottleHandler = Handler(Looper.getMainLooper())
+    private var lastNotificationPostMs = 0L
+    private var lastNotificationForeground: Boolean? = null
+    private var trailingNotificationPending = false
+    private val trailingNotificationUpdate = Runnable {
+        trailingNotificationPending = false
+        lastNotificationPostMs = 0L
+        triggerNotificationUpdate()
+    }
+
+    override fun onUpdateNotificationAsync(
+        session: MediaSession,
+        startInForegroundRequired: Boolean
+    ): com.google.common.util.concurrent.ListenableFuture<Void?> {
+        val now = android.os.SystemClock.uptimeMillis()
+        val due = lastNotificationPostMs + NOTIFICATION_MIN_INTERVAL_MS
+        if (lastNotificationForeground == startInForegroundRequired && now < due) {
+            if (!trailingNotificationPending) {
+                trailingNotificationPending = true
+                notificationThrottleHandler.postAtTime(trailingNotificationUpdate, due)
+            }
+            return com.google.common.util.concurrent.Futures.immediateVoidFuture()
+        }
+        notificationThrottleHandler.removeCallbacks(trailingNotificationUpdate)
+        trailingNotificationPending = false
+        lastNotificationPostMs = now
+        lastNotificationForeground = startInForegroundRequired
+        return super.onUpdateNotificationAsync(session, startInForegroundRequired)
+    }
+
     override fun onDestroy() {
+        notificationThrottleHandler.removeCallbacks(trailingNotificationUpdate)
         cancelFilteringWait()
         HushCastEngineBridge.publishResolvedAudioPolicy(null)
         app.hushpod.automute.engine.AnalysisThrottle.playbackActive = false

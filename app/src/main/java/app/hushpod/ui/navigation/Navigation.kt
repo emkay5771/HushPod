@@ -214,9 +214,8 @@ fun Navigation(
                 is Scanner -> NavEntry(key) {
                     ScannerRoute(
                         onOpenScannerSettings = {
-                            if (backStack.lastOrNull() !is Settings) {
-                                backStack.add(Settings)
-                            }
+                            // Open the pane straight over the Scanner tab. Pushing the Settings list underneath
+                            // made Back land on Settings instead of returning to the Scanner.
                             onOpenPane(DetailPaneKey.SettingsKey(SettingsScannerKey()))
                         },
                         onTurnedOffNavigateHome = {

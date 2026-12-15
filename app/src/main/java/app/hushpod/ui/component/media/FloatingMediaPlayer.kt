@@ -141,15 +141,19 @@ fun FloatingMediaPlayer(
     val rawMuteEntities = remember(episodeId) {
         autoMuteDb.dao().observeMuteSegmentsByEpisode(episodeId)
     }.collectAsState(initial = emptyList())
-    val activeFilterSettings = resolvedPolicy?.filterSettings
-        ?: remember(context, episodeId) {
-            app.hushpod.automute.engine.HushCastPrefs.effectiveFilterSettings(context, episodeId)
-        }
+    // F7: read off the main thread as a flow (this was a SharedPreferences read in composition on
+    // every episode change).
+    val prefsFilterSettings by remember(context, episodeId) {
+        app.hushpod.automute.engine.HushCastPrefs.effectiveFilterSettingsFlow(context.applicationContext, episodeId)
+    }.collectAsState(initial = null)
+    val activeFilterSettings = resolvedPolicy?.filterSettings ?: prefsFilterSettings
     val muteEntities = remember(rawMuteEntities.value, activeFilterSettings) {
         mutableStateOf(
-            rawMuteEntities.value.filter { seg ->
-                app.hushpod.automute.matcher.BuiltInFilters.isRuleActiveFor(seg.ruleId, activeFilterSettings)
-            }
+            activeFilterSettings?.let { settings ->
+                rawMuteEntities.value.filter { seg ->
+                    app.hushpod.automute.matcher.BuiltInFilters.isRuleActiveFor(seg.ruleId, settings)
+                }
+            } ?: emptyList()
         )
     }
     val adEntities = remember(episodeId) {

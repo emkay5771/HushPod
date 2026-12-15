@@ -126,7 +126,11 @@ object StationPrewarmScheduler {
         }
 
         val autoMuteDao = AutoMuteDatabase.getInstance(appCtx).dao()
-        val statusesById = autoMuteDao.getAllStatuses().associateBy { it.episodeId }
+        // F4: only the candidate episodes' rows, not the whole status table.
+        val statusesById = HashMap<String, app.hushpod.automute.storage.EpisodeAnalysisStatusEntity>()
+        for (chunk in episodesByOrigin.values.flatten().map { it.episode.id }.distinct().chunked(500)) {
+            autoMuteDao.getStatusesForEpisodes(chunk).associateByTo(statusesById) { it.episodeId }
+        }
         val podcastAdPolicies = autoMuteDao.getAllPodcastAdPolicies().associateBy { it.podcastOrigin }
         val globalWordMuting = settingsRepository.hushCast.wordMutingEnabled.first()
         val globalFilters = HushCastPrefs.getFilterSettings(appCtx)
@@ -204,10 +208,12 @@ object StationPrewarmScheduler {
                 if (!needsProtection || autoMethod == DownloadAnalysisMethod.SKIP_ANALYSIS) continue
                 if (workerActive || !chargingNow) continue
 
-                val status = statusesById[epId]
+                // A lineup item from outside the prefetched origins (a continuation) is looked up singly.
+                val status = if (statusesById.containsKey(epId)) statusesById[epId] else autoMuteDao.getStatus(epId)
                 if (status?.badge == ReadinessBadge.READY.name ||
                     status?.badge == ReadinessBadge.ANALYZING.name ||
-                    !status?.errorMessage.isNullOrBlank()
+                    !status?.errorMessage.isNullOrBlank() ||
+                    EpisodeAnalysisWorker.isHeldByUserCancel(status)
                 ) {
                     continue
                 }

@@ -95,7 +95,9 @@ class PodcastEpisodeDownloadWorker(
                     if (!stageChanged && nextPct == lastNotifPct) {
                         return@doWork
                     }
-                    if (now - lastNotifMs < 400L && !stageChanged && nextPct < 97) {
+                    // ≤1 post/s for progress, ≤4/s for stage changes (F2: four parallel downloads
+                    // at 400 ms each pushed the app past the system's 5 posts/s limit).
+                    if (now - lastNotifMs < (if (stageChanged) 250L else 1000L) && nextPct < 97) {
                         return@doWork
                     }
                     lastNotifMs = now

@@ -3,4 +3,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    <application>
+        <!-- "Stop all" on the analysis notification (F1). -->
+        <receiver
+            android:name="app.hushpod.automute.worker.AnalysisStopAllReceiver"
+            android:exported="false" />
+    </application>
 </manifest>

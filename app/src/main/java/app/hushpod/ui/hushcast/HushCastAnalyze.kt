@@ -132,7 +132,9 @@ object HushCastAnalyze {
             status.copy(
                 badge = if (hasTranscript) ReadinessBadge.READY.name else ReadinessBadge.NOT_PROCESSED.name,
                 progressPercent = if (hasTranscript) 100 else 0,
-                stageLabel = "Cancelled"
+                stageLabel = "Cancelled",
+                // Dates the cancel, so automatic analysis holds off (F1).
+                updatedAt = System.currentTimeMillis()
             )
         )
     }
