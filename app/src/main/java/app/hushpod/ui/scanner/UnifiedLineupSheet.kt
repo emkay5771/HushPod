@@ -5,6 +5,10 @@
 
 package app.hushpod.ui.scanner
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -23,14 +28,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -44,9 +52,15 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.mutableStateListOf
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -107,35 +121,49 @@ fun UnifiedLineupSheet(
     val activeSourceRaw by PlaybackStatePrefs.activeSourceFlow.collectAsState()
     val activeSource = remember(activeSourceRaw) { PlaybackStatePrefs.parseSource(activeSourceRaw) }
     val allStations by remember(db) { db.stations().observeActiveStations() }.collectAsState(initial = emptyList())
+    val scannerLists by remember(db) { db.lists().observeScannerLists() }.collectAsState(initial = emptyList())
 
     val targetStationDetails: StationWithDetails? = remember(focusedStationId, activeSource, allStations) {
         when {
             !focusedStationId.isNullOrBlank() -> allStations.firstOrNull { it.station.id == focusedStationId }
             activeSource is ActivePlaybackSource.Station -> allStations.firstOrNull { it.station.id == activeSource.stationId }
+            activeSource is ActivePlaybackSource.Playlist -> null
             else -> allStations.firstOrNull()
         }
     }
+    val targetPlaylist: app.hushpod.api.db.model.ListModel? = remember(focusedStationId, activeSource, scannerLists) {
+        if (!focusedStationId.isNullOrBlank()) null
+        else (activeSource as? ActivePlaybackSource.Playlist)?.let { pl ->
+            scannerLists.firstOrNull { it.id == pl.listId }
+        }
+    }
+    val hasChannelTab = targetStationDetails != null || targetPlaylist != null
 
-    // Default to "This station" (0) when focused on or actively playing a station; otherwise "Up Next" (1).
-    var selectedTab by remember(targetStationDetails != null, activeSource is ActivePlaybackSource.Station, focusedStationId) {
+    // Default to "This station/playlist" (0) when focused on or actively playing one; otherwise "Up Next" (1).
+    var selectedTab by remember(hasChannelTab, activeSource is ActivePlaybackSource.Station || activeSource is ActivePlaybackSource.Playlist, focusedStationId) {
         mutableIntStateOf(
-            if (targetStationDetails != null && (!focusedStationId.isNullOrBlank() || activeSource is ActivePlaybackSource.Station)) 0 else 1
+            if (hasChannelTab && (!focusedStationId.isNullOrBlank() || activeSource is ActivePlaybackSource.Station || activeSource is ActivePlaybackSource.Playlist)) 0 else 1
         )
     }
 
     var stationLineup by remember { mutableStateOf<StationLineupResult?>(null) }
+    var playlistBundles by remember { mutableStateOf<List<PodcastEpisodeBundle>>(emptyList()) }
     var upNextBundles by remember { mutableStateOf<List<PodcastEpisodeBundle>>(emptyList()) }
     var refreshNonce by remember { mutableIntStateOf(0) }
+    var showClearAllConfirm by remember { mutableStateOf(false) }
 
-    LaunchedEffect(targetStationDetails, activeSourceRaw, playerVm.metadataEpisodeId, playerVm.queue.toList(), refreshNonce) {
-        withContext(Dispatchers.IO) {
-            // Load saved Up Next bundles from DB so Up Next remains inspectable even while a station is playing!
+    LaunchedEffect(targetStationDetails, targetPlaylist, activeSourceRaw, playerVm.metadataEpisodeId, playerVm.queue.toList(), refreshNonce) {
+        val (loadedUpNext, loadedLineup, loadedPlaylist) = withContext(Dispatchers.IO) {
             val qRows = db.playbackQueue().getQueueSync()
             val qIds = qRows.map { it.episodeId }
             val qById = if (qIds.isEmpty()) emptyMap() else db.podcastEpisodes().getByIds(qIds).associateBy { it.episode.id }
-            upNextBundles = qIds.mapNotNull { qById[it] }
+            val uNext = qIds.mapNotNull { qById[it] }
+
+            var lineupRes: StationLineupResult? = null
+            var plRes: List<PodcastEpisodeBundle> = emptyList()
 
             val st = targetStationDetails
+            val pl = targetPlaylist
             if (st != null) {
                 val subOrigins = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
                 val pods = db.podcasts().allSync().filter { it.origin in subOrigins }
@@ -145,22 +173,51 @@ fun UnifiedLineupSheet(
                     (st.shows.map { it.origin } +
                         st.detours.mapNotNull { db.podcastEpisodes().getSyncNullable(it.episodeId)?.episode?.origin }).toHashSet()
                 }
-                val epMap = HashMap<String, List<PodcastEpisodeBundle>>(neededOrigins.size)
-                for (origin in neededOrigins) {
-                    epMap[origin] = db.podcastEpisodes().get(origin, limit = 80, offset = 0)
-                }
+                val epMap = db.podcastEpisodes().getUnplayedByOrigins(neededOrigins.toList()).groupBy { it.episode.origin }
                 val globalSpeed = settingsRepository.behavior.playerPlaybackSpeed.first()
-                stationLineup = StationSelectionEngine.buildLineup(
+                val podcastSpeeds = HashMap<String, Float>(neededOrigins.size)
+                for (origin in neededOrigins) {
+                    val ps = settingsRepository.behavior.podcastPlaybackSpeed(origin).first()
+                    if (ps > 0f) podcastSpeeds[origin] = ps
+                }
+                val autoMuteDb = app.hushpod.automute.storage.AutoMuteDatabase.getInstance(context)
+                val allEpIds = epMap.values.flatten().map { it.episode.id }
+                val adSegsByEp = if (allEpIds.isEmpty()) emptyMap<String, List<app.hushpod.automute.storage.AdSegmentEntity>>() else {
+                    autoMuteDb.dao().getHighConfidenceAdSegmentsForEpisodes(allEpIds).groupBy { it.episodeId }
+                }
+                val readinessMap = HashMap<String, app.hushpod.scanner.EpisodeCleanReadiness>()
+                val allBundles = epMap.values.flatten().associateBy { it.episode.id }
+                if (st.station.adPolicy == app.hushpod.automute.dsp.AdPolicyMode.AUTO_SKIP.name) {
+                    for ((epId, segs) in adSegsByEp) {
+                        val playedMs = (allBundles[epId]?.playState?.state ?: 0) * 1000L
+                        val savedMs = segs.sumOf { (it.endMs - maxOf(it.startMs, playedMs)).coerceAtLeast(0L) }
+                        if (savedMs > 0L) {
+                            readinessMap[epId] = app.hushpod.scanner.EpisodeCleanReadiness(
+                                episodeId = epId,
+                                badge = app.hushpod.automute.dsp.ReadinessBadge.READY,
+                                sponsorSkipSavingsSec = (savedMs / 1000L).toInt()
+                            )
+                        }
+                    }
+                }
+                lineupRes = StationSelectionEngine.buildLineup(
                     details = st,
                     subscribedPodcasts = pods,
                     episodesByOrigin = epMap,
-                    effectiveSpeedForPodcast = { st.station.speed ?: globalSpeed },
+                    readinessByEpisodeId = readinessMap,
+                    effectiveSpeedForPodcast = { pod -> st.station.speed ?: podcastSpeeds[pod.origin] ?: globalSpeed },
                     continuationLimit = 8
                 )
-            } else {
-                stationLineup = null
+            } else if (pl != null) {
+                plRes = db.listItems().getAllSync(pl.id)
+                    .mapNotNull { li -> li.episode?.let { db.podcastEpisodes().getSyncNullable(it.id) } }
+                    .filter { it.playState?.played != true }
             }
+            Triple(uNext, lineupRes, plRes)
         }
+        upNextBundles = loadedUpNext
+        stationLineup = loadedLineup
+        playlistBundles = loadedPlaylist
     }
 
     ModalBottomSheet(
@@ -174,33 +231,116 @@ fun UnifiedLineupSheet(
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (targetStationDetails != null) {
+                if (hasChannelTab) {
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         SegmentedButton(
                             selected = selectedTab == 0,
                             onClick = { selectedTab = 0 },
                             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
                         ) {
-                            val badge = stationLineup?.countBadgeText ?: "0"
-                            Text("${targetStationDetails.station.name} ($badge)")
+                            val tabTitle = targetStationDetails?.station?.name ?: targetPlaylist?.name ?: "Channel"
+                            val badge = targetStationDetails?.let { stationLineup?.countBadgeText ?: "0" }
+                                ?: playlistBundles.size.toString()
+                            Text(
+                                text = "$tabTitle ($badge)",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         SegmentedButton(
                             selected = selectedTab == 1,
                             onClick = { selectedTab = 1 },
                             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
                         ) {
-                            Text("Up Next (${upNextBundles.size})")
+                            Text(
+                                text = "Up Next (${upNextBundles.size})",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 } else {
                     Text(
                         text = "Up Next (${upNextBundles.size})",
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                if (selectedTab == 0 && targetStationDetails != null) {
+                AnimatedContent(
+                    targetState = if (hasChannelTab) selectedTab else 1,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "lineupTabSwitch"
+                ) { activeTab ->
+                if (activeTab == 0 && targetPlaylist != null && targetStationDetails == null) {
+                    val pal = ScannerPalette.deriveForTheme(targetPlaylist.accentColor)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "${targetPlaylist.name} · ${playlistBundles.size} episodes",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 180.dp, max = 460.dp),
+                            contentPadding = PaddingValues(bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            itemsIndexed(playlistBundles, key = { _, b -> "pl_${b.episode.id}" }) { _, bundle ->
+                                val isNowOnAir = activeSource is ActivePlaybackSource.Playlist &&
+                                    activeSource.listId == targetPlaylist.id &&
+                                    playerVm.metadataEpisodeId == bundle.episode.id
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (isNowOnAir) pal.container else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            scope.launch {
+                                                db.lists().setResumeEpisodeId(targetPlaylist.id, bundle.episode.id)
+                                                playerVm.tuneSource(PlaybackStatePrefs.listSource(targetPlaylist.id), autoPlay = true)
+                                            }
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        ShimmerAsyncImage(
+                                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),
+                                            model = bundle.episode.imageUrl,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            targetSizePx = 128
+                                        )
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                text = bundle.episode.title,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = bundle.episode.podcastTitle,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (activeTab == 0 && targetStationDetails != null) {
                     val lineup = stationLineup
                     val pal = ScannerPalette.derive(targetStationDetails.station.accentColor)
                     val isThisStationActive = activeSource is ActivePlaybackSource.Station &&
@@ -357,6 +497,14 @@ fun UnifiedLineupSheet(
                                             onClick = {
                                                 if (isNowOnAir) {
                                                     playerVm.dismissCurrentStationEpisode()
+                                                } else if (item.kind == LineupEntryKind.DETOUR) {
+                                                    scope.launch {
+                                                        db.stations().removeDetourEpisode(targetStationDetails.station.id, item.bundle.episode.id)
+                                                        if (isThisStationActive) {
+                                                            playerVm.tuneSource(PlaybackStatePrefs.stationSource(targetStationDetails.station.id), autoPlay = playerVm.isPlaying)
+                                                        }
+                                                        refreshNonce++
+                                                    }
                                                 } else {
                                                     scope.launch {
                                                         PlaybackOrchestrator.dismissEpisodeFromStation(
@@ -364,6 +512,9 @@ fun UnifiedLineupSheet(
                                                             stationId = targetStationDetails.station.id,
                                                             episodeId = item.bundle.episode.id
                                                         )
+                                                        if (isThisStationActive) {
+                                                            playerVm.tuneSource(PlaybackStatePrefs.stationSource(targetStationDetails.station.id), autoPlay = playerVm.isPlaying)
+                                                        }
                                                         refreshNonce++
                                                     }
                                                 }
@@ -467,6 +618,9 @@ fun UnifiedLineupSheet(
                                                     stationId = targetStationDetails.station.id,
                                                     episodeId = d.bundle.episode.id
                                                 )
+                                                if (isThisStationActive) {
+                                                    playerVm.tuneSource(PlaybackStatePrefs.stationSource(targetStationDetails.station.id), autoPlay = playerVm.isPlaying)
+                                                }
                                                 refreshNonce++
                                             }
                                         }
@@ -502,16 +656,7 @@ fun UnifiedLineupSheet(
                             }
                             if (upNextBundles.isNotEmpty()) {
                                 IconButton(
-                                    onClick = {
-                                        if (isUpNextActive) {
-                                            playerVm.clearQueue()
-                                        } else {
-                                            scope.launch(Dispatchers.IO) {
-                                                db.playbackQueue().replaceQueue(emptyList())
-                                                refreshNonce++
-                                            }
-                                        }
-                                    }
+                                    onClick = { showClearAllConfirm = true }
                                 ) {
                                     Icon(Icons.Rounded.DeleteSweep, contentDescription = "Clear Up Next")
                                 }
@@ -519,14 +664,30 @@ fun UnifiedLineupSheet(
                         }
                     }
 
+                    val localUpNext = remember { mutableStateListOf<PodcastEpisodeBundle>() }
+                    LaunchedEffect(upNextBundles) {
+                        localUpNext.clear()
+                        localUpNext.addAll(upNextBundles)
+                    }
+                    val upNextListState = rememberLazyListState()
+                    val upNextReorderState = rememberReorderableLazyListState(upNextListState) { from, to ->
+                        if (from.index in localUpNext.indices && to.index in localUpNext.indices) {
+                            localUpNext.add(to.index, localUpNext.removeAt(from.index))
+                            if (isUpNextActive) {
+                                playerVm.moveQueueItem(from.index, to.index)
+                            }
+                        }
+                    }
+
                     LazyColumn(
+                        state = upNextListState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 180.dp, max = 440.dp),
                         contentPadding = PaddingValues(bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (upNextBundles.isEmpty()) {
+                        if (localUpNext.isEmpty()) {
                             item {
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
@@ -542,63 +703,110 @@ fun UnifiedLineupSheet(
                                 }
                             }
                         } else {
-                            itemsIndexed(upNextBundles, key = { _, b -> "q_${b.episode.id}" }) { idx, bundle ->
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            if (isUpNextActive && idx in playerVm.queueIndex.indices) {
-                                                playerVm.playFromQueue(idx)
-                                            } else {
-                                                playerVm.play(context, bundle)
-                                            }
-                                        }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        ShimmerAsyncImage(
-                                            modifier = Modifier
-                                                .size(42.dp)
-                                                .clip(RoundedCornerShape(8.dp)),
-                                            model = bundle.episode.imageUrl,
-                                            contentDescription = null,
-                                            contentScale = ContentScale.Crop,
-                                            targetSizePx = 128
-                                        )
-                                        Column(Modifier.weight(1f)) {
-                                            Text(
-                                                text = bundle.episode.title,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = bundle.episode.podcastTitle,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = {
+                            itemsIndexed(localUpNext, key = { _, b -> "q_${b.episode.id}" }) { _, bundle ->
+                                ReorderableItem(upNextReorderState, key = "q_${bundle.episode.id}") { isDragging ->
+                                    val dismissState = rememberSwipeToDismissBoxState(
+                                        confirmValueChange = { value ->
+                                            if (value != SwipeToDismissBoxValue.Settled) {
                                                 if (isUpNextActive) {
                                                     playerVm.dequeue(bundle.episode.id)
-                                                    refreshNonce++
                                                 } else {
                                                     scope.launch(Dispatchers.IO) {
                                                         db.playbackQueue().remove(bundle.episode.id)
-                                                        refreshNonce++
                                                     }
                                                 }
-                                            }
+                                                localUpNext.remove(bundle)
+                                                refreshNonce++
+                                                true
+                                            } else false
+                                        }
+                                    )
+                                    SwipeToDismissBox(
+                                        state = dismissState,
+                                        backgroundContent = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(MaterialTheme.colorScheme.errorContainer)
+                                            )
+                                        }
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            shadowElevation = if (isDragging) 6.dp else 0.dp,
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    val playerIdx = playerVm.queue.indexOf(bundle.episode.id)
+                                                    if (isUpNextActive && playerIdx in playerVm.queueIndex.indices) {
+                                                        playerVm.playFromQueue(playerIdx)
+                                                    } else {
+                                                        playerVm.play(context, bundle)
+                                                    }
+                                                }
                                         ) {
-                                            Icon(Icons.Rounded.Close, contentDescription = "Remove from Up Next", modifier = Modifier.size(18.dp))
+                                            Row(
+                                                modifier = Modifier.padding(10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.DragHandle,
+                                                    contentDescription = "Reorder",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.draggableHandle(
+                                                        onDragStopped = {
+                                                            if (!isUpNextActive) {
+                                                                val reorderedIds = localUpNext.map { it.episode.id }
+                                                                scope.launch(Dispatchers.IO) {
+                                                                    db.playbackQueue().replaceQueue(reorderedIds)
+                                                                }
+                                                            }
+                                                        }
+                                                    )
+                                                )
+                                                ShimmerAsyncImage(
+                                                    modifier = Modifier
+                                                        .size(42.dp)
+                                                        .clip(RoundedCornerShape(8.dp)),
+                                                    model = bundle.episode.imageUrl,
+                                                    contentDescription = null,
+                                                    contentScale = ContentScale.Crop,
+                                                    targetSizePx = 128
+                                                )
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = bundle.episode.title,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = bundle.episode.podcastTitle,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        if (isUpNextActive) {
+                                                            playerVm.dequeue(bundle.episode.id)
+                                                            refreshNonce++
+                                                        } else {
+                                                            scope.launch(Dispatchers.IO) {
+                                                                db.playbackQueue().remove(bundle.episode.id)
+                                                                refreshNonce++
+                                                            }
+                                                        }
+                                                    }
+                                                ) {
+                                                    Icon(Icons.Rounded.Close, contentDescription = "Remove from Up Next", modifier = Modifier.size(18.dp))
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -606,7 +814,34 @@ fun UnifiedLineupSheet(
                         }
                     }
                 }
+                }
             }
         }
+    }
+
+    if (showClearAllConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearAllConfirm = false },
+            title = { Text("Clear Up Next?") },
+            text = { Text("Remove all episodes from your manual Up Next queue?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showClearAllConfirm = false
+                        if (activeSource is ActivePlaybackSource.UpNext) {
+                            playerVm.clearQueue()
+                        } else {
+                            scope.launch(Dispatchers.IO) {
+                                db.playbackQueue().replaceQueue(emptyList())
+                                refreshNonce++
+                            }
+                        }
+                    }
+                ) { Text("Clear all") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearAllConfirm = false }) { Text("Cancel") }
+            }
+        )
     }
 }

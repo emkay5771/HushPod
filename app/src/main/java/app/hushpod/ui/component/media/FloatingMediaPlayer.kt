@@ -160,6 +160,7 @@ fun FloatingMediaPlayer(
     val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(initial = true)
     val showPlaylistsOnScanner by settingsRepository.scanner.showPlaylistsOnScanner.collectAsState(initial = true)
     val sfxEnabled by settingsRepository.scanner.sfxEnabled.collectAsState(initial = true)
+    val loopAround by settingsRepository.scanner.loopAroundEnabled.collectAsState(initial = true)
     val activeSourceRaw by PlaybackStatePrefs.activeSourceFlow.collectAsState()
     val activeSource = remember(activeSourceRaw) { PlaybackStatePrefs.parseSource(activeSourceRaw) }
     val waitingEpisodeId by HushCastEngineBridge.waitingForFilteringEpisodeId.collectAsState()
@@ -185,6 +186,21 @@ fun FloatingMediaPlayer(
     }
 
     val totalDialChannels = 1 + stations.size + scannerLists.size
+    val activeChannelIndex = remember(activeSource, stations, scannerLists) {
+        when (activeSource) {
+            is ActivePlaybackSource.UpNext -> 0
+            is ActivePlaybackSource.Station -> {
+                val idx = stations.indexOfFirst { it.station.id == activeSource.stationId }
+                if (idx >= 0) 1 + idx else 0
+            }
+            is ActivePlaybackSource.Playlist -> {
+                val idx = scannerLists.indexOfFirst { it.id == activeSource.listId }
+                if (idx >= 0) 1 + stations.size + idx else 0
+            }
+        }
+    }
+    val canStepPrev = totalDialChannels > 1 && (loopAround || activeChannelIndex > 0)
+    val canStepNext = totalDialChannels > 1 && (loopAround || activeChannelIndex < totalDialChannels - 1)
     val showStationRail = scannerEnabled && (
         activeSource !is ActivePlaybackSource.UpNext ||
             stations.isNotEmpty() ||
@@ -301,10 +317,11 @@ fun FloatingMediaPlayer(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(26.dp)
+                                            .size(width = 40.dp, height = 28.dp)
                                             .clip(CircleShape)
-                                            .clickable(enabled = totalDialChannels > 1) {
-                                                ScannerFeedback.fireStationLock(context, sfxEnabled)
+                                            .clickable(enabled = canStepPrev) {
+                                                val prevIdx = if (activeChannelIndex > 0) activeChannelIndex - 1 else totalDialChannels - 1
+                                                ScannerFeedback.fireStationLock(context, sfxEnabled, prevIdx)
                                                 vm.tuneAdjacentChannel(-1)
                                             },
                                         contentAlignment = Alignment.Center
@@ -312,7 +329,7 @@ fun FloatingMediaPlayer(
                                         Icon(
                                             imageVector = Icons.Rounded.ChevronLeft,
                                             contentDescription = "Previous station",
-                                            tint = if (totalDialChannels > 1) {
+                                            tint = if (canStepPrev) {
                                                 MaterialTheme.colorScheme.onSurfaceVariant
                                             } else {
                                                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
@@ -350,10 +367,11 @@ fun FloatingMediaPlayer(
 
                                     Box(
                                         modifier = Modifier
-                                            .size(26.dp)
+                                            .size(width = 40.dp, height = 28.dp)
                                             .clip(CircleShape)
-                                            .clickable(enabled = totalDialChannels > 1) {
-                                                ScannerFeedback.fireStationLock(context, sfxEnabled)
+                                            .clickable(enabled = canStepNext) {
+                                                val nextIdx = (activeChannelIndex + 1) % totalDialChannels.coerceAtLeast(1)
+                                                ScannerFeedback.fireStationLock(context, sfxEnabled, nextIdx)
                                                 vm.tuneAdjacentChannel(+1)
                                             },
                                         contentAlignment = Alignment.Center
@@ -361,7 +379,7 @@ fun FloatingMediaPlayer(
                                         Icon(
                                             imageVector = Icons.Rounded.ChevronRight,
                                             contentDescription = "Next station",
-                                            tint = if (totalDialChannels > 1) {
+                                            tint = if (canStepNext) {
                                                 MaterialTheme.colorScheme.onSurfaceVariant
                                             } else {
                                                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
@@ -616,26 +634,39 @@ fun FloatingMediaPlayer(
                                         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                                         label = "queueScale"
                                     )
+                                    val queuePal = activeStationDetails?.station?.accentColor?.let {
+                                        app.hushpod.scanner.ScannerPalette.deriveForTheme(it)
+                                    }
+                                    val isInfiniteQueue = activeStationDetails?.station?.let { st ->
+                                        st.fallbackEnum == app.hushpod.api.db.model.StationFallback.KEEP_PLAYING &&
+                                            st.recencyFilterEnum == app.hushpod.api.db.model.StationRecencyFilter.ANYTIME
+                                    } == true
                                     androidx.compose.material3.Surface(
                                         modifier = Modifier.graphicsLayer {
                                             scaleX = queueScale
                                             scaleY = queueScale
                                         },
                                         shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
-                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        color = queuePal?.container ?: MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                                        contentColor = queuePal?.accent ?: MaterialTheme.colorScheme.onSecondaryContainer,
                                         interactionSource = queueInteraction,
                                         onClick = openQueue
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(
-                                                horizontal = if (vm.queue.isNotEmpty()) 10.dp else 8.dp,
+                                                horizontal = if (vm.queue.isNotEmpty() || isInfiniteQueue) 10.dp else 8.dp,
                                                 vertical = 6.dp
                                             ),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            if (vm.queue.isNotEmpty()) {
+                                            if (isInfiniteQueue) {
+                                                Text(
+                                                    text = "∞",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    maxLines = 1
+                                                )
+                                            } else if (vm.queue.isNotEmpty()) {
                                                 AnimatedContent(
                                                     transitionSpec = app.hushpod.ui.theme.AppMotion.contentSwap(),
                                                     targetState = vm.queue.size,

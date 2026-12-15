@@ -3,9 +3,21 @@ package app.hushpod.ui
 import android.annotation.SuppressLint
 import android.os.Parcelable
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -170,7 +182,7 @@ fun detailExitSpec(): androidx.compose.animation.ExitTransition {
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(
     ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3ExpressiveApi::class,
-    ExperimentalMaterial3Api::class
+    ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class
 )
 @Composable
 fun Main(
@@ -236,6 +248,24 @@ fun Main(
     var activeStationImport by remember { mutableStateOf<HushStationSharePayload?>(null) }
     var editingStationFromLineup by remember { mutableStateOf<StationWithDetails?>(null) }
     var sharingStationFromEditor by remember { mutableStateOf<StationWithDetails?>(null) }
+    var showTurnOffScannerConfirm by remember { mutableStateOf(false) }
+    val rootSnackbarHostState = remember { SnackbarHostState() }
+
+    val allActiveStations by remember(db, scannerEnabled) {
+        if (scannerEnabled) db.stations().observeActiveStations()
+        else kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsState(initial = emptyList())
+    val activeSourceRaw by app.hushpod.background.PlaybackStatePrefs.activeSourceFlow.collectAsState()
+    val activeScannerStation = remember(scannerEnabled, activeSourceRaw, allActiveStations) {
+        if (!scannerEnabled) null
+        else when (val parsed = app.hushpod.background.PlaybackStatePrefs.parseSource(activeSourceRaw)) {
+            is app.hushpod.background.ActivePlaybackSource.Station ->
+                allActiveStations.firstOrNull { it.station.id == parsed.stationId }
+            else -> null
+        }
+    }
+    val tuneMotionEnabled by settingsRepository.scanner.tuneMotionEnabled.collectAsState(initial = true)
+    val scannerMotionEnabled = app.hushpod.ui.scanner.rememberScannerMotionEnabled(tuneMotionEnabled)
 
     fun listDetailBack() {
         scope.launch {
@@ -264,6 +294,15 @@ fun Main(
             backStack[backStack.lastIndex] = key
         } else {
             backStack.add(key)
+        }
+    }
+
+    LaunchedEffect(scannerEnabled) {
+        if (!scannerEnabled && backStack.any { it is Scanner }) {
+            backStack.removeAll { it is Scanner }
+            if (backStack.isEmpty()) {
+                backStack.add(Home)
+            }
         }
     }
 
@@ -321,6 +360,16 @@ fun Main(
     val floatingMediaPlayerHeightAnimation = remember { Animatable(0f) }
     val showQueueBottomSheet = remember { mutableStateOf(false) }
 
+    SharedTransitionLayout {
+        CompositionLocalProvider(
+            app.hushpod.ui.scanner.LocalSharedTransitionScope provides this,
+            app.hushpod.ui.scanner.LocalNowPlayingVisible provides vm.showMediaPlayerBottomSheet.value,
+            app.hushpod.ui.scanner.LocalActiveScannerStation provides activeScannerStation,
+            app.hushpod.ui.scanner.LocalRootSnackbarHostState provides rootSnackbarHostState,
+            app.hushpod.ui.scanner.LocalRequestTurnOffScanner provides { showTurnOffScannerConfirm = true },
+            app.hushpod.ui.scanner.LocalOpenNowPlaying provides { vm.showMediaPlayerBottomSheet.value = true }
+        ) {
+        Box(Modifier.fillMaxSize()) {
     NavBarScaffold(
         layoutType = navigationScaffoldLayoutType,
         state = navigationScaffoldState,
@@ -525,34 +574,55 @@ fun Main(
             }
         }
 
-        if(vm.showMediaPlayerBottomSheet.value) MediaPlayerBottomSheet(
-            onOpenEpisode = { origin, id ->
-                vm.showMediaPlayerBottomSheet.value = false
+        val playerEnterSpec = if (scannerMotionEnabled) {
+            tween<Float>(durationMillis = 320, easing = app.hushpod.ui.scanner.M3E_EMPHASIZED_DECELERATE)
+        } else {
+            snap()
+        }
+        val playerSlideSpec = if (scannerMotionEnabled) {
+            tween<IntOffset>(durationMillis = 320, easing = app.hushpod.ui.scanner.M3E_EMPHASIZED_DECELERATE)
+        } else {
+            snap()
+        }
+        AnimatedVisibility(
+            visible = vm.showMediaPlayerBottomSheet.value,
+            enter = fadeIn(playerEnterSpec) + slideInVertically(playerSlideSpec) { it / 10 },
+            exit = fadeOut(playerEnterSpec) + slideOutVertically(playerSlideSpec) { it / 10 }
+        ) {
+            CompositionLocalProvider(
+                app.hushpod.ui.scanner.LocalPlayerAnimatedVisibilityScope provides this
+            ) {
+                MediaPlayerBottomSheet(
+                    asInWindowOverlay = true,
+                    onOpenEpisode = { origin, id ->
+                        vm.showMediaPlayerBottomSheet.value = false
 
-                scope.launch {
-                    listDetailNavigator.navigateTo(
-                        pane = ThreePaneScaffoldRole.Primary,
-                        contentKey = DetailPaneKey.EpisodeKey(
-                            episodeOrigin = origin,
-                            episodeId = id
-                        )
-                    )
-                }
-            },
-            onOpenPodcast = { origin ->
-                vm.showMediaPlayerBottomSheet.value = false
+                        scope.launch {
+                            listDetailNavigator.navigateTo(
+                                pane = ThreePaneScaffoldRole.Primary,
+                                contentKey = DetailPaneKey.EpisodeKey(
+                                    episodeOrigin = origin,
+                                    episodeId = id
+                                )
+                            )
+                        }
+                    },
+                    onOpenPodcast = { origin ->
+                        vm.showMediaPlayerBottomSheet.value = false
 
-                scope.launch {
-                    listDetailNavigator.navigateTo(
-                        pane = ThreePaneScaffoldRole.Primary,
-                        contentKey = DetailPaneKey.PodcastKey(
-                            origin = origin
-                        )
-                    )
-                }
-            },
-            onDismiss = { vm.showMediaPlayerBottomSheet.value = false }
-        )
+                        scope.launch {
+                            listDetailNavigator.navigateTo(
+                                pane = ThreePaneScaffoldRole.Primary,
+                                contentKey = DetailPaneKey.PodcastKey(
+                                    origin = origin
+                                )
+                            )
+                        }
+                    },
+                    onDismiss = { vm.showMediaPlayerBottomSheet.value = false }
+                )
+            }
+        }
 
         if (showQueueBottomSheet.value) {
             if (scannerEnabled) {
@@ -595,19 +665,25 @@ fun Main(
             }
         }
 
-        val allActiveStations by remember(db, scannerEnabled) {
-            if (scannerEnabled) db.stations().observeActiveStations()
-            else kotlinx.coroutines.flow.flowOf(emptyList())
-        }.collectAsState(initial = emptyList())
-
         editingStationFromLineup?.let { details ->
+            val editedStationId = details.station.id
             StationEditorSheet(
                 details = details,
                 allStations = allActiveStations,
                 db = db,
                 settingsRepository = settingsRepository,
-                onSaved = { editingStationFromLineup = null },
-                onDeleted = { editingStationFromLineup = null },
+                onSaved = {
+                    editingStationFromLineup = null
+                    if (activeSourceRaw == "station:$editedStationId") {
+                        playerVm.tuneSource("station:$editedStationId", autoPlay = false)
+                    }
+                },
+                onDeleted = {
+                    editingStationFromLineup = null
+                    if (activeSourceRaw == "station:$editedStationId") {
+                        playerVm.tuneSource(app.hushpod.background.PlaybackStatePrefs.SOURCE_UP_NEXT, autoPlay = false)
+                    }
+                },
                 onShare = { toShare ->
                     editingStationFromLineup = null
                     sharingStationFromEditor = toShare
@@ -642,6 +718,44 @@ fun Main(
                     }
                 },
                 onDismiss = { activeStationImport = null }
+            )
+        }
+
+        if (showTurnOffScannerConfirm) {
+            AlertDialog(
+                onDismissRequest = { showTurnOffScannerConfirm = false },
+                icon = { Icon(Icons.Rounded.Radio, contentDescription = null) },
+                title = { Text("Turn off Scanner?") },
+                text = {
+                    Text(
+                        "Scanner stations and playlists will stay saved, and you can turn Scanner back on anytime in Settings → Scanner."
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showTurnOffScannerConfirm = false
+                            scope.launch {
+                                settingsRepository.scanner.setScannerEnabled(false)
+                                backStack.clear()
+                                backStack.add(Home)
+                                listDetailBack()
+                                val res = rootSnackbarHostState.showSnackbar(
+                                    message = "Scanner turned off",
+                                    actionLabel = "Undo",
+                                    withDismissAction = true,
+                                    duration = SnackbarDuration.Long
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    settingsRepository.scanner.setScannerEnabled(true)
+                                }
+                            }
+                        }
+                    ) { Text("Turn off") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showTurnOffScannerConfirm = false }) { Text("Cancel") }
+                }
             )
         }
 
@@ -697,11 +811,22 @@ fun Main(
 
         SwipeQueuePromptDialogHost()
     }
+
+    SnackbarHost(
+        hostState = rootSnackbarHostState,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .padding(bottom = 84.dp, start = 16.dp, end = 16.dp)
+    )
+    }
+    }
+    }
 }
 
 @OptIn(
     ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3ExpressiveApi::class,
-    ExperimentalMaterial3Api::class
+    ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class
 )
 @Composable
 private fun ThreePaneScaffoldPaneScope.DetailPane(

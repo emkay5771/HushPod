@@ -39,13 +39,40 @@ object ScannerPalette {
         "#FFB74D", "#81C784", "#FFD54F", "#BA68C8", "#90A4AE", "#E57373"
     )
 
-    fun derive(rawHex: String?): TonalStationPalette {
+    @androidx.compose.runtime.Composable
+    fun deriveForTheme(rawHex: String?): TonalStationPalette {
+        val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+        return derive(rawHex, isDark = isDark)
+    }
+
+    fun derive(rawHex: String?, isDark: Boolean = true): TonalStationPalette {
         val normalized = normalizeHex(rawHex)
-        PRESETS.firstOrNull { it.accentHex.equals(normalized, ignoreCase = true) }?.let { return it }
+        if (isDark) {
+            PRESETS.firstOrNull { it.accentHex.equals(normalized, ignoreCase = true) }?.let { return it }
+        }
 
         val r = normalized.substring(1, 3).toInt(16)
         val g = normalized.substring(3, 5).toInt(16)
         val b = normalized.substring(5, 7).toInt(16)
+
+        if (!isDark) {
+            // Light mode: darken bright pastel accents for legible foreground/icons and derive soft tonal container
+            fun darkenChannel(c: Int): Int = (c * 0.56 + 24 * 0.44).roundToInt().coerceIn(0, 255)
+            val lr = darkenChannel(r)
+            val lg = darkenChannel(g)
+            val lb = darkenChannel(b)
+            val lightAccentHex = String.format(java.util.Locale.US, "#%02X%02X%02X", lr, lg, lb)
+
+            fun lightContainerChannel(c: Int, base: Int): Int = (base * 0.82 + c * 0.18).roundToInt().coerceIn(0, 255)
+            val cr = lightContainerChannel(r, 246)
+            val cg = lightContainerChannel(g, 244)
+            val cb = lightContainerChannel(b, 252)
+            val containerHex = String.format(java.util.Locale.US, "#%02X%02X%02X", cr, cg, cb)
+
+            val lum = (0.299 * lr + 0.587 * lg + 0.114 * lb) / 255.0
+            val accentOnHex = if (lum > 0.52) "#12151B" else "#FFFFFF"
+            return preset("CustomLight", lightAccentHex, accentOnHex, containerHex)
+        }
 
         val lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
         val accentOnHex = if (lum > 0.52) "#12151B" else "#FFFFFF"

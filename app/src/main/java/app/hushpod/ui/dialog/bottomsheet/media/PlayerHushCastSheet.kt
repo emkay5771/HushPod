@@ -66,6 +66,7 @@ import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.dsp.ReadinessBadge
 import app.hushpod.automute.storage.AdSegmentEntity
 import app.hushpod.automute.storage.effectiveRules
+import app.hushpod.automute.storage.loadResolvedMuteWindowsByEpisode
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.storage.EpisodeAnalysisStatusEntity
 import app.hushpod.automute.storage.MuteSegmentEntity
@@ -392,27 +393,57 @@ fun PlayerHushCastSheet(
             val resolvedPolicy by HushCastEngineBridge.resolvedAudioPolicyFlow.collectAsStateWithLifecycle()
             val episodeOverride = episodeOverrideState?.takeIf { it.episodeId == episodeId }
             val activeLevels = app.hushpod.ui.route.settings.pane.FilterLabels
+            val activeStation = app.hushpod.ui.scanner.LocalActiveScannerStation.current
+            var editingActiveStation by remember { mutableStateOf(false) }
 
-            if (resolvedPolicy != null && (
-                resolvedPolicy?.filterTier == app.hushpod.scanner.PolicySourceTier.STATION ||
-                    resolvedPolicy?.adTier == app.hushpod.scanner.PolicySourceTier.STATION ||
-                    resolvedPolicy?.speedTier == app.hushpod.scanner.PolicySourceTier.STATION
-                )
-            ) {
+            if (activeStation != null) {
+                val stPal = app.hushpod.scanner.ScannerPalette.deriveForTheme(activeStation.station.accentColor)
                 androidx.compose.material3.Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                    color = stPal.container,
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 10.dp)
                 ) {
-                    Text(
-                        text = "Playing via Scanner station profile · Use “Just this episode” below for a temporary override.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "For ${activeStation.station.name}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = stPal.accent
+                            )
+                            Text(
+                                text = "Station audio profile active · Use “Just this episode” for a temporary override.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = { editingActiveStation = true }) {
+                            Text("Edit station")
+                        }
+                    }
                 }
+            }
+
+            if (editingActiveStation && activeStation != null) {
+                val db = app.hushpod.ui.helper.LocalDatabase.current
+                val allStations by remember(db) { db.stations().observeActiveStations() }.collectAsStateWithLifecycle(initialValue = emptyList())
+                app.hushpod.ui.scanner.StationEditorSheet(
+                    details = activeStation,
+                    allStations = allStations,
+                    db = db,
+                    settingsRepository = settingsRepository,
+                    onSaved = { editingActiveStation = false },
+                    onDeleted = { editingActiveStation = false },
+                    onShare = { editingActiveStation = false },
+                    onDismiss = { editingActiveStation = false }
+                )
             }
 
             Row(
@@ -519,8 +550,8 @@ fun PlayerHushCastSheet(
                                             it.copy(
                                                 wordMutingEnabled = true,
                                                 filterLevel = lvl,
-                                                filterExplicit = if (isStrict) true else null,
-                                                filterReligious = if (isStrict) true else null
+                                                filterExplicit = isStrict,
+                                                filterReligious = isStrict
                                             )
                                         }
                                     },
@@ -587,6 +618,55 @@ fun PlayerHushCastSheet(
                         }
                     }
                 }
+                var epSpeedMenuOpen by remember { mutableStateOf(false) }
+                val epSpeedLabel = episodeOverride?.speed?.let { "${it}×" } ?: "Use default"
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Playback speed (this episode)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.foundation.layout.Box {
+                        OutlinedButton(onClick = { epSpeedMenuOpen = true }) {
+                            Text(epSpeedLabel, maxLines = 1)
+                            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                        }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = epSpeedMenuOpen,
+                            onDismissRequest = { epSpeedMenuOpen = false }
+                        ) {
+                            listOf<Pair<Float?, String>>(
+                                null to "Use station / podcast default",
+                                1.0f to "1.0×",
+                                1.25f to "1.25×",
+                                1.5f to "1.5×",
+                                1.75f to "1.75×",
+                                2.0f to "2.0×"
+                            ).forEach { (spd, label) ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        epSpeedMenuOpen = false
+                                        HushCastEngineBridge.updateEpisodeAudioOverride(episodeId) {
+                                            it.copy(speed = spd)
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        if (episodeOverride?.speed == spd) {
+                                            Icon(Icons.Rounded.Check, contentDescription = null)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             Spacer(Modifier.height(10.dp))
@@ -613,27 +693,7 @@ fun PlayerHushCastSheet(
                                 settingsRepository.hushCast.setPodcastWordMuting(origin, null)
                                 app.hushpod.automute.engine.HushCastPrefs.setPodcastProfanityLevel(context, origin, null)
                                 autoMuteDb.dao().deletePodcastAdPolicy(origin)
-                                if (HushCastEngineBridge.currentEpisodeId == episodeId) {
-                                    HushCastEngineBridge.autoMuteProcessor.isEnabled = globalWordMuting
-                                    HushCastEngineBridge.adSkipObserver.policyMode = globalAdPolicy
-                                }
                                 if (hadLevelOverride) {
-                                    val sha = autoMuteDb.dao().getStatus(episodeId)?.fileSha256
-                                    if (!sha.isNullOrBlank()) {
-                                        val precision = app.hushpod.automute.engine.HushCastPrefs.getMuteTimingPrecision(context)
-                                        val compiled = app.hushpod.automute.matcher.WordMatcher.compileRules(
-                                            autoMuteDb.dao().effectiveRules(context, episodeId),
-                                            muteActionMode
-                                        )
-                                        app.hushpod.automute.pipeline.AutoMuteAnalyzer(context, autoMuteDb)
-                                            .reevaluateMuteRulesWithCompiled(
-                                                fileSha256 = sha,
-                                                episodeId = episodeId,
-                                                prePadMs = precision.prePadMs,
-                                                postPadMs = precision.postPadMs,
-                                                compiled = compiled
-                                            )
-                                    }
                                     app.hushpod.automute.worker.RuleReevaluationWorker.enqueue(context, defaultActionMode = muteActionMode)
                                 }
                             }
@@ -661,26 +721,6 @@ fun PlayerHushCastSheet(
                     scope.launch(Dispatchers.IO) {
                         settingsRepository.hushCast.setPodcastWordMuting(origin, wordMuting)
                         app.hushpod.automute.engine.HushCastPrefs.setPodcastProfanityLevel(context, origin, level)
-                        if (HushCastEngineBridge.currentEpisodeId == episodeId) {
-                            HushCastEngineBridge.autoMuteProcessor.isEnabled = wordMuting ?: globalWordMuting
-                        }
-                        // This episode first, so the change is heard now; the rest in the background.
-                        val sha = autoMuteDb.dao().getStatus(episodeId)?.fileSha256
-                        if (!sha.isNullOrBlank()) {
-                            val precision = app.hushpod.automute.engine.HushCastPrefs.getMuteTimingPrecision(context)
-                            val compiled = app.hushpod.automute.matcher.WordMatcher.compileRules(
-                                autoMuteDb.dao().effectiveRules(context, episodeId),
-                                muteActionMode
-                            )
-                            app.hushpod.automute.pipeline.AutoMuteAnalyzer(context, autoMuteDb)
-                                .reevaluateMuteRulesWithCompiled(
-                                    fileSha256 = sha,
-                                    episodeId = episodeId,
-                                    prePadMs = precision.prePadMs,
-                                    postPadMs = precision.postPadMs,
-                                    compiled = compiled
-                                )
-                        }
                         app.hushpod.automute.worker.RuleReevaluationWorker.enqueue(context, defaultActionMode = muteActionMode)
                     }
                 }
@@ -694,8 +734,26 @@ fun PlayerHushCastSheet(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Word muting", style = MaterialTheme.typography.titleMedium)
+                        val activeMuteCount by androidx.compose.runtime.produceState(
+                            initialValue = muteSegments.count { it.enabled },
+                            key1 = episodeId,
+                            key2 = resolvedPolicy,
+                            key3 = muteSegments
+                        ) {
+                            value = if (resolvedPolicy?.wordMutingEnabled == false) {
+                                0
+                            } else {
+                                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                                    autoMuteDb.dao().loadResolvedMuteWindowsByEpisode(
+                                        episodeId = episodeId,
+                                        defaultActionMode = muteActionMode,
+                                        activeFilterSettings = resolvedPolicy?.filterSettings ?: globalFilters
+                                    ).size
+                                }
+                            }
+                        }
                         Text(
-                            text = "${muteSegments.count { it.enabled }} muted in this episode",
+                            text = "$activeMuteCount muted in this episode",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

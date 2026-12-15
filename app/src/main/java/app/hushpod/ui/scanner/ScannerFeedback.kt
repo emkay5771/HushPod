@@ -1,22 +1,34 @@
 package app.hushpod.ui.scanner
 
 import android.content.Context
+import android.database.ContentObserver
 import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
-import android.os.Build
+import android.media.SoundPool
+import android.os.Handler
+import android.os.Looper
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -28,18 +40,85 @@ import kotlin.math.sin
  * Tactile feedback engine for Scanner:
  * 1. Synthesized dry mechanical detent tick (920Hz -> 340Hz triangle wave, 14ms, ZERO white-noise static)
  * 2. Synthesized warm station lock thud + analog harmonic (220Hz -> 88Hz sine thud + soft 520Hz+ harmonic, 60ms)
- * 3. Two-tier haptics (light detent tick vs. firm lock click)
- * 4. OS Reduce Motion (`ANIMATOR_DURATION_SCALE == 0f`) + user `tuneMotionEnabled` check.
+ * 3. Preloaded `SoundPool` playback (zero per-tick AudioTrack allocations)
+ * 4. Two-tier haptics with `VibrationAttributes.USAGE_TOUCH`
+ * 5. Reactive OS Reduce Motion (`ANIMATOR_DURATION_SCALE == 0f`) + user `tuneMotionEnabled` check.
  */
 object ScannerFeedback {
 
     private const val SAMPLE_RATE = 44_100
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val tickSamples: ShortArray by lazy { synthesizeInterStationTick() }
 
+    private val lock = Any()
+    @Volatile
+    private var soundPool: SoundPool? = null
+    @Volatile
+    private var tickSoundId: Int = 0
+    @Volatile
+    private var lockSoundIds: IntArray = IntArray(13)
+    @Volatile
+    private var loadedSounds: MutableSet<Int> = HashSet()
+    @Volatile
+    private var initStarted: Boolean = false
+
     @Volatile
     private var lastTickWallMs: Long = 0L
+
+    private fun ensureSoundPoolInitialized(context: Context) {
+        if (initStarted) return
+        val appCtx = context.applicationContext
+        synchronized(lock) {
+            if (initStarted) return
+            initStarted = true
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val pool = SoundPool.Builder()
+                .setMaxStreams(4)
+                .setAudioAttributes(attrs)
+                .build()
+            pool.setOnLoadCompleteListener { _, sampleId, status ->
+                if (status == 0) {
+                    synchronized(lock) { loadedSounds.add(sampleId) }
+                }
+            }
+            soundPool = pool
+            scope.launch {
+                runCatching {
+                    val dir = File(appCtx.cacheDir, "scanner_sfx").apply { mkdirs() }
+                    val tickFile = File(dir, "detent_tick.wav")
+                    if (!tickFile.exists() || tickFile.length() == 0L) {
+                        writeWavPcm16(tickFile, tickSamples)
+                    }
+                    tickSoundId = pool.load(tickFile.absolutePath, 1)
+
+                    val ids = IntArray(13)
+                    for (idx in 0..12) {
+                        val lockFile = File(dir, "station_lock_$idx.wav")
+                        if (!lockFile.exists() || lockFile.length() == 0L) {
+                            writeWavPcm16(lockFile, synthesizeStationLock(idx))
+                        }
+                        ids[idx] = pool.load(lockFile.absolutePath, 1)
+                    }
+                    lockSoundIds = ids
+                }
+            }
+        }
+    }
+
+    fun releaseSoundPool() {
+        synchronized(lock) {
+            runCatching { soundPool?.release() }
+            soundPool = null
+            tickSoundId = 0
+            lockSoundIds = IntArray(13)
+            loadedSounds.clear()
+            initStarted = false
+        }
+    }
 
     fun fireDetentTick(context: Context, sfxEnabled: Boolean) {
         val now = System.currentTimeMillis()
@@ -48,17 +127,51 @@ object ScannerFeedback {
 
         vibrateLightTick(context)
         if (sfxEnabled) {
-            scope.launch { playStaticPcm(tickSamples, durationMs = 20L) }
+            ensureSoundPoolInitialized(context)
+            val id = tickSoundId
+            val pool = soundPool
+            if (pool != null && id != 0 && synchronized(lock) { loadedSounds.contains(id) }) {
+                pool.play(id, 0.85f, 0.85f, 1, 0, 1f)
+            }
         }
     }
 
     fun fireStationLock(context: Context, sfxEnabled: Boolean, channelIndex: Int = 0) {
         vibrateStationLock(context)
         if (sfxEnabled) {
-            scope.launch {
-                val samples = synthesizeStationLock(channelIndex.coerceIn(0, 12))
-                playStaticPcm(samples, durationMs = 70L)
+            ensureSoundPoolInitialized(context)
+            val clamped = channelIndex.coerceIn(0, 12)
+            val id = lockSoundIds.getOrElse(clamped) { 0 }
+            val pool = soundPool
+            if (pool != null && id != 0 && synchronized(lock) { loadedSounds.contains(id) }) {
+                pool.play(id, 1f, 1f, 2, 0, 1f)
             }
+        }
+    }
+
+    private fun writeWavPcm16(file: File, samples: ShortArray) {
+        val dataSize = samples.size * 2
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray(Charsets.US_ASCII))
+            putInt(36 + dataSize)
+            put("WAVE".toByteArray(Charsets.US_ASCII))
+            put("fmt ".toByteArray(Charsets.US_ASCII))
+            putInt(16) // PCM chunk size
+            putShort(1) // PCM format
+            putShort(1) // mono
+            putInt(SAMPLE_RATE)
+            putInt(SAMPLE_RATE * 2) // byte rate
+            putShort(2) // block align
+            putShort(16) // bits per sample
+            put("data".toByteArray(Charsets.US_ASCII))
+            putInt(dataSize)
+        }.array()
+        val pcmBytes = ByteBuffer.allocate(dataSize).order(ByteOrder.LITTLE_ENDIAN).apply {
+            for (s in samples) putShort(s)
+        }.array()
+        FileOutputStream(file).use { out ->
+            out.write(header)
+            out.write(pcmBytes)
         }
     }
 
@@ -125,51 +238,24 @@ object ScannerFeedback {
         return out
     }
 
-    private suspend fun playStaticPcm(samples: ShortArray, durationMs: Long) {
-        runCatching {
-            val track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(SAMPLE_RATE)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build()
-                )
-                .setBufferSizeInBytes((samples.size * 2).coerceAtLeast(AudioTrack.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)))
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .build()
-            track.write(samples, 0, samples.size)
-            track.play()
-            delay(durationMs + 25L)
-            runCatching { track.stop() }
-            track.release()
-        }
+    private fun resolveVibrator(context: Context): Vibrator? {
+        return context.getSystemService(VibratorManager::class.java)?.defaultVibrator
     }
 
-    private fun resolveVibrator(context: Context): Vibrator? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        }
+    private val touchVibrationAttributes: VibrationAttributes by lazy {
+        VibrationAttributes.Builder()
+            .setUsage(VibrationAttributes.USAGE_TOUCH)
+            .build()
     }
 
     private fun vibrateLightTick(context: Context) {
         runCatching {
             val vib = resolveVibrator(context) ?: return
             if (!vib.hasVibrator()) return
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                vib.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
-            } else {
-                vib.vibrate(VibrationEffect.createOneShot(8L, 60))
-            }
+            vib.vibrate(
+                VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK),
+                touchVibrationAttributes
+            )
         }
     }
 
@@ -177,19 +263,19 @@ object ScannerFeedback {
         runCatching {
             val vib = resolveVibrator(context) ?: return
             if (!vib.hasVibrator()) return
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK, VibrationEffect.Composition.PRIMITIVE_THUD)
+            val effect = if (vib.areAllPrimitivesSupported(
+                    VibrationEffect.Composition.PRIMITIVE_CLICK,
+                    VibrationEffect.Composition.PRIMITIVE_THUD
+                )
             ) {
-                val effect = VibrationEffect.startComposition()
+                VibrationEffect.startComposition()
                     .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.75f)
                     .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.65f, 18)
                     .compose()
-                vib.vibrate(effect)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                vib.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
             } else {
-                vib.vibrate(VibrationEffect.createOneShot(18L, 140))
+                VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
             }
+            vib.vibrate(effect, touchVibrationAttributes)
         }
     }
 
@@ -202,8 +288,41 @@ object ScannerFeedback {
 }
 
 @Composable
-fun rememberScannerMotionEnabled(userMotionEnabled: Boolean): Boolean {
+fun rememberReduceMotionEnabled(): Boolean {
     val context = LocalContext.current
-    val systemReduceMotion = remember(context) { ScannerFeedback.isSystemReduceMotionEnabled(context) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var reduceMotion by remember(context) {
+        mutableStateOf(ScannerFeedback.isSystemReduceMotionEnabled(context))
+    }
+
+    DisposableEffect(context, lifecycleOwner) {
+        val resolver = context.contentResolver
+        val uri = Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                reduceMotion = ScannerFeedback.isSystemReduceMotionEnabled(context)
+            }
+        }
+        runCatching {
+            resolver.registerContentObserver(uri, false, observer)
+        }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                reduceMotion = ScannerFeedback.isSystemReduceMotionEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        onDispose {
+            runCatching { resolver.unregisterContentObserver(observer) }
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+        }
+    }
+
+    return reduceMotion
+}
+
+@Composable
+fun rememberScannerMotionEnabled(userMotionEnabled: Boolean): Boolean {
+    val systemReduceMotion = rememberReduceMotionEnabled()
     return userMotionEnabled && !systemReduceMotion
 }
