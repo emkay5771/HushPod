@@ -178,12 +178,13 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         )
     }
 
-    fun tuneAdjacentChannel(direction: Int) {
+    fun tuneAdjacentChannel(direction: Int, autoPlay: Boolean = isPlaying) {
         mediaController?.sendCustomCommand(
             SessionCommand(
                 app.hushpod.scanner.PlaybackOrchestrator.COMMAND_TUNE_ADJACENT,
                 Bundle().apply {
                     putInt(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_DIRECTION, direction)
+                    putBoolean(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_AUTO_PLAY, autoPlay)
                 }
             ),
             Bundle.EMPTY

@@ -346,7 +346,7 @@ fun NewStationWizardSheet(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -356,7 +356,8 @@ fun NewStationWizardSheet(
                             else -> "New station · Name & look"
                         },
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
                     )
                     Text(
                         text = "$step / 3",
@@ -378,14 +379,22 @@ fun NewStationWizardSheet(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        var selectedTemplateId by remember { mutableStateOf<String?>(null) }
                         StationSelectionEngine.STARTER_TEMPLATES.forEach { tpl ->
                             val tplPal = ScannerPalette.deriveForTheme(tpl.accentColor)
+                            val isSelected = selectedTemplateId == tpl.id
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = if (isSelected) tplPal.container else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .border(
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) tplPal.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                        shape = RoundedCornerShape(16.dp)
+                                    )
                                     .clickable {
+                                        selectedTemplateId = tpl.id
                                         val (built, shows) = tpl.build(podcasts, episodesByOrigin, 0)
                                         name = built.name
                                         iconId = built.iconId
@@ -407,7 +416,6 @@ fun NewStationWizardSheet(
                                         sourceFolderId = null
                                         selectedOrigins.clear()
                                         selectedOrigins.addAll(shows.map { it.origin })
-                                        step = 2
                                     }
                             ) {
                                 Row(
@@ -569,6 +577,46 @@ fun NewStationWizardSheet(
                                                 text = pod.fetchTitle(),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = palette.container.copy(alpha = 0.55f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { footerPreviewExpanded = !footerPreviewExpanded }
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Preview · ${previewLineup?.countBadgeText ?: "0"} ep · ${formatListeningSecondsShort(previewLineup?.totalPrimaryAdjustedSec ?: 0)}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = palette.accent
+                                    )
+                                    Icon(
+                                        imageVector = if (footerPreviewExpanded) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+                                        contentDescription = "Toggle preview",
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                AnimatedVisibility(visible = footerPreviewExpanded) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        previewLineup?.primaryItems.orEmpty().take(3).forEach { item ->
+                                            Text(
+                                                text = "• ${item.bundle.episode.title}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
@@ -779,19 +827,57 @@ fun NewStationWizardSheet(
                             }
                         }
 
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = palette.container.copy(alpha = 0.55f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { footerPreviewExpanded = !footerPreviewExpanded }
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Preview · ${previewLineup?.countBadgeText ?: "0"} ep · ${formatListeningSecondsShort(previewLineup?.totalPrimaryAdjustedSec ?: 0)}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = palette.accent
+                                    )
+                                    Icon(
+                                        imageVector = if (footerPreviewExpanded) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+                                        contentDescription = "Toggle preview",
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                AnimatedVisibility(visible = footerPreviewExpanded) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        previewLineup?.primaryItems.orEmpty().take(3).forEach { item ->
+                                            Text(
+                                                text = "• ${item.bundle.episode.title}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             TextButton(onClick = { step = 1 }) { Text("Back") }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                TextButton(onClick = { step = 3 }) { Text("All settings") }
-                                Button(
-                                    enabled = stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty(),
-                                    onClick = { step = 3 }
-                                ) {
-                                    Text("Next")
-                                }
+                            Button(
+                                enabled = stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty(),
+                                onClick = { step = 3 }
+                            ) {
+                                Text("Next")
                             }
                         }
                     }
@@ -972,47 +1058,6 @@ fun NewStationWizardSheet(
                         }
                     }
                 }
-                if (currentStep in 1..2) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = palette.container.copy(alpha = 0.55f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { footerPreviewExpanded = !footerPreviewExpanded }
-                    ) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Preview · ${previewLineup?.countBadgeText ?: "0"} ep · ${formatListeningSecondsShort(previewLineup?.totalPrimaryAdjustedSec ?: 0)}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.accent
-                                )
-                                Icon(
-                                    imageVector = if (footerPreviewExpanded) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
-                                    contentDescription = "Toggle preview",
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            AnimatedVisibility(visible = footerPreviewExpanded) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    previewLineup?.primaryItems.orEmpty().take(3).forEach { item ->
-                                        Text(
-                                            text = "• ${item.bundle.episode.title}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
                 }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -1105,7 +1150,7 @@ fun StationEditorSheet(
     }
 
     val podcastsByOrigin = remember(podcasts) { podcasts.associateBy { it.origin } }
-    val palette = remember(accentHex) { ScannerPalette.derive(accentHex) }
+    val palette = ScannerPalette.deriveForTheme(accentHex)
 
     var showIconPicker by remember { mutableStateOf(false) }
     var showCustomColorDialog by remember { mutableStateOf(false) }
@@ -1508,6 +1553,7 @@ fun StationEditorSheet(
                     }
                 }
 
+                if (recencyFilter != StationRecencyFilter.ANYTIME) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1544,6 +1590,7 @@ fun StationEditorSheet(
                             }
                         }
                     }
+                }
                 }
 
                 Row(

@@ -154,13 +154,19 @@ jobs:
           2. Follow the setup wizard (or open **Settings → HushPod**) to download the on-device AI models over Wi-Fi.
           EOF
           fi
+          PRERELEASE_FLAG=""
+          if [[ "${GITHUB_REF_NAME}" == *-* || "${GITHUB_REF_NAME}" == "v1.2.0" ]]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" dist/*.apk --clobber
             gh release edit "${GITHUB_REF_NAME}" \
               --title "HushPod ${GITHUB_REF_NAME}" \
-              --notes-file /tmp/release_notes.md
+              --notes-file /tmp/release_notes.md \
+              ${PRERELEASE_FLAG}
           else
             gh release create "${GITHUB_REF_NAME}" dist/*.apk \
               --title "HushPod ${GITHUB_REF_NAME}" \
-              --notes-file /tmp/release_notes.md
+              --notes-file /tmp/release_notes.md \
+              ${PRERELEASE_FLAG}
           fi

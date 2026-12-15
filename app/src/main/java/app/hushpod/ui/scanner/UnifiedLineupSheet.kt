@@ -342,7 +342,7 @@ fun UnifiedLineupSheet(
                     }
                 } else if (activeTab == 0 && targetStationDetails != null) {
                     val lineup = stationLineup
-                    val pal = ScannerPalette.derive(targetStationDetails.station.accentColor)
+                    val pal = ScannerPalette.deriveForTheme(targetStationDetails.station.accentColor)
                     val isThisStationActive = activeSource is ActivePlaybackSource.Station &&
                         activeSource.stationId == targetStationDetails.station.id
 
@@ -549,7 +549,16 @@ fun UnifiedLineupSheet(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
-                                            onOpenEpisode(item.bundle.episode.origin, item.bundle.episode.id)
+                                            scope.launch {
+                                                withContext(Dispatchers.IO) {
+                                                    db.stations().setResumeEpisodeId(targetStationDetails.station.id, item.bundle.episode.id)
+                                                }
+                                                playerVm.tuneSource(
+                                                    PlaybackStatePrefs.stationSource(targetStationDetails.station.id),
+                                                    autoPlay = true
+                                                )
+                                                onDismiss()
+                                            }
                                         }
                                 ) {
                                     Row(

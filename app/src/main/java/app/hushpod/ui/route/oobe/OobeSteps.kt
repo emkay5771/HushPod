@@ -1116,7 +1116,21 @@ internal fun OobeScannerStep(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(MaterialShapes.Cookie12Sided.toShape())
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Rounded.GraphicEq,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
                 Text(
                     text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_title),
                     style = MaterialTheme.typography.headlineMedium,
@@ -1236,7 +1250,7 @@ internal fun OobeScannerStep(
                     trailingContent = {
                         Checkbox(
                             checked = checked,
-                            onCheckedChange = { onToggleTemplate(tmpl.id) }
+                            onCheckedChange = null
                         )
                     }
                 )

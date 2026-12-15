@@ -1143,6 +1143,8 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    private val tuneGeneration = java.util.concurrent.atomic.AtomicLong(0L)
+
     /**
      * Tunes the active player session to `"upnext"`, `"station:<id>"`, or `"list:<id>"`, saving the
      * outgoing channel's playhead & resume episode first.
@@ -1154,10 +1156,15 @@ class PlaybackService : MediaLibraryService() {
         skipSaveOutgoing: Boolean = false
     ): Boolean {
         val p = mediaSession?.player ?: return false
+        val gen = tuneGeneration.incrementAndGet()
         val outgoing = PlaybackStatePrefs.loadParsedActiveSource(this)
         val incoming = PlaybackStatePrefs.parseSource(targetRaw)
 
-        if (!skipSaveOutgoing) {
+        // Optimistically persist the incoming source immediately so rapid taps/drags and
+        // tuneAdjacentChannel() always advance from the latest selected channel.
+        PlaybackStatePrefs.saveActiveSource(this, incoming.raw)
+
+        if (!skipSaveOutgoing && outgoing.raw != incoming.raw && p.currentMediaItem != null) {
             app.hushpod.scanner.PlaybackOrchestrator.saveOutgoingPlayerState(
                 context = this,
                 db = db,
@@ -1177,6 +1184,9 @@ class PlaybackService : MediaLibraryService() {
             specificStartEpisodeId = specificEpisodeId
         )
 
+        // Drop superseded tune results so rapid channel flipping never overwrites the latest selection
+        if (tuneGeneration.get() != gen) return false
+
         PlaybackStatePrefs.saveActiveSource(this, resolved?.source?.raw ?: incoming.raw)
         scope.launch(Dispatchers.IO) {
             settingsRepository.scanner.markChannelSeen((resolved?.source ?: incoming).raw)
@@ -1184,8 +1194,8 @@ class PlaybackService : MediaLibraryService() {
         carCommands?.listsChanged()
 
         if (resolved == null || resolved.mediaItems.isEmpty()) {
+            // Pause without clearing media items so the Floating Mini-Player doesn't vanish mid-flip
             p.pause()
-            p.clearMediaItems()
             return false
         }
 

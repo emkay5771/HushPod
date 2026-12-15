@@ -36,8 +36,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -47,7 +49,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -89,6 +93,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -122,15 +127,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate as drawRotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -139,7 +150,9 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.hushpod.ScannerLayout
 import app.hushpod.api.db.model.PodcastEpisodeBundle
@@ -147,6 +160,8 @@ import app.hushpod.api.db.model.PodcastEpisodeModel
 import app.hushpod.api.db.model.PodcastModel
 import app.hushpod.api.db.model.StationScope
 import app.hushpod.api.db.model.StationWithDetails
+import app.hushpod.automute.storage.AutoMuteDatabase
+import app.hushpod.automute.storage.loadResolvedMuteWindowsByEpisode
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.matcher.ProfanityLevel
 import app.hushpod.background.ActivePlaybackSource
@@ -204,6 +219,10 @@ fun ScannerRoute(
     val userMotionEnabled by settingsRepository.scanner.tuneMotionEnabled.collectAsState(initial = true)
     val loopAround by settingsRepository.scanner.loopAroundEnabled.collectAsState(initial = true)
     val motionEnabled = rememberScannerMotionEnabled(userMotionEnabled)
+
+    LaunchedEffect(Unit) {
+        PlaybackStatePrefs.loadActiveSource(context)
+    }
 
     val activeSourceRaw by PlaybackStatePrefs.activeSourceFlow.collectAsState()
     val waitingEpisodeId by HushCastEngineBridge.waitingForFilteringEpisodeId.collectAsState()
@@ -325,6 +344,8 @@ fun ScannerRoute(
         if (targetIdx == activeChannelIndex) return
         tuneDirection = dirHint
         val target = channels[targetIdx]
+        // Optimistically update activeSourceFlow so rapid taps/drags always step from the latest channel
+        PlaybackStatePrefs.saveActiveSource(context, target.source.raw)
         ScannerFeedback.fireStationLock(context, sfxEnabled, targetIdx)
         playerVm.tuneSource(target.source.raw, autoPlay = playerVm.isPlaying || target.source !is ActivePlaybackSource.UpNext)
     }
@@ -609,7 +630,7 @@ fun ScannerRoute(
                         }
                     }
 
-                    // 3. Coming Up Next 3-Row Preview Card
+                    // 3. Coming Up Next Glanceable Preview (unboxed rows matching mockup; generous count in Modern)
                     item(key = "coming_up_next") {
                         ComingUpNextPreviewCard(
                             activeChannel = activeChannel,
@@ -618,6 +639,7 @@ fun ScannerRoute(
                             upNextPreview = upNextPreview,
                             playlistPreview = playlistPreview,
                             currentEpisodeId = playerVm.metadataEpisodeId,
+                            maxRows = if (scannerLayout == ScannerLayout.MODERN) 5 else 3,
                             onDismissWaitHint = { epId ->
                                 val stId = (activeChannel.source as? ActivePlaybackSource.Station)?.stationId
                                 if (!stId.isNullOrBlank()) {
@@ -641,7 +663,10 @@ fun ScannerRoute(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(
+                            horizontal = if (scannerLayout == ScannerLayout.MODERN) 0.dp else 16.dp,
+                            vertical = if (scannerLayout == ScannerLayout.MODERN) 0.dp else 8.dp
+                        )
                 ) {
                     TactileTunerDeck(
                         channels = channels,
@@ -649,6 +674,7 @@ fun ScannerRoute(
                         activeChannel = activeChannel,
                         palette = palette,
                         layout = scannerLayout,
+                        isPlaying = playerVm.isPlaying && activeSourceRaw == activeChannel.source.raw,
                         motionEnabled = motionEnabled,
                         sfxEnabled = sfxEnabled,
                         showPresetBank = showPresetBank,
@@ -668,8 +694,6 @@ fun ScannerRoute(
                     )
                 }
             }
-
-            FloatingMediaPlayerSpacer(additionalHeight = 4.dp)
         }
     }
 
@@ -887,7 +911,7 @@ private fun StarterStationsBanner(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 StationSelectionEngine.STARTER_TEMPLATES.forEach { tpl ->
-                    val pal = ScannerPalette.derive(tpl.accentColor)
+                    val pal = ScannerPalette.deriveForTheme(tpl.accentColor)
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = pal.container,
@@ -1045,6 +1069,96 @@ private fun PresetBankRow(
     }
 }
 
+private data class ScannerHardwarePalette(
+    val wellTop: Color,
+    val wellBottom: Color,
+    val wellBorder: Color,
+    val vfdTop: Color,
+    val vfdBottom: Color,
+    val vfdBorder: Color,
+    val vfdText: Color,
+    val vfdPillBg: Color,
+    val vfdPillBorder: Color,
+    val bezelLight: Color,
+    val bezelDark: Color,
+    val capColors: List<Color>,
+    val gripMark: Color,
+    val dimpleBg: Color,
+    val dimpleText: Color,
+    val dotInactive: Color,
+    val dotStopInactive: Color,
+    val iconInactive: Color,
+    val iconActiveBg: Color,
+    val presetBg: Color,
+    val presetCardBg: Color,
+    val presetCardBorder: Color,
+    val jogRidgeDark: Color,
+    val jogRidgeLight: Color
+)
+
+@Composable
+private fun rememberScannerHardwarePalette(): ScannerHardwarePalette {
+    val isDark = isSystemInDarkTheme()
+    return remember(isDark) {
+        if (isDark) {
+            ScannerHardwarePalette(
+                wellTop = Color(0xFF12151B),
+                wellBottom = Color(0xFF0E1117),
+                wellBorder = Color(0xFF3A4150),
+                vfdTop = Color(0xFF090C11),
+                vfdBottom = Color(0xFF111620),
+                vfdBorder = Color.White.copy(alpha = 0.08f),
+                vfdText = Color(0xFFE6E8EE),
+                vfdPillBg = Color.White.copy(alpha = 0.06f),
+                vfdPillBorder = Color.White.copy(alpha = 0.14f),
+                bezelLight = Color(0xFF2D3442),
+                bezelDark = Color(0xFF12151B),
+                capColors = listOf(Color(0xFF2B313C), Color(0xFF3C4454), Color(0xFF252A34), Color(0xFF38404E), Color(0xFF2B313C)),
+                gripMark = Color.White.copy(alpha = 0.45f),
+                dimpleBg = Color(0xFF151922),
+                dimpleText = Color(0xFFE6E8EE).copy(alpha = 0.55f),
+                dotInactive = Color.White.copy(alpha = 0.22f),
+                dotStopInactive = Color.White.copy(alpha = 0.65f),
+                iconInactive = Color(0xFF9CA3B2),
+                iconActiveBg = Color.White.copy(alpha = 0.12f),
+                presetBg = Color(0xFF0B0E14),
+                presetCardBg = Color.White.copy(alpha = 0.04f),
+                presetCardBorder = Color.White.copy(alpha = 0.10f),
+                jogRidgeDark = Color(0xFF14181F),
+                jogRidgeLight = Color(0xFF2D3442)
+            )
+        } else {
+            // Fully Light Brushed Anodized Aluminum deck for Light Mode (Braun / Dieter Rams LCD aesthetic)
+            ScannerHardwarePalette(
+                wellTop = Color(0xFFECEFF4),
+                wellBottom = Color(0xFFE0E5EE),
+                wellBorder = Color(0xFFC4CCD9),
+                vfdTop = Color(0xFFE4E8F0),
+                vfdBottom = Color(0xFFEDF0F6),
+                vfdBorder = Color(0xFFC4CCD9),
+                vfdText = Color(0xFF1B202A),
+                vfdPillBg = Color.White.copy(alpha = 0.72f),
+                vfdPillBorder = Color(0xFFBDC6D4),
+                bezelLight = Color(0xFFFAFBFD),
+                bezelDark = Color(0xFFC3CBD8),
+                capColors = listOf(Color(0xFFEDF0F5), Color(0xFFFAFBFD), Color(0xFFD5DCE7), Color(0xFFF3F5F9), Color(0xFFEDF0F5)),
+                gripMark = Color(0xFF475060).copy(alpha = 0.50f),
+                dimpleBg = Color(0xFFE1E6EF),
+                dimpleText = Color(0xFF475060).copy(alpha = 0.72f),
+                dotInactive = Color(0xFF525B6B).copy(alpha = 0.28f),
+                dotStopInactive = Color(0xFF3E4654).copy(alpha = 0.68f),
+                iconInactive = Color(0xFF525B6B),
+                iconActiveBg = Color.White.copy(alpha = 0.80f),
+                presetBg = Color(0xFFE8ECF3),
+                presetCardBg = Color.White.copy(alpha = 0.72f),
+                presetCardBorder = Color(0xFFC4CCD9),
+                jogRidgeDark = Color(0xFFC6CEDB),
+                jogRidgeLight = Color(0xFFF7F9FC)
+            )
+        }
+    }
+}
+
 @Composable
 private fun TactileTunerDeck(
     channels: List<DialChannelDescriptor>,
@@ -1052,6 +1166,7 @@ private fun TactileTunerDeck(
     activeChannel: DialChannelDescriptor,
     palette: app.hushpod.scanner.TonalStationPalette,
     layout: ScannerLayout,
+    isPlaying: Boolean,
     motionEnabled: Boolean,
     sfxEnabled: Boolean,
     showPresetBank: Boolean,
@@ -1062,13 +1177,19 @@ private fun TactileTunerDeck(
     onSelectIndex: (Int) -> Unit
 ) {
     val context = LocalContext.current
+    val isDark = isSystemInDarkTheme()
+    val hw = rememberScannerHardwarePalette()
+    val vfdAccent = palette.accent
     val stationCount = (channels.size - 1).coerceAtLeast(0)
-    val chReadout = "CH $activeIndex/$stationCount"
+    val chReadout = when (activeChannel.source) {
+        is ActivePlaybackSource.UpNext -> "CH 0/$stationCount"
+        is ActivePlaybackSource.Playlist -> "PLAYLIST"
+        is ActivePlaybackSource.Station -> "CH $activeIndex/$stationCount"
+    }
     val latestActiveIndex by rememberUpdatedState(activeIndex)
     val latestSfxEnabled by rememberUpdatedState(sfxEnabled)
     val latestOnStep by rememberUpdatedState(onStep)
     val latestOnSelectIndex by rememberUpdatedState(onSelectIndex)
-    var modernDockExpanded by remember { mutableStateOf(false) }
 
     val dialAccessibleModifier = Modifier.semantics {
         contentDescription = "Station tuner, ${activeChannel.title}"
@@ -1087,477 +1208,1107 @@ private fun TactileTunerDeck(
         }
     }
 
-    val containerColor = if (layout == ScannerLayout.MODERN) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        Color(0xFF12151B)
+    // Modern layout: zero retro bezel / zero VFD — bottom-anchored M3E Persistent Sheet Dock
+    if (layout == ScannerLayout.MODERN) {
+        ModernChannelDock(
+            channels = channels,
+            activeIndex = activeIndex,
+            onSelectIndex = onSelectIndex,
+            onAddStation = onAddStation
+        )
+        return
     }
 
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = containerColor,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, palette.accent.copy(alpha = 0.28f), RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(hw.wellTop, hw.wellBottom)))
+            .border(1.dp, hw.wellBorder, RoundedCornerShape(24.dp))
+    ) {
+        AnimatedContent(
+            targetState = layout,
+            transitionSpec = {
+                if (motionEnabled) {
+                    (fadeIn(tween(220)) + expandVertically(tween(220))).togetherWith(fadeOut(tween(160)) + shrinkVertically(tween(160)))
+                } else {
+                    fadeIn(tween(1)).togetherWith(fadeOut(tween(1)))
+                }
+            },
+            label = "scannerHardwareLayout"
+        ) { currentLayout ->
+            when (currentLayout) {
+                ScannerLayout.THUMB_ARC -> {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // Top Single-Row VFD Glass Header
+                        VfdGlassHeader(
+                            chReadout = chReadout,
+                            activeChannel = activeChannel,
+                            vfdAccent = vfdAccent,
+                            hw = hw,
+                            isPlaying = isPlaying,
+                            motionEnabled = motionEnabled,
+                            showPresetBank = showPresetBank,
+                            canStep = channels.size > 1,
+                            onStep = onStep,
+                            onTogglePresetBank = onTogglePresetBank
+                        )
+
+                        // Swap between 142dp Flywheel Dial Stage and Inline Neo-Retro Backlit Preset Bank
+                        AnimatedContent(
+                            targetState = showPresetBank,
+                            transitionSpec = {
+                                if (motionEnabled) {
+                                    fadeIn(tween(200)).togetherWith(fadeOut(tween(150)))
+                                } else {
+                                    fadeIn(tween(1)).togetherWith(fadeOut(tween(1)))
+                                }
+                            },
+                            label = "thumbArcPresetSwap"
+                        ) { presetOpen ->
+                            if (presetOpen) {
+                                InlineBacklitPresetBank(
+                                    channels = channels,
+                                    activeIndex = activeIndex,
+                                    stationCount = stationCount,
+                                    hw = hw,
+                                    isDark = isDark,
+                                    toggleLabel = "DIAL",
+                                    onSelect = { idx ->
+                                        onSelectIndex(idx)
+                                        onTogglePresetBank()
+                                    },
+                                    onClose = onTogglePresetBank,
+                                    onAddStation = onAddStation
+                                )
+                            } else {
+                                ThumbArcFlywheelStage(
+                                    channels = channels,
+                                    activeIndex = activeIndex,
+                                    palette = palette,
+                                    hw = hw,
+                                    motionEnabled = motionEnabled,
+                                    accessibleModifier = dialAccessibleModifier,
+                                    onDetentTick = { ScannerFeedback.fireDetentTick(context, latestSfxEnabled) },
+                                    onStep = { delta -> latestOnStep(delta) },
+                                    onSelectIndex = { idx -> latestOnSelectIndex(idx) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                ScannerLayout.JOG -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AnimatedContent(
+                            targetState = showPresetBank,
+                            transitionSpec = {
+                                if (motionEnabled) fadeIn(tween(180)).togetherWith(fadeOut(tween(140)))
+                                else fadeIn(tween(1)).togetherWith(fadeOut(tween(1)))
+                            },
+                            label = "jogPresetSwap"
+                        ) { presetOpen ->
+                            if (presetOpen) {
+                                InlineBacklitPresetBank(
+                                    channels = channels,
+                                    activeIndex = activeIndex,
+                                    stationCount = stationCount,
+                                    hw = hw,
+                                    isDark = isDark,
+                                    toggleLabel = "JOG",
+                                    onSelect = { idx ->
+                                        onSelectIndex(idx)
+                                        onTogglePresetBank()
+                                    },
+                                    onClose = onTogglePresetBank,
+                                    onAddStation = onAddStation
+                                )
+                            } else {
+                                JogWheelStage(
+                                    channels = channels,
+                                    activeIndex = activeIndex,
+                                    palette = palette,
+                                    hw = hw,
+                                    isDark = isDark,
+                                    motionEnabled = motionEnabled,
+                                    accessibleModifier = dialAccessibleModifier,
+                                    onDetentTick = { ScannerFeedback.fireDetentTick(context, latestSfxEnabled) },
+                                    onStep = { delta -> latestOnStep(delta) },
+                                    onSelectIndex = { idx -> latestOnSelectIndex(idx) }
+                                )
+                            }
+                        }
+
+                        // Compact Bottom VFD Footer (CH 1/N | ◂ [NAME ▾] ▸ | JOG)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Brush.verticalGradient(listOf(hw.vfdTop, hw.vfdBottom)))
+                                .border(1.dp, hw.vfdBorder, RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = chReadout,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = vfdAccent,
+                                maxLines = 1,
+                                modifier = Modifier.width(56.dp)
+                            )
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(hw.vfdPillBg)
+                                        .border(1.dp, hw.vfdPillBorder, CircleShape)
+                                        .clickable(enabled = channels.size > 1) { onStep(-1) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("◂", color = hw.vfdText, fontSize = 11.sp)
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(CircleShape)
+                                        .background(hw.vfdPillBg)
+                                        .border(1.dp, hw.vfdPillBorder, CircleShape)
+                                        .clickable { onTogglePresetBank() }
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = ScannerIcons.resolve(activeChannel.iconId),
+                                        contentDescription = null,
+                                        tint = vfdAccent,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        text = activeChannel.title.uppercase(java.util.Locale.US),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.8.sp,
+                                        color = vfdAccent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = if (showPresetBank) "▴" else "▾",
+                                        color = hw.vfdText.copy(alpha = 0.75f),
+                                        fontSize = 10.sp
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(hw.vfdPillBg)
+                                        .border(1.dp, hw.vfdPillBorder, CircleShape)
+                                        .clickable(enabled = channels.size > 1) { onStep(1) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("▸", color = hw.vfdText, fontSize = 11.sp)
+                                }
+                            }
+                            Text(
+                                text = "JOG",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.sp,
+                                letterSpacing = 1.2.sp,
+                                color = hw.vfdText.copy(alpha = 0.55f),
+                                modifier = Modifier.width(34.dp)
+                            )
+                        }
+                    }
+                }
+
+                ScannerLayout.MODERN -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun VfdGlassHeader(
+    chReadout: String,
+    activeChannel: DialChannelDescriptor,
+    vfdAccent: Color,
+    hw: ScannerHardwarePalette,
+    isPlaying: Boolean,
+    motionEnabled: Boolean,
+    showPresetBank: Boolean,
+    canStep: Boolean,
+    onStep: (Int) -> Unit,
+    onTogglePresetBank: () -> Unit
+) {
+    val eqTransition = rememberInfiniteTransition(label = "vfdEq")
+    val eq1 by eqTransition.animateFloat(0.30f, 1f, infiniteRepeatable(tween(460), RepeatMode.Reverse), label = "vfdEq1")
+    val eq2 by eqTransition.animateFloat(0.85f, 0.28f, infiniteRepeatable(tween(560), RepeatMode.Reverse), label = "vfdEq2")
+    val eq3 by eqTransition.animateFloat(0.45f, 0.95f, infiniteRepeatable(tween(390), RepeatMode.Reverse), label = "vfdEq3")
+    val eq4 by eqTransition.animateFloat(0.70f, 0.32f, infiniteRepeatable(tween(510), RepeatMode.Reverse), label = "vfdEq4")
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(hw.vfdTop, hw.vfdBottom)))
+            .drawWithCache {
+                val scanColor = Color.White.copy(alpha = 0.03f)
+                onDrawWithContent {
+                    drawContent()
+                    var y = 0f
+                    val step = 3.dp.toPx()
+                    while (y < size.height) {
+                        drawLine(scanColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                        y += step
+                    }
+                    drawLine(hw.vfdBorder, Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), strokeWidth = 1.dp.toPx())
+                }
+            }
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = chReadout,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.8.sp,
+            color = vfdAccent,
+            maxLines = 1,
+            modifier = Modifier.width(56.dp)
+        )
+
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(hw.vfdPillBg)
+                    .border(1.dp, hw.vfdPillBorder, CircleShape)
+                    .clickable(enabled = canStep) { onStep(-1) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("◂", color = hw.vfdText, fontSize = 11.sp)
+            }
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(CircleShape)
+                    .background(hw.vfdPillBg)
+                    .border(1.dp, hw.vfdPillBorder, CircleShape)
+                    .clickable { onTogglePresetBank() }
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = ScannerIcons.resolve(activeChannel.iconId),
+                    contentDescription = null,
+                    tint = vfdAccent,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                if (motionEnabled) {
+                    AnimatedContent(
+                        targetState = activeChannel.title.uppercase(java.util.Locale.US),
+                        transitionSpec = {
+                            (slideInVertically(tween(180)) { it / 2 } + fadeIn(tween(150)))
+                                .togetherWith(slideOutVertically(tween(140)) { -it / 2 } + fadeOut(tween(120)))
+                        },
+                        modifier = Modifier.weight(1f, fill = false),
+                        label = "vfdTitleFlip"
+                    ) { title ->
+                        Text(
+                            text = title,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = vfdAccent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else {
+                    Text(
+                        text = activeChannel.title.uppercase(java.util.Locale.US),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                        color = vfdAccent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = if (showPresetBank) "▴" else "▾",
+                    color = hw.vfdText.copy(alpha = 0.80f),
+                    fontSize = 10.sp
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(hw.vfdPillBg)
+                    .border(1.dp, hw.vfdPillBorder, CircleShape)
+                    .clickable(enabled = canStep) { onStep(1) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("▸", color = hw.vfdText, fontSize = 11.sp)
+            }
+        }
+
+        // 4-Bar Animated VFD EQ Wave
+        Row(
+            modifier = Modifier
+                .width(42.dp)
+                .height(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.5.dp, Alignment.End),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            val bars = if (isPlaying && motionEnabled) listOf(eq1, eq2, eq3, eq4) else listOf(0.28f, 0.28f, 0.28f, 0.28f)
+            bars.forEach { frac ->
+                Box(
+                    modifier = Modifier
+                        .width(2.5.dp)
+                        .height((14f * frac).dp)
+                        .clip(CircleShape)
+                        .background(vfdAccent.copy(alpha = if (isPlaying) 1f else 0.45f))
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThumbArcFlywheelStage(
+    channels: List<DialChannelDescriptor>,
+    activeIndex: Int,
+    palette: app.hushpod.scanner.TonalStationPalette,
+    hw: ScannerHardwarePalette,
+    motionEnabled: Boolean,
+    accessibleModifier: Modifier,
+    onDetentTick: () -> Unit,
+    onStep: (Int) -> Unit,
+    onSelectIndex: (Int) -> Unit
+) {
+    var flywheelAngleTarget by remember { mutableFloatStateOf(0f) }
+    var lastIdx by remember { mutableIntStateOf(activeIndex) }
+    var lastStepDir by remember { mutableIntStateOf(0) }
+    LaunchedEffect(activeIndex, channels.size) {
+        if (activeIndex != lastIdx && channels.isNotEmpty()) {
+            var delta = activeIndex - lastIdx
+            if (delta > channels.size / 2) delta -= channels.size
+            if (delta < -channels.size / 2) delta += channels.size
+            flywheelAngleTarget += delta * 24f
+            lastStepDir = if (delta >= 0) 1 else -1
+            lastIdx = activeIndex
+        }
+    }
+
+    val flywheelRotation by animateFloatAsState(
+        targetValue = flywheelAngleTarget,
+        animationSpec = if (motionEnabled) spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow) else tween(1),
+        label = "flywheelSpin"
+    )
+    val rippleProgress = remember { Animatable(1f) }
+    LaunchedEffect(activeIndex) {
+        if (motionEnabled) {
+            rippleProgress.snapTo(0f)
+            rippleProgress.animateTo(1f, tween(340))
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .systemGestureExclusion()
+            .height(148.dp)
+            .then(accessibleModifier)
+            .pointerInput(channels.size) {
+                val stepPx = 42.dp.toPx()
+                var accumPx = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { accumPx = 0f },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        accumPx += dragAmount
+                        // Natural scroll: dragging left pulls the next (+1) channel from the right into center
+                        while (accumPx <= -stepPx) {
+                            accumPx += stepPx
+                            onDetentTick()
+                            onStep(1)
+                        }
+                        while (accumPx >= stepPx) {
+                            accumPx -= stepPx
+                            onDetentTick()
+                            onStep(-1)
+                        }
+                    }
+                )
+            }
+    ) {
+        val density = LocalDensity.current
+        val stageW = with(density) { maxWidth.toPx() }
+        val cx = stageW / 2f
+        val cy = with(density) { 144.dp.toPx() }
+        val dotRadius = with(density) { 104.dp.toPx() }
+        val iconRadius = with(density) { 124.dp.toPx() }
+        val stopAngles = remember { listOf(-48, -24, 0, 24, 48) }
+
+        // 1. Machined Dot-Ring (-72°..+72° every 6°) + Fixed 12-o'clock Tuning Needle
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            for (stepDeg in -72..72 step 6) {
+                val rad = (stepDeg - 90.0) * (PI / 180.0)
+                val x = cx + (dotRadius * cos(rad)).toFloat()
+                val y = cy + (dotRadius * sin(rad)).toFloat()
+                val slot = stopAngles.indexOf(stepDeg)
+                if (slot != -1) {
+                    val off = slot - 2
+                    val isCur = off == 0
+                    val fade = when (kotlin.math.abs(off)) {
+                        0 -> 1f
+                        1 -> 0.85f
+                        else -> 0.52f
+                    }
+                    if (isCur) {
+                        drawCircle(
+                            color = palette.accent.copy(alpha = 0.28f),
+                            radius = 7.5.dp.toPx(),
+                            center = Offset(x, y)
+                        )
+                    }
+                    drawCircle(
+                        color = if (isCur) palette.accent else hw.dotStopInactive.copy(alpha = fade),
+                        radius = if (isCur) 4.4.dp.toPx() else 3.2.dp.toPx(),
+                        center = Offset(x, y)
+                    )
+                } else {
+                    // Progressive directional ripple on inter-station dots
+                    val isRippleDot = motionEnabled && rippleProgress.value < 0.99f && (
+                        (lastStepDir >= 0 && stepDeg in listOf(-18, -12, -6)) ||
+                            (lastStepDir < 0 && stepDeg in listOf(18, 12, 6))
+                        )
+                    val rippleAlpha = if (isRippleDot) (1f - rippleProgress.value).coerceIn(0f, 1f) else 0f
+                    drawCircle(
+                        color = if (rippleAlpha > 0.1f) palette.accent.copy(alpha = rippleAlpha) else hw.dotInactive,
+                        radius = if (rippleAlpha > 0.1f) 2.2.dp.toPx() else 1.2.dp.toPx(),
+                        center = Offset(x, y)
+                    )
+                }
+            }
+
+            // Fixed 12-o'clock Glowing Tuning Needle (cleanly between dot ring at 40dp and flywheel bezel at 56dp)
+            val needleTop = with(density) { 46.dp.toPx() }
+            val needleBottom = needleTop + with(density) { 8.dp.toPx() }
+            drawLine(
+                color = palette.accent.copy(alpha = 0.35f),
+                start = Offset(cx, needleTop),
+                end = Offset(cx, needleBottom),
+                strokeWidth = 5.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = palette.accent,
+                start = Offset(cx, needleTop),
+                end = Offset(cx, needleBottom),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+
+        // 2. 5-Stop Sliding Outer Station Icon Ring
+        val total = channels.size
+        if (total > 0) {
+            val offsets = if (total >= 5) listOf(-2, -1, 0, 1, 2)
+            else if (total >= 3) listOf(-1, 0, 1)
+            else if (total == 2) listOf(0, 1)
+            else listOf(0)
+
+            offsets.forEach { off ->
+                val deg = off * 24
+                val stIdx = ((activeIndex + off) % total + total) % total
+                val ch = channels[stIdx]
+                val isCur = off == 0
+                val fade = when (kotlin.math.abs(off)) {
+                    0 -> 1f
+                    1 -> 0.85f
+                    else -> 0.52f
+                }
+                val rad = (deg - 90.0) * (PI / 180.0)
+                val bx = cx + (iconRadius * cos(rad)).toFloat()
+                val by = cy + (iconRadius * sin(rad)).toFloat()
+                val btnHalfPx = with(density) { 14.dp.toPx() }
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset((bx - btnHalfPx).roundToInt(), (by - btnHalfPx).roundToInt()) }
+                        .size(28.dp)
+                        .alpha(fade)
+                        .clip(CircleShape)
+                        .background(if (isCur) hw.iconActiveBg else Color.Transparent)
+                        .clickable { onSelectIndex(stIdx) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = ScannerIcons.resolve(ch.iconId),
+                        contentDescription = ch.title,
+                        tint = if (isCur) palette.accent else hw.iconInactive,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+
+        // 3. Half-Recessed Physical Knurled Machined Flywheel (184dp bezel / 148dp brushed cap)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .offset(y = 92.dp)
+                .requiredSize(184.dp)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(hw.bezelLight, hw.bezelDark)))
+                .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .requiredSize(148.dp)
+                    .clip(CircleShape)
+                    .background(Brush.sweepGradient(hw.capColors))
+                    .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                // 12 Rotating Radial Grip Marks
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawRotate(degrees = flywheelRotation) {
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val inner = size.width / 2f - 15.dp.toPx()
+                        val outer = size.width / 2f - 6.dp.toPx()
+                        for (a in 0 until 360 step 30) {
+                            val r = a * (PI / 180.0)
+                            drawLine(
+                                color = hw.gripMark,
+                                start = Offset(center.x + (inner * cos(r)).toFloat(), center.y + (inner * sin(r)).toFloat()),
+                                end = Offset(center.x + (outer * cos(r)).toFloat(), center.y + (outer * sin(r)).toFloat()),
+                                strokeWidth = 1.6.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
+                    }
+                }
+                // Center Dimple
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(hw.dimpleBg)
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "TUNE",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.4.sp,
+                        color = hw.dimpleText
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineBacklitPresetBank(
+    channels: List<DialChannelDescriptor>,
+    activeIndex: Int,
+    stationCount: Int,
+    hw: ScannerHardwarePalette,
+    isDark: Boolean,
+    toggleLabel: String,
+    onSelect: (Int) -> Unit,
+    onClose: () -> Unit,
+    onAddStation: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(hw.presetBg)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "PRESET BANK · DIRECT TUNE",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                letterSpacing = 1.sp,
+                color = if (isDark) Color.White.copy(alpha = 0.65f) else Color(0xFF475060)
+            )
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = Color.Transparent,
+                modifier = Modifier
+                    .border(1.dp, hw.presetCardBorder, RoundedCornerShape(6.dp))
+                    .clickable(onClick = onClose)
+            ) {
+                Text(
+                    text = toggleLabel,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                )
+            }
+        }
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(112.dp)
+        ) {
+            gridItemsIndexed(channels, key = { _, ch -> "pb_${ch.source.raw}" }) { idx, ch ->
+                val isAct = idx == activeIndex
+                val chPal = ScannerPalette.deriveForTheme(ch.accentColor)
+                val chTag = when (ch.source) {
+                    is ActivePlaybackSource.UpNext -> "CH 0/$stationCount"
+                    is ActivePlaybackSource.Playlist -> "PLAYLIST"
+                    is ActivePlaybackSource.Station -> "CH $idx/$stationCount"
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (isAct) chPal.accent.copy(alpha = 0.14f) else hw.presetCardBg)
+                        .border(
+                            width = if (isAct) 1.2.dp else 1.dp,
+                            color = if (isAct) chPal.accent else hw.presetCardBorder,
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .clickable { onSelect(idx) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(if (isAct) chPal.accent else hw.dotInactive)
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = ch.title.uppercase(java.util.Locale.US),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isAct) chPal.accent else if (isDark) Color(0xFFE6E8EE) else Color(0xFF1A1F29),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = chTag,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            color = if (isDark) Color.White.copy(alpha = 0.6f) else Color(0xFF5A6475),
+                            maxLines = 1
+                        )
+                    }
+                    if (ch.hasUnseen && !isAct) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(chPal.accent)
+                        )
+                    }
+                }
+            }
+            item(key = "pb_add_new") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(hw.presetCardBg)
+                        .border(1.dp, hw.presetCardBorder, RoundedCornerShape(10.dp))
+                        .clickable(onClick = onAddStation)
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        Icons.Rounded.Add,
+                        contentDescription = null,
+                        tint = if (isDark) Color(0xFFE6E8EE) else Color(0xFF1A1F29),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "NEW STATION",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isDark) Color(0xFFE6E8EE) else Color(0xFF1A1F29)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JogWheelStage(
+    channels: List<DialChannelDescriptor>,
+    activeIndex: Int,
+    palette: app.hushpod.scanner.TonalStationPalette,
+    hw: ScannerHardwarePalette,
+    isDark: Boolean,
+    motionEnabled: Boolean,
+    accessibleModifier: Modifier,
+    onDetentTick: () -> Unit,
+    onStep: (Int) -> Unit,
+    onSelectIndex: (Int) -> Unit
+) {
+    var jogScrollPx by remember { mutableFloatStateOf(0f) }
+    val animatedJogShift by animateFloatAsState(
+        targetValue = jogScrollPx,
+        animationSpec = if (motionEnabled) spring(stiffness = Spring.StiffnessMedium) else tween(1),
+        label = "jogCylinderShift"
+    )
+    val bandPos by animateFloatAsState(
+        targetValue = activeIndex.toFloat(),
+        animationSpec = if (motionEnabled) spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow) else tween(1),
+        label = "jogBandPos"
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 1. Upper Frequency / Station Ruler Track with Scrolling Station Icons
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (isDark) Color.White.copy(alpha = 0.03f) else Color.Black.copy(alpha = 0.05f))
+        ) {
+            val density = LocalDensity.current
+            val widthPx = with(density) { maxWidth.toPx() }
+            val centerX = widthPx / 2f
+            val spacingPx = with(density) { 64.dp.toPx() }
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val count = channels.size.coerceAtLeast(1)
+                for (i in 0 until count) {
+                    val x = centerX + (i - bandPos) * spacingPx
+                    if (x < -20f || x > size.width + 20f) continue
+                    val isCur = i == activeIndex
+                    drawLine(
+                        color = if (isCur) palette.accent else hw.dotStopInactive,
+                        start = Offset(x, size.height - 10.dp.toPx()),
+                        end = Offset(x, size.height - 3.dp.toPx()),
+                        strokeWidth = if (isCur) 2.8.dp.toPx() else 1.5.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    // Minor ticks between stations
+                    for (m in 1..3) {
+                        val mx = x + (spacingPx / 4f) * m
+                        if (mx in 8f..(size.width - 8f)) {
+                            drawLine(
+                                color = hw.dotInactive,
+                                start = Offset(mx, size.height - 7.dp.toPx()),
+                                end = Offset(mx, size.height - 3.dp.toPx()),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Scrolling tappable station icons aligned above each major tick
+            val iconBtnHalfPx = with(density) { 12.dp.toPx() }
+            channels.forEachIndexed { idx, ch ->
+                val x = centerX + (idx - bandPos) * spacingPx
+                if (x in (-iconBtnHalfPx)..(widthPx + iconBtnHalfPx)) {
+                    val isCur = idx == activeIndex
+                    val dist = kotlin.math.abs(idx - bandPos)
+                    val fade = (1f - dist * 0.25f).coerceIn(0.35f, 1f)
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset((x - iconBtnHalfPx).roundToInt(), with(density) { 4.dp.toPx() }.roundToInt()) }
+                            .size(24.dp)
+                            .alpha(fade)
+                            .clip(CircleShape)
+                            .background(if (isCur) hw.iconActiveBg else Color.Transparent)
+                            .clickable { onSelectIndex(idx) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = ScannerIcons.resolve(ch.iconId),
+                            contentDescription = ch.title,
+                            tint = if (isCur) palette.accent else hw.iconInactive,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. Machined 3D-Shaded Horizontal Knurled Cylinder
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .systemGestureExclusion()
+                .height(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(hw.jogRidgeDark)
+                .border(1.dp, hw.wellBorder, RoundedCornerShape(12.dp))
+                .then(accessibleModifier)
+                .pointerInput(channels.size) {
+                    val stepPx = 42.dp.toPx()
+                    var accumPx = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { accumPx = 0f },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            accumPx += dragAmount
+                            jogScrollPx += dragAmount
+                            // Natural scroll: dragging left pulls the next (+1) channel from the right into center
+                            while (accumPx <= -stepPx) {
+                                accumPx += stepPx
+                                onDetentTick()
+                                onStep(1)
+                            }
+                            while (accumPx >= stepPx) {
+                                accumPx -= stepPx
+                                onDetentTick()
+                                onStep(-1)
+                            }
+                        }
+                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val step = 8.dp.toPx()
+                val phase = ((animatedJogShift % step) + step) % step
+                var x = phase
+                while (x < size.width) {
+                    drawLine(
+                        color = hw.jogRidgeLight,
+                        start = Offset(x, 0f),
+                        end = Offset(x, size.height),
+                        strokeWidth = 2.dp.toPx()
+                    )
+                    x += step
+                }
+                // Cylindrical top/bottom specular highlight & shadow overlay
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0.0f to Color.Black.copy(alpha = if (isDark) 0.65f else 0.22f),
+                        0.28f to Color.White.copy(alpha = if (isDark) 0.08f else 0.35f),
+                        0.50f to Color.White.copy(alpha = if (isDark) 0.14f else 0.45f),
+                        0.78f to Color.Black.copy(alpha = if (isDark) 0.24f else 0.10f),
+                        1.0f to Color.Black.copy(alpha = if (isDark) 0.72f else 0.28f)
+                    )
+                )
+                // Glowing Center Accent Marker
+                val cx = size.width / 2f
+                drawRoundRect(
+                    color = palette.accent,
+                    topLeft = Offset(cx - 2.dp.toPx(), 6.dp.toPx()),
+                    size = Size(4.dp.toPx(), size.height - 12.dp.toPx()),
+                    cornerRadius = CornerRadius(2.dp.toPx())
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModernChannelDock(
+    channels: List<DialChannelDescriptor>,
+    activeIndex: Int,
+    onSelectIndex: (Int) -> Unit,
+    onAddStation: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Surface(
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 2.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+            )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .animateContentSize()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Inline Toggleable Preset Bank (`AnimatedVisibility` from VFD pill tap)
-            AnimatedVisibility(
-                visible = showPresetBank,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
+            // Drag Handle Pill
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(vertical = 2.dp),
+                contentAlignment = Alignment.Center
             ) {
-                PresetBankRow(
-                    channels = channels,
-                    activeIndex = activeIndex,
-                    onSelect = onSelectIndex,
-                    onAddStation = onAddStation,
-                    onReorderStations = onReorderStations
+                Box(
+                    modifier = Modifier
+                        .width(34.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f))
                 )
             }
 
-            // Recessed VFD Readout Bar (tappable to toggle Preset Bank) + Nudge Buttons (◂ / ▸)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                FilledTonalIconButton(
-                    onClick = { onStep(-1) },
-                    enabled = channels.size > 1,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = if (layout == ScannerLayout.MODERN) MaterialTheme.colorScheme.surfaceContainerHighest else Color(0xFF1E232B),
-                        contentColor = if (layout == ScannerLayout.MODERN) MaterialTheme.colorScheme.onSurface else Color(0xFFE6E8EE)
-                    ),
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous channel")
-                }
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (layout == ScannerLayout.MODERN) {
-                                Brush.verticalGradient(listOf(palette.container.copy(alpha = 0.7f), palette.container))
-                            } else {
-                                Brush.verticalGradient(listOf(Color(0xFF090C11), Color(0xFF111620)))
-                            }
-                        )
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
-                        .clickable { onTogglePresetBank() }
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val vfdContent: @Composable (Pair<String, String>) -> Unit = { (readout, title) ->
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = readout,
-                                    fontFamily = FontFamily.Monospace,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.accent
-                                )
-                                Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (layout == ScannerLayout.MODERN) MaterialTheme.colorScheme.onSurface else Color(0xFFE6E8EE),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        if (motionEnabled) {
-                            AnimatedContent(
-                                targetState = chReadout to activeChannel.title,
-                                transitionSpec = {
-                                    (slideInVertically(tween(180)) { it / 2 } + fadeIn(tween(150)))
-                                        .togetherWith(slideOutVertically(tween(140)) { -it / 2 } + fadeOut(tween(120)))
-                                },
-                                modifier = Modifier.weight(1f),
-                                label = "vfdSplitFlap"
-                            ) { state ->
-                                vfdContent(state)
-                            }
-                        } else {
-                            Box(Modifier.weight(1f)) {
-                                vfdContent(chReadout to activeChannel.title)
-                            }
-                        }
-
-                        Spacer(Modifier.width(8.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = palette.container
-                            ) {
-                                Text(
-                                    text = "${activeChannel.badgeCountText} ep",
-                                    fontFamily = FontFamily.Monospace,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.accent,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                )
-                            }
-                            Icon(
-                                imageVector = if (showPresetBank) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
-                                contentDescription = "Toggle preset bank",
-                                tint = palette.accent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-
-                FilledTonalIconButton(
-                    onClick = { onStep(1) },
-                    enabled = channels.size > 1,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = if (layout == ScannerLayout.MODERN) MaterialTheme.colorScheme.surfaceContainerHighest else Color(0xFF1E232B),
-                        contentColor = if (layout == ScannerLayout.MODERN) MaterialTheme.colorScheme.onSurface else Color(0xFFE6E8EE)
-                    ),
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = "Next channel")
-                }
-            }
-
-            // Layout-specific physical control with AnimatedContent transition
-            AnimatedContent(
-                targetState = layout,
-                transitionSpec = {
-                    if (motionEnabled) {
-                        (fadeIn(tween(220)) + expandVertically(tween(220))).togetherWith(fadeOut(tween(160)) + shrinkVertically(tween(160)))
-                    } else {
-                        fadeIn(tween(1)).togetherWith(fadeOut(tween(1)))
-                    }
-                },
-                label = "scannerLayoutSwitch"
-            ) { currentLayout ->
-                when (currentLayout) {
-                    ScannerLayout.THUMB_ARC -> {
-                        val bandOffset by animateFloatAsState(
-                            targetValue = activeIndex.toFloat(),
-                            animationSpec = if (motionEnabled) {
-                                spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow)
-                            } else tween(1),
-                            label = "thumbArcBand"
-                        )
-                        val rippleProgress = remember { Animatable(1f) }
-                        LaunchedEffect(activeIndex) {
-                            if (motionEnabled) {
-                                rippleProgress.snapTo(0f)
-                                rippleProgress.animateTo(1f, tween(340))
-                            }
-                        }
-
-                        Box(
+            if (!expanded) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    itemsIndexed(channels, key = { _, ch -> "mod_${ch.source.raw}" }) { idx, ch ->
+                        val isCur = idx == activeIndex
+                        val chPal = ScannerPalette.deriveForTheme(ch.accentColor)
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isCur) chPal.container else MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .systemGestureExclusion()
-                                .height(92.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(Color(0xFF171B22))
-                                .then(dialAccessibleModifier)
-                                .pointerInput(channels.size) {
-                                    val stepPx = 42.dp.toPx()
-                                    var accumPx = 0f
-                                    var lastDetent = 0
-                                    detectHorizontalDragGestures(
-                                        onDragStart = {
-                                            accumPx = 0f
-                                            lastDetent = 0
-                                        },
-                                        onHorizontalDrag = { change, dragAmount ->
-                                            change.consume()
-                                            accumPx += dragAmount
-                                            val detent = kotlin.math.floor((accumPx / stepPx).toDouble()).toInt()
-                                            if (detent != lastDetent) {
-                                                val delta = detent - lastDetent
-                                                lastDetent = detent
-                                                ScannerFeedback.fireDetentTick(context, latestSfxEnabled)
-                                                latestOnStep(delta.coerceIn(-1, 1))
-                                            }
-                                        }
-                                    )
-                                }
-                                .drawWithCache {
-                                    val trackStroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
-                                    val bandStops = arrayOf(
-                                        0.0f to Color(0xFF222834),
-                                        0.25f to Color(0xFF2C3444),
-                                        0.50f to palette.accent.copy(alpha = 0.42f),
-                                        0.75f to Color(0xFF2C3444),
-                                        1.0f to Color(0xFF222834)
-                                    )
-                                    val bandBrush = Brush.horizontalGradient(colorStops = bandStops)
-                                    onDrawBehind {
-                                        val cx = size.width / 2f
-                                        val cy = size.height * 1.44f
-                                        val radius = size.height * 1.10f
-
-                                        // Rotating 5-stop frequency band
-                                        drawArc(
-                                            brush = bandBrush,
-                                            startAngle = 210f,
-                                            sweepAngle = 120f,
-                                            useCenter = false,
-                                            topLeft = Offset(cx - radius, cy - radius),
-                                            size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f),
-                                            style = trackStroke
-                                        )
-
-                                        val count = channels.size.coerceAtLeast(1)
-                                        val spacingDeg = 18f
-                                        for (i in 0 until count) {
-                                            val deg = -90f + (i - bandOffset) * spacingDeg
-                                            if (deg !in -152f..-28f) continue
-                                            val rad = deg * (PI / 180.0)
-                                            val isCur = i == activeIndex
-                                            val r0 = radius - 10.dp.toPx()
-                                            val r1 = radius + if (isCur) 8.dp.toPx() else 3.dp.toPx()
-                                            val p0 = Offset(cx + (r0 * cos(rad)).toFloat(), cy + (r0 * sin(rad)).toFloat())
-                                            val p1 = Offset(cx + (r1 * cos(rad)).toFloat(), cy + (r1 * sin(rad)).toFloat())
-                                            drawLine(
-                                                color = if (isCur) palette.accent else Color(0xFF596273),
-                                                start = p0,
-                                                end = p1,
-                                                strokeWidth = if (isCur) 3.5.dp.toPx() else 2.dp.toPx(),
-                                                cap = StrokeCap.Round
-                                            )
-                                        }
-
-                                        // Fixed 12 o'clock needle + station lock dot ripple
-                                        val topY = cy - radius
-                                        drawLine(
-                                            color = palette.accent,
-                                            start = Offset(cx, topY - 12.dp.toPx()),
-                                            end = Offset(cx, topY + 12.dp.toPx()),
-                                            strokeWidth = 3.dp.toPx(),
-                                            cap = StrokeCap.Round
-                                        )
-                                        if (rippleProgress.value < 0.99f) {
-                                            drawCircle(
-                                                color = palette.accent.copy(alpha = (1f - rippleProgress.value) * 0.45f),
-                                                radius = 6.dp.toPx() + rippleProgress.value * 16.dp.toPx(),
-                                                center = Offset(cx, topY)
-                                            )
-                                        }
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Swipe flywheel to tune",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF9CA3B2),
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = 8.dp)
-                            )
-                        }
-                    }
-
-                    ScannerLayout.JOG -> {
-                        var jogScrollPx by remember { mutableFloatStateOf(0f) }
-                        var jogDir by remember { mutableIntStateOf(0) }
-                        val animatedJogShift by animateFloatAsState(
-                            targetValue = jogScrollPx,
-                            animationSpec = if (motionEnabled) spring(stiffness = Spring.StiffnessMedium) else tween(1),
-                            label = "jogCylinderShift"
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .systemGestureExclusion()
-                                .height(58.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xFF1B1F27))
-                                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                                .then(dialAccessibleModifier)
-                                .pointerInput(channels.size) {
-                                    val stepPx = 38.dp.toPx()
-                                    var accumPx = 0f
-                                    var lastDetent = 0
-                                    detectHorizontalDragGestures(
-                                        onDragStart = {
-                                            accumPx = 0f
-                                            lastDetent = 0
-                                        },
-                                        onDragEnd = { jogDir = 0 },
-                                        onDragCancel = { jogDir = 0 },
-                                        onHorizontalDrag = { change, dragAmount ->
-                                            change.consume()
-                                            accumPx += dragAmount
-                                            jogScrollPx += dragAmount
-                                            jogDir = if (dragAmount >= 0f) 1 else -1
-                                            val detent = kotlin.math.floor((accumPx / stepPx).toDouble()).toInt()
-                                            if (detent != lastDetent) {
-                                                val delta = detent - lastDetent
-                                                lastDetent = detent
-                                                ScannerFeedback.fireDetentTick(context, latestSfxEnabled)
-                                                latestOnStep(delta.coerceIn(-1, 1))
-                                            }
-                                        }
-                                    )
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val step = 9.dp.toPx()
-                                val phase = ((animatedJogShift % step) + step) % step
-                                var x = 8.dp.toPx() + phase
-                                while (x < size.width - 8.dp.toPx()) {
-                                    val offsetFromCenter = (x - size.width / 2f) / (size.width / 2f)
-                                    val distCenter = kotlin.math.abs(offsetFromCenter)
-                                    val dirGlow = (jogDir != 0 && ((jogDir > 0 && offsetFromCenter > 0f) || (jogDir < 0 && offsetFromCenter < 0f)))
-                                    val alpha = (1f - distCenter * 0.65f).coerceIn(0.18f, 0.95f)
-                                    val tickColor = when {
-                                        distCenter < 0.045f -> palette.accent
-                                        dirGlow && distCenter < 0.35f -> palette.accent.copy(alpha = 0.55f)
-                                        else -> Color(0xFF454E5E).copy(alpha = alpha)
-                                    }
-                                    drawLine(
-                                        color = tickColor,
-                                        start = Offset(x, 10.dp.toPx()),
-                                        end = Offset(x, size.height - 10.dp.toPx()),
-                                        strokeWidth = if (distCenter < 0.045f) 3.dp.toPx() else 1.5.dp.toPx(),
-                                        cap = StrokeCap.Round
-                                    )
-                                    x += step
-                                }
-                            }
-                        }
-                    }
-
-                    ScannerLayout.MODERN -> {
-                        // Zero retro bezel: compact expandable M3E Persistent Dock (chip rail -> 2-column grid)
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .animateContentSize(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .border(
+                                    width = if (isCur) 1.5.dp else 1.dp,
+                                    color = if (isCur) chPal.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                .clickable { onSelectIndex(idx) }
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                LazyRow(
-                                    modifier = Modifier.weight(1f),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    itemsIndexed(channels, key = { _, ch -> "mod_${ch.source.raw}" }) { idx, ch ->
-                                        val isCur = idx == activeIndex
-                                        val chPal = ScannerPalette.deriveForTheme(ch.accentColor)
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = if (isCur) chPal.container else MaterialTheme.colorScheme.surfaceContainer,
-                                            modifier = Modifier
-                                                .border(
-                                                    width = if (isCur) 1.5.dp else 1.dp,
-                                                    color = if (isCur) chPal.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                                    shape = RoundedCornerShape(12.dp)
-                                                )
-                                                .clickable { onSelectIndex(idx) }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = ScannerIcons.resolve(ch.iconId),
-                                                    contentDescription = null,
-                                                    tint = if (isCur) chPal.accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                Text(
-                                                    text = ch.title,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = if (isCur) chPal.accent else MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 1
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                IconButton(
-                                    onClick = { modernDockExpanded = !modernDockExpanded },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (modernDockExpanded) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
-                                        contentDescription = "Expand channels"
-                                    )
-                                }
+                                Icon(
+                                    imageVector = ScannerIcons.resolve(ch.iconId),
+                                    contentDescription = null,
+                                    tint = if (isCur) chPal.accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = ch.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isCur) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isCur) chPal.accent else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
                             }
-
-                            if (modernDockExpanded) {
-                                LazyVerticalGrid(
-                                    columns = GridCells.Fixed(2),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(148.dp)
-                                ) {
-                                    gridItemsIndexed(channels, key = { _, ch -> "grid_${ch.source.raw}" }) { idx, ch ->
-                                        val isCur = idx == activeIndex
-                                        val chPal = ScannerPalette.deriveForTheme(ch.accentColor)
-                                        Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = if (isCur) chPal.container else MaterialTheme.colorScheme.surfaceContainer,
-                                            modifier = Modifier
-                                                .border(
-                                                    width = if (isCur) 1.5.dp else 1.dp,
-                                                    color = if (isCur) chPal.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                                    shape = RoundedCornerShape(14.dp)
-                                                )
-                                                .clickable {
-                                                    onSelectIndex(idx)
-                                                    modernDockExpanded = false
-                                                }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(10.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = ScannerIcons.resolve(ch.iconId),
-                                                    contentDescription = null,
-                                                    tint = if (isCur) chPal.accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Text(
-                                                    text = ch.title,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                            }
-                                        }
-                                    }
+                        }
+                    }
+                    item(key = "mod_add") {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                                .clickable(onClick = onAddStation)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Text("New", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(170.dp)
+                ) {
+                    gridItemsIndexed(channels, key = { _, ch -> "mod_grid_${ch.source.raw}" }) { idx, ch ->
+                        val isCur = idx == activeIndex
+                        val chPal = ScannerPalette.deriveForTheme(ch.accentColor)
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isCur) chPal.container else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .border(
+                                    width = if (isCur) 1.5.dp else 1.dp,
+                                    color = if (isCur) chPal.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                .clickable {
+                                    onSelectIndex(idx)
+                                    expanded = false
                                 }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = ScannerIcons.resolve(ch.iconId),
+                                    contentDescription = null,
+                                    tint = if (isCur) chPal.accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = ch.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isCur) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isCur) chPal.accent else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }
@@ -1658,16 +2409,47 @@ private fun OnAirEditorialCard(
         label = "eq3"
     )
 
+    val isDark = isSystemInDarkTheme()
+    val context = LocalContext.current
+    var adSegments by remember { mutableStateOf<List<Pair<Long, Long>>>(emptyList()) }
+    var muteStarts by remember { mutableStateOf<List<Long>>(emptyList()) }
+    LaunchedEffect(sharedEpId) {
+        if (sharedEpId.isBlank()) {
+            adSegments = emptyList()
+            muteStarts = emptyList()
+        } else {
+            val (ads, mutes) = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dao = AutoMuteDatabase.getInstance(context).dao()
+                    val adList = dao.observeAdSegmentsByEpisode(sharedEpId).first().map { it.startMs to it.endMs }
+                    val muteList = dao.loadResolvedMuteWindowsByEpisode(
+                        sharedEpId,
+                        app.hushpod.automute.dsp.MuteActionMode.entries.first()
+                    ).filter { it.enabled }.map { it.startMs }
+                    adList to muteList
+                }.getOrDefault(emptyList<Pair<Long, Long>>() to emptyList<Long>())
+            }
+            adSegments = ads
+            muteStarts = mutes
+        }
+    }
+
+    val cardBg = if (isDark) {
+        palette.container.copy(alpha = 0.92f)
+    } else {
+        palette.container
+    }
+
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = cardBg,
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, palette.accent.copy(alpha = 0.25f), RoundedCornerShape(24.dp))
+            .border(1.dp, palette.accent.copy(alpha = if (isDark) 0.28f else 0.22f), RoundedCornerShape(24.dp))
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1699,38 +2481,36 @@ private fun OnAirEditorialCard(
                                 .clip(CircleShape)
                                 .background(palette.accent.copy(alpha = if (isActivelyPlaying && motionEnabled) pulseAlpha else if (isActivelyPlaying) 1f else 0.45f))
                         )
-                        if (isActivelyPlaying && motionEnabled) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                verticalAlignment = Alignment.Bottom,
-                                modifier = Modifier.height(12.dp)
-                            ) {
-                                listOf(eqBar1, eqBar2, eqBar3).forEach { frac ->
-                                    Box(
-                                        modifier = Modifier
-                                            .width(2.5.dp)
-                                            .height((11f * frac).dp)
-                                            .clip(CircleShape)
-                                            .background(palette.accent)
-                                    )
-                                }
-                            }
-                        }
                         Text(
                             text = statusText,
                             style = MaterialTheme.typography.labelMedium,
-                            color = palette.accent
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) Color(0xFFE6E8EE) else MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
 
                 activeChannel.stationDetails?.let { st ->
-                    Row {
-                        IconButton(onClick = { onShareStation(st) }, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Rounded.Share, contentDescription = "Share station", modifier = Modifier.size(18.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f))
+                                .clickable { onShareStation(st) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = "Share station", modifier = Modifier.size(15.dp))
                         }
-                        IconButton(onClick = { onEditStation(st) }, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "Edit station", modifier = Modifier.size(18.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f))
+                                .clickable { onEditStation(st) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Edit, contentDescription = "Edit station", modifier = Modifier.size(15.dp))
                         }
                     }
                 }
@@ -1738,7 +2518,7 @@ private fun OnAirEditorialCard(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(enabled = isThisChannelLoadedInPlayer || leadBundle != null) {
@@ -1766,28 +2546,40 @@ private fun OnAirEditorialCard(
 
                 ShimmerAsyncImage(
                     modifier = Modifier
-                        .size(72.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .then(artSharedMod),
                     model = displayArt,
                     contentDescription = displayTitle,
                     contentScale = ContentScale.Crop,
-                    targetSizePx = 200
+                    targetSizePx = 168
                 )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = displayTitle,
-                        style = MaterialTheme.typography.titleMedium,
+                        fontSize = 15.5.sp,
+                        lineHeight = 20.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = titleSharedMod
                     )
                     val podOrigin = if (isThisChannelLoadedInPlayer) playerVm.metadataOrigin else leadBundle?.episode?.origin
+                    val remainingSec = if (isThisChannelLoadedInPlayer && playerVm.currentDuration > 0L) {
+                        ((playerVm.currentDuration - playerVm.currentPosition).coerceAtLeast(0L) / 1000L).toInt()
+                    } else {
+                        leadBundle?.episode?.duration ?: 0
+                    }
+                    val enrichedSub = buildString {
+                        append(displayShow)
+                        if (remainingSec > 0) {
+                            append(" · ${formatListeningSecondsShort(remainingSec)} left")
+                        }
+                    }
                     Text(
-                        text = displayShow,
+                        text = enrichedSub,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (isDark) Color(0xFFE6E8EE).copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clickable(enabled = !podOrigin.isNullOrBlank()) {
@@ -1795,30 +2587,6 @@ private fun OnAirEditorialCard(
                         }
                     )
                 }
-            }
-
-            // Live playback progress bar
-            if (isThisChannelLoadedInPlayer && playerVm.currentDuration > 0L) {
-                val progressFrac = (playerVm.currentPosition.toFloat() / playerVm.currentDuration.toFloat()).coerceIn(0f, 1f)
-                val scrubSharedMod = if (sharedScope != null) {
-                    with(sharedScope) {
-                        Modifier.sharedElementWithCallerManagedVisibility(
-                            sharedContentState = rememberSharedContentState("player_scrub_bar"),
-                            visible = !nowPlayingVisible,
-                            boundsTransform = boundsTransform
-                        )
-                    }
-                } else Modifier
-                LinearProgressIndicator(
-                    progress = { progressFrac },
-                    color = palette.accent,
-                    trackColor = palette.container,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .then(scrubSharedMod)
-                )
             }
 
             // Active Policy Pills (omit 1.0x speed pill)
@@ -1844,13 +2612,13 @@ private fun OnAirEditorialCard(
                         pills.forEach { pill ->
                             Surface(
                                 shape = CircleShape,
-                                color = palette.container
+                                color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.07f)
                             ) {
                                 Text(
                                     text = pill,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = palette.accent,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    color = if (isDark) palette.accent else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
                             }
                         }
@@ -1858,7 +2626,80 @@ private fun OnAirEditorialCard(
                 }
             }
 
-            // Primary Controls: Play/Pause + Inline "Skip ep ⏭" on Stations AND Playlists
+            // Custom Clean Audio Scrub Bar (ad-skip pink blocks + word-mute orange ticks + tabular-nums timestamps)
+            if (isThisChannelLoadedInPlayer && playerVm.currentDuration > 0L) {
+                val durMs = playerVm.currentDuration.coerceAtLeast(1L)
+                val posMs = playerVm.currentPosition.coerceIn(0L, durMs)
+                val progressFrac = (posMs.toFloat() / durMs.toFloat()).coerceIn(0f, 1f)
+                val remainingAdMs = adSegments.sumOf { (s, e) ->
+                    val start = s.coerceAtLeast(posMs)
+                    (e - start).coerceAtLeast(0L)
+                }
+                val scrubSharedMod = if (sharedScope != null) {
+                    with(sharedScope) {
+                        Modifier.sharedElementWithCallerManagedVisibility(
+                            sharedContentState = rememberSharedContentState("player_scrub_bar"),
+                            visible = !nowPlayingVisible,
+                            boundsTransform = boundsTransform
+                        )
+                    }
+                } else Modifier
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(CircleShape)
+                            .then(scrubSharedMod)
+                    ) {
+                        drawRect(color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f))
+                        drawRect(
+                            color = palette.accent,
+                            size = Size(size.width * progressFrac, size.height)
+                        )
+                        // Pink ad-skip blocks (#D99BA8)
+                        val adColor = Color(0xFFD99BA8)
+                        adSegments.forEach { (startMs, endMs) ->
+                            val x0 = (startMs.toFloat() / durMs).coerceIn(0f, 1f) * size.width
+                            val x1 = (endMs.toFloat() / durMs).coerceIn(0f, 1f) * size.width
+                            val w = (x1 - x0).coerceAtLeast(2.dp.toPx())
+                            drawRect(color = adColor, topLeft = Offset(x0, 0f), size = Size(w, size.height))
+                        }
+                        // Orange word-mute ticks (#F09B6B)
+                        val muteColor = Color(0xFFF09B6B)
+                        muteStarts.forEach { startMs ->
+                            val x = (startMs.toFloat() / durMs).coerceIn(0f, 1f) * size.width
+                            drawRect(color = muteColor, topLeft = Offset(x, 0f), size = Size(2.dp.toPx(), size.height))
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = formatClockMs(posMs),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            color = if (isDark) Color(0xFFE6E8EE).copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        val remStr = buildString {
+                            append("-${formatClockMs((durMs - posMs).coerceAtLeast(0L))}")
+                            if (remainingAdMs >= 1000L) {
+                                append(" (-${formatClockMs(remainingAdMs)})")
+                            }
+                        }
+                        Text(
+                            text = remStr,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            color = if (isDark) Color(0xFFE6E8EE).copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Primary Controls: Station-Accent Play/Pause Pill + Inline "Skip ep ⏭"
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1874,14 +2715,26 @@ private fun OnAirEditorialCard(
                             playerVm.tuneSource(activeChannel.source.raw, autoPlay = true)
                         }
                     },
-                    modifier = Modifier.weight(1f)
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.accent,
+                        contentColor = palette.accentOn
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
                 ) {
                     Icon(
                         imageVector = if (isActivelyPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = null
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text(if (isActivelyPlaying) "Pause" else "Tune in")
+                    Text(
+                        text = if (isActivelyPlaying) "Playing" else "Play",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
 
                 val canSkipChannel = activeChannel.source is ActivePlaybackSource.Station ||
@@ -1894,15 +2747,33 @@ private fun OnAirEditorialCard(
                                 skipEpId,
                                 (activeChannel.source as? ActivePlaybackSource.Station)?.stationId
                             )
-                        }
+                        },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = if (isDark) Color.Black.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.08f),
+                            contentColor = if (isDark) Color(0xFFE6E8EE) else MaterialTheme.colorScheme.onSurface
+                        ),
+                        modifier = Modifier.height(38.dp)
                     ) {
-                        Text("Skip ep")
+                        Text("Skip ep", fontSize = 12.5.sp)
                         Spacer(Modifier.width(4.dp))
-                        Icon(Icons.Rounded.SkipNext, contentDescription = "Skip episode in this channel", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.SkipNext, contentDescription = "Skip episode in this channel", modifier = Modifier.size(16.dp))
                     }
                 }
             }
         }
+    }
+}
+
+private fun formatClockMs(ms: Long): String {
+    val totalSec = (ms / 1000L).coerceAtLeast(0L)
+    val h = totalSec / 3600L
+    val m = (totalSec % 3600L) / 60L
+    val s = totalSec % 60L
+    return if (h > 0L) {
+        String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, s)
+    } else {
+        String.format(java.util.Locale.US, "%02d:%02d", m, s)
     }
 }
 
@@ -1914,6 +2785,7 @@ private fun ComingUpNextPreviewCard(
     upNextPreview: List<PodcastEpisodeBundle>,
     playlistPreview: List<PodcastEpisodeBundle>,
     currentEpisodeId: String?,
+    maxRows: Int = 3,
     onDismissWaitHint: (String) -> Unit,
     onOpenFullLineup: () -> Unit,
     onClickEpisode: (PodcastEpisodeModel) -> Unit
@@ -1921,67 +2793,76 @@ private fun ComingUpNextPreviewCard(
     val upcomingRows: List<Triple<PodcastEpisodeBundle, String?, Boolean>> = when (activeChannel.source) {
         is ActivePlaybackSource.Station -> focusedLineup?.primaryItems
             ?.filter { it.bundle.episode.id != currentEpisodeId }
-            ?.take(3)
+            ?.take(maxRows)
             ?.map { Triple(it.bundle, it.freshBadge ?: it.waitHint, it.waitHint != null) }
             .orEmpty()
         is ActivePlaybackSource.Playlist -> playlistPreview
             .filter { it.episode.id != currentEpisodeId }
-            .take(3)
+            .take(maxRows)
             .map { Triple(it, null, false) }
         is ActivePlaybackSource.UpNext -> upNextPreview
             .filter { it.episode.id != currentEpisodeId }
-            .take(3)
+            .take(maxRows)
             .map { Triple(it, null, false) }
     }
 
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth()
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenFullLineup)
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenFullLineup),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Text(
+                text = "Coming up next",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Full lineup ⌃",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.accent
+            )
+        }
+
+        if (upcomingRows.isEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Coming up next",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "Full lineup ⌃",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.accent
+                    text = "All caught up for today",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(12.dp)
                 )
             }
-
-            if (upcomingRows.isEmpty()) {
-                Text(
-                    text = "No more episodes queued behind the current one.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                upcomingRows.forEach { (bundle, badge, hasWaitHint) ->
+        } else {
+            upcomingRows.forEach { (bundle, badge, hasWaitHint) ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onClickEpisode(bundle.episode) }
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onClickEpisode(bundle.episode) }
-                            .padding(vertical = 4.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         ShimmerAsyncImage(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(38.dp)
                                 .clip(RoundedCornerShape(8.dp)),
                             model = bundle.episode.imageUrl,
                             contentDescription = null,

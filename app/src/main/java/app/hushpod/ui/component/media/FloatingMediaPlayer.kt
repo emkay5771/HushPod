@@ -287,8 +287,8 @@ fun FloatingMediaPlayer(
                             if (showStationRail) {
                                 val isCheckingClean = !waitingEpisodeId.isNullOrBlank() && waitingEpisodeId == episodeId
                                 val railAccent = when {
-                                    activeStationDetails != null -> ScannerPalette.derive(activeStationDetails.station.accentColor).accent
-                                    activePlaylistModel?.accentColor != null -> ScannerPalette.derive(activePlaylistModel.accentColor).accent
+                                    activeStationDetails != null -> ScannerPalette.deriveForTheme(activeStationDetails.station.accentColor).accent
+                                    activePlaylistModel?.accentColor != null -> ScannerPalette.deriveForTheme(activePlaylistModel.accentColor).accent
                                     else -> MaterialTheme.colorScheme.primary
                                 }
                                 val railIcon = when {
@@ -306,38 +306,31 @@ fun FloatingMediaPlayer(
                                     }
                                     else -> "Up Next"
                                 }
+                                val railPolicySub = activeStationDetails?.station?.let { st ->
+                                    buildList {
+                                        when {
+                                            st.filterLevel == app.hushpod.automute.matcher.ProfanityLevel.STRICT.name && st.filterExplicit == true && st.filterReligious == true -> add("Family-friendly")
+                                            st.filterLevel == app.hushpod.automute.matcher.ProfanityLevel.STANDARD.name -> add("Balanced")
+                                            st.filterLevel == app.hushpod.automute.matcher.ProfanityLevel.OFF.name && st.adPolicy == app.hushpod.automute.dsp.AdPolicyMode.AUTO_SKIP.name -> add("Ads only")
+                                            st.filterLevel == app.hushpod.automute.matcher.ProfanityLevel.OFF.name && st.adPolicy == app.hushpod.automute.dsp.AdPolicyMode.OFF.name -> add("Original")
+                                        }
+                                        if (st.speed != null && st.speed > 0f && kotlin.math.abs(st.speed - 1.0f) > 0.01f) {
+                                            add("${st.speed}×")
+                                        }
+                                    }.joinToString(" · ")
+                                }.orEmpty()
+                                val railBg = activeStationDetails?.station?.accentColor?.let {
+                                    ScannerPalette.deriveForTheme(it).container.copy(alpha = 0.65f)
+                                } ?: MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(FloatingMediaPlayerStationRailHeight - 1.dp)
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f))
-                                        .padding(horizontal = 6.dp),
+                                        .background(railBg)
+                                        .padding(start = 10.dp, end = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(width = 40.dp, height = 28.dp)
-                                            .clip(CircleShape)
-                                            .clickable(enabled = canStepPrev) {
-                                                val prevIdx = if (activeChannelIndex > 0) activeChannelIndex - 1 else totalDialChannels - 1
-                                                ScannerFeedback.fireStationLock(context, sfxEnabled, prevIdx)
-                                                vm.tuneAdjacentChannel(-1)
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ChevronLeft,
-                                            contentDescription = "Previous station",
-                                            tint = if (canStepPrev) {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                                            },
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-
                                     Row(
                                         modifier = Modifier
                                             .weight(1f)
@@ -345,9 +338,9 @@ fun FloatingMediaPlayer(
                                             .clickable {
                                                 if (onOpenScanner != null) onOpenScanner() else onClick()
                                             }
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                            .padding(horizontal = 4.dp, vertical = 2.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Icon(
                                             imageVector = railIcon,
@@ -355,8 +348,13 @@ fun FloatingMediaPlayer(
                                             tint = railAccent,
                                             modifier = Modifier.size(14.dp)
                                         )
+                                        val displayRailLabel = when {
+                                            isCheckingClean -> "$railTitle · Checking audio…"
+                                            railPolicySub.isNotEmpty() -> "$railTitle · $railPolicySub"
+                                            else -> railTitle
+                                        }
                                         Text(
-                                            text = if (isCheckingClean) "$railTitle · Checking audio…" else railTitle,
+                                            text = displayRailLabel,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface,
@@ -365,27 +363,54 @@ fun FloatingMediaPlayer(
                                         )
                                     }
 
-                                    Box(
-                                        modifier = Modifier
-                                            .size(width = 40.dp, height = 28.dp)
-                                            .clip(CircleShape)
-                                            .clickable(enabled = canStepNext) {
-                                                val nextIdx = (activeChannelIndex + 1) % totalDialChannels.coerceAtLeast(1)
-                                                ScannerFeedback.fireStationLock(context, sfxEnabled, nextIdx)
-                                                vm.tuneAdjacentChannel(+1)
-                                            },
-                                        contentAlignment = Alignment.Center
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ChevronRight,
-                                            contentDescription = "Next station",
-                                            tint = if (canStepNext) {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                                            },
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(width = 30.dp, height = 26.dp)
+                                                .clip(CircleShape)
+                                                .clickable(enabled = canStepPrev) {
+                                                    val prevIdx = if (activeChannelIndex > 0) activeChannelIndex - 1 else totalDialChannels - 1
+                                                    ScannerFeedback.fireStationLock(context, sfxEnabled, prevIdx)
+                                                    vm.tuneAdjacentChannel(-1)
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ChevronLeft,
+                                                contentDescription = "Previous station",
+                                                tint = if (canStepPrev) {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                                                },
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .size(width = 30.dp, height = 26.dp)
+                                                .clip(CircleShape)
+                                                .clickable(enabled = canStepNext) {
+                                                    val nextIdx = (activeChannelIndex + 1) % totalDialChannels.coerceAtLeast(1)
+                                                    ScannerFeedback.fireStationLock(context, sfxEnabled, nextIdx)
+                                                    vm.tuneAdjacentChannel(+1)
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ChevronRight,
+                                                contentDescription = "Next station",
+                                                tint = if (canStepNext) {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                                                },
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
                                 HorizontalDivider(

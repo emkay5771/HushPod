@@ -431,6 +431,7 @@ fun PlayerHushCastSheet(
                 }
             }
 
+            var sharingActiveStation by remember { mutableStateOf(false) }
             if (editingActiveStation && activeStation != null) {
                 val db = app.hushpod.ui.helper.LocalDatabase.current
                 val allStations by remember(db) { db.stations().observeActiveStations() }.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -441,8 +442,19 @@ fun PlayerHushCastSheet(
                     settingsRepository = settingsRepository,
                     onSaved = { editingActiveStation = false },
                     onDeleted = { editingActiveStation = false },
-                    onShare = { editingActiveStation = false },
+                    onShare = {
+                        editingActiveStation = false
+                        sharingActiveStation = true
+                    },
                     onDismiss = { editingActiveStation = false }
+                )
+            }
+            if (sharingActiveStation && activeStation != null) {
+                val db = app.hushpod.ui.helper.LocalDatabase.current
+                app.hushpod.ui.scanner.StationShareSheet(
+                    details = activeStation,
+                    db = db,
+                    onDismiss = { sharingActiveStation = false }
                 )
             }
 

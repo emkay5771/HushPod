@@ -174,8 +174,14 @@ class MediaLibrarySessionCallback(
                 } else {
                     args.getInt(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_DIRECTION, 1)
                 }
+                val defaultPlay = session.player.isPlaying
+                val autoPlay = if (customCommand.customExtras.containsKey(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_AUTO_PLAY)) {
+                    customCommand.customExtras.getBoolean(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_AUTO_PLAY, defaultPlay)
+                } else {
+                    args.getBoolean(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_AUTO_PLAY, defaultPlay)
+                }
                 return scope.future {
-                    val ok = service.tuneAdjacentChannel(dir, autoPlay = true)
+                    val ok = service.tuneAdjacentChannel(dir, autoPlay = autoPlay)
                     SessionResult(if (ok) SessionResult.RESULT_SUCCESS else SessionError.ERROR_INVALID_STATE)
                 }
             }

@@ -810,8 +810,8 @@ fun MediaPlayerBottomSheet(
                                     badge = {
                                         if (isInfiniteQueue || vm.queue.isNotEmpty()) {
                                             Badge(
-                                                containerColor = queuePal?.container ?: MaterialTheme.colorScheme.error,
-                                                contentColor = queuePal?.accent ?: MaterialTheme.colorScheme.onError
+                                                containerColor = queuePal?.container ?: MaterialTheme.colorScheme.primaryContainer,
+                                                contentColor = queuePal?.accent ?: MaterialTheme.colorScheme.onPrimaryContainer
                                             ) {
                                                 Text(if (isInfiniteQueue) "∞" else vm.queue.size.toString())
                                             }
@@ -878,7 +878,8 @@ fun MediaPlayerBottomSheet(
                         Box {
                             Surface(
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                                color = pillContainer,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, pillAccent.copy(alpha = 0.35f)),
                                 modifier = pillSharedMod
                                     .pointerInput(totalDialChannels, scannerSfxEnabled, activeChannelIndex) {
                                         if (totalDialChannels <= 1) return@pointerInput
@@ -1044,6 +1045,7 @@ fun MediaPlayerBottomSheet(
                             Surface(
                                 shape = CircleShape,
                                 color = pillContainer,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, pillAccent.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .clickable(onClick = skipCb)

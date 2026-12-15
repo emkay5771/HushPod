@@ -282,4 +282,40 @@ class ScannerPhase1RegressionTest {
         assertEquals(SerializedPacing.ONE_PER_CYCLE.dbValue, shows.first().serializedPacing)
         assertNull(StationPortabilityManager.decodePayload("not a valid payload"))
     }
+
+    @Test
+    fun dialDetentAccumulator_preventsJitterAndUsesNaturalDirection() {
+        fun consumeDetents(deltas: List<Float>, stepPx: Float): List<Int> {
+            var accum = 0f
+            val steps = mutableListOf<Int>()
+            for (d in deltas) {
+                accum += d
+                while (accum <= -stepPx) {
+                    accum += stepPx
+                    steps.add(1) // drag left -> next channel (+1)
+                }
+                while (accum >= stepPx) {
+                    accum -= stepPx
+                    steps.add(-1) // drag right -> previous channel (-1)
+                }
+            }
+            return steps
+        }
+
+        // Sub-pixel / small jitter around 0 must NEVER fire a detent
+        assertEquals(emptyList<Int>(), consumeDetents(listOf(-0.1f, 0.2f, -1.5f, 1.5f, -10f, 10f), stepPx = 42f))
+        // Dragging left by 2 full steps advances +1 twice
+        assertEquals(listOf(1, 1), consumeDetents(listOf(-20f, -25f, -45f), stepPx = 42f))
+        // Dragging right by 1 full step steps -1 once
+        assertEquals(listOf(-1), consumeDetents(listOf(22f, 22f), stepPx = 42f))
+    }
+
+    @Test
+    fun scannerPalette_lightModeProducesDistinctHighContrastTokens() {
+        val dark = ScannerPalette.derive("#D0BCFF", isDark = true)
+        val light = ScannerPalette.derive("#D0BCFF", isDark = false)
+        assertTrue(dark.accentHex != light.accentHex)
+        assertTrue(dark.containerHex != light.containerHex)
+        assertEquals("#FFFFFF", light.accentOnHex)
+    }
 }

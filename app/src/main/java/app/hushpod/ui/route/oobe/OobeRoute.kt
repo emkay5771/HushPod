@@ -210,7 +210,7 @@ fun OobeRoute(
     var scannerEnabledChoice by rememberSaveable { mutableStateOf(true) }
     var scannerEnabledLoaded by rememberSaveable { mutableStateOf(false) }
     var selectedStarterStationIds by rememberSaveable(stateSaver = StringSetSaver) {
-        mutableStateOf(setOf())
+        mutableStateOf(setOf("morning_commute"))
     }
     LaunchedEffect(Unit) {
         if (!scannerEnabledLoaded) {

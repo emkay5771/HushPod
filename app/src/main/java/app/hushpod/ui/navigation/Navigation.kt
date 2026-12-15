@@ -60,7 +60,7 @@ open class PodiumNavKey(
 @Serializable
 data object Home : PodiumNavKey()
 @Serializable
-data object Scanner : PodiumNavKey()
+data object Scanner : PodiumNavKey(showMediaPlayer = false)
 @Serializable
 data object Discover : PodiumNavKey()
 @Serializable
