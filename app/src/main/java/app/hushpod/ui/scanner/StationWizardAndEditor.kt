@@ -241,11 +241,6 @@ fun NewStationWizardSheet(
             db.podcasts().allSync().filter { it.origin in subOrigins }
         }
         podcasts = pods
-        val epMap = withContext(Dispatchers.IO) {
-            if (pods.isEmpty()) emptyMap()
-            else db.podcastEpisodes().getUnplayedByOrigins(pods.map { it.origin }).groupBy { it.episode.origin }
-        }
-        episodesByOrigin = epMap
     }
 
     var step by remember { mutableIntStateOf(if (initialFolder != null) 2 else 1) }
@@ -298,6 +293,27 @@ fun NewStationWizardSheet(
         if (stationScope == StationScope.ALL_SHOWS && mode == StationMode.MY_ORDER) {
             mode = StationMode.NEWEST_FIRST
         }
+    }
+
+    LaunchedEffect(stationScope, selectedOrigins.toList(), podcasts) {
+        val needed = if (stationScope == StationScope.ALL_SHOWS) {
+            podcasts.map { it.origin }
+        } else {
+            selectedOrigins.toList()
+        }
+        val missing = needed.filter { it !in episodesByOrigin }.distinct()
+        if (missing.isEmpty()) return@LaunchedEffect
+        val fetched = withContext(Dispatchers.IO) {
+            val grouped = HashMap<String, List<PodcastEpisodeBundle>>(missing.size)
+            for (origin in missing) grouped[origin] = emptyList()
+            for (chunk in missing.chunked(50)) {
+                db.podcastEpisodes().getUnplayedByOrigins(chunk)
+                    .groupBy { it.episode.origin }
+                    .forEach { (k, v) -> grouped[k] = v }
+            }
+            grouped
+        }
+        episodesByOrigin = episodesByOrigin + fetched
     }
 
     val previewLineup by produceState<app.hushpod.scanner.StationLineupResult?>(
@@ -1355,11 +1371,27 @@ fun StationEditorSheet(
             db.podcasts().allSync().filter { it.origin in subOrigins }
         }
         podcasts = pods
-        val epMap = withContext(Dispatchers.IO) {
-            if (pods.isEmpty()) emptyMap()
-            else db.podcastEpisodes().getUnplayedByOrigins(pods.map { it.origin }).groupBy { it.episode.origin }
+    }
+
+    LaunchedEffect(stationScope, orderedShows.map { it.origin }, podcasts) {
+        val needed = if (stationScope == StationScope.ALL_SHOWS) {
+            podcasts.map { it.origin }
+        } else {
+            orderedShows.map { it.origin }
         }
-        episodesByOrigin = epMap
+        val missing = needed.filter { it !in episodesByOrigin }.distinct()
+        if (missing.isEmpty()) return@LaunchedEffect
+        val fetched = withContext(Dispatchers.IO) {
+            val grouped = HashMap<String, List<PodcastEpisodeBundle>>(missing.size)
+            for (origin in missing) grouped[origin] = emptyList()
+            for (chunk in missing.chunked(50)) {
+                db.podcastEpisodes().getUnplayedByOrigins(chunk)
+                    .groupBy { it.episode.origin }
+                    .forEach { (k, v) -> grouped[k] = v }
+            }
+            grouped
+        }
+        episodesByOrigin = episodesByOrigin + fetched
     }
 
     val podcastsByOrigin = remember(podcasts) { podcasts.associateBy { it.origin } }
