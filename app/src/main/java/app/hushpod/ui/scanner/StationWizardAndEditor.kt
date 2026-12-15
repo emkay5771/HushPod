@@ -233,16 +233,16 @@ fun NewStationWizardSheet(
     val gridState by PodcastGridOrganization.state.collectAsState()
 
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
+        val pods = withContext(Dispatchers.IO) {
             val subOrigins = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
-            val pods = db.podcasts().allSync().filter { it.origin in subOrigins }
-            val epMap = HashMap<String, List<PodcastEpisodeBundle>>(pods.size)
-            for (p in pods) {
-                epMap[p.origin] = db.podcastEpisodes().get(p.origin, limit = 30, offset = 0)
-            }
-            podcasts = pods
-            episodesByOrigin = epMap
+            db.podcasts().allSync().filter { it.origin in subOrigins }
         }
+        podcasts = pods
+        val epMap = withContext(Dispatchers.IO) {
+            if (pods.isEmpty()) emptyMap()
+            else db.podcastEpisodes().getUnplayedByOrigins(pods.map { it.origin }).groupBy { it.episode.origin }
+        }
+        episodesByOrigin = epMap
     }
 
     var step by remember { mutableIntStateOf(if (initialFolder != null) 2 else 1) }
@@ -1137,16 +1137,16 @@ fun StationEditorSheet(
     val gridState by PodcastGridOrganization.state.collectAsState()
 
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
+        val pods = withContext(Dispatchers.IO) {
             val subOrigins = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
-            val pods = db.podcasts().allSync().filter { it.origin in subOrigins }
-            val epMap = HashMap<String, List<PodcastEpisodeBundle>>(pods.size)
-            for (p in pods) {
-                epMap[p.origin] = db.podcastEpisodes().get(p.origin, limit = 30, offset = 0)
-            }
-            podcasts = pods
-            episodesByOrigin = epMap
+            db.podcasts().allSync().filter { it.origin in subOrigins }
         }
+        podcasts = pods
+        val epMap = withContext(Dispatchers.IO) {
+            if (pods.isEmpty()) emptyMap()
+            else db.podcastEpisodes().getUnplayedByOrigins(pods.map { it.origin }).groupBy { it.episode.origin }
+        }
+        episodesByOrigin = epMap
     }
 
     val podcastsByOrigin = remember(podcasts) { podcasts.associateBy { it.origin } }
