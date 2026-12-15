@@ -206,6 +206,69 @@ interface PodcastEpisodeDao {
     )
     suspend fun getDownloadedUnplayedByOrigins(origins: List<String>, downloadedState: Int): List<PodcastEpisodeBundle>
 
+    /**
+     * Bounded, lightweight variant of [getUnplayedByOrigins] for station tuning & dial building:
+     * truncates large HTML `description` blobs (which otherwise cause 30-90MB LOS GC storms)
+     * and caps each show to the newest [perOriginEdgeLimit] + oldest [perOriginEdgeLimit] unplayed
+     * episodes (supporting both episodic/news newest-first and serial oldest-first selection).
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT id, guid, origin, link, title, SUBSTR(description, 1, 512) AS description,
+               imageUrl, author, pubDate, duration, audioUrl, podcastTitle, imageSeedColor,
+               new, transcriptUrl, transcriptType, chaptersUrl, chaptersType,
+               transcriptAlternatesJson, chaptersFetchFailures, chaptersRetryAfter,
+               season, episodeNumber, episodeType, explicit, commentsUrl,
+               '' AS personsJson, '' AS soundbitesJson
+        FROM (
+            SELECT e.*,
+                   ROW_NUMBER() OVER (PARTITION BY e.origin ORDER BY e.pubDate DESC) AS rn_desc,
+                   ROW_NUMBER() OVER (PARTITION BY e.origin ORDER BY e.pubDate ASC) AS rn_asc
+            FROM podcastEpisode e
+            LEFT JOIN podcastEpisodePlayState ps ON ps.episodeId = e.id
+            WHERE e.origin IN (:origins) AND COALESCE(ps.played, 0) = 0
+        )
+        WHERE rn_desc <= :perOriginEdgeLimit OR rn_asc <= :perOriginEdgeLimit
+        ORDER BY pubDate DESC
+        """
+    )
+    suspend fun getUnplayedByOriginsLight(
+        origins: List<String>,
+        perOriginEdgeLimit: Int = 25
+    ): List<PodcastEpisodeBundle>
+
+    /**
+     * Downloaded-only counterpart of [getUnplayedByOriginsLight].
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT id, guid, origin, link, title, SUBSTR(description, 1, 512) AS description,
+               imageUrl, author, pubDate, duration, audioUrl, podcastTitle, imageSeedColor,
+               new, transcriptUrl, transcriptType, chaptersUrl, chaptersType,
+               transcriptAlternatesJson, chaptersFetchFailures, chaptersRetryAfter,
+               season, episodeNumber, episodeType, explicit, commentsUrl,
+               '' AS personsJson, '' AS soundbitesJson
+        FROM (
+            SELECT e.*,
+                   ROW_NUMBER() OVER (PARTITION BY e.origin ORDER BY e.pubDate DESC) AS rn_desc,
+                   ROW_NUMBER() OVER (PARTITION BY e.origin ORDER BY e.pubDate ASC) AS rn_asc
+            FROM podcastEpisode e
+            INNER JOIN podcastEpisodeDownload d ON d.episodeId = e.id
+            LEFT JOIN podcastEpisodePlayState ps ON ps.episodeId = e.id
+            WHERE e.origin IN (:origins) AND d.state = :downloadedState AND COALESCE(ps.played, 0) = 0
+        )
+        WHERE rn_desc <= :perOriginEdgeLimit OR rn_asc <= :perOriginEdgeLimit
+        ORDER BY pubDate DESC
+        """
+    )
+    suspend fun getDownloadedUnplayedByOriginsLight(
+        origins: List<String>,
+        downloadedState: Int,
+        perOriginEdgeLimit: Int = 25
+    ): List<PodcastEpisodeBundle>
+
     @Transaction
     @Query("SELECT * FROM podcastEpisode WHERE id IN (:ids)")
     suspend fun getByIds(ids: List<String>): List<PodcastEpisodeBundle>

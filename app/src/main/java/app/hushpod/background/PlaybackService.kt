@@ -64,6 +64,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -1164,6 +1165,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private val tuneGeneration = java.util.concurrent.atomic.AtomicLong(0L)
+    private var activeTuneBuildJob: kotlinx.coroutines.Deferred<app.hushpod.scanner.ResolvedPlaybackPlaylist?>? = null
 
     /**
      * Tunes the active player session to `"upnext"`, `"station:<id>"`, or `"list:<id>"`, saving the
@@ -1177,6 +1179,8 @@ class PlaybackService : MediaLibraryService() {
     ): Boolean {
         val p = mediaSession?.player ?: return false
         val gen = tuneGeneration.incrementAndGet()
+        // Cancel any superseded in-flight station build so rapid flips don't stack DB/GC work.
+        activeTuneBuildJob?.cancel()
         // The outgoing channel is the one whose item is actually loaded, not the saved pref: the Scanner
         // (and an earlier, superseded tune) save the new source optimistically, so the pref may already
         // name the incoming channel or an intermediate one. Trusting it would skip the resume save, or
@@ -1193,25 +1197,43 @@ class PlaybackService : MediaLibraryService() {
         // tuneAdjacentChannel() always advance from the latest selected channel.
         PlaybackStatePrefs.saveActiveSource(this, incoming.raw)
 
+        // Snapshot outgoing playhead on the player thread and persist off the critical path
+        // so SQLite writes never delay switching audio to the incoming station.
         if (!skipSaveOutgoing && outgoing.raw != incoming.raw && p.currentMediaItem != null) {
-            app.hushpod.scanner.PlaybackOrchestrator.saveOutgoingPlayerState(
-                context = this,
-                db = db,
-                outgoingSource = outgoing,
-                currentEpisodeId = p.currentMediaItem?.getEpisodeId(),
-                currentPositionMs = p.currentPosition,
-                durationMs = p.duration,
-                playbackState = p.playbackState
-            )
+            val outEpisodeId = p.currentMediaItem?.getEpisodeId()
+            val outPositionMs = p.currentPosition
+            val outDurationMs = p.duration
+            val outPlaybackState = p.playbackState
+            scope.launch(Dispatchers.IO) {
+                runCatching {
+                    app.hushpod.scanner.PlaybackOrchestrator.saveOutgoingPlayerState(
+                        context = this@PlaybackService,
+                        db = db,
+                        outgoingSource = outgoing,
+                        currentEpisodeId = outEpisodeId,
+                        currentPositionMs = outPositionMs,
+                        durationMs = outDurationMs,
+                        playbackState = outPlaybackState
+                    )
+                }
+            }
         }
 
-        val resolved = app.hushpod.scanner.PlaybackOrchestrator.buildPlaylistForSource(
-            context = this,
-            db = db,
-            settingsRepository = settingsRepository,
-            targetSource = incoming,
-            specificStartEpisodeId = specificEpisodeId
-        )
+        val buildJob = scope.async(Dispatchers.IO) {
+            app.hushpod.scanner.PlaybackOrchestrator.buildPlaylistForSource(
+                context = this@PlaybackService,
+                db = db,
+                settingsRepository = settingsRepository,
+                targetSource = incoming,
+                specificStartEpisodeId = specificEpisodeId
+            )
+        }
+        activeTuneBuildJob = buildJob
+        val resolved = try {
+            buildJob.await()
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            return false
+        }
 
         // Drop superseded tune results so rapid channel flipping never overwrites the latest selection
         if (tuneGeneration.get() != gen) return false
@@ -1232,6 +1254,11 @@ class PlaybackService : MediaLibraryService() {
         p.prepare()
         if (autoPlay) {
             p.play()
+        }
+        resolved.postTuneWork?.let { work ->
+            scope.launch(Dispatchers.IO) {
+                runCatching { work() }
+            }
         }
         return true
     }

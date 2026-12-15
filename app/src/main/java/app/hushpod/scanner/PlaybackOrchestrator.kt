@@ -56,7 +56,9 @@ data class ResolvedPlaybackPlaylist(
     val mediaItems: List<MediaItem>,
     val startIndex: Int,
     val startPositionMs: Long,
-    val holdingAllUnchecked: Boolean = false
+    val holdingAllUnchecked: Boolean = false,
+    /** Non-critical DB/network follow-up (resume save, dismissal pruning, urgent analysis kick-off) to run after playback starts. */
+    val postTuneWork: (suspend () -> Unit)? = null
 )
 
 /**
@@ -77,12 +79,21 @@ object PlaybackOrchestrator {
     internal suspend fun loadEpisodesByOriginBatched(
         db: AppDatabase,
         origins: Collection<String>,
-        extraEpisodeIds: Collection<String> = emptyList()
+        extraEpisodeIds: Collection<String> = emptyList(),
+        downloadedOnly: Boolean = false
     ): Map<String, List<PodcastEpisodeBundle>> {
         val cleanOrigins = origins.filter { it.isNotBlank() }.distinct()
         val episodesByOrigin = HashMap<String, MutableList<PodcastEpisodeBundle>>(cleanOrigins.size)
         for (chunk in cleanOrigins.chunked(250)) {
-            for (bundle in db.podcastEpisodes().getUnplayedByOrigins(chunk)) {
+            val rows = if (downloadedOnly) {
+                db.podcastEpisodes().getDownloadedUnplayedByOriginsLight(
+                    chunk,
+                    PodcastEpisodeDownloadState.DOWNLOADED.value
+                )
+            } else {
+                db.podcastEpisodes().getUnplayedByOriginsLight(chunk)
+            }
+            for (bundle in rows) {
                 episodesByOrigin.getOrPut(bundle.episode.origin) { ArrayList() }.add(bundle)
             }
         }
@@ -475,10 +486,6 @@ object PlaybackOrchestrator {
 
             is ActivePlaybackSource.Station -> {
                 val details = db.stations().getStationSync(targetSource.stationId) ?: return@withContext null
-                db.stations().pruneExpiredDismissals(
-                    stationId = details.station.id,
-                    cutoffEpochMs = System.currentTimeMillis() - 14L * 86_400_000L
-                )
 
                 val subscribedOrigins = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
                 val podcasts = db.podcasts().allSync().filter { it.origin in subscribedOrigins }
@@ -492,9 +499,13 @@ object PlaybackOrchestrator {
                     details.detours.forEach { add(it.episodeId) }
                     details.dismissals.forEach { add(it.episodeId) }
                 }
-                val episodesByOrigin = loadEpisodesByOriginBatched(db, neededOrigins, extraIds)
+                val episodesByOrigin = loadEpisodesByOriginBatched(
+                    db = db,
+                    origins = neededOrigins,
+                    extraEpisodeIds = extraIds,
+                    downloadedOnly = details.station.downloadedOnly
+                )
 
-                val allBundles = episodesByOrigin.values.flatten()
                 val prefs = settingsRepository.dataStore.data.first()
                 val globalWordMuting = prefs[SettingsKeys.HUSHCAST_WORD_MUTING_ENABLED] ?: true
                 val globalAdPolicy = runCatching {
@@ -503,9 +514,6 @@ object PlaybackOrchestrator {
                 val globalSpeed = prefs[SettingsKeys.BEHAVIOR_PLAYER_PLAYBACK_SPEED] ?: 1.0f
                 val globalFilters = HushCastPrefs.getFilterSettings(appCtx)
                 val globalWait = HushCastPrefs.isWaitForFilteringBeforePlay(appCtx)
-
-                val autoMuteDao = AutoMuteDatabase.getInstance(appCtx).dao()
-                val podcastAdPolicies = autoMuteDao.getAllPodcastAdPolicies().associateBy { it.podcastOrigin }
 
                 val podcastSpeeds = HashMap<String, Float>(podcasts.size)
                 for (pod in podcasts) {
@@ -517,18 +525,25 @@ object PlaybackOrchestrator {
                 val stationAdEffective = details.station.adPolicy?.let {
                     runCatching { AdPolicyMode.valueOf(it) }.getOrNull()
                 } ?: globalAdPolicy
-                val readinessMap = computeReadinessMap(
-                    context = appCtx,
-                    bundles = allBundles,
-                    includeSponsorSavings = stationAdEffective == AdPolicyMode.AUTO_SKIP,
-                    checkDiskFiles = details.station.downloadedOnly || details.station.holdUntilClean
-                )
+                val needsPreLineupReadiness = details.station.downloadedOnly ||
+                    details.station.durationFilterEnum != app.hushpod.api.db.model.StationDurationFilter.ANY
+                val preLineupReadinessMap = if (needsPreLineupReadiness) {
+                    computeReadinessMap(
+                        context = appCtx,
+                        bundles = episodesByOrigin.values.flatten(),
+                        includeSponsorSavings = stationAdEffective == AdPolicyMode.AUTO_SKIP &&
+                            details.station.durationFilterEnum != app.hushpod.api.db.model.StationDurationFilter.ANY,
+                        checkDiskFiles = details.station.downloadedOnly
+                    )
+                } else {
+                    emptyMap()
+                }
 
                 val lineup = StationSelectionEngine.buildLineup(
                     details = details,
                     subscribedPodcasts = podcasts,
                     episodesByOrigin = episodesByOrigin,
-                    readinessByEpisodeId = readinessMap,
+                    readinessByEpisodeId = preLineupReadinessMap,
                     effectiveSpeedForPodcast = { pod ->
                         details.station.speed?.takeIf { it > 0f }
                             ?: podcastSpeeds[pod.origin]?.takeIf { it > 0f }
@@ -567,11 +582,24 @@ object PlaybackOrchestrator {
 
                 var chosenStartIndex = 0
                 var holdingAllUnchecked = false
+                var unreadyToKickOff: List<PodcastEpisodeBundle> = emptyList()
 
                 // 4-part hold_until_clean station candidate check:
                 // Skip unready/errored leading candidates to the first ready candidate; if 0 are ready, hold on index 0
                 // and kick off urgent download/analysis so "On air · Checking audio…" resolves automatically.
                 if (details.station.holdUntilClean && specificStartEpisodeId == null) {
+                    val autoMuteDao = AutoMuteDatabase.getInstance(appCtx).dao()
+                    val podcastAdPolicies = autoMuteDao.getAllPodcastAdPolicies().associateBy { it.podcastOrigin }
+                    val candidateReadinessMap = if (needsPreLineupReadiness) {
+                        preLineupReadinessMap
+                    } else {
+                        computeReadinessMap(
+                            context = appCtx,
+                            bundles = pagedCandidates,
+                            includeSponsorSavings = false,
+                            checkDiskFiles = true
+                        )
+                    }
                     val readyIdx = pagedCandidates.indexOfFirst { bundle ->
                         val origin = bundle.episode.origin
                         val podWordKey = booleanPreferencesKey("podcast_word_muting_${origin.hashCode()}")
@@ -597,7 +625,7 @@ object PlaybackOrchestrator {
                         val wordProt = policy.wordMutingEnabled
                         val sponsorProt = policy.adPolicy == AdPolicyMode.AUTO_SKIP
                         val startMs = ((bundle.playState?.state ?: 0) * 1000L).coerceAtLeast(0L)
-                        val readiness = readinessMap[bundle.episode.id] ?: EpisodeCleanReadiness(bundle.episode.id)
+                        val readiness = candidateReadinessMap[bundle.episode.id] ?: EpisodeCleanReadiness(bundle.episode.id)
                         readiness.isReadyForStrictHold(wordProt, sponsorProt, startMs)
                     }
 
@@ -607,12 +635,7 @@ object PlaybackOrchestrator {
                         chosenStartIndex = 0
                         holdingAllUnchecked = true
                     }
-                    // Ensure unready leading candidates begin downloading/analyzing immediately
-                    val muteMode = settingsRepository.hushCast.muteActionMode.first()
-                    val toKickOff = if (readyIdx > 0) pagedCandidates.take(readyIdx) else pagedCandidates.take(2)
-                    for (unready in toKickOff) {
-                        kickOffUrgentCleanAudio(appCtx, db, unready, muteMode)
-                    }
+                    unreadyToKickOff = if (readyIdx > 0) pagedCandidates.take(readyIdx) else pagedCandidates.take(2)
                 }
 
                 // Reorder so chosenStartIndex plays first, followed by remaining ready & deferred candidates
@@ -624,7 +647,6 @@ object PlaybackOrchestrator {
                 }
 
                 val first = orderedForPlayer.first()
-                db.stations().setResumeEpisodeId(details.station.id, first.episode.id)
                 val startPosMs = if (first.playState?.played == true) 0L else ((first.playState?.state ?: 0) * 1000L).coerceAtLeast(0L)
 
                 ResolvedPlaybackPlaylist(
@@ -634,7 +656,22 @@ object PlaybackOrchestrator {
                     },
                     startIndex = 0,
                     startPositionMs = startPosMs,
-                    holdingAllUnchecked = holdingAllUnchecked
+                    holdingAllUnchecked = holdingAllUnchecked,
+                    postTuneWork = {
+                        runCatching {
+                            db.stations().setResumeEpisodeId(details.station.id, first.episode.id)
+                            db.stations().pruneExpiredDismissals(
+                                stationId = details.station.id,
+                                cutoffEpochMs = System.currentTimeMillis() - 14L * 86_400_000L
+                            )
+                        }
+                        if (unreadyToKickOff.isNotEmpty()) {
+                            val muteMode = settingsRepository.hushCast.muteActionMode.first()
+                            for (unready in unreadyToKickOff) {
+                                kickOffUrgentCleanAudio(appCtx, db, unready, muteMode)
+                            }
+                        }
+                    }
                 )
             }
         }
