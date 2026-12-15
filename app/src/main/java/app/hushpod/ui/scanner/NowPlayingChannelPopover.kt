@@ -146,15 +146,29 @@ fun NowPlayingChannelPopover(
         }
     }
 
-    // Unseen dots, the Up Next count and the next show: one dial load per opening.
-    var unseen by remember { mutableStateOf(emptySet<String>()) }
-    var upNextCount by remember { mutableStateOf<Int?>(null) }
-    var nextShow by remember { mutableStateOf<String?>(null) }
+    // Unseen dots, the Up Next count and the next show: reuse ScannerTabCache when warm (zero DB
+    // lineup rebuild), falling back to one dial load only if the cache is cold.
+    val cachedDial = ScannerTabCache.lastChannels
+    var unseen by remember {
+        mutableStateOf(cachedDial.filter { it.hasUnseen }.mapTo(HashSet()) { it.source.raw })
+    }
+    var upNextCount by remember {
+        mutableStateOf(
+            cachedDial.firstOrNull { it.source is ActivePlaybackSource.UpNext }?.previewBundles?.size
+        )
+    }
+    var nextShow by remember {
+        val active = cachedDial.firstOrNull { it.source.raw == activeSource.raw }
+        val upcoming = active?.lineup?.allPlayableItems?.map { it.bundle }
+            ?: active?.previewBundles.orEmpty()
+        mutableStateOf(upcoming.firstOrNull { it.episode.id != currentEpisodeId }?.episode?.podcastTitle)
+    }
     LaunchedEffect(expanded) {
         if (!expanded) return@LaunchedEffect
         runCatching {
             withContext(Dispatchers.IO) {
-                val dial = PlaybackOrchestrator.getOrderedDialChannels(db, settingsRepository)
+                val dial = ScannerTabCache.lastChannels.takeIf { it.isNotEmpty() }
+                    ?: PlaybackOrchestrator.getOrderedDialChannels(db, settingsRepository)
                 val unseenSet = dial.filter { it.hasUnseen }.mapTo(HashSet()) { it.source.raw }
                 val queueCount = db.playbackQueue().getQueueSync().size
                 val active = dial.firstOrNull { it.source.raw == activeSource.raw }

@@ -8,6 +8,7 @@
 - **Unified Lineup & Up Next + independent station resume**: Each station remembers its own in-progress episode and playhead independently of your manual **Up Next** queue, supports **Play next in [Station]** detours and **Skipped until tomorrow** dismissals with one-tap Undo/restore, and adds a swipeable station rail + channel switcher to both the mini-player and full player.
 - **Android Auto `Stations` tab & voice tuning**: Adds a dedicated **Stations** root tab in Android Auto with 2×2 mosaic station tiles, `Up Next`, and opted-in playlists, plus voice tuning (*"Play Family Carpool"*).
 - **Open station sharing & portability**: Share any station via a zero-tracking `https://hushpod.app/s#...` preview link or `.hushstation.json` file (automatically stripping private or tokenized member RSS URLs), or export and import stations as standard OPML 2.0 folders.
+- **Consolidated download & processing notifications**: Multiple concurrent episode downloads or analyses share a single summary progress notification (with combined progress and active count) instead of stacking separate ongoing notifications.
 
 ## Smaller App Download (~40% smaller APK)
 - **Deduplicated ONNX Runtime & legacy cleanup**: Consolidated `sherpa-onnx` and the on-device Ad Tagger onto a single shared `libonnxruntime.so` and removed legacy multi-variant `whisper.cpp` native binaries, shrinking the release APK from **93 MB** to **~56 MB** while preserving full 16 KB page-size alignment.

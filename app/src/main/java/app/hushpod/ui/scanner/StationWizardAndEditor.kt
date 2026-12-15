@@ -307,7 +307,7 @@ fun NewStationWizardSheet(
             val grouped = HashMap<String, List<PodcastEpisodeBundle>>(missing.size)
             for (origin in missing) grouped[origin] = emptyList()
             for (chunk in missing.chunked(50)) {
-                db.podcastEpisodes().getUnplayedByOrigins(chunk)
+                db.podcastEpisodes().getUnplayedByOriginsLight(chunk)
                     .groupBy { it.episode.origin }
                     .forEach { (k, v) -> grouped[k] = v }
             }
@@ -1385,7 +1385,7 @@ fun StationEditorSheet(
             val grouped = HashMap<String, List<PodcastEpisodeBundle>>(missing.size)
             for (origin in missing) grouped[origin] = emptyList()
             for (chunk in missing.chunked(50)) {
-                db.podcastEpisodes().getUnplayedByOrigins(chunk)
+                db.podcastEpisodes().getUnplayedByOriginsLight(chunk)
                     .groupBy { it.episode.origin }
                     .forEach { (k, v) -> grouped[k] = v }
             }

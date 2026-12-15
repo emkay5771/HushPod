@@ -118,7 +118,7 @@ object StationPrewarmScheduler {
 
         val episodesByOrigin = HashMap<String, List<PodcastEpisodeBundle>>(neededOrigins.size)
         for (chunk in neededOrigins.chunked(250)) {
-            for (bundle in db.podcastEpisodes().getUnplayedByOrigins(chunk)) {
+            for (bundle in db.podcastEpisodes().getUnplayedByOriginsLight(chunk)) {
                 episodesByOrigin.getOrPut(bundle.episode.origin) { ArrayList() }.let { list ->
                     (list as MutableList).add(bundle)
                 }

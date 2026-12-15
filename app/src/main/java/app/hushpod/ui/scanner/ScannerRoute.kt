@@ -230,7 +230,7 @@ import kotlin.math.sin
  * - Editorial On Air card + active policy pills + inline `Skip ep ⏭` station dismiss + "Coming up next" preview
  * - Shared `⋮` menu (`Show playlists on Scanner`, `Edit playlist settings…`, `Scanner settings…`, `Turn off Scanner` w/ Undo)
  */
-private object ScannerTabCache {
+internal object ScannerTabCache {
     @Volatile
     var lastChannels: List<DialChannelDescriptor> = emptyList()
 }
@@ -547,7 +547,7 @@ fun ScannerRoute(
                                     val created = withContext(Dispatchers.IO) {
                                         val subOrigins = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
                                         val pods = db.podcasts().allSync().filter { it.origin in subOrigins }
-                                        val epMap = db.podcastEpisodes().getUnplayedByOrigins(pods.map { it.origin }).groupBy { it.episode.origin }
+                                        val epMap = db.podcastEpisodes().getUnplayedByOriginsLight(pods.map { it.origin }).groupBy { it.episode.origin }
                                         val tpl = StationSelectionEngine.STARTER_TEMPLATES.firstOrNull { it.id == templateId }
                                             ?: StationSelectionEngine.STARTER_TEMPLATES.first()
                                         val order = db.stations().nextSortOrder()

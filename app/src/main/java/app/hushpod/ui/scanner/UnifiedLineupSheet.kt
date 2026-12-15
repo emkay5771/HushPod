@@ -184,7 +184,7 @@ fun UnifiedLineupSheet(
                     (st.shows.map { it.origin } +
                         st.detours.mapNotNull { db.podcastEpisodes().getSyncNullable(it.episodeId)?.episode?.origin }).toHashSet()
                 }
-                val epMap = db.podcastEpisodes().getUnplayedByOrigins(neededOrigins.toList()).groupBy { it.episode.origin }
+                val epMap = db.podcastEpisodes().getUnplayedByOriginsLight(neededOrigins.toList()).groupBy { it.episode.origin }
                 val globalSpeed = settingsRepository.behavior.playerPlaybackSpeed.first()
                 val podcastSpeeds = HashMap<String, Float>(neededOrigins.size)
                 for (origin in neededOrigins) {

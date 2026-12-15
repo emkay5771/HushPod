@@ -118,6 +118,7 @@ class PodcastEpisodeDownloadWorker(
                 }
             }
 
+            activeDownloads.remove(episodeId)
             when (outcome) {
                 DownloadWorkOutcome.Success -> {
                     android.util.Log.i("HushCastDesktop", "Worker success ep=$episodeId attempt=$runAttemptCount")
@@ -235,27 +236,57 @@ class PodcastEpisodeDownloadWorker(
                 )
             }
         val clamped = percent.coerceIn(0, 100)
-        val isQueued = sourceLabel.contains("queue", ignoreCase = true) ||
-            sourceLabel.contains("starting gpu", ignoreCase = true) ||
-            sourceLabel.contains("waiting", ignoreCase = true)
+        val displayTitle = title.ifBlank { "Downloading episode" }
+        activeDownloads[episodeId] = ActiveDownloadState(
+            title = displayTitle,
+            sourceLabel = sourceLabel,
+            percent = clamped,
+            isAnalysis = isAnalysis
+        )
+        val snapshot = activeDownloads.values.toList()
+        val activeCount = snapshot.size.coerceAtLeast(1)
+        val isConsolidated = activeCount > 1
+        val effectivePercent = if (isConsolidated) {
+            snapshot.map { it.percent }.average().toInt().coerceIn(0, 100)
+        } else clamped
+        val anyAnalysis = isAnalysis || snapshot.any { it.isAnalysis }
+        val notifTitle = if (isConsolidated) {
+            if (anyAnalysis) "Processing $activeCount episodes" else "Downloading $activeCount episodes"
+        } else {
+            displayTitle
+        }
+        val notifText = if (isConsolidated) {
+            "$displayTitle · ${activeCount - 1} more active"
+        } else {
+            sourceLabel
+        }
+        val isQueued = !isConsolidated && (
+            sourceLabel.contains("queue", ignoreCase = true) ||
+                sourceLabel.contains("starting gpu", ignoreCase = true) ||
+                sourceLabel.contains("waiting", ignoreCase = true)
+            )
         val chipText = when {
-            clamped > 0 -> "$clamped%"
+            effectivePercent > 0 -> "$effectivePercent%"
             isQueued -> "Queue"
             else -> "…"
         }
         val builder = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL_ID)
-            .setContentTitle(title.ifBlank { "Downloading episode" })
-            .setContentText(sourceLabel)
+            .setContentTitle(notifTitle)
+            .setContentText(notifText)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setRequestPromotedOngoing(true)
             .setShortCriticalText(chipText)
-            .setProgress(100, clamped, clamped == 0)
+            .setProgress(100, effectivePercent, effectivePercent == 0)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cancelIntent)
-        if (clamped > 0) {
-            builder.setSubText("$clamped%")
+        val subText = listOfNotNull(
+            if (effectivePercent > 0) "$effectivePercent%" else null,
+            if (isConsolidated) "$activeCount active" else null
+        ).joinToString(" · ")
+        if (subText.isNotEmpty()) {
+            builder.setSubText(subText)
         }
         if (launchPendingIntent != null) {
             builder.setContentIntent(launchPendingIntent)
@@ -263,9 +294,9 @@ class PodcastEpisodeDownloadWorker(
 
         if (android.os.Build.VERSION.SDK_INT >= 36) {
             val style = NotificationCompat.ProgressStyle()
-                .setProgress(clamped)
-                .setProgressIndeterminate(clamped == 0)
-            if (isAnalysis) {
+                .setProgress(effectivePercent)
+                .setProgressIndeterminate(effectivePercent == 0)
+            if (anyAnalysis) {
                 // 4 pipeline phases summing to 100:
                 // 0..20 Audio & Queue | 20..65 Transcribe | 65..88 Align/Speakers/Ads | 88..100 Chapters & Save
                 style
@@ -289,8 +320,8 @@ class PodcastEpisodeDownloadWorker(
         }
 
         val notification = builder.build()
-        val notificationId = 41000 + (episodeId.hashCode() and 0x3FFF)
-        val serviceType = if (isAnalysis && android.os.Build.VERSION.SDK_INT >= 35) {
+        val notificationId = CONSOLIDATED_DOWNLOAD_NOTIFICATION_ID
+        val serviceType = if (anyAnalysis && android.os.Build.VERSION.SDK_INT >= 35) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
         } else {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
@@ -454,6 +485,7 @@ class PodcastEpisodeDownloadWorker(
             context: Context,
             episodeId: String
         ) {
+            activeDownloads.remove(episodeId)
             app.hushpod.api.download.DownloadTracker.clear(episodeId)
             WorkManager
                 .getInstance(context)
@@ -462,5 +494,15 @@ class PodcastEpisodeDownloadWorker(
                 app.hushpod.automute.desktop.DesktopWorkerClient.cancelActiveJobForEpisode(episodeId)
             }
         }
+
+        private data class ActiveDownloadState(
+            val title: String,
+            val sourceLabel: String,
+            val percent: Int,
+            val isAnalysis: Boolean
+        )
+
+        private const val CONSOLIDATED_DOWNLOAD_NOTIFICATION_ID = 41000
+        private val activeDownloads = java.util.concurrent.ConcurrentHashMap<String, ActiveDownloadState>()
     }
 }
