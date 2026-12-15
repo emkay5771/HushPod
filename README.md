@@ -29,6 +29,12 @@
 - **One-tap Undo & indicator chime**: Optionally play a subtle chime when a sponsor is skipped, and tap **Undo** in the player if you ever want to hear a segment back.
 - **See what's coming**: Detected sponsor spans and muted words appear directly on the player scrubber and miniplayer progress bar, and collapse into neat pills in the transcript view.
 
+### 📻 Scanner by HushPod — Personal Podcast Radio Stations
+- **Tactile radio dials & instant channels**: Turn your subscriptions and folders into personal radio stations like **Morning Commute**, **Quick Listens**, or **Family Carpool**. Choose between **Thumb-Arc Flywheel**, **Band & Jog-Wheel**, and **Modern** layouts with mechanical detent ticks, warm station-lock haptics, and independent resume positions per station.
+- **Smart show classification & 4 play styles**: Automatically handles daily news (latest episode only), serialized shows (oldest unplayed in order), and evergreen shows (newest unplayed), with **My order**, **Newest first**, **Shortest first**, and **Catch up** play styles plus duration and recency filters.
+- **Per-station Clean Audio profiles**: Give each station its own filter level (**Family-friendly**, **Balanced**, **Ads only**, or **Original audio**), speed override, and optional **Wait until checked** protection—switching stations applies filter levels in memory immediately without re-processing.
+- **Android Auto Stations & open sharing**: Tune stations from a dedicated **Stations** tab (or by voice) in Android Auto, and share any station via a zero-tracking `https://hushpod.app/s#...` link, `.hushstation.json`, or OPML 2.0.
+
 ### 🎧 A Fast, Tactile Podcast Player
 - **Pocket Casts-style controls**: Compact floating miniplayer with queue count and blocked-content markers, plus a full-screen player with **Player**, **Transcript**, **Chapters**, and **Notes** tabs.
 - **Effortless queue & episode management**: Swipe up for **Up Next** (with swipe-to-remove **Undo**), half-swipe episodes for quick actions, full-swipe for your primary action, or long-press to bulk-manage episodes.
@@ -132,11 +138,14 @@ Licensed under the [**GNU General Public License v3.0 or later**](/LICENSE).
 ## 📸 Screenshots
 
 <p align="center">
+  <img src="images/screenshots/scanner_dial.png" width="210" alt="Scanner by HushPod — Thumb-Arc Radio Dial (Dark)" />
+  <img src="images/screenshots/scanner_dial_light.png" width="210" alt="Scanner by HushPod — Thumb-Arc Radio Dial (Light)" />
   <img src="images/screenshots/01.png" width="210" alt="Home & Miniplayer" />
+  <br />
   <img src="images/screenshots/02.png" width="210" alt="Full-Screen Player" />
   <img src="images/screenshots/06.png" width="210" alt="HushPod Controls" />
-  <br />
   <img src="images/screenshots/03.png" width="210" alt="Transcript with Collapsed Sponsor Pill" />
+  <br />
   <img src="images/screenshots/04.png" width="210" alt="Transcript with Muted Words" />
   <img src="images/screenshots/05.png" width="210" alt="Auto-Generated Chapters" />
 </p>
