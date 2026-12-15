@@ -1938,12 +1938,12 @@ private fun ThumbArcFlywheelStage(
                 return Offset(cx + (r * cos(rad)).toFloat(), cy + (r * sin(rad)).toFloat())
             }
             fun edge(deg: Float) = ((78f - kotlin.math.abs(deg)) / 10f).coerceIn(0f, 1f)
-            val base = kotlin.math.floor(p).toInt()
+            val anchor = p.roundToInt()
             val dotSlots = if (total > 0) {
                 val offsets = listOf(0, 1, -1, 2, -2, 3, -3, 4, -4)
                 val seen = HashSet<Int>()
                 offsets.mapNotNull { o ->
-                    val slot = base + o
+                    val slot = anchor + o
                     if (!loop && (slot < 0 || slot > total - 1)) return@mapNotNull null
                     val idx = Math.floorMod(slot, total)
                     if (seen.add(idx)) slot else null
