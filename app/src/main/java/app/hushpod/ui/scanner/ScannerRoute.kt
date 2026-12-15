@@ -1624,14 +1624,25 @@ private fun ThumbArcFlywheelStage(
     var flywheelAngleTarget by remember { mutableFloatStateOf(0f) }
     var lastIdx by remember { mutableIntStateOf(activeIndex) }
     var lastStepDir by remember { mutableIntStateOf(0) }
+    val bandGlideDeg = remember { Animatable(0f) }
     LaunchedEffect(activeIndex, channels.size) {
         if (activeIndex != lastIdx && channels.isNotEmpty()) {
             var delta = activeIndex - lastIdx
             if (delta > channels.size / 2) delta -= channels.size
             if (delta < -channels.size / 2) delta += channels.size
             flywheelAngleTarget += delta * 24f
-            lastStepDir = if (delta >= 0) 1 else -1
+            val dir = if (delta >= 0) 1 else -1
+            lastStepDir = dir
             lastIdx = activeIndex
+            if (motionEnabled) {
+                bandGlideDeg.snapTo(dir * 24f)
+                bandGlideDeg.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+                )
+            } else {
+                bandGlideDeg.snapTo(0f)
+            }
         }
     }
 
@@ -1755,15 +1766,11 @@ private fun ThumbArcFlywheelStage(
             else listOf(0)
 
             offsets.forEach { off ->
-                val deg = off * 24
+                val deg = off * 24f + bandGlideDeg.value
                 val stIdx = ((activeIndex + off) % total + total) % total
                 val ch = channels[stIdx]
                 val isCur = off == 0
-                val fade = when (kotlin.math.abs(off)) {
-                    0 -> 1f
-                    1 -> 0.85f
-                    else -> 0.52f
-                }
+                val fade = (1f - (kotlin.math.abs(deg) / 60f) * 0.55f).coerceIn(0.40f, 1f)
                 val rad = (deg - 90.0) * (PI / 180.0)
                 val bx = cx + (iconRadius * cos(rad)).toFloat()
                 val by = cy + (iconRadius * sin(rad)).toFloat()
