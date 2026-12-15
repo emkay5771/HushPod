@@ -111,7 +111,7 @@ if [[ -n "$LEAKED_ABIS" ]]; then
 fi
 
 for required_so in libsherpa-onnx-jni.so libonnxruntime.so libhushcast_audio.so libhushcast_llama.so; do
-  if ! echo "$ZIP_LIST" | grep -qE "(^|/)lib/arm64-v8a/${required_so}$"; then
+  if ! grep -qE "(^|/)lib/arm64-v8a/${required_so}$" <<< "$ZIP_LIST"; then
     echo "ERROR: Required native library missing from artifact: lib/arm64-v8a/$required_so" >&2
     exit 1
   fi
