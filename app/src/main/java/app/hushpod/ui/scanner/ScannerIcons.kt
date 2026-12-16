@@ -64,15 +64,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import app.hushpod.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 data class CuratedScannerIcon(
     val id: String,
+    /** English name (also matched by search); the picker shows [labelRes]. */
     val label: String,
     val category: String,
-    val vector: ImageVector
+    val vector: ImageVector,
+    @StringRes val labelRes: Int
 )
 
 /**
@@ -83,32 +88,42 @@ object ScannerIcons {
 
     val CATEGORIES = listOf("All", "Daily", "Mood", "Topics", "Drive")
 
+    /** The translated name of a [CATEGORIES] key. */
+    @StringRes
+    fun categoryLabelRes(category: String): Int = when (category) {
+        "Daily" -> R.string.scanner_icon_category_daily
+        "Mood" -> R.string.scanner_icon_category_mood
+        "Topics" -> R.string.scanner_icon_category_topics
+        "Drive" -> R.string.scanner_icon_category_drive
+        else -> R.string.station_editor_folder_filter_all
+    }
+
     val CURATED: List<CuratedScannerIcon> = listOf(
-        CuratedScannerIcon("Coffee", "Coffee", "Daily", Icons.Rounded.LocalCafe),
-        CuratedScannerIcon("Heart", "Heart", "Mood", Icons.Rounded.Favorite),
-        CuratedScannerIcon("Bolt", "Bolt", "Topics", Icons.Rounded.Bolt),
-        CuratedScannerIcon("Book", "Book", "Topics", Icons.AutoMirrored.Rounded.MenuBook),
-        CuratedScannerIcon("Car", "Car", "Drive", Icons.Rounded.DirectionsCar),
-        CuratedScannerIcon("Headphones", "Headphones", "Mood", Icons.Rounded.Headphones),
-        CuratedScannerIcon("Sun", "Sun", "Daily", Icons.Rounded.WbSunny),
-        CuratedScannerIcon("Moon", "Moon", "Daily", Icons.Rounded.DarkMode),
-        CuratedScannerIcon("Train", "Train", "Drive", Icons.Rounded.Train),
-        CuratedScannerIcon("Mic", "Mic", "Topics", Icons.Rounded.Mic),
-        CuratedScannerIcon("Globe", "Globe", "Topics", Icons.Rounded.Public),
-        CuratedScannerIcon("Flame", "Flame", "Mood", Icons.Rounded.LocalFireDepartment),
-        CuratedScannerIcon("Leaf", "Leaf", "Mood", Icons.Rounded.Eco),
-        CuratedScannerIcon("Workout", "Workout", "Daily", Icons.Rounded.FitnessCenter),
-        CuratedScannerIcon("Music", "Music", "Mood", Icons.Rounded.MusicNote),
-        CuratedScannerIcon("Work", "Work", "Daily", Icons.Rounded.Work),
-        CuratedScannerIcon("Home", "Home", "Daily", Icons.Rounded.Home),
-        CuratedScannerIcon("Sparkles", "Sparkles", "Mood", Icons.Rounded.AutoAwesome),
-        CuratedScannerIcon("Compass", "Compass", "Drive", Icons.Rounded.Explore),
-        CuratedScannerIcon("Clock", "Clock", "Daily", Icons.Rounded.AccessTime),
-        CuratedScannerIcon("Kids", "Kids", "Drive", Icons.Rounded.ChildCare),
-        CuratedScannerIcon("Film", "Film", "Topics", Icons.Rounded.Movie),
-        CuratedScannerIcon("Gamepad", "Gamepad", "Topics", Icons.Rounded.SportsEsports),
-        CuratedScannerIcon("Cook", "Cook", "Daily", Icons.Rounded.Restaurant),
-        CuratedScannerIcon("Walk", "Walk", "Drive", Icons.AutoMirrored.Rounded.DirectionsWalk)
+        CuratedScannerIcon("Coffee", "Coffee", "Daily", Icons.Rounded.LocalCafe, R.string.scanner_icon_coffee),
+        CuratedScannerIcon("Heart", "Heart", "Mood", Icons.Rounded.Favorite, R.string.scanner_icon_heart),
+        CuratedScannerIcon("Bolt", "Bolt", "Topics", Icons.Rounded.Bolt, R.string.scanner_icon_bolt),
+        CuratedScannerIcon("Book", "Book", "Topics", Icons.AutoMirrored.Rounded.MenuBook, R.string.scanner_icon_book),
+        CuratedScannerIcon("Car", "Car", "Drive", Icons.Rounded.DirectionsCar, R.string.scanner_icon_car),
+        CuratedScannerIcon("Headphones", "Headphones", "Mood", Icons.Rounded.Headphones, R.string.scanner_icon_headphones),
+        CuratedScannerIcon("Sun", "Sun", "Daily", Icons.Rounded.WbSunny, R.string.scanner_icon_sun),
+        CuratedScannerIcon("Moon", "Moon", "Daily", Icons.Rounded.DarkMode, R.string.scanner_icon_moon),
+        CuratedScannerIcon("Train", "Train", "Drive", Icons.Rounded.Train, R.string.scanner_icon_train),
+        CuratedScannerIcon("Mic", "Mic", "Topics", Icons.Rounded.Mic, R.string.scanner_icon_mic),
+        CuratedScannerIcon("Globe", "Globe", "Topics", Icons.Rounded.Public, R.string.scanner_icon_globe),
+        CuratedScannerIcon("Flame", "Flame", "Mood", Icons.Rounded.LocalFireDepartment, R.string.scanner_icon_flame),
+        CuratedScannerIcon("Leaf", "Leaf", "Mood", Icons.Rounded.Eco, R.string.scanner_icon_leaf),
+        CuratedScannerIcon("Workout", "Workout", "Daily", Icons.Rounded.FitnessCenter, R.string.scanner_icon_workout),
+        CuratedScannerIcon("Music", "Music", "Mood", Icons.Rounded.MusicNote, R.string.scanner_icon_music),
+        CuratedScannerIcon("Work", "Work", "Daily", Icons.Rounded.Work, R.string.scanner_icon_work),
+        CuratedScannerIcon("Home", "Home", "Daily", Icons.Rounded.Home, R.string.scanner_icon_home),
+        CuratedScannerIcon("Sparkles", "Sparkles", "Mood", Icons.Rounded.AutoAwesome, R.string.scanner_icon_sparkles),
+        CuratedScannerIcon("Compass", "Compass", "Drive", Icons.Rounded.Explore, R.string.scanner_icon_compass),
+        CuratedScannerIcon("Clock", "Clock", "Daily", Icons.Rounded.AccessTime, R.string.scanner_icon_clock),
+        CuratedScannerIcon("Kids", "Kids", "Drive", Icons.Rounded.ChildCare, R.string.scanner_icon_kids),
+        CuratedScannerIcon("Film", "Film", "Topics", Icons.Rounded.Movie, R.string.scanner_icon_film),
+        CuratedScannerIcon("Gamepad", "Gamepad", "Topics", Icons.Rounded.SportsEsports, R.string.scanner_icon_gamepad),
+        CuratedScannerIcon("Cook", "Cook", "Daily", Icons.Rounded.Restaurant, R.string.scanner_icon_cook),
+        CuratedScannerIcon("Walk", "Walk", "Drive", Icons.AutoMirrored.Rounded.DirectionsWalk, R.string.scanner_icon_walk)
     )
 
     val DEFAULT_QUICK_IDS = listOf("Coffee", "Heart", "Bolt", "Book", "Car")
@@ -134,13 +149,18 @@ fun ScannerIconPickerSheet(
     var search by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("All") }
 
-    val filtered = remember(search, category) {
+    // Search matches the translated names as well as the English ones.
+    val iconLabels = ScannerIcons.CURATED.associate { it.id to stringResource(it.labelRes) }
+    val categoryLabels = ScannerIcons.CATEGORIES.associateWith { stringResource(ScannerIcons.categoryLabelRes(it)) }
+    val filtered = remember(search, category, iconLabels, categoryLabels) {
         ScannerIcons.CURATED.filter { icon ->
             val catOk = category == "All" || icon.category.equals(category, ignoreCase = true)
             val q = search.trim()
             val queryOk = q.isEmpty() ||
                 icon.label.contains(q, ignoreCase = true) ||
-                icon.category.contains(q, ignoreCase = true)
+                iconLabels[icon.id].orEmpty().contains(q, ignoreCase = true) ||
+                icon.category.contains(q, ignoreCase = true) ||
+                categoryLabels[icon.category].orEmpty().contains(q, ignoreCase = true)
             catOk && queryOk
         }
     }
@@ -153,14 +173,14 @@ fun ScannerIconPickerSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Choose icon",
+                text = stringResource(R.string.station_editor_choose_icon),
                 style = MaterialTheme.typography.titleLarge
             )
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                placeholder = { Text("Search 25 icons…") },
+                placeholder = { Text(stringResource(R.string.scanner_icon_search)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -172,7 +192,7 @@ fun ScannerIconPickerSheet(
                     FilterChip(
                         selected = category == cat,
                         onClick = { category = cat },
-                        label = { Text(cat) }
+                        label = { Text(categoryLabels[cat].orEmpty()) }
                     )
                 }
             }
@@ -187,6 +207,7 @@ fun ScannerIconPickerSheet(
             ) {
                 items(filtered, key = { it.id }) { item ->
                     val isSelected = item.id.equals(selectedIconId, ignoreCase = true)
+                    val itemLabel = iconLabels[item.id] ?: item.label
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
@@ -208,13 +229,13 @@ fun ScannerIconPickerSheet(
                     ) {
                         Icon(
                             imageVector = item.vector,
-                            contentDescription = item.label,
+                            contentDescription = itemLabel,
                             tint = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = item.label,
+                            text = itemLabel,
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

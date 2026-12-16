@@ -74,6 +74,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.compose.ui.res.stringResource
+import app.hushpod.R
 import app.hushpod.api.db.model.StationWithDetails
 import app.hushpod.scanner.HushStationSharePayload
 import app.hushpod.ui.component.common.SwitchableDynamicMaterialExpressiveTheme
@@ -202,6 +204,9 @@ fun Main(
         )
     }
     val playerVm = viewModel<app.hushpod.ui.vm.MediaPlayerViewModel>()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Snackbar text read in coroutines; LocalResources follows a language change (LocalContext doesn't).
+    val resources = androidx.compose.ui.platform.LocalResources.current
     LaunchedEffect(playerVm.openPlayerSheetNonce) {
         if (playerVm.openPlayerSheetNonce > 0L) {
             vm.showMediaPlayerBottomSheet.value = true
@@ -211,6 +216,14 @@ fun Main(
 
     val settingsRepository = LocalSettingsRepository.current
     val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(initial = true)
+    // Instant Scanner tab: build its channels in the background shortly after launch (once per process), so the
+    // first visit draws the dial and On Air card on its first frame instead of popping them in after a second.
+    LaunchedEffect(scannerEnabled) {
+        if (scannerEnabled) {
+            kotlinx.coroutines.delay(1_200L)
+            app.hushpod.ui.scanner.ScannerTabCache.prewarm(context, db, settingsRepository)
+        }
+    }
     val fiveTabHintPending by settingsRepository.scanner.fiveTabHintPending.collectAsState(initial = false)
     val bottomBarRaw = settingsRepository.appearance.bottomBarItemsRaw
         .collectAsState(if (scannerEnabled) "HOME,SCANNER,DISCOVER,LIBRARY" else "HOME,DISCOVER,LIBRARY")
@@ -655,10 +668,8 @@ fun Main(
                 db = db,
                 settingsRepository = settingsRepository,
                 onSaved = {
+                    // No re-tune (it paused and rewound the episode); the service refreshes what plays next.
                     editingStationFromLineup = null
-                    if (activeSourceRaw == "station:$editedStationId") {
-                        playerVm.tuneSource("station:$editedStationId", autoPlay = false)
-                    }
                 },
                 onDeleted = {
                     editingStationFromLineup = null
@@ -696,7 +707,16 @@ fun Main(
                             backStack.add(Scanner)
                         }
                         listDetailBack()
-                        playerVm.tuneSource("station:${importedStation.id}", autoPlay = true)
+                        // An import doesn't take over what's playing; offer "Tune in".
+                        val res = rootSnackbarHostState.showSnackbar(
+                            message = resources.getString(R.string.scanner_station_imported, importedStation.name),
+                            actionLabel = resources.getString(R.string.scanner_action_tune_in),
+                            withDismissAction = true,
+                            duration = SnackbarDuration.Long
+                        )
+                        if (res == SnackbarResult.ActionPerformed) {
+                            playerVm.tuneSource("station:${importedStation.id}", autoPlay = true)
+                        }
                     }
                 },
                 onDismiss = { activeStationImport = null }
@@ -707,36 +727,42 @@ fun Main(
             AlertDialog(
                 onDismissRequest = { showTurnOffScannerConfirm = false },
                 icon = { Icon(Icons.Rounded.Radio, contentDescription = null) },
-                title = { Text("Turn off Scanner?") },
+                title = { Text(stringResource(R.string.scanner_turn_off_title)) },
                 text = {
-                    Text(
-                        "Scanner stations and playlists will stay saved, and you can turn Scanner back on anytime in Settings → Scanner."
-                    )
+                    Text(stringResource(R.string.scanner_turn_off_body))
                 },
                 confirmButton = {
                     Button(
                         onClick = {
                             showTurnOffScannerConfirm = false
                             scope.launch {
+                                // Forget an older turn-off; the player service saves what's on now (if anything).
+                                app.hushpod.background.PlaybackStatePrefs.saveScannerOffSource(context, null)
                                 settingsRepository.scanner.setScannerEnabled(false)
                                 backStack.clear()
                                 backStack.add(Home)
                                 listDetailBack()
                                 val res = rootSnackbarHostState.showSnackbar(
-                                    message = "Scanner turned off",
-                                    actionLabel = "Undo",
+                                    message = resources.getString(R.string.scanner_turned_off),
+                                    actionLabel = resources.getString(R.string.scanner_action_undo),
                                     withDismissAction = true,
                                     duration = SnackbarDuration.Long
                                 )
                                 if (res == SnackbarResult.ActionPerformed) {
+                                    // The service switched to Up Next when the Scanner went off; Undo tunes back to
+                                    // the station that was on, playing or paused as it was then.
+                                    val saved = app.hushpod.background.PlaybackStatePrefs.takeScannerOffSource(context)
                                     settingsRepository.scanner.setScannerEnabled(true)
+                                    saved?.let { (raw, wasPlaying) -> playerVm.tuneSource(raw, autoPlay = wasPlaying) }
                                 }
                             }
                         }
-                    ) { Text("Turn off") }
+                    ) { Text(stringResource(R.string.scanner_turn_off_confirm)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showTurnOffScannerConfirm = false }) { Text("Cancel") }
+                    TextButton(onClick = { showTurnOffScannerConfirm = false }) {
+                        Text(stringResource(R.string.common_action_cancel))
+                    }
                 }
             )
         }
@@ -750,14 +776,10 @@ fun Main(
                     Icon(Icons.Rounded.Radio, contentDescription = null)
                 },
                 title = {
-                    Text("Scanner stations are ready")
+                    Text(stringResource(R.string.scanner_tabs_full_title))
                 },
                 text = {
-                    Text(
-                        "Your bottom bar already has 5 custom tabs, so we kept your layout untouched. " +
-                            "You can add Scanner to your bottom bar anytime in Settings → Appearance → Navigation, " +
-                            "or manage stations in Settings → Scanner."
-                    )
+                    Text(stringResource(R.string.scanner_tabs_full_body))
                 },
                 confirmButton = {
                     Button(
@@ -776,7 +798,7 @@ fun Main(
                             }
                         }
                     ) {
-                        Text("Customize tabs")
+                        Text(stringResource(R.string.scanner_tabs_full_customize))
                     }
                 },
                 dismissButton = {
@@ -785,7 +807,7 @@ fun Main(
                             scope.launch { settingsRepository.scanner.dismissFiveTabHint() }
                         }
                     ) {
-                        Text("Got it")
+                        Text(stringResource(R.string.scanner_tabs_full_got_it))
                     }
                 }
             )

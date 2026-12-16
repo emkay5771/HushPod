@@ -2,7 +2,6 @@ package app.hushpod.ui.scanner
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -10,6 +9,10 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -24,13 +28,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +93,7 @@ private data class PopoverChannel(
  * The panel draws at once from the station and list rows the sheet already observes. The unseen
  * dots, the Up Next count and "Next:" come from one dial load when it opens.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NowPlayingChannelPopover(
     expanded: Boolean,
@@ -103,18 +111,17 @@ fun NowPlayingChannelPopover(
     transition.targetState = expanded
     if (!transition.currentState && !transition.targetState) return
 
-    val isDark = ScannerPalette.isAppDarkTheme()
-    val peach = if (isDark) Color(0xFFF7B98B) else Color(0xFF8F4C1C)
+    val primaryAccent = MaterialTheme.colorScheme.primary
 
     val channels = buildList {
         add(
             PopoverChannel(
                 index = 0,
                 sourceRaw = PlaybackStatePrefs.SOURCE_UP_NEXT,
-                title = "Up Next",
-                subtitle = "Manual queue",
+                title = androidx.compose.ui.res.stringResource(app.hushpod.R.string.scanner_channel_up_next),
+                subtitle = androidx.compose.ui.res.stringResource(app.hushpod.R.string.scanner_popover_up_next_sub),
                 icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                accentHex = "#F7B98B",
+                accentHex = app.hushpod.scanner.ChannelAccent.UP_NEXT,
                 isActive = activeSource is ActivePlaybackSource.UpNext
             )
         )
@@ -124,7 +131,7 @@ fun NowPlayingChannelPopover(
                     index = 1 + i,
                     sourceRaw = PlaybackStatePrefs.stationSource(st.station.id),
                     title = st.station.name,
-                    subtitle = st.station.modeEnum.label,
+                    subtitle = st.station.modeEnum.displayLabel(),
                     icon = ScannerIcons.resolve(st.station.iconId),
                     accentHex = st.station.accentColor,
                     isActive = (activeSource as? ActivePlaybackSource.Station)?.stationId == st.station.id
@@ -137,9 +144,9 @@ fun NowPlayingChannelPopover(
                     index = 1 + stations.size + i,
                     sourceRaw = PlaybackStatePrefs.listSource(pl.id),
                     title = if (pl.systemList() != null) favoritesTitle else pl.name,
-                    subtitle = "Playlist",
+                    subtitle = androidx.compose.ui.res.stringResource(app.hushpod.R.string.scanner_popover_playlist_sub),
                     icon = pl.systemList()?.icon ?: ScannerIcons.resolve(pl.iconId ?: "Headphones"),
-                    accentHex = pl.accentColor,
+                    accentHex = pl.accentColor ?: app.hushpod.scanner.ChannelAccent.PLAYLIST_DEFAULT,
                     isActive = (activeSource as? ActivePlaybackSource.Playlist)?.listId == pl.id
                 )
             )
@@ -147,10 +154,14 @@ fun NowPlayingChannelPopover(
     }
 
     // Unseen dots, the Up Next count and the next show: reuse ScannerTabCache when warm (zero DB
-    // lineup rebuild), falling back to one dial load only if the cache is cold.
+    // lineup rebuild), falling back to one dial load only if the cache is cold. The dots compare each channel's
+    // newest content with when it was last tuned (live), like the Scanner does: the cached flag is from build time.
     val cachedDial = ScannerTabCache.lastChannels
-    var unseen by remember {
-        mutableStateOf(cachedDial.filter { it.hasUnseen }.mapTo(HashSet()) { it.source.raw })
+    val seenTimestamps by settingsRepository.scanner.channelSeenTimestamps.collectAsState(initial = null)
+    var newestByRaw by remember { mutableStateOf(cachedDial.associate { it.source.raw to it.newestContentAt }) }
+    val unseen = remember(newestByRaw, seenTimestamps) {
+        val seen = seenTimestamps ?: return@remember emptySet<String>()
+        newestByRaw.filter { (raw, newest) -> newest > (seen[raw] ?: 0L) }.keys
     }
     var upNextCount by remember {
         mutableStateOf(
@@ -169,16 +180,16 @@ fun NowPlayingChannelPopover(
             withContext(Dispatchers.IO) {
                 val dial = ScannerTabCache.lastChannels.takeIf { it.isNotEmpty() }
                     ?: PlaybackOrchestrator.getOrderedDialChannels(db, settingsRepository)
-                val unseenSet = dial.filter { it.hasUnseen }.mapTo(HashSet()) { it.source.raw }
+                val newest = dial.associate { it.source.raw to it.newestContentAt }
                 val queueCount = db.playbackQueue().getQueueSync().size
                 val active = dial.firstOrNull { it.source.raw == activeSource.raw }
                 val upcoming = active?.lineup?.allPlayableItems?.map { it.bundle }
                     ?: active?.previewBundles.orEmpty()
                 val next = upcoming.firstOrNull { it.episode.id != currentEpisodeId }?.episode?.podcastTitle
-                Triple(unseenSet, queueCount, next)
+                Triple(newest, queueCount, next)
             }
-        }.onSuccess { (unseenSet, queueCount, next) ->
-            unseen = unseenSet
+        }.onSuccess { (newest, queueCount, next) ->
+            newestByRaw = newest
             upNextCount = queueCount
             nextShow = next
         }
@@ -204,43 +215,42 @@ fun NowPlayingChannelPopover(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true)
     ) {
+        val motionScheme = MaterialTheme.motionScheme
         AnimatedVisibility(
             visibleState = transition,
-            enter = fadeIn(tween(150)) + scaleIn(
-                initialScale = 0.96f,
+            enter = fadeIn(motionScheme.defaultEffectsSpec()) + scaleIn(
+                initialScale = 0.94f,
                 transformOrigin = TransformOrigin(0.5f, 0f),
-                animationSpec = tween(220, easing = M3E_EMPHASIZED_DECELERATE)
+                animationSpec = motionScheme.defaultSpatialSpec()
             ),
-            exit = fadeOut(tween(110)) + scaleOut(
-                targetScale = 0.98f,
+            exit = fadeOut(motionScheme.fastEffectsSpec()) + scaleOut(
+                targetScale = 0.96f,
                 transformOrigin = TransformOrigin(0.5f, 0f),
-                animationSpec = tween(110)
+                animationSpec = motionScheme.fastSpatialSpec()
             )
         ) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
                     .widthIn(max = 480.dp)
                     .fillMaxWidth()
-                    .shadow(24.dp, RoundedCornerShape(16.dp), clip = false)
+                    .shadow(24.dp, RoundedCornerShape(20.dp), clip = false)
             ) {
                 Column(
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        "Switch station",
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = peach
+                        text = androidx.compose.ui.res.stringResource(app.hushpod.R.string.scanner_popover_title),
+                        style = app.hushpod.ui.theme.Typography.labelSmallEmphasized,
+                        color = primaryAccent
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         channels.chunked(2).forEach { pair ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 pair.forEach { ch ->
                                     ChannelTile(
                                         channel = ch,
@@ -255,32 +265,35 @@ fun NowPlayingChannelPopover(
                     }
                     if (activeSource !is ActivePlaybackSource.UpNext) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(14.dp))
                                 .clickable { onSelect(0, PlaybackStatePrefs.SOURCE_UP_NEXT) }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = upNextCount?.let { "Switch to Up Next ($it)" } ?: "Switch to Up Next",
-                                    fontSize = 11.sp,
-                                    lineHeight = 14.sp,
+                                    text = upNextCount?.let {
+                                        androidx.compose.ui.res.stringResource(app.hushpod.R.string.scanner_popover_switch_to_up_next_count, it)
+                                    } ?: androidx.compose.ui.res.stringResource(app.hushpod.R.string.lineup_action_switch_to_up_next),
+                                    style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    "CH 0 →",
-                                    fontSize = 11.sp,
-                                    lineHeight = 14.sp,
+                                    text = androidx.compose.ui.res.stringResource(app.hushpod.R.string.scanner_popover_go_to_up_next),
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = peach
+                                    color = primaryAccent
                                 )
                             }
                         }
@@ -289,24 +302,18 @@ fun NowPlayingChannelPopover(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = buildNextLabel(nextShow),
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        Text(
-                            "Done",
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = peach,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable(onClick = onDismiss)
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+                        TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(androidx.compose.ui.res.stringResource(app.hushpod.R.string.common_done), color = primaryAccent)
+                        }
                     }
                 }
             }
@@ -314,15 +321,24 @@ fun NowPlayingChannelPopover(
     }
 }
 
+/** "Next: <show>" with the show in bold (the translated template decides where the name goes). */
 @Composable
-private fun buildNextLabel(nextShow: String?): androidx.compose.ui.text.AnnotatedString =
-    androidx.compose.ui.text.buildAnnotatedString {
-        append("Next: ")
-        val strong = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
-        pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = strong))
-        append(nextShow ?: "…")
-        pop()
+private fun buildNextLabel(nextShow: String?): androidx.compose.ui.text.AnnotatedString {
+    val name = nextShow ?: "…"
+    val full = androidx.compose.ui.res.stringResource(app.hushpod.R.string.station_editor_cue_next, name)
+    val strong = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
+    val start = full.lastIndexOf(name)
+    return androidx.compose.ui.text.buildAnnotatedString {
+        append(full)
+        if (start >= 0) {
+            addStyle(
+                androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = strong),
+                start,
+                start + name.length
+            )
+        }
     }
+}
 
 @Composable
 private fun ChannelTile(
@@ -331,17 +347,30 @@ private fun ChannelTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val pal = ScannerPalette.deriveForTheme(channel.accentHex)
-    val shape = RoundedCornerShape(12.dp)
+    val newEpisodesLabel = androidx.compose.ui.res.stringResource(app.hushpod.R.string.scanner_a11y_new_episodes)
+    val pal = channel.accentHex?.let { ScannerPalette.deriveForTheme(it) }
+    val activeAccent = pal?.accent ?: MaterialTheme.colorScheme.primary
+    val activeAccentText = pal?.accentText ?: MaterialTheme.colorScheme.primary
+    val activeContainer = pal?.container ?: MaterialTheme.colorScheme.primaryContainer
+    val shape = RoundedCornerShape(14.dp)
     Surface(
         shape = shape,
-        color = if (channel.isActive) pal.container else MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, if (channel.isActive) pal.accent else MaterialTheme.colorScheme.outlineVariant),
+        color = if (channel.isActive) activeContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            if (channel.isActive) 1.5.dp else 1.dp,
+            if (channel.isActive) activeAccent else MaterialTheme.colorScheme.outlineVariant
+        ),
         modifier = modifier
+            .heightIn(min = 52.dp)
             .clip(shape)
-            .clickable(onClick = onClick)
+            // A selected state, and the unseen dot is spoken.
+            .selectable(selected = channel.isActive, role = Role.Tab, onClick = onClick)
+            .semantics { if (hasUnseen) stateDescription = newEpisodesLabel }
     ) {
-        Column(modifier = Modifier.padding(8.dp)) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -349,15 +378,14 @@ private fun ChannelTile(
                 Icon(
                     imageVector = channel.icon,
                     contentDescription = null,
-                    tint = pal.accent,
-                    modifier = Modifier.size(14.dp)
+                    tint = activeAccentText,
+                    modifier = Modifier.size(16.dp)
                 )
                 Text(
                     text = channel.title,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (channel.isActive) pal.accent else MaterialTheme.colorScheme.onSurface,
+                    color = if (channel.isActive) activeAccentText else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -366,18 +394,17 @@ private fun ChannelTile(
                     Box(
                         Modifier
                             .size(7.dp)
-                            .shadow(4.dp, CircleShape, ambientColor = pal.accent, spotColor = pal.accent)
+                            .shadow(4.dp, CircleShape, ambientColor = activeAccent, spotColor = activeAccent)
                             .clip(CircleShape)
-                            .background(pal.accent)
+                            .background(activeAccent)
                     )
                 }
             }
-            Spacer(Modifier.height(1.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = channel.subtitle,
-                fontSize = 10.sp,
-                lineHeight = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

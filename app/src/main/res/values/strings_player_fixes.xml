@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Swipe to Play next while a station or playlist is on air: the "Where should this play?" prompt and the action's name when it asks -->
+    <string name="scanner_swipe_prompt_title">Where should this play?</string>
+    <string name="scanner_swipe_play_next_ask">Play next…</string>
+
+    <!-- Now Playing and the mini player -->
+    <string name="player_switch_channel">Switch channel</string>
+    <string name="player_up_next_count">Up Next (%1$d)</string>
+    <string name="player_lineup_and_up_next">Lineup &amp; Up Next</string>
+</resources>

@@ -46,6 +46,12 @@ data class HushStationSharePayload(
     val recencyFilter: String = StationRecencyFilter.ANYTIME.dbValue,
     @SerialName("day_start_hour")
     val dayStartHour: Int = 0,
+    // Added after v1 shipped (still format v1): older links omit them and import with these defaults,
+    // which match what an import created before (no downloads-only, keep the next 5 ready offline).
+    @SerialName("downloaded_only")
+    val downloadedOnly: Boolean = false,
+    @SerialName("keep_offline_count")
+    val keepOfflineCount: Int? = DEFAULT_KEEP_OFFLINE_COUNT,
     val fallback: String = StationFallback.KEEP_PLAYING.dbValue,
     @SerialName("audio_profile")
     val audioProfile: HushStationAudioDto? = null,
@@ -54,6 +60,9 @@ data class HushStationSharePayload(
     companion object {
         const val FORMAT_HUSHSTATION = "hushstation"
         const val CURRENT_VERSION = 1
+        const val DEFAULT_KEEP_OFFLINE_COUNT = 5
+        /** Largest "keep ready offline" count an import accepts (the editor offers 3, 5 and 10). */
+        const val MAX_KEEP_OFFLINE_COUNT = 10
     }
 }
 
@@ -267,6 +276,8 @@ object StationPortabilityManager {
             durationFilter = station.durationFilter,
             recencyFilter = station.recencyFilter,
             dayStartHour = station.dayStartHour,
+            downloadedOnly = station.downloadedOnly,
+            keepOfflineCount = station.keepOfflineCount,
             fallback = if (station.fallbackEnum == StationFallback.ROLLOVER_STATION) {
                 StationFallback.KEEP_PLAYING.dbValue
             } else {
@@ -396,18 +407,39 @@ object StationPortabilityManager {
         }
     }
 
+    /**
+     * [desired] when no station in [existingNames] has that name (trimmed, case-insensitive), otherwise the
+     * first free "Name (2)", "Name (3)"… An already numbered "Name (2)" continues at "Name (3)".
+     */
+    fun uniqueStationName(desired: String, existingNames: Collection<String>): String {
+        val trimmed = desired.trim()
+        val taken = existingNames.mapTo(HashSet()) { it.trim().lowercase(Locale.ROOT) }
+        if (trimmed.lowercase(Locale.ROOT) !in taken) return trimmed
+        val numbered = NUMBERED_NAME.matchEntire(trimmed)
+        val base = numbered?.groupValues?.get(1)?.trimEnd()?.takeIf { it.isNotEmpty() } ?: trimmed
+        var n = numbered?.groupValues?.get(2)?.toIntOrNull()?.plus(1)?.coerceAtLeast(2) ?: 2
+        while ("$base ($n)".lowercase(Locale.ROOT) in taken) n++
+        return "$base ($n)"
+    }
+
+    private val NUMBERED_NAME = Regex("^(.*) \\((\\d{1,6})\\)$")
+
     fun toStationEntities(
         payload: HushStationSharePayload,
         resolvedOriginsInOrder: List<String>,
         sortOrder: Int,
         nowMs: Long = System.currentTimeMillis(),
-        matchedDtosByOrigin: Map<String, HushStationShowDto> = emptyMap()
+        matchedDtosByOrigin: Map<String, HushStationShowDto> = emptyMap(),
+        // Names of the stations already on this phone: a clashing import becomes "Name (2)".
+        existingStationNames: Collection<String> = emptyList(),
+        // Used only when the payload has no name; the import sheet passes a localized one.
+        fallbackName: String = "Imported station"
     ): Pair<StationModel, List<StationShowModel>> {
         val stationId = UUID.randomUUID().toString()
         val audio = payload.audioProfile
         val station = StationModel(
             id = stationId,
-            name = payload.name.trim().ifBlank { "Imported Station" },
+            name = uniqueStationName(payload.name.trim().ifBlank { fallbackName }, existingStationNames),
             iconId = payload.iconId.ifBlank { "Coffee" },
             accentColor = payload.accentColor.ifBlank { "#D0BCFF" },
             sortOrder = sortOrder,
@@ -416,6 +448,10 @@ object StationPortabilityManager {
             durationFilter = StationDurationFilter.fromDb(payload.durationFilter).dbValue,
             recencyFilter = StationRecencyFilter.fromDb(payload.recencyFilter).dbValue,
             dayStartHour = payload.dayStartHour.coerceIn(0, 23),
+            downloadedOnly = payload.downloadedOnly,
+            keepOfflineCount = payload.keepOfflineCount
+                ?.takeIf { it > 0 }
+                ?.coerceAtMost(HushStationSharePayload.MAX_KEEP_OFFLINE_COUNT),
             fallback = StationFallback.fromDb(payload.fallback).let {
                 if (it == StationFallback.ROLLOVER_STATION) StationFallback.KEEP_PLAYING else it
             }.dbValue,

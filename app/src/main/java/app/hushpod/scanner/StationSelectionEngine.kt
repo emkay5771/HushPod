@@ -66,7 +66,8 @@ data class StationLineupItem(
     val kind: LineupEntryKind,
     val showType: ResolvedShowType,
     val freshBadge: String? = null,
-    val waitHint: String? = null,
+    /** When today's episode of this show should arrive, for the "New around 8 AM · Skip to wait for it" chip. */
+    val expectedNewAt: LocalTime? = null,
     val continuationReason: String? = null,
     val adjustedRemainingSec: Int = 0
 )
@@ -154,6 +155,13 @@ object StationSelectionEngine {
         subscribedPodcasts: List<PodcastModel>,
         episodesByOrigin: Map<String, List<PodcastEpisodeBundle>>,
         readinessByEpisodeId: Map<String, EpisodeCleanReadiness> = emptyMap(),
+        /**
+         * Each show's latest episodes in every play state ([PlaybackOrchestrator.loadRecentHistoryByOrigin]).
+         * [episodesByOrigin] holds only unplayed episodes, so a listener who keeps up with a daily show leaves
+         * almost nothing there: without this, the show's schedule (news detection, "New around 8 AM") is
+         * judged from what is left to play instead of what the show released.
+         */
+        historyByOrigin: Map<String, List<app.hushpod.api.db.model.PodcastEpisodeModel>> = emptyMap(),
         effectiveSpeedForPodcast: (PodcastModel) -> Float = { details.station.speed ?: 1.0f },
         nowMs: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault(),
@@ -167,9 +175,18 @@ object StationSelectionEngine {
         val activeDismissals = details.dismissals.filter { it.dismissedAt >= dayStartCutoffMs }
         val dismissedIds = activeDismissals.mapTo(HashSet()) { it.episodeId }
 
-        val allEpisodesById = HashMap<String, PodcastEpisodeBundle>()
-        episodesByOrigin.values.forEach { list ->
-            list.forEach { b -> allEpisodesById[b.episode.id] = b }
+        // Only the episodes this station looks up by id (dismissals, the resume pointer, detours) are indexed.
+        // Copying every episode into a map per station cost ~60k puts per dial build with 8 stations.
+        val wantedIds = HashSet<String>(dismissedIds.size + details.detours.size + 1).apply {
+            addAll(dismissedIds)
+            station.resumeEpisodeId?.let { add(it) }
+            details.detours.forEach { add(it.episodeId) }
+        }
+        val allEpisodesById = HashMap<String, PodcastEpisodeBundle>(wantedIds.size * 2)
+        if (wantedIds.isNotEmpty()) {
+            for (list in episodesByOrigin.values) {
+                for (b in list) if (b.episode.id in wantedIds) allEpisodesById[b.episode.id] = b
+            }
         }
 
         val dismissedToday = activeDismissals
@@ -203,14 +220,23 @@ object StationSelectionEngine {
             StationScope.SELECTED_SHOWS -> details.orderedShows.filter { it.origin in podcastsByOrigin }
         }
 
-        val episodesOnlyByOrigin = HashMap<String, List<app.hushpod.api.db.model.PodcastEpisodeModel>>(episodesByOrigin.size)
-        for ((origin, bundles) in episodesByOrigin) {
-            episodesOnlyByOrigin[origin] = bundles.map { it.episode }
-        }
+        // Per-show episode lists, made only for the shows this station uses.
+        val episodesOnlyCache = HashMap<String, List<app.hushpod.api.db.model.PodcastEpisodeModel>>()
+        fun episodesOnlyFor(origin: String): List<app.hushpod.api.db.model.PodcastEpisodeModel> =
+            episodesOnlyCache.getOrPut(origin) {
+                val unplayed = episodesByOrigin[origin].orEmpty().map { it.episode }
+                val history = historyByOrigin[origin].orEmpty()
+                if (history.isEmpty()) {
+                    unplayed
+                } else {
+                    val seen = HashSet<String>(unplayed.size + history.size)
+                    (unplayed + history).filter { seen.add(it.id) }
+                }
+            }
         val classifiedByOrigin = HashMap<String, ClassifiedShow>(stationShows.size)
         for (show in stationShows) {
             val pod = podcastsByOrigin[show.origin] ?: continue
-            val eps = episodesOnlyByOrigin[show.origin].orEmpty()
+            val eps = episodesOnlyFor(show.origin)
             classifiedByOrigin[show.origin] = ShowTypeClassifier.classify(pod, eps, nowMs, zoneId)
         }
 
@@ -270,9 +296,9 @@ object StationSelectionEngine {
                 if (hours <= 0) "New today · Just now" else "New today · ${hours}h ago"
             } else null
 
-            val waitHint = if (freshBadge == null && kind == LineupEntryKind.FRESH) {
-                val showEpisodes = episodesOnlyByOrigin[podcast.origin].orEmpty()
-                ShowTypeClassifier.estimateUpcomingDropHint(bundle.episode, showEpisodes, nowMs, zoneId)
+            val expectedNewAt = if (freshBadge == null && kind == LineupEntryKind.FRESH) {
+                val showEpisodes = episodesOnlyFor(podcast.origin)
+                ShowTypeClassifier.estimateUpcomingDropTime(bundle.episode, showEpisodes, nowMs, zoneId)
             } else null
 
             return StationLineupItem(
@@ -281,7 +307,7 @@ object StationSelectionEngine {
                 kind = kind,
                 showType = showType,
                 freshBadge = freshBadge,
-                waitHint = waitHint,
+                expectedNewAt = expectedNewAt,
                 continuationReason = continuationReason,
                 adjustedRemainingSec = computeAdjustedRemainingSec(bundle, podcast)
             )
@@ -313,7 +339,7 @@ object StationSelectionEngine {
                 (!station.downloadedOnly || isDownloaded(resumeBundle))
             ) {
                 val stType = classifiedByOrigin[resumePod.origin]?.type
-                    ?: ShowTypeClassifier.classify(resumePod, episodesOnlyByOrigin[resumePod.origin].orEmpty(), nowMs, zoneId).type
+                    ?: ShowTypeClassifier.classify(resumePod, episodesOnlyFor(resumePod.origin), nowMs, zoneId).type
                 usedEpisodeIds += resumeId
                 primaryItems += makeItem(resumeBundle, resumePod, LineupEntryKind.RESUME, stType)
             }
@@ -858,13 +884,14 @@ object StationSelectionEngine {
             iconId = "Heart",
             accentColor = "#A7F3D0",
             build = { podcasts, _, sortOrder ->
+                // Never explicit shows: kids/family shows, else any clean show, else no shows at all.
                 val kidsShows = podcasts.filter {
                     val cats = it.categoriesJson.lowercase(Locale.ROOT)
-                    cats.contains("kids") || cats.contains("family")
+                    !it.explicit && (cats.contains("kids") || cats.contains("family"))
                 }
                 val cleanShows = kidsShows.ifEmpty {
                     podcasts.filter { !it.explicit }
-                }.ifEmpty { podcasts.take(5) }
+                }
 
                 val station = StationModel(
                     id = UUID.randomUUID().toString(),

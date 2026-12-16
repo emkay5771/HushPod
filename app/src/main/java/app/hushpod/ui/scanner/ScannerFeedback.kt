@@ -255,9 +255,23 @@ object ScannerFeedback {
         return out
     }
 
+    // Looked up once: detent ticks fire up to ~40 times a second from the touch handlers.
+    @Volatile
+    private var vibrator: Vibrator? = null
+    @Volatile
+    private var vibratorResolved = false
+
     private fun resolveVibrator(context: Context): Vibrator? {
-        return context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        if (!vibratorResolved) {
+            vibrator = context.applicationContext.getSystemService(VibratorManager::class.java)
+                ?.defaultVibrator
+                ?.takeIf { it.hasVibrator() }
+            vibratorResolved = true
+        }
+        return vibrator
     }
+
+    private val tickEffect: VibrationEffect by lazy { VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK) }
 
     private val touchVibrationAttributes: VibrationAttributes by lazy {
         VibrationAttributes.Builder()
@@ -268,11 +282,7 @@ object ScannerFeedback {
     private fun vibrateLightTick(context: Context) {
         runCatching {
             val vib = resolveVibrator(context) ?: return
-            if (!vib.hasVibrator()) return
-            vib.vibrate(
-                VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK),
-                touchVibrationAttributes
-            )
+            vib.vibrate(tickEffect, touchVibrationAttributes)
         }
     }
 

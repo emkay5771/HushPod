@@ -2,23 +2,27 @@ package app.hushpod.ui.component.media
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
@@ -33,26 +37,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.MediaItem
+import app.hushpod.R
 import app.hushpod.automute.dsp.ReadinessBadge
 import app.hushpod.automute.storage.AutoMuteDatabase
-import app.hushpod.automute.worker.EpisodeAnalysisWorker
-import app.hushpod.R
 import app.hushpod.background.HushCastEngineBridge
 import app.hushpod.ui.helper.LocalDatabase
+import app.hushpod.ui.scanner.audioCheckMessageRes
 import app.hushpod.ui.theme.Typography
-import app.hushpod.ui.vm.MediaPlayerViewModel
 import app.hushpod.utils.getEpisodeId
-import coil3.compose.AsyncImage
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -62,18 +66,32 @@ fun MediaItemListItem(
     mediaItem: MediaItem,
     index: Int = 0,
     count: Int = 0,
+    showDragHandle: Boolean = true,
+    overlineTag: String? = null,
+    overlineTagContainerColor: Color? = null,
+    overlineTagContentColor: Color? = null,
+    supportingMeta: String? = null,
+    colors: ListItemColors? = null,
     onMoveToTop: (() -> Unit)? = null,
     onOpenDetails: (() -> Unit)? = null,
+    onDismissAction: (() -> Unit)? = null,
+    /** Spoken label of the ✕ button; defaults to "Remove". */
+    dismissContentDescription: String? = null,
     onClick: () -> Unit
 ) {
-    val vm = viewModel<MediaPlayerViewModel>()
+    @Suppress("UNUSED_VARIABLE")
+    val unusedMoveToTop = onMoveToTop
     val context = LocalContext.current
+    val resources = LocalResources.current
     val appDb = LocalDatabase.current
     val scope = rememberCoroutineScope()
     val episodeId = remember(mediaItem) { mediaItem.getEpisodeId().orEmpty() }
     val autoMuteDb = remember(context) { AutoMuteDatabase.getInstance(context) }
-    val statusMap by autoMuteDb.statusMapFlow.collectAsState()
-    val analysisStatus = statusMap[episodeId]
+    // Watch only this episode's status, so a progress tick on another episode doesn't recompose every row.
+    val initialStatus = remember(episodeId, autoMuteDb) { autoMuteDb.statusMapFlow.value[episodeId] }
+    val analysisStatus by remember(episodeId, autoMuteDb) {
+        autoMuteDb.statusMapFlow.map { it[episodeId] }.distinctUntilChanged()
+    }.collectAsState(initial = initialStatus)
     val readinessBadge = remember(analysisStatus?.badge) {
         runCatching {
             analysisStatus?.badge?.let { ReadinessBadge.valueOf(it) }
@@ -84,7 +102,7 @@ fun MediaItemListItem(
         analysisStatus?.stageLabel.orEmpty().startsWith("Queued", ignoreCase = true)
 
     SegmentedListItem(
-        modifier = if(count == 1)
+        modifier = if (count == 1)
             modifier.clip(RoundedCornerShape(16.dp))
         else
             modifier,
@@ -93,21 +111,30 @@ fun MediaItemListItem(
             index = index,
             count = count
         ),
+        colors = colors ?: ListItemDefaults.segmentedColors(),
         leadingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Rounded.DragHandle,
-                    contentDescription = "Reorder episode",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = dragModifier.size(24.dp)
-                )
+                if (showDragHandle) {
+                    Box(
+                        modifier = dragModifier.size(48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DragHandle,
+                            contentDescription = stringResource(R.string.lineup_item_reorder),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(2.dp))
+                }
                 app.hushpod.ui.dialog.ShimmerAsyncImage(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(12.dp)),
                     model = mediaItem.mediaMetadata.artworkUri ?: mediaItem.mediaMetadata.artworkData,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    contentDescription = "",
+                    contentDescription = null,
                     targetSizePx = 128
                 )
             }
@@ -119,18 +146,37 @@ fun MediaItemListItem(
             ) {
                 Text(
                     modifier = Modifier.weight(1f, fill = false),
-                    text = mediaItem.mediaMetadata.artist.toString(),
+                    text = mediaItem.mediaMetadata.artist?.toString().orEmpty(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
 
+                if (!overlineTag.isNullOrBlank()) {
+                    val tagContainer = overlineTagContainerColor ?: MaterialTheme.colorScheme.tertiaryContainer
+                    val tagContent = overlineTagContentColor ?: MaterialTheme.colorScheme.onTertiaryContainer
+                    Surface(
+                        shape = CircleShape,
+                        color = tagContainer
+                    ) {
+                        Text(
+                            text = overlineTag,
+                            style = Typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = tagContent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+
                 val badgeLabel = when (readinessBadge) {
-                    ReadinessBadge.READY -> "Hushed"
-                    ReadinessBadge.WORD_MUTE_READY -> "Word mute"
+                    ReadinessBadge.READY -> stringResource(R.string.lineup_item_badge_hushed)
+                    ReadinessBadge.WORD_MUTE_READY -> stringResource(R.string.lineup_item_badge_word_mute)
                     ReadinessBadge.ANALYZING -> when {
-                        isQueuedForWorker -> "Queued"
+                        isQueuedForWorker -> stringResource(R.string.lineup_item_badge_queued)
                         (analysisStatus?.progressPercent ?: 0) > 0 -> "${analysisStatus?.progressPercent}%"
-                        else -> "Processing"
+                        else -> stringResource(R.string.lineup_item_badge_processing)
                     }
                     ReadinessBadge.NOT_PROCESSED -> null
                 }
@@ -181,6 +227,15 @@ fun MediaItemListItem(
                 }
             }
         },
+        supportingContent = supportingMeta?.let { meta ->
+            {
+                Text(
+                    text = meta,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 when (readinessBadge) {
@@ -188,19 +243,29 @@ fun MediaItemListItem(
                         if (isQueuedForWorker) {
                             Icon(
                                 imageVector = Icons.Rounded.Schedule,
-                                contentDescription = "Queued for HushPod worker",
+                                contentDescription = stringResource(R.string.lineup_item_queued_for_worker),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier
                                     .padding(horizontal = 8.dp)
                                     .size(18.dp)
                             )
                         } else {
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .padding(horizontal = 8.dp)
-                                    .size(18.dp),
-                                strokeWidth = 2.dp
-                            )
+                            val pct = analysisStatus?.progressPercent ?: 0
+                            if (pct > 0) {
+                                CircularProgressIndicator(
+                                    progress = { (pct / 100f).coerceIn(0f, 1f) },
+                                    modifier = Modifier
+                                        .padding(horizontal = 8.dp)
+                                        .size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                LoadingIndicator(
+                                    modifier = Modifier
+                                        .padding(horizontal = 6.dp)
+                                        .size(22.dp)
+                                )
+                            }
                         }
                     }
                     ReadinessBadge.READY -> Unit
@@ -210,7 +275,7 @@ fun MediaItemListItem(
 
                         if (showAnalyzeDialog) {
                             HushCastAnalyzeDialog(
-                                episodeTitle = mediaItem.mediaMetadata.title?.toString() ?: "this episode",
+                                episodeTitle = mediaItem.mediaMetadata.title?.toString().orEmpty(),
                                 isDownloaded = false,
                                 onDismiss = { showAnalyzeDialog = false },
                                 onAnalyzeDesktop = {
@@ -249,8 +314,6 @@ fun MediaItemListItem(
                         IconButton(
                             onClick = {
                                 scope.launch {
-                                    // Same routing as the player: worker if set up, else on the phone
-                                    // (replacing any queued job), else offer a download.
                                     val outcome = app.hushpod.ui.hushcast.HushCastAnalyze.start(
                                         context = context,
                                         db = appDb,
@@ -262,7 +325,7 @@ fun MediaItemListItem(
                                     } else {
                                         Toast.makeText(
                                             context,
-                                            app.hushpod.ui.hushcast.HushCastAnalyze.message(outcome),
+                                            resources.getString(audioCheckMessageRes(outcome)),
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }
@@ -271,7 +334,7 @@ fun MediaItemListItem(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = "Process with HushPod"
+                                contentDescription = stringResource(R.string.lineup_item_process)
                             )
                         }
                     }
@@ -285,11 +348,21 @@ fun MediaItemListItem(
                         )
                     }
                 }
+
+                onDismissAction?.let { dismiss ->
+                    IconButton(onClick = dismiss) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = dismissContentDescription
+                                ?: stringResource(R.string.lineup_item_remove)
+                        )
+                    }
+                }
             }
         }
     ) {
         Text(
-            text = mediaItem.mediaMetadata.title.toString(),
+            text = mediaItem.mediaMetadata.title?.toString().orEmpty(),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )

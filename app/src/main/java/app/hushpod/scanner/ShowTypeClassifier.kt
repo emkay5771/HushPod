@@ -4,6 +4,7 @@ import app.hushpod.api.db.model.PodcastEpisodeModel
 import app.hushpod.api.db.model.PodcastModel
 import app.hushpod.api.db.model.PodcastShowTypeOverride
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -185,15 +186,47 @@ object ShowTypeClassifier {
     }
 
     /**
-     * Estimates a friendly drop hint when yesterday's episode is queued for a frequent show whose typical
-     * release hour today hasn't arrived (or is within the next few hours), e.g. "New ~8:00 AM · Dismiss to wait".
+     * Median local drop time of the non-trailer episodes, rounded to 15-minute intervals
+     * (e.g. 8:00 or 8:15) instead of flattening minutes to :00.
      */
-    fun estimateUpcomingDropHint(
+    private fun medianDropTime(
+        episodes: List<PodcastEpisodeModel>,
+        zoneId: ZoneId
+    ): LocalTime? {
+        val minsOfDay = episodes
+            .asSequence()
+            .filter { !isTrailerOrPromo(it) && it.pubDateMs > 0L }
+            .map { ep ->
+                val z = Instant.ofEpochMilli(ep.pubDateMs).atZone(zoneId)
+                z.hour * 60 + z.minute
+            }
+            .sorted()
+            .toList()
+        if (minsOfDay.isEmpty()) return null
+        val medianMin = minsOfDay[minsOfDay.size / 2]
+        val roundedMin = (((medianMin + 7) / 15) * 15) % (24 * 60)
+        return LocalTime.of(roundedMin / 60, roundedMin % 60)
+    }
+
+    /** English clock text for a drop time ("8:00 AM", "8:15 AM"). */
+    private fun formatDropTimeUs(time: LocalTime): String =
+        (if (time.minute == 0) US_HOUR_FORMAT else US_MINUTE_FORMAT).format(time)
+
+    private val US_HOUR_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("h:00 a", Locale.US)
+    private val US_MINUTE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+
+    /**
+     * When today's episode of a frequent show should arrive, if yesterday's episode is the one up now and the
+     * show's usual release time today hasn't come yet (the lineup's "New around 8:15 AM · Skip to wait for it").
+     * Rounded to 15 minutes. [recentShowEpisodes] should include played episodes: a listener who keeps up has
+     * almost nothing unplayed, and the schedule comes from what the show released, not what is left.
+     */
+    fun estimateUpcomingDropTime(
         episode: PodcastEpisodeModel,
         recentShowEpisodes: List<PodcastEpisodeModel>,
         nowMs: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
-    ): String? {
+    ): LocalTime? {
         val nowZoned = Instant.ofEpochMilli(nowMs).atZone(zoneId)
         val epDate = Instant.ofEpochMilli(episode.pubDateMs).atZone(zoneId).toLocalDate()
         val today = nowZoned.toLocalDate()
@@ -216,15 +249,33 @@ object ShowTypeClassifier {
             .size
         if (distinctDays14d < 4) return null
 
-        val releaseHours = nonTrailers
-            .map { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).hour }
+        val releaseMins = nonTrailers
+            .map {
+                val z = Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId)
+                z.hour * 60 + z.minute
+            }
             .sorted()
-        val medianHour = releaseHours[releaseHours.size / 2]
-        if (medianHour < nowZoned.hour) return null
+        // Round once and judge "not yet" on the time that will be shown: a median of 8:07 at 8:05 would
+        // otherwise read "New around 8:00 AM", already past; a time that rounds past midnight is tomorrow.
+        val roundedMin = ((releaseMins[releaseMins.size / 2] + 7) / 15) * 15
+        val nowMin = nowZoned.hour * 60 + nowZoned.minute
+        if (roundedMin >= 24 * 60 || roundedMin < nowMin) return null
+        return LocalTime.of(roundedMin / 60, roundedMin % 60)
+    }
 
-        val sampleTime = today.atTime(medianHour, 0).atZone(zoneId)
-        val formattedTime = DateTimeFormatter.ofPattern("h:00 a", Locale.US).format(sampleTime)
-        return "New ~$formattedTime · Dismiss to wait"
+    /**
+     * Whole days since the episode came out (0 = today, negative for a future date), or null without a date.
+     * The UI words it ("Today", "Yesterday", "3d ago"); [formatRelativeReleaseAge] is the English version.
+     */
+    fun releaseAgeDays(
+        pubDateMs: Long,
+        nowMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Int? {
+        if (pubDateMs <= 0L) return null
+        val epDate = Instant.ofEpochMilli(pubDateMs).atZone(zoneId).toLocalDate()
+        val today = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate()
+        return java.time.temporal.ChronoUnit.DAYS.between(epDate, today).toInt()
     }
 
     /** Relative release age label for lineup / editorial cards (e.g. "Today", "Yesterday", "3d ago"). */
@@ -233,10 +284,7 @@ object ShowTypeClassifier {
         nowMs: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): String {
-        if (pubDateMs <= 0L) return ""
-        val epDate = Instant.ofEpochMilli(pubDateMs).atZone(zoneId).toLocalDate()
-        val today = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate()
-        val days = java.time.temporal.ChronoUnit.DAYS.between(epDate, today).toInt()
+        val days = releaseAgeDays(pubDateMs, nowMs, zoneId) ?: return ""
         return when {
             days <= 0 -> "Today"
             days == 1 -> "Yesterday"
@@ -246,17 +294,17 @@ object ShowTypeClassifier {
     }
 
     /**
-     * Passive cadence insight shown in the Station Wizard/Editor Live Preview
-     * (e.g. "Daily drops by ~7:00 AM · plus 2 weekly shows (Tue & Fri)").
+     * Passive cadence insight shown in the Station Wizard/Editor Live Preview, as data (the UI words it;
+     * [computeCadenceInsight] is the English version). Null when there is nothing to say.
      */
-    fun computeCadenceInsight(
+    fun cadenceInsight(
         podcasts: List<PodcastModel>,
         episodesByOrigin: Map<String, List<PodcastEpisodeModel>>,
         nowMs: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
-    ): String? {
+    ): CadenceInsight? {
         if (podcasts.isEmpty()) return null
-        val dailyHours = ArrayList<Int>()
+        val dailyMinutes = ArrayList<Int>()
         val weeklyDays = LinkedHashSet<java.time.DayOfWeek>()
         var serialCount = 0
         var weeklyCount = 0
@@ -264,48 +312,151 @@ object ShowTypeClassifier {
         for (pod in podcasts) {
             val eps = episodesByOrigin[pod.origin].orEmpty()
             val cls = classify(pod, eps, nowMs, zoneId)
+            val recent = eps
+                .asSequence()
+                .filter { !isTrailerOrPromo(it) && it.pubDateMs > 0L }
+                .sortedByDescending { it.pubDateMs }
+                .take(14)
+                .toList()
             when (cls.type) {
                 ResolvedShowType.SERIAL -> serialCount++
                 ResolvedShowType.NEWS -> {
-                    val recent = eps.filter { !isTrailerOrPromo(it) && it.pubDateMs > 0L }.take(10)
-                    recent.mapTo(dailyHours) { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).hour }
+                    recent.take(10).mapTo(dailyMinutes) {
+                        val z = Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId)
+                        z.hour * 60 + z.minute
+                    }
                 }
                 ResolvedShowType.EPISODIC -> {
                     if (cls.distinctReleaseDays14d >= 4) {
-                        val recent = eps.filter { !isTrailerOrPromo(it) && it.pubDateMs > 0L }.take(10)
-                        recent.mapTo(dailyHours) { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).hour }
+                        recent.take(10).mapTo(dailyMinutes) {
+                            val z = Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId)
+                            z.hour * 60 + z.minute
+                        }
                     } else {
                         weeklyCount++
-                        val recent = eps.filter { !isTrailerOrPromo(it) && it.pubDateMs > 0L }.take(6)
-                        recent.firstOrNull()?.let {
-                            weeklyDays += Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).dayOfWeek
-                        }
+                        val dates = recent
+                            .map { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).toLocalDate() }
+                            .distinct()
+                            .take(8)
+                        val counts = dates.groupingBy { it.dayOfWeek }.eachCount()
+                        val recurring = counts.filterValues { it >= 2 }.keys
+                        val pickedDays = if (recurring.isNotEmpty()) recurring else counts.keys
+                        weeklyDays.addAll(pickedDays)
                     }
                 }
             }
         }
 
-        val parts = ArrayList<String>(3)
-        if (dailyHours.isNotEmpty()) {
-            val medianH = dailyHours.sorted()[dailyHours.size / 2]
-            val t = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate().atTime(medianH, 0)
-            parts += "Daily drops by ~${DateTimeFormatter.ofPattern("h:00 a", Locale.US).format(t)}"
+        val dailyTime = if (dailyMinutes.isNotEmpty()) {
+            val sortedMins = dailyMinutes.sorted()
+            val medianMin = sortedMins[sortedMins.size / 2]
+            val roundedMin = (((medianMin + 7) / 15) * 15) % (24 * 60)
+            LocalTime.of(roundedMin / 60, roundedMin % 60)
+        } else {
+            null
         }
-        if (weeklyCount > 0) {
-            val dayNames = weeklyDays.take(3).joinToString(" & ") {
+        if (dailyTime == null && weeklyCount == 0 && serialCount == 0) return null
+        return CadenceInsight(
+            dailyDropTime = dailyTime,
+            weeklyShows = weeklyCount,
+            weeklyDays = weeklyDays.sortedBy { it.value }.take(4),
+            serialShows = serialCount
+        )
+    }
+
+    /**
+     * Passive cadence insight shown in the Station Wizard/Editor Live Preview
+     * (e.g. "Daily drops by ~7:15 AM · 2 weekly (Tue & Fri)"). English; the UI uses [cadenceInsight].
+     */
+    fun computeCadenceInsight(
+        podcasts: List<PodcastModel>,
+        episodesByOrigin: Map<String, List<PodcastEpisodeModel>>,
+        nowMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String? {
+        val insight = cadenceInsight(podcasts, episodesByOrigin, nowMs, zoneId) ?: return null
+        val parts = ArrayList<String>(3)
+        insight.dailyDropTime?.let { parts += "Daily drops by ~${formatDropTimeUs(it)}" }
+        if (insight.weeklyShows > 0) {
+            val dayNames = insight.weeklyDays.joinToString(", ") {
                 it.getDisplayName(java.time.format.TextStyle.SHORT, Locale.US)
             }
-            parts += if (dayNames.isNotEmpty()) "$weeklyCount weekly ($dayNames)" else "$weeklyCount weekly"
+            parts += if (dayNames.isNotEmpty()) "${insight.weeklyShows} weekly ($dayNames)" else "${insight.weeklyShows} weekly"
         }
-        if (serialCount > 0) {
-            parts += "$serialCount serialized"
+        if (insight.serialShows > 0) {
+            parts += "${insight.serialShows} serialized"
         }
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 
     /**
+     * Per-show estimated release timing / cadence for the visual show organizer, as data (the UI words it;
+     * [computeShowCadenceLabel] is the English version).
+     */
+    fun showCadence(
+        podcast: PodcastModel,
+        episodes: List<PodcastEpisodeModel>,
+        nowMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): ShowCadence {
+        val cls = classify(podcast, episodes, nowMs, zoneId)
+        if (cls.type == ResolvedShowType.SERIAL) return ShowCadence.InOrder
+        val nonTrailers = episodes
+            .asSequence()
+            .filter { !isTrailerOrPromo(it) && it.pubDateMs > 0L }
+            .sortedByDescending { it.pubDateMs }
+            .take(18)
+            .toList()
+        val medianTime = medianDropTime(nonTrailers, zoneId)
+
+        val fiveWeeksAgoMs = nowMs - 35L * 24 * 60 * 60 * 1000
+        val recentDates = nonTrailers
+            .filter { it.pubDateMs >= fiveWeeksAgoMs }
+            .map { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).toLocalDate() }
+            .distinct()
+            .ifEmpty {
+                nonTrailers.take(10)
+                    .map { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).toLocalDate() }
+                    .distinct()
+            }
+
+        val dayCounts = recentDates.groupingBy { it.dayOfWeek }.eachCount()
+        val weekdayDrops = dayCounts.filterKeys { it.value in 1..5 }.values.sum()
+        val weekendDrops = dayCounts.filterKeys { it.value in 6..7 }.values.sum()
+        val distinctWeekdaysHit = dayCounts.keys.count { it.value in 1..5 }
+        val isWeekdaysPattern = (distinctWeekdaysHit >= 4 && weekendDrops <= 1 && weekdayDrops >= 5) ||
+            (cls.type == ResolvedShowType.NEWS && distinctWeekdaysHit >= 4 && weekendDrops == 0)
+
+        if (isWeekdaysPattern) return ShowCadence.Weekdays(medianTime)
+
+        if (cls.type == ResolvedShowType.NEWS || cls.distinctReleaseDays14d >= 6) {
+            return ShowCadence.Daily(medianTime, isNewsDaily = true)
+        }
+
+        val recurringDays = if (recentDates.size >= 4) {
+            dayCounts.filterValues { it >= 2 }.keys
+        } else {
+            emptySet()
+        }
+        val activeDays = (if (recurringDays.isNotEmpty()) recurringDays else dayCounts.keys)
+            .sortedBy { it.value }
+
+        return when (activeDays.size) {
+            0 -> ShowCadence.NoSchedule
+            1, 2, 3 -> ShowCadence.OnDays(activeDays, medianTime)
+            4 -> if (activeDays.map { it.value } == listOf(1, 2, 3, 4)) {
+                ShowCadence.OnDays(activeDays, medianTime, isRange = true)
+            } else {
+                ShowCadence.TimesPerWeek(4, medianTime)
+            }
+            else -> if (weekendDrops == 0) ShowCadence.Weekdays(medianTime) else ShowCadence.Daily(medianTime, isNewsDaily = false)
+        }
+    }
+
+    /**
      * Per-show estimated release timing / cadence subtitle for the visual show organizer
-     * (e.g. "Daily · drops ~6:00 AM", "Tue & Fri · ~9:00 AM", "Plays in order").
+     * (e.g. "Weekdays · ~11:00 AM", "Daily · ~6:15 AM", "Tue & Fri · ~8:30 AM", "Plays in order").
+     * English; the UI uses [showCadence].
      */
     fun computeShowCadenceLabel(
         podcast: PodcastModel,
@@ -313,35 +464,61 @@ object ShowTypeClassifier {
         nowMs: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): String {
-        val cls = classify(podcast, episodes, nowMs, zoneId)
-        val recent = episodes.filter { !isTrailerOrPromo(it) && it.pubDateMs > 0L }.take(10)
-        val medianTimeLabel = recent
-            .map { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).hour }
-            .takeIf { it.isNotEmpty() }
-            ?.let { hours ->
-                val medianH = hours.sorted()[hours.size / 2]
-                val t = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate().atTime(medianH, 0)
-                "~${DateTimeFormatter.ofPattern("h:00 a", Locale.US).format(t)}"
+        fun day(d: java.time.DayOfWeek) = d.getDisplayName(java.time.format.TextStyle.SHORT, Locale.US)
+        fun withTime(summary: String, time: LocalTime?) =
+            if (time != null) "$summary · ~${formatDropTimeUs(time)}" else summary
+        return when (val c = showCadence(podcast, episodes, nowMs, zoneId)) {
+            ShowCadence.InOrder -> "Plays in order"
+            is ShowCadence.Weekdays -> withTime("Weekdays", c.dropTime)
+            is ShowCadence.Daily -> when {
+                c.dropTime == null -> "Daily"
+                c.isNewsDaily -> "Daily · drops ~${formatDropTimeUs(c.dropTime)}"
+                else -> withTime("Daily", c.dropTime)
             }
-        return when (cls.type) {
-            ResolvedShowType.SERIAL -> "Plays in order"
-            ResolvedShowType.NEWS -> if (medianTimeLabel != null) "Daily · drops $medianTimeLabel" else "Daily news"
-            ResolvedShowType.EPISODIC -> {
-                if (cls.distinctReleaseDays14d >= 4) {
-                    if (medianTimeLabel != null) "Daily · drops $medianTimeLabel" else "Daily"
-                } else {
-                    val days = recent.take(6)
-                        .map { Instant.ofEpochMilli(it.pubDateMs).atZone(zoneId).dayOfWeek }
-                        .distinct()
-                        .take(2)
-                        .joinToString(" & ") { it.getDisplayName(java.time.format.TextStyle.SHORT, Locale.US) }
-                    when {
-                        days.isNotEmpty() && medianTimeLabel != null -> "$days · $medianTimeLabel"
-                        days.isNotEmpty() -> "Weekly · $days"
-                        else -> "Episodic"
-                    }
+            is ShowCadence.OnDays -> {
+                val summary = when {
+                    c.isRange -> "${day(c.days.first())}–${day(c.days.last())}"
+                    c.days.size == 1 -> day(c.days[0])
+                    c.days.size == 2 -> c.days.joinToString(" & ") { day(it) }
+                    else -> "${day(c.days[0])}, ${day(c.days[1])} & ${day(c.days[2])}"
+                }
+                when {
+                    c.dropTime != null -> withTime(summary, c.dropTime)
+                    c.days.size == 1 -> "Weekly · $summary"
+                    else -> summary
                 }
             }
+            is ShowCadence.TimesPerWeek -> withTime("${c.count}×/wk", c.dropTime)
+            ShowCadence.NoSchedule -> "Episodic"
         }
     }
 }
+
+/** How a show releases episodes (see [ShowTypeClassifier.showCadence]). */
+sealed interface ShowCadence {
+    /** A serial show: it plays in order. */
+    data object InOrder : ShowCadence
+
+    /** New episodes on weekdays, around [dropTime] when known. */
+    data class Weekdays(val dropTime: LocalTime?) : ShowCadence
+
+    /** New episodes every day; [isNewsDaily] marks a daily news show. */
+    data class Daily(val dropTime: LocalTime?, val isNewsDaily: Boolean) : ShowCadence
+
+    /** One to three set days, or a Monday-to-Thursday run ([isRange]). */
+    data class OnDays(val days: List<java.time.DayOfWeek>, val dropTime: LocalTime?, val isRange: Boolean = false) : ShowCadence
+
+    /** [count] set days a week that aren't a run. */
+    data class TimesPerWeek(val count: Int, val dropTime: LocalTime?) : ShowCadence
+
+    /** No recent dates to go by. */
+    data object NoSchedule : ShowCadence
+}
+
+/** The station preview's release summary (see [ShowTypeClassifier.cadenceInsight]). */
+data class CadenceInsight(
+    val dailyDropTime: LocalTime?,
+    val weeklyShows: Int,
+    val weeklyDays: List<java.time.DayOfWeek>,
+    val serialShows: Int
+)

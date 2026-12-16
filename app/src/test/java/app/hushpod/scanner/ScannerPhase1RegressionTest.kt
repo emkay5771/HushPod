@@ -348,6 +348,7 @@ class ScannerPhase1RegressionTest {
         val light = ScannerPalette.derive("#D0BCFF", isDark = false)
         assertTrue(dark.accentHex != light.accentHex)
         assertTrue(dark.containerHex != light.containerHex)
-        assertEquals("#FFFFFF", light.accentOnHex)
+        // On-color is whichever ink reads best on the fill (WCAG AA), not always white.
+        assertTrue(ScannerPalette.contrastRatio(light.accentOnArgb, light.accentArgb) >= ScannerPalette.MIN_TEXT_CONTRAST)
     }
 }

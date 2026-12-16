@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Station wizard and editor (ui/scanner/StationWizardAndEditor.kt): discard prompt and import rows.
+     Keep keys in sync across locales. -->
+<resources>
+    <string name="station_editor_import_wont_be_added">Won’t be added</string>
+    <string name="station_editor_discard_changes_title">Discard changes?</string>
+    <string name="station_editor_discard_changes_keep_editing">Keep editing</string>
+    <string name="station_editor_discard_changes_discard">Discard</string>
+</resources>

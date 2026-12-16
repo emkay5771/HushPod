@@ -52,6 +52,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.hushpod.BuildConfig
 import app.hushpod.KOFI_LINK
 import app.hushpod.R
+import app.hushpod.ui.scanner.labelRes
 import app.hushpod.ui.component.common.BackButton
 import app.hushpod.ui.component.common.ExperimentalBadge
 import app.hushpod.ui.component.settings.SettingsListItem
@@ -184,14 +185,22 @@ fun SettingsRoute(
                     val scannerLayout by settingsRepository.scanner.scannerLayout.collectAsState(initial = app.hushpod.ScannerLayout.THUMB_ARC)
                     val stations by remember(db) { db.stations().observeActiveStations() }.collectAsState(initial = emptyList())
                     val scannerDesc = if (scannerEnabled) {
-                        val stationPart = when (stations.size) {
-                            0 -> "No stations yet"
-                            1 -> "1 station"
-                            else -> "${stations.size} stations"
+                        val stationPart = if (stations.isEmpty()) {
+                            stringResource(R.string.scanner_settings_summary_no_stations)
+                        } else {
+                            androidx.compose.ui.res.pluralStringResource(
+                                R.plurals.scanner_settings_summary_stations,
+                                stations.size,
+                                stations.size
+                            )
                         }
-                        "On · $stationPart · ${scannerLayout.label}"
+                        stringResource(
+                            R.string.scanner_settings_summary_on,
+                            stationPart,
+                            stringResource(scannerLayout.labelRes())
+                        )
                     } else {
-                        "Off — tap to enable personal radio stations"
+                        stringResource(R.string.scanner_settings_summary_off)
                     }
                     SettingsListItem(
                         icon = {
@@ -200,7 +209,7 @@ fun SettingsRoute(
                                 contentDescription = ""
                             )
                         },
-                        label = "Scanner",
+                        label = stringResource(R.string.route_scanner),
                         description = scannerDesc,
                         index = pos.index,
                         count = pos.count,

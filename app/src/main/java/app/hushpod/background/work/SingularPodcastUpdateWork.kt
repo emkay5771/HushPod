@@ -73,6 +73,7 @@ class SingularPodcastUpdateWork(
                 .getOrDefault(emptyList())
 
             val subscription = db.podcastSubscriptions().getSync(podcast.origin)
+            if (inserted.isNotEmpty()) app.hushpod.scanner.LineupRefreshBus.invalidate()
             if (subscription?.enableAutoDownload == true && inserted.isNotEmpty()) {
                 for (episode in inserted) {
                     try {

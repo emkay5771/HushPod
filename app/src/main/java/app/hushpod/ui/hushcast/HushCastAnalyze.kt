@@ -49,7 +49,8 @@ object HushCastAnalyze {
                 (existing ?: EpisodeAnalysisStatusEntity(episodeId = episodeId)).copy(
                     badge = ReadinessBadge.ANALYZING.name,
                     progressPercent = 0,
-                    stageLabel = "Queued…"
+                    stageLabel = "Queued…",
+                    errorMessage = null
                 )
             )
             DownloadManager.downloadEpisode(
@@ -70,6 +71,7 @@ object HushCastAnalyze {
         }
 
         val waitingForCharger = HushCastPrefs.isAnalyzeOnlyWhileCharging(appContext) && !isCharging(appContext)
+        val hadError = !AutoMuteDatabase.getInstance(appContext).dao().getStatus(episodeId)?.errorMessage.isNullOrBlank()
         if (!waitingForCharger) {
             // Only claim "Analyzing" when the work can actually start now.
             val dao = AutoMuteDatabase.getInstance(appContext).dao()
@@ -78,7 +80,8 @@ object HushCastAnalyze {
                 (existing ?: EpisodeAnalysisStatusEntity(episodeId = episodeId)).copy(
                     badge = ReadinessBadge.ANALYZING.name,
                     progressPercent = 0,
-                    stageLabel = "Starting analysis…"
+                    stageLabel = "Starting analysis…",
+                    errorMessage = null
                 )
             )
         }
@@ -95,9 +98,9 @@ object HushCastAnalyze {
             episodeTitle = bundle.episode.title,
             feedTranscriptRaw = feedTranscript?.raw,
             feedTranscriptMime = feedTranscript?.mime ?: bundle.episode.transcriptType,
-            // A different queued job (e.g. auto-download's charging-only one) is replaced; an identical
-            // one that is already running is kept, so a second tap doesn't restart the analysis.
-            force = false
+            // A different queued job (e.g. auto-download's charging-only one) or an errored job is
+            // replaced; an identical one that is already running is kept, so a second tap doesn't restart it.
+            force = hadError
         )
         if (waitingForCharger) Outcome.WAITING_FOR_CHARGER else Outcome.STARTED_ON_DEVICE
     }
@@ -133,10 +136,56 @@ object HushCastAnalyze {
                 badge = if (hasTranscript) ReadinessBadge.READY.name else ReadinessBadge.NOT_PROCESSED.name,
                 progressPercent = if (hasTranscript) 100 else 0,
                 stageLabel = "Cancelled",
+                errorMessage = null,
                 // Dates the cancel, so automatic analysis holds off (F1).
                 updatedAt = System.currentTimeMillis()
             )
         )
+    }
+
+    /**
+     * "Retry" on an episode that "Wait until checked" is holding after its check failed.
+     *
+     * The hold gate re-reads the analysis status and shows the error again while `errorMessage` is
+     * set, so every outcome clears it: a missing download is fetched (and checked on arrival), and a
+     * charging-only queue is left queued with the error gone. The returned outcome's [message] tells
+     * the listener what happens next. Playback resumes on its own once the check passes.
+     */
+    suspend fun retryHeldCheck(
+        context: Context,
+        db: AppDatabase,
+        episodeId: String,
+        actionMode: MuteActionMode
+    ): Outcome = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val outcome = start(appContext, db, episodeId, actionMode)
+        val dao = AutoMuteDatabase.getInstance(appContext).dao()
+        when (outcome) {
+            Outcome.NEEDS_DOWNLOAD -> {
+                // forceReprocess writes a fresh "Queued…" status (no error) and checks the file on arrival.
+                DownloadManager.downloadEpisode(
+                    context = appContext,
+                    db = db,
+                    episodeId = episodeId,
+                    downloadMethod = app.hushpod.automute.engine.DownloadAnalysisMethod.ON_DEVICE,
+                    forceReprocess = true
+                )
+            }
+            Outcome.WAITING_FOR_CHARGER -> {
+                dao.getStatus(episodeId)?.let { st ->
+                    dao.upsertStatus(st.copy(errorMessage = null, stageLabel = "Waiting for charger…"))
+                }
+            }
+            else -> Unit
+        }
+        outcome
+    }
+
+    /** What [retryHeldCheck] tells the listener. */
+    fun retryMessage(outcome: Outcome): String = when (outcome) {
+        Outcome.NEEDS_DOWNLOAD -> "Downloading, then checking the audio"
+        Outcome.WAITING_FOR_CHARGER -> "Will check when the phone is charging · Skip ep to move on"
+        else -> message(outcome)
     }
 
     /** A short confirmation to show after [start]. */

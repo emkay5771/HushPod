@@ -161,7 +161,7 @@ jobs:
                 gsub(/^## /, "")
                 print
               }
-            ' RELEASE_NOTES.md | head -c 490 > whatsnew/whatsnew-en-US || true
+            ' RELEASE_NOTES.md | LC_ALL=C awk '{ n += length($0) + 1; if (n > 490) exit; print }' > whatsnew/whatsnew-en-US || true
           fi
           if [ ! -s whatsnew/whatsnew-en-US ]; then
             echo "Bug fixes and improvements." > whatsnew/whatsnew-en-US

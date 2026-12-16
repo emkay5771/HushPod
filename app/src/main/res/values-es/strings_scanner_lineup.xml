@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lineup_tab_station">Esta emisora (%1$s)</string>
+    <string name="lineup_tab_station_plain">Esta emisora</string>
+    <string name="lineup_tab_playlist">Esta lista (%1$s)</string>
+    <string name="lineup_tab_playlist_plain">Esta lista</string>
+    <string name="lineup_tab_up_next">A continuación (%1$d)</string>
+    <string name="lineup_up_next_name">A continuación</string>
+    <string name="lineup_header_playing_from">Reproduciendo desde %1$s · %2$s</string>
+    <string name="lineup_header_playing_from_no_time">Reproduciendo desde %1$s</string>
+    <string name="lineup_header_name_time">%1$s · %2$s</string>
+    <string name="lineup_station_downloaded_only">Solo episodios descargados</string>
+    <plurals name="lineup_playlist_status">
+        <item quantity="one">Lista · %1$d episodio</item>
+        <item quantity="many">Lista · %1$d de episodios</item>
+        <item quantity="other">Lista · %1$d episodios</item>
+    </plurals>
+    <string name="lineup_up_next_saved_note">Guardado para cuando vuelvas a A continuación</string>
+    <string name="lineup_action_switch_to_up_next">Cambiar a A continuación</string>
+    <string name="lineup_action_edit_station">Editar emisora</string>
+    <string name="lineup_action_clear">Borrar</string>
+    <string name="lineup_action_clear_up_next">Borrar A continuación</string>
+    <string name="lineup_clear_dialog_title">¿Borrar A continuación?</string>
+    <plurals name="lineup_clear_dialog_body">
+        <item quantity="one">¿Quitar %1$d episodio de la cola? El episodio que suena sigue reproduciéndose.</item>
+        <item quantity="many">¿Quitar los %1$d de episodios de la cola? El episodio que suena sigue reproduciéndose.</item>
+        <item quantity="other">¿Quitar los %1$d episodios de la cola? El episodio que suena sigue reproduciéndose.</item>
+    </plurals>
+    <string name="lineup_action_cancel">Cancelar</string>
+    <string name="lineup_loading">Cargando la programación</string>
+
+    <string name="lineup_section_queued_next">EN COLA</string>
+    <string name="lineup_section_coming_up">PRÓXIMAMENTE</string>
+    <string name="lineup_section_more_unplayed">Después, más episodios sin escuchar</string>
+    <string name="lineup_section_skipped_today">Omitidos hoy (%1$d)</string>
+    <string name="lineup_section_resets_tomorrow">Vuelven mañana</string>
+    <string name="lineup_section_resets_at">Vuelven a las %1$s</string>
+    <string name="lineup_section_resets_at_tomorrow">Vuelven mañana a las %1$s</string>
+
+    <string name="lineup_tag_on_air">EN EL AIRE</string>
+    <string name="lineup_tag_in_progress">EN CURSO</string>
+    <string name="lineup_chip_new_today_just_now">Nuevo hoy · Ahora mismo</string>
+    <string name="lineup_chip_new_today_hours_ago">Nuevo hoy · hace %1$d h</string>
+    <string name="lineup_chip_new_around">Nuevo hacia las %1$s · Omite este para esperarlo</string>
+    <string name="lineup_chip_waiting_for_wifi">Esperando wifi para descargar</string>
+    <string name="lineup_chip_checking_before_play">Comprobando el audio antes de reproducir</string>
+    <string name="lineup_meta_next_in_series">Siguiente de la serie</string>
+    <string name="lineup_meta_older_episode">Episodio anterior</string>
+
+    <string name="lineup_time_minutes">%1$d min</string>
+    <string name="lineup_time_hours">%1$d h</string>
+    <string name="lineup_time_hours_minutes">%1$d h %2$d min</string>
+    <string name="lineup_time_left">quedan %1$s</string>
+
+    <string name="lineup_action_skip_until_tomorrow">Omitir hasta mañana</string>
+    <string name="lineup_action_skip_until_tomorrow_named">Omitir %1$s hasta mañana</string>
+    <string name="lineup_action_skip_until_time">Omitir hasta las %1$s</string>
+    <string name="lineup_action_skip_until_time_tomorrow">Omitir hasta mañana a las %1$s</string>
+    <string name="lineup_action_skip_until_time_named">Omitir %1$s hasta las %2$s</string>
+    <string name="lineup_action_skip_until_time_tomorrow_named">Omitir %1$s hasta mañana a las %2$s</string>
+    <string name="lineup_action_skip_episode">Omitir episodio</string>
+    <string name="lineup_action_skip_episode_named">Omitir %1$s</string>
+    <string name="lineup_action_remove_from_up_next">Quitar de A continuación</string>
+    <string name="lineup_action_remove_from_up_next_named">Quitar %1$s de A continuación</string>
+    <string name="lineup_action_remove_from_queue">Quitar de \"En cola\"</string>
+    <string name="lineup_action_remove_from_queue_named">Quitar %1$s de \"En cola\"</string>
+    <string name="lineup_action_restore">Restaurar</string>
+    <string name="lineup_action_restore_named">Restaurar %1$s</string>
+    <string name="lineup_action_episode_info">Información del episodio</string>
+    <string name="lineup_action_check_audio">Comprobar audio</string>
+    <string name="lineup_action_more_options">Más opciones</string>
+    <string name="lineup_action_move_up">Subir</string>
+    <string name="lineup_action_move_down">Bajar</string>
+    <string name="lineup_action_play">Reproducir</string>
+    <string name="lineup_action_pause">Pausar</string>
+    <string name="lineup_action_play_episode">Reproducir episodio</string>
+    <string name="lineup_action_open_episode">Abrir episodio</string>
+    <string name="lineup_swipe_remove">Quitar</string>
+
+    <string name="lineup_undo_removed_from_up_next">Quitado de A continuación</string>
+    <string name="lineup_undo_removed_from_queue">Quitado de \"En cola\"</string>
+    <string name="lineup_nothing_to_skip">No hay nada a lo que pasar</string>
+
+    <string name="lineup_shield_not_checked">Audio sin comprobar</string>
+    <string name="lineup_shield_failed">Falló la comprobación del audio</string>
+    <string name="lineup_shield_word_mute">Palabras comprobadas</string>
+    <string name="lineup_shield_queued">En cola</string>
+    <string name="lineup_shield_checking">Procesando</string>
+    <string name="lineup_shield_checking_percent">Procesando, %1$d %%</string>
+    <string name="lineup_shield_ready">Filtrado</string>
+    <string name="lineup_check_sent_to_worker">Enviado a tu worker de HushPod</string>
+    <string name="lineup_check_started_on_device">Comprobando el audio en este teléfono</string>
+    <string name="lineup_check_waiting_for_charger">El audio se comprobará cuando el teléfono esté cargando</string>
+
+    <string name="lineup_empty_station_title">Todo escuchado por hoy</string>
+    <string name="lineup_empty_station_body">Los episodios nuevos de %1$s aparecerán aquí.</string>
+    <string name="lineup_empty_keep_playing_title">No quedan episodios nuevos hoy</string>
+    <string name="lineup_empty_keep_playing_body">%1$s seguirá reproduciendo episodios anteriores.</string>
+    <string name="lineup_empty_rollover_body">Después: %1$s</string>
+    <string name="lineup_empty_up_next_title">A continuación está vacío</string>
+    <string name="lineup_empty_up_next_body">Usa \"Reproducir siguiente\" o \"Reproducir al final\" en cualquier episodio.</string>
+    <string name="lineup_empty_playlist_title">No queda nada por reproducir</string>
+    <string name="lineup_empty_playlist_body">Has escuchado todo lo de %1$s.</string>
+
+    <string name="lineup_item_reorder">Reordenar episodio</string>
+    <string name="lineup_item_badge_hushed">Filtrado</string>
+    <string name="lineup_item_badge_word_mute">Palabras comprobadas</string>
+    <string name="lineup_item_badge_queued">En cola</string>
+    <string name="lineup_item_badge_processing">Procesando</string>
+    <string name="lineup_item_queued_for_worker">En cola para tu worker de HushPod</string>
+    <string name="lineup_item_process">Procesar con HushPod</string>
+    <string name="lineup_item_remove">Quitar</string>
+</resources>

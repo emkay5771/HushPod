@@ -1,17 +1,59 @@
 # HushPod v1.2.0
 
-## Scanner by HushPod — Personal Podcast Radio Stations
-- **Tactile radio dials & one-tap channels**: Turn your podcast subscriptions and folders into personal radio stations like **Morning Commute**, **Quick Listens**, or **Family Carpool**. Choose between three tactile layouts—**Thumb-Arc Flywheel**, **Band & Jog-Wheel**, and **Modern (Standard)**—complete with `SoundPool` mechanical detent ticks, warm station-lock haptics, Material 3 Expressive tonal palettes, and shared-element transitions into Now Playing.
-- **Smart show classification & 4 play styles**: Automatically distinguishes daily news shows (latest episode only), serialized stories (oldest unplayed in order with optional `1 ep / day` pacing), and evergreen shows (newest unplayed), with 4 play styles (**My order**, **Newest first**, **Shortest first**, and **Catch up**), duration and recency filters, custom radio-day rollover hours, and one-way folder sync.
-- **Per-station Clean Audio profiles & instant switching**: Each station can carry its own Clean Audio preset (**Use default**, **Family-friendly**, **Balanced**, **Ads only**, or **Original audio**) plus speed overrides and a temporary **Just this episode** override in the player HushPod sheet. Episodes are matched once across all tiers so switching between stations applies new filter levels in memory immediately without re-processing.
-- **Strict `Wait until checked` protection & background pre-warming**: Stations with **Wait until checked** hold unchecked audio until filtering is ready (or progressively verified ahead of the playhead), clamp forward scrubbing to the checked boundary, and automatically pre-download and pre-filter top upcoming station episodes on unmetered Wi-Fi.
-- **Unified Lineup & Up Next + independent station resume**: Each station remembers its own in-progress episode and playhead independently of your manual **Up Next** queue, supports **Play next in [Station]** detours and **Skipped until tomorrow** dismissals with one-tap Undo/restore, and adds a swipeable station rail + channel switcher to both the mini-player and full player.
-- **Android Auto `Stations` tab & voice tuning**: Adds a dedicated **Stations** root tab in Android Auto with 2×2 mosaic station tiles, `Up Next`, and opted-in playlists, plus voice tuning (*"Play Family Carpool"*).
-- **Open station sharing & portability**: Share any station via a zero-tracking `https://hushpod.app/s#...` preview link or `.hushstation.json` file (automatically stripping private or tokenized member RSS URLs), or export and import stations as standard OPML 2.0 folders.
-- **Consolidated download & processing notifications**: Multiple concurrent episode downloads or analyses share a single summary progress notification (with combined progress and active count) instead of stacking separate ongoing notifications.
+Scanner turns your podcasts into personal radio stations. Turn a tactile dial between stations like Morning Commute or Family Carpool, each with its own play style, clean-audio level and resume point, and skip an episode until tomorrow with one tap. This release also brings a full lineup with undo, Android Auto stations, station sharing, Scanner translations in German, Spanish, French, Italian and Turkish, and a download about 40% smaller.
+
+## Scanner by HushPod: personal podcast radio stations
+- **Tactile radio dials & one-tap channels**: Turn your podcast subscriptions and folders into personal radio stations like **Morning Commute**, **Quick Listens**, or **Family Carpool**. Choose between three tactile layouts (**Thumb-Arc Flywheel**, **Band & Jog-Wheel**, and **Modern Dock**) with mechanical detent ticks, warm station-lock haptics, Material 3 Expressive tonal palettes, and shared-element transitions into Now Playing. Landscape puts the On Air card and lineup beside the dial.
+- **Smart show classification & 4 play styles**: Automatically distinguishes daily news shows (latest episode only), serialized stories (oldest unplayed in order with optional `1 ep / day` pacing), and evergreen shows (newest unplayed), with 4 play styles (**My order**, **Newest first**, **Shortest first**, and **Catch up**), duration and recency filters, custom radio-day start hours, and one-way folder sync. Schedules are judged from what each show released, so a show you keep up with is still recognized as daily.
+- **Per-station Clean Audio profiles & instant switching**: Each station can carry its own Clean Audio preset (**Use default**, **Family-friendly**, **Balanced**, **Ads only**, or **Original audio**) plus speed overrides and a temporary **Just this episode** override in the player HushPod sheet. Episodes are matched once across all tiers, so switching stations applies the new filter level immediately without re-processing.
+- **Strict `Wait until checked` protection & background pre-warming**: Stations with **Wait until checked** hold unchecked audio until filtering is ready (or progressively verified ahead of the playhead), clamp forward scrubbing to the checked boundary, say **Waiting for Wi-Fi…** when the download is held for Wi-Fi, play a later episode that becomes ready first, and pre-download and pre-filter upcoming station episodes on unmetered Wi-Fi.
+- **Independent station resume**: Each station remembers its own in-progress episode and playhead independently of your manual **Up Next** queue, and Up Next keeps the episode you were partway through when you switched to a station.
+- **Android Auto `Stations` tab & voice tuning**: A dedicated **Stations** root tab in Android Auto with 2×2 mosaic station tiles, `Up Next`, and opted-in playlists, plus voice tuning (*"Play Family Carpool"*).
+- **Open station sharing & portability**: Share any station via a zero-tracking `https://hushpod.app/s#...` preview link or `.hushstation.json` file (private or tokenized member RSS URLs are stripped), or export and import stations as standard OPML 2.0 folders. Imports keep downloaded-only and keep-offline settings, a duplicate is named "Name (2)", and an import never takes over what is playing ("Added X · Tune in").
+
+## Lineup, Skip & Up Next
+- **Full lineup**: **This station** and **Up Next** tabs with an **ON AIR** row in the station's colour, **QUEUED NEXT** for your "Play next in [Station]" picks, and **Skipped today** with Restore. Coming up next on the Scanner shows the same rows.
+- **Skip says when the episode comes back**: Skipping a station episode keeps it out until the station's day starts again, and the Undo strip, the row button and TalkBack say when: **Skipped until tomorrow**, **Skipped until 5 PM** (later today) or **Skipped until 5 PM tomorrow** for stations whose day starts later. Skipping a playlist episode just moves on. One Undo strip with a countdown everywhere puts the episode back in the same place, playing or paused as it was.
+- **"New around 8 AM"**: When yesterday's episode of a daily show is up and today's hasn't arrived yet, the row says **New around 8 AM · Skip to wait for it**, and skipping it says **Skipped · New episode around 8 AM**.
+- **Clear status and symbols**: Each row shows its audio status as a shield: **Hushed**, **Words checked**, **Processing**, **Queued**, not checked (tap to check), or check failed (tap to try again). ⏭ skips for today; the remove-from-queue symbol removes from Up Next or from Queued next, now also from Coming up next on the Up Next channel, with Undo.
+- **Up Next**: Remove, Move up and Move down in each row's menu and as TalkBack actions, and "Tap an Up Next episode to play it" is honored everywhere.
+
+## Tuning & Playback
+- **Paused stays paused**: Turning the dial, the chevrons, picking a channel or skipping an episode keeps play/pause as it was; audio waits until you press Play.
+- **Empty channels**: Tuning to a channel with nothing to play stops cleanly and shows that channel's empty state and fallback instead of continuing the old episode.
+- **Turning the Scanner off** switches to Up Next and keeps play/pause; **Undo** returns to the station that was on, playing or paused as it was.
+- A playing playlist that isn't on the Scanner is named correctly in the player, rail, channel switcher and CH readout, and Mark played on the last item no longer loops back into it.
+
+## Station Wizard & Editor
+- Starters open the wizard filled in for review and pick shows from their real release schedules; Family Carpool never includes explicit shows.
+- **Discard changes?** asks before swiping away a station with unsaved changes.
+- The wizard explains **Keep ready offline**, **Downloaded only** and **Wait until checked**; its buttons fit narrow screens and longer languages; unchecked shows in an import say **Won't be added**.
+- Deleting a station that others roll over to switches those stations to **Stop** and names them first. Saving a station edited from Now Playing keeps its channel number.
+
+## Accessibility & Languages
+- Every Scanner screen is translated into German, Spanish, French, Italian and Turkish, including the swipe prompt and player labels.
+- TalkBack: the dial has Next/Previous channel actions, preset cards and dock chips are tabs, switches are read once with their state, swipe actions name where the episode will play, disabled Scanner settings are announced as disabled, and the skip button says when the episode comes back.
+- Accent-coloured text and icons are stepped to at least 4.5:1 contrast in light and dark themes.
+
+## Performance
+- **Instant Scanner tab**: The first frame comes from a cache prewarmed after launch, so the dial and On Air card never flash empty; a quick return to the tab reuses fresh channels.
+- **Lighter rebuilds**: Up Next changes rebuild only the Up Next channel, episode starts no longer rebuild every station, and switching stations never waits on the database.
+- **Smoother dial**: No per-frame allocations while turning, haptics looked up once, colour palettes cached, EQ bars and the On Air LED stop when the Scanner isn't visible, and each lineup row watches only its own episode's status.
+- **Faster editor previews**: Show schedules load with one indexed query instead of reading every episode's full text.
+- **Consolidated download & processing notifications**: Concurrent downloads or analyses share one summary progress notification instead of stacking separate ones.
 
 ## Smaller App Download (~40% smaller APK)
 - **Deduplicated ONNX Runtime & legacy cleanup**: Consolidated `sherpa-onnx` and the on-device Ad Tagger onto a single shared `libonnxruntime.so` and removed legacy multi-variant `whisper.cpp` native binaries, shrinking the release APK from **93 MB** to **~56 MB** while preserving full 16 KB page-size alignment.
+
+## Fixes
+- Undo after skipping a "Play next" pick or the station's resume episode brings it back exactly where it was; Restore in Skipped today does too.
+- Undo of a swipe to Up Next no longer removes an episode that was already in Up Next.
+- A playlist no longer shows a "new" dot just because one of its episodes finished, and the channel switcher's dots are current.
+- An Undo strip scrolled out of view in the lineup still times out.
+- Long-pressing an Up Next row opens its menu instead of playing it.
+- Coming up next updates right away after you tap an episode to play it.
+- On short screens, skipping from the On Air card scrolls its Undo into view, and the skip button shrinks to its icon when "Skip episode" and Play don't fit side by side.
+- "Skip episode" no longer squeezes the station name on narrow phones, the lineup header keeps its listening time, and Coming up next shows time left at the station's speed.
 
 ---
 

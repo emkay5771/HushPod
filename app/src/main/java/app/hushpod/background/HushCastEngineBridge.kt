@@ -87,6 +87,9 @@ object HushCastEngineBridge {
     @Volatile
     var currentEpisodeId: String? = null
     val waitingForFilteringEpisodeId = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val waitingForFilteringErrorFlow = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** "Wait until checked" can't start because the episode's download is waiting for Wi-Fi. */
+    val waitingForWifiFlow = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     private val _episodeAudioOverrideFlow = MutableStateFlow<app.hushpod.scanner.EpisodeAudioOverride?>(null)
     val episodeAudioOverrideFlow: StateFlow<app.hushpod.scanner.EpisodeAudioOverride?> = _episodeAudioOverrideFlow.asStateFlow()

@@ -103,6 +103,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PrimaryTabRow
@@ -137,6 +138,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -163,6 +166,7 @@ import app.hushpod.automute.worker.EpisodeAnalysisWorker
 import app.hushpod.PlayerTabConfig
 import app.hushpod.PlayerToolbarAction
 import app.hushpod.R
+import androidx.compose.ui.res.stringResource
 import app.hushpod.api.chapters.ResolvedChapter
 import app.hushpod.background.HushCastEngineBridge
 import app.hushpod.manager.DownloadManager
@@ -382,16 +386,19 @@ fun MediaPlayerBottomSheet(
     var showQueueBottomSheet by remember { mutableStateOf(false) }
     var editingStationFromPlayer by remember { mutableStateOf<app.hushpod.api.db.model.StationWithDetails?>(null) }
     var sharingStationFromPlayer by remember { mutableStateOf<app.hushpod.api.db.model.StationWithDetails?>(null) }
-    var dismissedStationUndo by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var dismissedStationUndo by remember { mutableStateOf<app.hushpod.scanner.SkipResult?>(null) }
     var showNotDownloadedDialog by remember { mutableStateOf(false) }
 
     val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsStateWithLifecycle(initialValue = true)
     val showPlaylistsOnScanner by settingsRepository.scanner.showPlaylistsOnScanner.collectAsStateWithLifecycle(initialValue = true)
     val scannerSfxEnabled by settingsRepository.scanner.sfxEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val scannerHapticsEnabled by settingsRepository.scanner.hapticsEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val scannerLoopAround by settingsRepository.scanner.loopAroundEnabled.collectAsStateWithLifecycle(initialValue = true)
     val activeSourceRaw by app.hushpod.background.PlaybackStatePrefs.activeSourceFlow.collectAsStateWithLifecycle()
     val activeSource = remember(activeSourceRaw) { app.hushpod.background.PlaybackStatePrefs.parseSource(activeSourceRaw) }
     val waitingFilteringEpId by HushCastEngineBridge.waitingForFilteringEpisodeId.collectAsStateWithLifecycle()
-    val isCheckingCleanAudio = !waitingFilteringEpId.isNullOrBlank() && waitingFilteringEpId == episodeId
+    val waitingFilteringError by HushCastEngineBridge.waitingForFilteringErrorFlow.collectAsStateWithLifecycle()
+    val isCheckingCleanAudio = !waitingFilteringEpId.isNullOrBlank() && waitingFilteringEpId == episodeId && waitingFilteringError.isNullOrBlank()
     val scannerStations by remember(appDb, scannerEnabled) {
         if (scannerEnabled) appDb.stations().observeActiveStations()
         else kotlinx.coroutines.flow.flowOf(emptyList())
@@ -405,13 +412,20 @@ fun MediaPlayerBottomSheet(
             scannerStations.firstOrNull { it.station.id == st.stationId }
         }
     }
-    val activePlaylistModel = remember(activeSource, scannerPlaylists) {
-        (activeSource as? app.hushpod.background.ActivePlaybackSource.Playlist)?.let { pl ->
-            scannerPlaylists.firstOrNull { it.id == pl.listId }
+    // A playing playlist that isn't shown on the Scanner is still named and skippable here (it was labelled
+    // "Up Next" and lost Skip episode).
+    val activePlaylistId = (activeSource as? app.hushpod.background.ActivePlaybackSource.Playlist)?.listId
+    val playingPlaylist by remember(appDb, activePlaylistId) {
+        app.hushpod.ui.component.media.observePlayingPlaylist(appDb, activePlaylistId)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val activePlaylistModel = remember(activePlaylistId, scannerPlaylists, playingPlaylist) {
+        activePlaylistId?.let { id ->
+            scannerPlaylists.firstOrNull { it.id == id } ?: playingPlaylist?.takeIf { it.id == id }
         }
     }
-    val totalDialChannels = 1 + scannerStations.size + scannerPlaylists.size
-    val activeChannelIndex = remember(activeSource, scannerStations, scannerPlaylists) {
+    val isGuestPlaylist = activePlaylistModel != null && scannerPlaylists.none { it.id == activePlaylistModel.id }
+    val totalDialChannels = 1 + scannerStations.size + scannerPlaylists.size + (if (isGuestPlaylist) 1 else 0)
+    val activeChannelIndex = remember(activeSource, scannerStations, scannerPlaylists, isGuestPlaylist) {
         when (activeSource) {
             is app.hushpod.background.ActivePlaybackSource.UpNext -> 0
             is app.hushpod.background.ActivePlaybackSource.Station -> {
@@ -420,7 +434,11 @@ fun MediaPlayerBottomSheet(
             }
             is app.hushpod.background.ActivePlaybackSource.Playlist -> {
                 val idx = scannerPlaylists.indexOfFirst { it.id == activeSource.listId }
-                if (idx >= 0) 1 + scannerStations.size + idx else 0
+                when {
+                    idx >= 0 -> 1 + scannerStations.size + idx
+                    isGuestPlaylist -> 1 + scannerStations.size + scannerPlaylists.size
+                    else -> 0
+                }
             }
         }
     }
@@ -432,15 +450,15 @@ fun MediaPlayerBottomSheet(
     val onSkipStationEpisodeCallback: (() -> Unit)? = if (
         scannerEnabled &&
         (activeStationDetails != null || activePlaylistModel != null) &&
-        episodeId.isNotBlank()
+        episodeId.isNotBlank() &&
+        // A playlist's last item has nothing to skip to.
+        !(activePlaylistModel != null && vm.queue.isEmpty())
     ) {
         {
-            val stId = activeStationDetails?.station?.id
-            val epToDismiss = episodeId
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-            vm.dismissCurrentStationEpisode()
-            if (stId != null) {
-                dismissedStationUndo = stId to epToDismiss
+            scope.launch {
+                // The same skip as the Scanner; Undo puts the episode back at its position.
+                vm.skipEpisode()?.let { dismissedStationUndo = it }
             }
         }
     } else null
@@ -722,12 +740,16 @@ fun MediaPlayerBottomSheet(
                 androidx.compose.runtime.SideEffect {
                     isTwoPaneActive = isTwoPanePlayer
                 }
-                val companionTabs = remember(resolvedChapters.isNotEmpty(), vm.queue.size) {
+                val upNextLabel = if (vm.queue.isNotEmpty()) {
+                    stringResource(R.string.player_up_next_count, vm.queue.size)
+                } else {
+                    stringResource(R.string.scanner_channel_up_next)
+                }
+                val companionTabs = remember(resolvedChapters.isNotEmpty(), upNextLabel) {
                     buildList {
                         add("TRANSCRIPT" to "Transcript")
                         if (resolvedChapters.isNotEmpty()) add("CHAPTERS" to "Chapters")
                         add("NOTES" to "Details")
-                        val upNextLabel = if (vm.queue.isNotEmpty()) "Up Next (${vm.queue.size})" else "Up Next"
                         add("UP_NEXT" to upNextLabel)
                     }
                 }
@@ -834,7 +856,7 @@ fun MediaPlayerBottomSheet(
                                         if (isInfiniteQueue || vm.queue.isNotEmpty()) {
                                             Badge(
                                                 containerColor = queuePal?.container ?: MaterialTheme.colorScheme.primaryContainer,
-                                                contentColor = queuePal?.accent ?: MaterialTheme.colorScheme.onPrimaryContainer
+                                                contentColor = queuePal?.accentText ?: MaterialTheme.colorScheme.onPrimaryContainer
                                             ) {
                                                 Text(if (isInfiniteQueue) "∞" else vm.queue.size.toString())
                                             }
@@ -843,8 +865,8 @@ fun MediaPlayerBottomSheet(
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                                        tint = queuePal?.accent ?: androidx.compose.material3.LocalContentColor.current,
-                                        contentDescription = "Up Next (${vm.queue.size})"
+                                        tint = queuePal?.accentText ?: androidx.compose.material3.LocalContentColor.current,
+                                        contentDescription = stringResource(R.string.player_up_next_count, vm.queue.size)
                                     )
                                 }
                             }
@@ -861,13 +883,14 @@ fun MediaPlayerBottomSheet(
                     exit = shrinkVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
                         fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec())
                 ) {
-                    val pillPal = when {
-                        activeStationDetails != null -> app.hushpod.scanner.ScannerPalette.deriveForTheme(activeStationDetails.station.accentColor)
-                        activePlaylistModel?.accentColor != null -> app.hushpod.scanner.ScannerPalette.deriveForTheme(activePlaylistModel.accentColor)
-                        else -> null
-                    }
-                    val pillAccent = pillPal?.accent ?: MaterialTheme.colorScheme.primary
-                    val pillContainer = pillPal?.container ?: MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
+                    // The same channel colour as the dial (Up Next peach, playlists sky by default).
+                    val pillPal = app.hushpod.scanner.ScannerPalette.deriveForTheme(
+                        app.hushpod.scanner.ChannelAccent.hexFor(activeStationDetails, activePlaylistModel)
+                    )
+                    // Raw accent for the borders; text and icons on the container use its contrast-checked tone.
+                    val pillAccent = pillPal.accent
+                    val pillAccentText = pillPal.accentText
+                    val pillContainer = pillPal.container
                     val pillIcon = when {
                         activeStationDetails != null -> app.hushpod.ui.scanner.ScannerIcons.resolve(activeStationDetails.station.iconId)
                         activePlaylistModel != null -> activePlaylistModel.systemList()?.icon
@@ -878,7 +901,7 @@ fun MediaPlayerBottomSheet(
                     val pillTitle = when {
                         activeStationDetails != null -> activeStationDetails.station.name
                         activePlaylistModel != null -> if (activePlaylistModel.systemList() != null) favTitle else activePlaylistModel.name
-                        else -> "Up Next"
+                        else -> androidx.compose.ui.res.stringResource(R.string.scanner_channel_up_next)
                     }
                     var showChannelSwitcher by remember { mutableStateOf(false) }
                     val pillSharedMod = if (sharedScope != null && playerVisScope != null) {
@@ -891,22 +914,25 @@ fun MediaPlayerBottomSheet(
                         }
                     } else Modifier
 
+                    val canStepPrev = totalDialChannels > 1 && (scannerLoopAround || activeChannelIndex > 0)
+                    val canStepNext = totalDialChannels > 1 && (scannerLoopAround || activeChannelIndex < totalDialChannels - 1)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
+                            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box {
+                        // weight(fill = false): the pill shrinks (its title ellipsizes) instead of starving
+                        // "Skip episode" of width when a long station name meets a compact phone.
+                        Box(modifier = Modifier.weight(1f, fill = false)) {
                             Surface(
                                 shape = CircleShape,
                                 color = pillContainer,
                                 border = androidx.compose.foundation.BorderStroke(1.dp, pillAccent.copy(alpha = 0.35f)),
                                 modifier = pillSharedMod
-                                    // Same height as "Skip ep" so the two line up (they were 36dp and 30dp).
-                                    .height(36.dp)
-                                    .pointerInput(totalDialChannels, scannerSfxEnabled, activeChannelIndex) {
+                                    .heightIn(min = 48.dp)
+                                    .pointerInput(totalDialChannels, scannerSfxEnabled, scannerHapticsEnabled, scannerLoopAround, activeChannelIndex) {
                                         if (totalDialChannels <= 1) return@pointerInput
                                         val thresholdPx = 44.dp.toPx()
                                         var accum = 0f
@@ -919,15 +945,19 @@ fun MediaPlayerBottomSheet(
                                             onHorizontalDrag = { _, dragAmount ->
                                                 if (fired) return@detectHorizontalDragGestures
                                                 accum += dragAmount
-                                                if (accum <= -thresholdPx) {
+                                                if (accum <= -thresholdPx && canStepNext) {
                                                     fired = true
                                                     val nextIdx = (activeChannelIndex + 1) % totalDialChannels.coerceAtLeast(1)
-                                                    app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(context, scannerSfxEnabled, nextIdx)
+                                                    app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(
+                                                        context, scannerSfxEnabled, nextIdx, scannerHapticsEnabled
+                                                    )
                                                     vm.tuneAdjacentChannel(+1)
-                                                } else if (accum >= thresholdPx) {
+                                                } else if (accum >= thresholdPx && canStepPrev) {
                                                     fired = true
                                                     val prevIdx = if (activeChannelIndex > 0) activeChannelIndex - 1 else totalDialChannels - 1
-                                                    app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(context, scannerSfxEnabled, prevIdx)
+                                                    app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(
+                                                        context, scannerSfxEnabled, prevIdx, scannerHapticsEnabled
+                                                    )
                                                     vm.tuneAdjacentChannel(-1)
                                                 }
                                             }
@@ -935,73 +965,77 @@ fun MediaPlayerBottomSheet(
                                     }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     IconButton(
-                                        enabled = totalDialChannels > 1,
+                                        enabled = canStepPrev,
                                         onClick = {
                                             val prevIdx = if (activeChannelIndex > 0) activeChannelIndex - 1 else totalDialChannels - 1
-                                            app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(context, scannerSfxEnabled, prevIdx)
+                                            app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(
+                                                context, scannerSfxEnabled, prevIdx, scannerHapticsEnabled
+                                            )
                                             vm.tuneAdjacentChannel(-1)
                                         },
-                                        modifier = Modifier.size(30.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.ChevronLeft,
-                                            contentDescription = "Previous station",
-                                            modifier = Modifier.size(18.dp)
+                                            contentDescription = stringResource(R.string.scanner_previous_channel),
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                     Row(
                                         modifier = Modifier
+                                            .weight(1f, fill = false)
+                                            .heightIn(min = 48.dp)
                                             .clip(CircleShape)
                                             .clickable { showChannelSwitcher = !showChannelSwitcher }
-                                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                                            .padding(horizontal = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         Icon(
                                             imageVector = pillIcon,
                                             contentDescription = null,
-                                            tint = pillAccent,
+                                            tint = pillAccentText,
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Text(
                                             text = pillTitle,
+                                            modifier = Modifier.weight(1f, fill = false),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        // Mockup ▾ turns over while the panel is open (200ms).
-                                        val chevronTurn by androidx.compose.animation.core.animateFloatAsState(
+                                        val chevronTurn by animateFloatAsState(
                                             targetValue = if (showChannelSwitcher) 180f else 0f,
-                                            animationSpec = androidx.compose.animation.core.tween(200),
+                                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                                             label = "np_switch_chevron"
                                         )
                                         Icon(
                                             imageVector = Icons.Rounded.ArrowDropDown,
-                                            contentDescription = "Switch channel",
+                                            contentDescription = stringResource(R.string.player_switch_channel),
                                             modifier = Modifier
-                                                .size(16.dp)
+                                                .size(18.dp)
                                                 .graphicsLayer { rotationZ = chevronTurn }
                                         )
                                     }
                                     IconButton(
-                                        enabled = totalDialChannels > 1,
+                                        enabled = canStepNext,
                                         onClick = {
                                             val nextIdx = (activeChannelIndex + 1) % totalDialChannels.coerceAtLeast(1)
-                                            app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(context, scannerSfxEnabled, nextIdx)
+                                            app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(
+                                                context, scannerSfxEnabled, nextIdx, scannerHapticsEnabled
+                                            )
                                             vm.tuneAdjacentChannel(+1)
                                         },
-                                        modifier = Modifier.size(30.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.ChevronRight,
-                                            contentDescription = "Next station",
-                                            modifier = Modifier.size(18.dp)
+                                            contentDescription = stringResource(R.string.scanner_next_channel),
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
@@ -1021,40 +1055,64 @@ fun MediaPlayerBottomSheet(
                                 onSelect = { idx, raw ->
                                     showChannelSwitcher = false
                                     if (idx != activeChannelIndex) {
-                                        app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(context, scannerSfxEnabled, idx)
-                                        val isUpNext = raw == app.hushpod.background.PlaybackStatePrefs.SOURCE_UP_NEXT
-                                        vm.tuneSource(raw, autoPlay = if (isUpNext) vm.isPlaying else true)
+                                        app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(
+                                            context, scannerSfxEnabled, idx, scannerHapticsEnabled
+                                        )
+                                        // Switching channels keeps play/pause: paused stays paused until Play.
+                                        vm.tuneSource(raw, autoPlay = vm.playWhenReady)
                                     }
                                 }
                             )
                         }
 
                         onSkipStationEpisodeCallback?.let { skipCb ->
+                            val skipLabel = stringResource(R.string.scanner_action_skip_episode)
+                            // The pill is named by its visible text (Voice Access users say what they see); TalkBack's
+                            // action hint says when the episode comes back, as on the Scanner card ("Skip until 5:00 PM").
+                            // A playlist has no return time.
+                            val skipTexts = app.hushpod.ui.scanner.rememberSkipTexts()
+                            val skipActionLabel = activeStationDetails?.let {
+                                skipTexts.skipAction(app.hushpod.ui.scanner.skipReturnNow(it.station.dayStartHour))
+                            }
                             Surface(
                                 shape = CircleShape,
                                 color = pillContainer,
                                 border = androidx.compose.foundation.BorderStroke(1.dp, pillAccent.copy(alpha = 0.35f)),
                                 modifier = Modifier
-                                    .height(36.dp)
+                                    .heightIn(min = 48.dp)
                                     .clip(CircleShape)
-                                    .clickable(onClick = skipCb)
+                                    .clickable(role = Role.Button, onClickLabel = skipActionLabel, onClick = skipCb)
+                                    .semantics { contentDescription = skipLabel }
                             ) {
+                                // Below 400 dp "Skip episode" left the station name a few letters ("Aft…"),
+                                // so narrow phones get the icon alone (TalkBack reads the pill's description).
+                                val skipIconOnly = with(androidx.compose.ui.platform.LocalDensity.current) {
+                                    androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp()
+                                } < 400.dp
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .widthIn(min = 48.dp)
+                                        .padding(horizontal = if (skipIconOnly) 12.dp else 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
                                 ) {
-                                    Text(
-                                        text = "Skip ep",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = pillAccent
-                                    )
+                                    if (!skipIconOnly) {
+                                        Text(
+                                            text = skipLabel,
+                                            // The pill's description already says it.
+                                            modifier = Modifier.clearAndSetSemantics { },
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = pillAccentText,
+                                            maxLines = 1
+                                        )
+                                    }
                                     Icon(
                                         imageVector = Icons.Rounded.SkipNext,
-                                        contentDescription = "Skip episode until tomorrow",
-                                        tint = pillAccent,
-                                        modifier = Modifier.size(16.dp)
+                                        contentDescription = null,
+                                        tint = pillAccentText,
+                                        modifier = Modifier.size(if (skipIconOnly) 22.dp else 16.dp)
                                     )
                                 }
                             }
@@ -1068,14 +1126,101 @@ fun MediaPlayerBottomSheet(
                         .weight(1f)
                         .fillMaxWidth()
                 ) {
-                    // "Checking audio…" and "Skipped until tomorrow · Undo" float over the artwork instead of
-                    // pushing artwork and transport down (spec: the pill row never shifts the layout).
+                    // "Checking audio…", filtering error recovery, and "Skipped until tomorrow · Undo" float over
+                    // the artwork instead of pushing artwork and transport down.
                     Column(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
                             .zIndex(2f)
                     ) {
+                        AnimatedVisibility(
+                            visible = !showTranscriptOverlay && !waitingFilteringError.isNullOrBlank() &&
+                                waitingFilteringEpId == episodeId,
+                            enter = expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                                fadeIn(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+                            exit = shrinkVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                                fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec())
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.errorContainer
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.lineup_shield_failed),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            waitingFilteringError?.takeIf { it.isNotBlank() }?.let { err ->
+                                                Text(
+                                                    text = err,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        TextButton(
+                                            onClick = {
+                                                HushCastEngineBridge.waitingForFilteringErrorFlow.value = null
+                                                scope.launch {
+                                                    val outcome = app.hushpod.ui.hushcast.HushCastAnalyze.retryHeldCheck(
+                                                        context = context,
+                                                        db = appDb,
+                                                        episodeId = episodeId,
+                                                        actionMode = HushCastEngineBridge.defaultActionMode
+                                                    )
+                                                    // The hold resumes by itself once the check passes.
+                                                    if (HushCastEngineBridge.waitingForFilteringEpisodeId.value != episodeId) {
+                                                        vm.play()
+                                                    }
+                                                    android.widget.Toast.makeText(
+                                                        context,
+                                                        app.hushpod.ui.scanner.audioCheckRetryMessageRes(outcome),
+                                                        android.widget.Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
+                                            Text(stringResource(R.string.scanner_action_retry), color = MaterialTheme.colorScheme.onErrorContainer)
+                                        }
+                                        onSkipStationEpisodeCallback?.let { skipCb ->
+                                            TextButton(
+                                                onClick = {
+                                                    HushCastEngineBridge.waitingForFilteringErrorFlow.value = null
+                                                    skipCb()
+                                                },
+                                                modifier = Modifier.heightIn(min = 48.dp)
+                                            ) {
+                                                Text(
+                                                    stringResource(R.string.scanner_action_skip_episode),
+                                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         AnimatedVisibility(
                             visible = !showTranscriptOverlay && isCheckingCleanAudio,
                             enter = expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
@@ -1089,81 +1234,64 @@ fun MediaPlayerBottomSheet(
                                     .padding(horizontal = 20.dp, vertical = 4.dp),
                                 contentAlignment = Alignment.Center
                             ) {
+                                // In the channel's colour, like the pill above it.
+                                val checkingPal = app.hushpod.scanner.ScannerPalette.deriveForTheme(
+                                    app.hushpod.scanner.ChannelAccent.hexFor(activeStationDetails, activePlaylistModel)
+                                )
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = checkingPal.container,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(14.dp),
-                                            strokeWidth = 2.dp
+                                        LoadingIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            color = checkingPal.accentText
                                         )
+                                        val waitingForWifi by HushCastEngineBridge.waitingForWifiFlow.collectAsStateWithLifecycle()
                                         Text(
-                                            text = "On air · Checking audio…",
+                                            text = stringResource(
+                                                if (waitingForWifi) R.string.scanner_status_waiting_for_wifi
+                                                else R.string.scanner_status_checking_audio
+                                            ),
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
                                     }
                                 }
                             }
                         }
 
-                        dismissedStationUndo?.let { (stId, dismissedEpId) ->
-                            LaunchedEffect(dismissedEpId) {
-                                delay(6_000L)
-                                if (dismissedStationUndo?.second == dismissedEpId) {
+                        dismissedStationUndo?.let { skipped ->
+                            val skipTexts = app.hushpod.ui.scanner.rememberSkipTexts()
+                            app.hushpod.ui.scanner.ScannerUndoStrip(
+                                key = skipped.tokenId,
+                                message = if (skipped.isPlaylist) {
+                                    stringResource(R.string.scanner_undo_skipped)
+                                } else {
+                                    // Ends when the station's day starts again ("Skipped until 5:00 PM").
+                                    val ret = remember(skipped.tokenId) {
+                                        app.hushpod.ui.scanner.skipReturnNow(skipped.dayStartHour ?: 0)
+                                    }
+                                    skipTexts.skipped(ret)
+                                },
+                                detail = skipped.title,
+                                accent = MaterialTheme.colorScheme.primary,
+                                onUndo = {
                                     dismissedStationUndo = null
-                                }
-                            }
-                            Box(
+                                    vm.undoSkip(skipped.tokenId)
+                                },
+                                onTimeout = {
+                                    if (dismissedStationUndo?.tokenId == skipped.tokenId) dismissedStationUndo = null
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 4.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.inverseSurface
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Text(
-                                            text = "Skipped until tomorrow",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.inverseOnSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false)
-                                        )
-                                        TextButton(
-                                            onClick = {
-                                                dismissedStationUndo = null
-                                                scope.launch {
-                                                    withContext(Dispatchers.IO) {
-                                                        app.hushpod.scanner.PlaybackOrchestrator.restoreDismissedEpisode(
-                                                            db = appDb,
-                                                            stationId = stId,
-                                                            episodeId = dismissedEpId
-                                                        )
-                                                    }
-                                                    if (app.hushpod.background.PlaybackStatePrefs.activeSourceFlow.value == "station:$stId") {
-                                                        vm.tuneSource("station:$stId", autoPlay = vm.isPlaying)
-                                                    }
-                                                }
-                                            }
-                                        ) {
-                                            Text("Undo", color = MaterialTheme.colorScheme.inversePrimary)
-                                        }
-                                    }
-                                }
-                            }
+                                    .padding(horizontal = 20.dp, vertical = 4.dp)
+                            )
                         }
                     }
                     if (isTwoPanePlayer) {
@@ -2004,7 +2132,7 @@ fun MediaPlayerBottomSheet(
                                                                 modifier = Modifier.weight(1f)
                                                             )
                                                             TextButton(onClick = { vm.retry() }) {
-                                                                Text("Retry", color = MaterialTheme.colorScheme.onErrorContainer)
+                                                                Text(stringResource(R.string.scanner_action_retry), color = MaterialTheme.colorScheme.onErrorContainer)
                                                             }
                                                         }
                                                     }
@@ -2545,10 +2673,8 @@ fun MediaPlayerBottomSheet(
             db = appDb,
             settingsRepository = settingsRepository,
             onSaved = {
+                // No re-tune; the service refreshes what plays after the current episode.
                 editingStationFromPlayer = null
-                if (activeSourceRaw == "station:$editedId") {
-                    vm.tuneSource("station:$editedId", autoPlay = vm.isPlaying)
-                }
             },
             onDeleted = {
                 editingStationFromPlayer = null
@@ -3217,7 +3343,7 @@ private fun PlayerErrorBanner(
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = onRetry) {
-                    Text("Retry", color = MaterialTheme.colorScheme.onErrorContainer)
+                    Text(stringResource(R.string.scanner_action_retry), color = MaterialTheme.colorScheme.onErrorContainer)
                 }
             }
         }

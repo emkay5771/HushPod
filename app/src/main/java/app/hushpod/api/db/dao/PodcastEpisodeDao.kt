@@ -269,6 +269,56 @@ interface PodcastEpisodeDao {
         perOriginEdgeLimit: Int = 25
     ): List<PodcastEpisodeBundle>
 
+    /**
+     * One show's latest episodes in every play state, without text: what the Scanner needs to judge the show's
+     * schedule. A plain index walk on (origin, pubDate), so it stays cheap on every lineup build, unlike the
+     * window-function query below, which reads every episode of the shows it is given.
+     */
+    @Query(
+        """
+        SELECT id, guid, origin, '' AS link, title, '' AS description,
+               '' AS imageUrl, '' AS author, pubDate, duration, '' AS audioUrl, '' AS podcastTitle, 0 AS imageSeedColor,
+               new, '' AS transcriptUrl, '' AS transcriptType, '' AS chaptersUrl, '' AS chaptersType,
+               '' AS transcriptAlternatesJson, 0 AS chaptersFetchFailures, 0 AS chaptersRetryAfter,
+               season, episodeNumber, episodeType, explicit, '' AS commentsUrl,
+               '' AS personsJson, '' AS soundbitesJson
+        FROM podcastEpisode
+        WHERE origin = :origin
+        ORDER BY pubDate DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getRecentScheduleLight(origin: String, limit: Int): List<PodcastEpisodeModel>
+
+    /**
+     * Recent episodes per show across ALL play states (played and unplayed), used strictly for
+     * cadence, weekday, and release-time inference so caught-up shows keep accurate schedules.
+     * The window runs over (id, origin, pubDate) only, so only the kept rows' text columns are read.
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT e.id, e.guid, e.origin, e.link, e.title, SUBSTR(e.description, 1, 256) AS description,
+               e.imageUrl, e.author, e.pubDate, e.duration, e.audioUrl, e.podcastTitle, e.imageSeedColor,
+               e.new, '' AS transcriptUrl, '' AS transcriptType, '' AS chaptersUrl, '' AS chaptersType,
+               '' AS transcriptAlternatesJson, 0 AS chaptersFetchFailures, 0 AS chaptersRetryAfter,
+               e.season, e.episodeNumber, e.episodeType, e.explicit, '' AS commentsUrl,
+               '' AS personsJson, '' AS soundbitesJson
+        FROM (
+            SELECT id, ROW_NUMBER() OVER (PARTITION BY origin ORDER BY pubDate DESC) AS rn_desc
+            FROM podcastEpisode
+            WHERE origin IN (:origins)
+        ) ranked
+        JOIN podcastEpisode e ON e.id = ranked.id
+        WHERE ranked.rn_desc <= :perOriginLimit
+        ORDER BY e.pubDate DESC
+        """
+    )
+    suspend fun getRecentByOriginsLight(
+        origins: List<String>,
+        perOriginLimit: Int = 18
+    ): List<PodcastEpisodeBundle>
+
     @Transaction
     @Query("SELECT * FROM podcastEpisode WHERE id IN (:ids)")
     suspend fun getByIds(ids: List<String>): List<PodcastEpisodeBundle>

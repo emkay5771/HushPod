@@ -11,41 +11,50 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -57,6 +66,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -65,11 +75,11 @@ import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,17 +88,24 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -98,20 +115,39 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import app.hushpod.PodcastFolder
 import app.hushpod.PodcastGridOrganization
+import app.hushpod.R
 import app.hushpod.SettingsRepository
 import app.hushpod.api.db.AppDatabase
 import app.hushpod.api.db.model.PodcastEpisodeBundle
@@ -127,54 +163,90 @@ import app.hushpod.api.db.model.StationScope
 import app.hushpod.api.db.model.StationShowModel
 import app.hushpod.api.db.model.StationWithDetails
 import app.hushpod.automute.dsp.AdPolicyMode
+import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.matcher.ProfanityLevel
+import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.manager.ExportManager
 import app.hushpod.manager.PodcastManager
+import app.hushpod.scanner.AudioPolicyResolver
 import app.hushpod.scanner.ExportedStationResult
 import app.hushpod.scanner.HushStationSharePayload
+import app.hushpod.scanner.PlaybackOrchestrator
 import app.hushpod.scanner.ResolvedShowType
 import app.hushpod.scanner.ScannerPalette
+import app.hushpod.scanner.ShowCadence
+import app.hushpod.scanner.StarterStationTemplate
 import app.hushpod.scanner.ShowTypeClassifier
+import app.hushpod.scanner.StationLineupItem
+import app.hushpod.scanner.StationLineupResult
 import app.hushpod.scanner.StationPortabilityManager
 import app.hushpod.scanner.StationPrewarmScheduler
 import app.hushpod.scanner.StationSelectionEngine
+import app.hushpod.scanner.pubDateMs
 import app.hushpod.ui.component.common.SheetOverscroll
 import app.hushpod.ui.dialog.ShimmerAsyncImage
+import app.hushpod.ui.theme.AppMotion
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
 import java.util.Locale
 import java.util.UUID
 
-internal fun formatStationSpeed(speed: Float?): String {
-    if (speed == null || speed <= 0f) return "Use default"
-    val rounded = (speed * 100f).toInt() / 100f
-    val s = if (rounded % 1f == 0f) {
-        String.format(Locale.US, "%.1f", rounded)
-    } else {
-        String.format(Locale.US, "%.2f", rounded).trimEnd('0')
+/** Speed menu row: the station's own speed, or "Use default (1.5×)" when it follows the global speed. */
+@Composable
+private fun stationSpeedLabel(speed: Float?, globalSpeed: Float? = null): String {
+    if (speed == null || speed <= 0f) {
+        return if (globalSpeed != null && globalSpeed > 0f) {
+            stringResource(R.string.station_editor_speed_use_default_value, AudioPolicyResolver.formatSpeed(globalSpeed))
+        } else {
+            stringResource(R.string.station_editor_speed_use_default)
+        }
     }
-    return "${s}×"
+    return AudioPolicyResolver.formatSpeed(speed)
 }
 
-internal fun formatDayStartHour(hour: Int): String = when (hour) {
-    0 -> "12:00 AM (Midnight)"
-    4 -> "4:00 AM"
-    17 -> "5:00 PM"
-    21 -> "9:00 PM"
-    else -> if (hour < 12) "$hour:00 AM" else if (hour == 12) "12:00 PM" else "${hour - 12}:00 PM"
+@Composable
+private fun stationSpeedChipLabel(speed: Float?, globalSpeed: Float): String {
+    return if (speed == null || speed <= 0f) {
+        stringResource(R.string.station_editor_speed_default_value, AudioPolicyResolver.formatSpeed(globalSpeed))
+    } else {
+        AudioPolicyResolver.formatSpeed(speed)
+    }
 }
 
-private enum class AudioPresetChoice(val label: String, val summary: String) {
-    DEFAULT("Use default", "Follows your global & podcast HushCast settings"),
-    FAMILY("Family-friendly", "Strict muting, skip explicit & religious, auto-skip ads, wait until checked"),
-    BALANCED("Balanced", "Standard muting, auto-skip ads"),
-    ADS_ONLY("Ads only", "Keep words untouched, auto-skip sponsor reads"),
-    ORIGINAL("Original audio", "No muting or sponsor skipping on this station"),
-    CUSTOM("Custom", "Custom per-station settings")
+/** "Midnight", or the hour in the phone's own clock format ("4:00 AM" / "04:00"). */
+@Composable
+private fun dayStartHourLabel(hour: Int): String {
+    if (hour == 0) return stringResource(R.string.station_editor_day_start_midnight)
+    val context = LocalContext.current
+    return remember(hour, context) {
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, hour)
+            set(java.util.Calendar.MINUTE, 0)
+        }
+        android.text.format.DateFormat.getTimeFormat(context).format(cal.time)
+    }
+}
+
+private val DAY_START_HOURS = listOf(0, 4, 17, 21)
+
+/** Debounce for the lineup preview: a drag swaps the order many times a second; build once it settles. */
+private const val PREVIEW_DEBOUNCE_MS = 150L
+
+private enum class AudioPresetChoice(@StringRes val labelRes: Int, @StringRes val summaryRes: Int) {
+    DEFAULT(R.string.station_editor_preset_default, R.string.station_editor_preset_default_summary),
+    FAMILY(R.string.station_editor_preset_family, R.string.station_editor_preset_family_summary),
+    BALANCED(R.string.station_editor_preset_balanced, R.string.station_editor_preset_balanced_summary),
+    ADS_ONLY(R.string.station_editor_preset_ads_only, R.string.station_editor_preset_ads_only_summary),
+    ORIGINAL(R.string.station_editor_preset_original, R.string.station_editor_preset_original_summary),
+    CUSTOM(R.string.station_editor_preset_custom, R.string.station_editor_preset_custom_summary)
 }
 
 private fun detectAudioPreset(
@@ -201,6 +273,31 @@ private fun detectAudioPreset(
     return AudioPresetChoice.CUSTOM
 }
 
+// The station enums' translated labels (labelRes / descriptionRes) live in ScannerLabels.kt.
+
+/** The station name a starter template creates, localized; null for an unknown template. */
+@StringRes
+private fun starterTemplateNameRes(templateId: String): Int? = when (templateId) {
+    "morning_commute" -> R.string.station_editor_template_morning_commute
+    "afternoon_commute" -> R.string.station_editor_template_afternoon_commute
+    "quick_listens" -> R.string.station_editor_template_quick_listens
+    "family_carpool" -> R.string.station_editor_template_family_carpool
+    "offline_ready" -> R.string.station_editor_template_offline_ready
+    else -> null
+}
+
+/** The starter's tile label on step 1 (Quick Listens also names its length limit). */
+@StringRes
+internal fun starterTemplateTileRes(templateId: String): Int? =
+    if (templateId == "quick_listens") R.string.station_editor_template_quick_listens_tile else starterTemplateNameRes(templateId)
+
+@StringRes
+private fun wizardStepNameRes(step: Int): Int = when (step) {
+    1 -> R.string.station_editor_step_shows
+    2 -> R.string.station_editor_step_play_style
+    else -> R.string.station_editor_step_name_and_look
+}
+
 internal fun formatListeningSecondsShort(totalSec: Int): String {
     if (totalSec <= 0) return "0m"
     val totalMin = ((totalSec + 59) / 60).coerceAtLeast(1)
@@ -213,27 +310,411 @@ internal fun formatListeningSecondsShort(totalSec: Int): String {
     }
 }
 
+/** Localized [formatListeningSecondsShort] for this file's UI. */
+@Composable
+private fun listeningTimeShort(totalSec: Int): String {
+    if (totalSec <= 0) return stringResource(R.string.station_editor_duration_minutes, 0)
+    val totalMin = ((totalSec + 59) / 60).coerceAtLeast(1)
+    val h = totalMin / 60
+    val m = totalMin % 60
+    return when {
+        h > 0 && m > 0 -> stringResource(R.string.station_editor_duration_hours_minutes, h, m)
+        h > 0 -> stringResource(R.string.station_editor_duration_hours, h)
+        else -> stringResource(R.string.station_editor_duration_minutes, m)
+    }
+}
+
+/** "12 episodes" for the lineup preview header ("∞ episodes" for an endless Keep playing station). */
+@Composable
+private fun lineupCountLabel(lineup: StationLineupResult?): String {
+    val badge = lineup?.countBadgeText ?: "0"
+    val count = badge.toIntOrNull()
+        ?: return stringResource(R.string.station_editor_preview_count_endless)
+    return pluralStringResource(R.plurals.station_editor_preview_episode_count, count, count)
+}
+
+private val SPEED_PRESETS = listOf(null, 1.0f, 1.2f, 1.25f, 1.5f, 1.75f, 2.0f)
+
+private fun computeDisplayedOrigins(
+    manualOrigins: List<String>,
+    mode: StationMode,
+    previewLineup: StationLineupResult?
+): Pair<List<String>, Map<String, StationLineupItem>> {
+    val nextItemByOrigin = LinkedHashMap<String, StationLineupItem>()
+    if (previewLineup != null) {
+        for (item in previewLineup.primaryItems) {
+            nextItemByOrigin.putIfAbsent(item.podcast.origin, item)
+        }
+        for (item in previewLineup.continuationItems) {
+            nextItemByOrigin.putIfAbsent(item.podcast.origin, item)
+        }
+    }
+    if (mode == StationMode.MY_ORDER || previewLineup == null) {
+        return manualOrigins to nextItemByOrigin
+    }
+    val rankInLineup = HashMap<String, Int>(nextItemByOrigin.size)
+    previewLineup.primaryItems.forEach { item ->
+        if (item.podcast.origin !in rankInLineup) {
+            rankInLineup[item.podcast.origin] = rankInLineup.size
+        }
+    }
+    previewLineup.continuationItems.forEach { item ->
+        if (item.podcast.origin !in rankInLineup) {
+            rankInLineup[item.podcast.origin] = rankInLineup.size + 10_000
+        }
+    }
+    val manualIndex = manualOrigins.withIndex().associate { (i, o) -> o to i }
+    val sorted = manualOrigins.sortedWith(
+        compareBy<String> { rankInLineup[it] ?: Int.MAX_VALUE }
+            .thenBy { manualIndex[it] ?: Int.MAX_VALUE }
+    )
+    return sorted to nextItemByOrigin
+}
+
+@Composable
+private fun nextEpisodeCue(
+    item: StationLineupItem?,
+    mode: StationMode,
+    showType: ResolvedShowType?
+): String {
+    if (item == null) {
+        return if (mode == StationMode.CATCH_UP && showType == ResolvedShowType.NEWS) {
+            stringResource(R.string.station_editor_cue_skipped_in_catch_up)
+        } else {
+            stringResource(R.string.station_editor_cue_caught_up)
+        }
+    }
+    val age = releaseAgeLabel(item.bundle.episode.pubDateMs)
+    val dur = listeningTimeShort(item.adjustedRemainingSec)
+    val parts = buildList {
+        if (age.isNotEmpty()) add(age)
+        if (item.adjustedRemainingSec > 0) add(dur)
+    }
+    return if (parts.isEmpty()) {
+        stringResource(R.string.station_editor_cue_next_ready)
+    } else {
+        stringResource(R.string.station_editor_cue_next, parts.joinToString(" · "))
+    }
+}
+
+/**
+ * Per-show cadence label + resolved show type, computed once per show and reused until that show's
+ * episodes (or the show itself) change. Reordering never recomputes: `classify` and
+ * `showCadence` are too slow to re-run for every show on each drag swap.
+ */
+private class ShowCadenceCache {
+    private class Entry(
+        val podcast: PodcastModel,
+        val episodes: List<PodcastEpisodeBundle>?,
+        val value: Pair<ShowCadence, ResolvedShowType>
+    )
+
+    private val entries = HashMap<String, Entry>()
+
+    fun get(podcast: PodcastModel, episodes: List<PodcastEpisodeBundle>?): Pair<ShowCadence, ResolvedShowType> {
+        val cached = entries[podcast.origin]
+        if (cached != null && cached.podcast === podcast && cached.episodes === episodes) return cached.value
+        val eps = episodes.orEmpty().map { it.episode }
+        val value = ShowTypeClassifier.showCadence(podcast, eps) to
+            ShowTypeClassifier.classify(podcast, eps).type
+        entries[podcast.origin] = Entry(podcast, episodes, value)
+        return value
+    }
+}
+
+/**
+ * "Day starts at" with its dropdown. Shown while the recency is Today or the day start isn't midnight:
+ * "Today" and "Skipped until tomorrow" both reset at this hour.
+ */
+@Composable
+private fun DayStartControl(
+    hour: Int,
+    onSelect: (Int) -> Unit,
+    labelStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(stringResource(R.string.station_editor_day_starts_at), style = labelStyle)
+            Text(
+                text = stringResource(R.string.station_editor_day_starts_at_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Box {
+            OutlinedButton(
+                onClick = { menuOpen = true },
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(
+                    dayStartHourLabel(hour),
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
+                )
+                Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+            }
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false }
+            ) {
+                DAY_START_HOURS.forEach { hr ->
+                    DropdownMenuItem(
+                        text = { Text(dayStartHourLabel(hr)) },
+                        onClick = {
+                            onSelect(hr)
+                            menuOpen = false
+                        },
+                        leadingIcon = {
+                            if (hour == hr) Icon(Icons.Rounded.Check, contentDescription = null)
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The Wizard's create footer: Back (or Cancel) on the start side, Create and "Create & play" on the end
+ * side, in one row while all three fit at their natural one-line width. When they don't (a narrow phone,
+ * a long translation, a large font), "Create & play" takes a full-width row of its own on top, with Back
+ * and Create beneath it. Decided by measuring the buttons, not by guessing from the screen width.
+ */
+@Composable
+private fun WizardCreateFooter(
+    back: @Composable () -> Unit,
+    create: @Composable () -> Unit,
+    createAndPlay: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Layout(
+        contents = listOf(back, create, createAndPlay),
+        modifier = modifier
+    ) { (backSlot, createSlot, playSlot), constraints ->
+        val gap = 8.dp.roundToPx()
+        val backItem = backSlot.single()
+        val createItem = createSlot.single()
+        val playItem = playSlot.single()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val backWidth = backItem.maxIntrinsicWidth(Constraints.Infinity)
+        val createWidth = createItem.maxIntrinsicWidth(Constraints.Infinity)
+        val playWidth = playItem.maxIntrinsicWidth(Constraints.Infinity)
+        val fitsOneRow = !constraints.hasBoundedWidth ||
+            backWidth + gap + createWidth + gap + playWidth <= constraints.maxWidth
+
+        if (fitsOneRow) {
+            val backPlaceable = backItem.measure(loose)
+            val createPlaceable = createItem.measure(loose)
+            val playPlaceable = playItem.measure(loose)
+            val width = if (constraints.hasBoundedWidth) {
+                constraints.maxWidth
+            } else {
+                backPlaceable.width + gap + createPlaceable.width + gap + playPlaceable.width
+            }
+            val height = constraints.constrainHeight(
+                maxOf(backPlaceable.height, createPlaceable.height, playPlaceable.height)
+            )
+            layout(width, height) {
+                backPlaceable.placeRelative(0, (height - backPlaceable.height) / 2)
+                playPlaceable.placeRelative(width - playPlaceable.width, (height - playPlaceable.height) / 2)
+                createPlaceable.placeRelative(
+                    width - playPlaceable.width - gap - createPlaceable.width,
+                    (height - createPlaceable.height) / 2
+                )
+            }
+        } else {
+            val width = constraints.maxWidth
+            val playPlaceable = playItem.measure(loose.copy(minWidth = width, maxWidth = width))
+            // Back and Create share the row below; past half each they ellipsize instead of wrapping.
+            val bottomRow = if (backWidth + gap + createWidth <= width) {
+                loose
+            } else {
+                loose.copy(maxWidth = ((width - gap) / 2).coerceAtLeast(0))
+            }
+            val backPlaceable = backItem.measure(bottomRow)
+            val createPlaceable = createItem.measure(bottomRow)
+            val bottomHeight = maxOf(backPlaceable.height, createPlaceable.height)
+            val height = constraints.constrainHeight(playPlaceable.height + gap + bottomHeight)
+            layout(width, height) {
+                playPlaceable.placeRelative(0, 0)
+                val rowTop = playPlaceable.height + gap
+                backPlaceable.placeRelative(0, rowTop + (bottomHeight - backPlaceable.height) / 2)
+                createPlaceable.placeRelative(
+                    width - createPlaceable.width,
+                    rowTop + (bottomHeight - createPlaceable.height) / 2
+                )
+            }
+        }
+    }
+}
+
+/** The fields a station sheet saves, compared with how the sheet opened to tell whether anything changed. */
+private data class StationDraftSnapshot(
+    val name: String,
+    val iconId: String,
+    val accentHex: String,
+    val scope: StationScope,
+    val mode: StationMode,
+    val durationFilter: StationDurationFilter,
+    val recencyFilter: StationRecencyFilter,
+    val dayStartHour: Int,
+    val fallback: StationFallback,
+    val rolloverStationId: String?,
+    val downloadedOnly: Boolean,
+    val keepOfflineCount: Int?,
+    val filterLevel: String?,
+    val filterExplicit: Boolean?,
+    val filterReligious: Boolean?,
+    val adPolicy: String?,
+    val speed: Float?,
+    val holdUntilClean: Boolean,
+    val sourceFolderId: String?,
+    // In order; priorityRank zeroed (the order is the list's).
+    val shows: List<StationShowModel>
+)
+
+/** "Discard changes?" state for a station sheet that holds unsaved edits. */
+@Stable
+private class DiscardGuard {
+    var prompting by mutableStateOf(false)
+
+    // Set by Discard: from then on the sheet may close.
+    var discarding by mutableStateOf(false)
+        private set
+
+    fun discard(scope: CoroutineScope, sheetState: SheetState, onDismiss: () -> Unit) {
+        prompting = false
+        discarding = true
+        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+    }
+}
+
+/**
+ * Sheet state that refuses to hide (swipe down, scrim tap) while [dirty], and asks through [guard]
+ * instead. Back skips this check, so each sheet also asks from its own BackHandler. Save and Create
+ * close by leaving composition, so they never ask.
+ */
+@Composable
+private fun rememberDiscardGuardedSheetState(dirty: Boolean, guard: DiscardGuard): SheetState {
+    val dirtyNow by rememberUpdatedState(dirty)
+    // Remembered once: the sheet state is re-created whenever this lambda changes.
+    val confirmValueChange = remember(guard) {
+        { target: SheetValue ->
+            if (target == SheetValue.Hidden && dirtyNow && !guard.discarding) {
+                guard.prompting = true
+                false
+            } else {
+                true
+            }
+        }
+    }
+    return rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = confirmValueChange)
+}
+
+@Composable
+private fun DiscardChangesDialog(onKeepEditing: () -> Unit, onDiscard: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeepEditing,
+        title = { Text(stringResource(R.string.station_editor_discard_changes_title)) },
+        confirmButton = {
+            TextButton(
+                onClick = onDiscard,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("discard_changes_confirm")
+            ) {
+                Text(stringResource(R.string.station_editor_discard_changes_discard))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onKeepEditing,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("discard_changes_keep_editing")
+            ) {
+                Text(stringResource(R.string.station_editor_discard_changes_keep_editing))
+            }
+        }
+    )
+}
+
+/**
+ * A setting with a title, a muted description line and a trailing Switch. The whole row is the one
+ * toggle target, so TalkBack stops once and reads title, description and state together (a clickable
+ * row plus a Switch with its own handler made it stop twice, the first time with no state).
+ */
+@Composable
+private fun StationSwitchRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    titleStyle: TextStyle = MaterialTheme.typography.bodyMedium,
+    descriptionStyle: TextStyle = MaterialTheme.typography.bodySmall
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, style = titleStyle)
+            Text(description, style = descriptionStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        // No handler of its own (the row toggles); keeps the 48dp footprint it had with one.
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            modifier = Modifier.minimumInteractiveComponentSize()
+        )
+    }
+}
+
 /**
  * 3-Step Progressive Disclosure New Station Wizard:
  * Step 1: Starter Template, From Folder, or Scratch
  * Step 2: Select & Order Shows + Playback Mode
  * Step 3: Name, Icon, Color & Live Lineup Preview
+ * "All settings" shows every section on one scrolling page (same content, same Create buttons).
+ *
+ * [initialTemplateId]: a [StationSelectionEngine.STARTER_TEMPLATES] id applied once the shows load, exactly
+ * as if it were tapped on step 1; the user reviews the picked shows and creates it through the normal flow.
  */
 @Composable
 fun NewStationWizardSheet(
     db: AppDatabase,
     settingsRepository: SettingsRepository,
     initialFolder: PodcastFolder? = null,
+    initialTemplateId: String? = null,
     onStationCreated: (StationModel, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var podcasts by remember { mutableStateOf<List<PodcastModel>>(emptyList()) }
+    var podcastsLoaded by remember { mutableStateOf(false) }
     var episodesByOrigin by remember { mutableStateOf<Map<String, List<PodcastEpisodeBundle>>>(emptyMap()) }
+    var recentEpisodesByOrigin by remember { mutableStateOf<Map<String, List<PodcastEpisodeBundle>>>(emptyMap()) }
     val gridState by PodcastGridOrganization.state.collectAsState()
+
+    val globalSpeed by settingsRepository.behavior.playerPlaybackSpeed.collectAsState(initial = 1.0f)
+    // Reorder ticks follow the Scanner's own haptics switch, like the dial and the reorder-stations sheet.
+    val hapticsEnabled by settingsRepository.scanner.hapticsEnabled.collectAsState(initial = true)
+    val globalWordMuting by settingsRepository.hushCast.wordMutingEnabled.collectAsState(initial = true)
+    val globalAdPolicy by settingsRepository.hushCast.adPolicyMode.collectAsState(initial = AdPolicyMode.AUTO_SKIP)
+    val globalFilters by remember(context) { HushCastPrefs.filterSettingsFlow(context) }
+        .collectAsState(initial = remember(context) { HushCastPrefs.getFilterSettings(context) })
+    val allPrefs by settingsRepository.dataStore.data.collectAsState(initial = null)
 
     LaunchedEffect(Unit) {
         val pods = withContext(Dispatchers.IO) {
@@ -241,9 +722,14 @@ fun NewStationWizardSheet(
             db.podcasts().allSync().filter { it.origin in subOrigins }
         }
         podcasts = pods
+        podcastsLoaded = true
     }
 
-    var step by remember { mutableIntStateOf(if (initialFolder != null) 2 else 1) }
+    val firstStep = if (initialFolder != null) 2 else 1
+    var step by remember { mutableIntStateOf(firstStep) }
+    // "All settings": every section on one scrolling page instead of the 3 steps.
+    var allSettings by remember { mutableStateOf(false) }
+    var selectedTemplateId by remember { mutableStateOf<String?>(null) }
     var name by remember { mutableStateOf(initialFolder?.name ?: "") }
     var iconId by remember { mutableStateOf("Coffee") }
     var accentHex by remember {
@@ -257,7 +743,8 @@ fun NewStationWizardSheet(
     var mode by remember { mutableStateOf(StationMode.MY_ORDER) }
     var durationFilter by remember { mutableStateOf(StationDurationFilter.ANY) }
     var recencyFilter by remember { mutableStateOf(StationRecencyFilter.ANYTIME) }
-    var dayStartHour by remember { mutableIntStateOf(4) }
+    // A new station's day starts at midnight ("Today" = since midnight); 4 AM etc. are opt-in.
+    var dayStartHour by remember { mutableIntStateOf(0) }
     var fallback by remember { mutableStateOf(StationFallback.STOP) }
     var filterLevel by remember { mutableStateOf<String?>(null) }
     var filterExplicit by remember { mutableStateOf<Boolean?>(null) }
@@ -272,7 +759,6 @@ fun NewStationWizardSheet(
     var showSearchQuery by remember { mutableStateOf("") }
     var showFolderFilterId by remember { mutableStateOf<String?>(null) }
     var refineExpanded by remember { mutableStateOf(false) }
-    var footerPreviewExpanded by remember { mutableStateOf(false) }
     var speedMenuOpen by remember { mutableStateOf(false) }
 
     val selectedOrigins = remember {
@@ -280,9 +766,121 @@ fun NewStationWizardSheet(
             initialFolder?.origins?.let { addAll(it) }
         }
     }
+    // Set when a drag/move switched a sorted play style to My order: the order and style it replaced,
+    // so the switch can be undone instead of silently overwriting the user's own order.
+    var wizardOrderUndo by remember { mutableStateOf<Pair<StationMode, List<String>>?>(null) }
+    // Any manual reorder: unlink the folder/template (the station now has its own order) and remember
+    // what a sorted-mode drag replaced.
+    val applyWizardOrder: (List<String>) -> Unit = { newOrder ->
+        if (mode != StationMode.MY_ORDER) {
+            wizardOrderUndo = mode to selectedOrigins.toList()
+        }
+        selectedOrigins.clear()
+        selectedOrigins.addAll(newOrder)
+        sourceFolderId = null
+        selectedTemplateId = null
+        mode = StationMode.MY_ORDER
+    }
     var showIconPicker by remember { mutableStateOf(false) }
     var showCustomColorDialog by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+
+    // Localized station names for the starters (read during composition so they follow the locale).
+    val templateNames = StationSelectionEngine.STARTER_TEMPLATES.associate { tpl ->
+        tpl.id to starterTemplateNameRes(tpl.id)?.let { stringResource(it) }
+    }
+    // What the Wizard would create, compared against how it opened to tell whether anything was entered.
+    fun currentWizardDraft() = StationDraftSnapshot(
+        name = name,
+        iconId = iconId,
+        accentHex = accentHex,
+        scope = stationScope,
+        mode = mode,
+        durationFilter = durationFilter,
+        recencyFilter = recencyFilter,
+        dayStartHour = dayStartHour,
+        fallback = fallback,
+        rolloverStationId = null,
+        downloadedOnly = downloadedOnly,
+        keepOfflineCount = keepOfflineCount,
+        filterLevel = filterLevel,
+        filterExplicit = filterExplicit,
+        filterReligious = filterReligious,
+        adPolicy = adPolicy,
+        speed = speed,
+        holdUntilClean = holdUntilClean,
+        sourceFolderId = sourceFolderId,
+        shows = selectedOrigins.map { StationShowModel(stationId = "", origin = it, priorityRank = 0) }
+    )
+    val openedDraft = remember { currentWizardDraft() }
+    // Set once a starter passed in by the caller has filled the Wizard: that pre-filled state is the
+    // baseline, so closing it untouched doesn't ask to discard anything.
+    var templateBaseline by remember { mutableStateOf<StationDraftSnapshot?>(null) }
+
+    // A starter tapped (or passed in) while the shows' episodes still load; its tile shows a spinner.
+    var loadingTemplateId by remember { mutableStateOf<String?>(null) }
+    var templateJob by remember { mutableStateOf<Job?>(null) }
+    // Same as tapping a quick starter on step 1. The starters pick shows by their recent episodes
+    // (release days, lengths, morning drops), but the episode maps only hold the picked shows, so
+    // every show's recent episodes are loaded first, off the main thread.
+    val applyTemplate: (StarterStationTemplate, Boolean) -> Unit = { tpl, asBaseline ->
+        templateJob?.cancel()
+        loadingTemplateId = null
+        selectedTemplateId = tpl.id
+        templateJob = scope.launch {
+            try {
+                val pods = podcasts
+                val missing = pods.map { it.origin }.filter { it !in recentEpisodesByOrigin }.distinct()
+                if (missing.isNotEmpty()) {
+                    loadingTemplateId = tpl.id
+                    val fetched = withContext(Dispatchers.IO) {
+                        val grouped = HashMap<String, List<PodcastEpisodeBundle>>(missing.size)
+                        for (origin in missing) grouped[origin] = emptyList()
+                        PlaybackOrchestrator.loadRecentEpisodesByOriginBatched(db, missing, perOriginLimit = 18)
+                            .forEach { (k, v) -> grouped[k] = v }
+                        grouped
+                    }
+                    recentEpisodesByOrigin = recentEpisodesByOrigin + fetched
+                }
+                val episodes = recentEpisodesByOrigin
+                val (built, shows) = withContext(Dispatchers.Default) { tpl.build(pods, episodes, 0) }
+                // Picking shows or a folder meanwhile clears the starter: the user's own pick wins.
+                if (selectedTemplateId != tpl.id) return@launch
+                name = templateNames[tpl.id] ?: built.name
+                iconId = built.iconId
+                accentHex = built.accentColor
+                stationScope = built.scopeEnum
+                mode = built.modeEnum
+                durationFilter = built.durationFilterEnum
+                recencyFilter = built.recencyFilterEnum
+                dayStartHour = built.dayStartHour
+                fallback = built.fallbackEnum
+                downloadedOnly = built.downloadedOnly
+                keepOfflineCount = built.keepOfflineCount
+                filterLevel = built.filterLevel
+                filterExplicit = built.filterExplicit
+                filterReligious = built.filterReligious
+                adPolicy = built.adPolicy
+                speed = built.speed
+                holdUntilClean = built.holdUntilClean
+                sourceFolderId = null
+                selectedOrigins.clear()
+                selectedOrigins.addAll(shows.map { it.origin })
+                if (asBaseline) templateBaseline = currentWizardDraft()
+            } finally {
+                if (loadingTemplateId == tpl.id) loadingTemplateId = null
+            }
+        }
+    }
+    var initialTemplateHandled by remember { mutableStateOf(initialTemplateId == null) }
+    LaunchedEffect(podcastsLoaded) {
+        if (podcastsLoaded && !initialTemplateHandled) {
+            initialTemplateHandled = true
+            StationSelectionEngine.STARTER_TEMPLATES.firstOrNull { it.id == initialTemplateId }?.let { tpl ->
+                applyTemplate(tpl, true)
+            }
+        }
+    }
 
     val palette = ScannerPalette.deriveForTheme(accentHex)
     val wizardPreset = remember(filterLevel, filterExplicit, filterReligious, adPolicy) {
@@ -295,32 +893,112 @@ fun NewStationWizardSheet(
         }
     }
 
-    LaunchedEffect(stationScope, selectedOrigins.toList(), podcasts) {
+    // Which shows are picked, ignoring their order: what only depends on the picked shows keys on this,
+    // so reordering never reloads or recounts.
+    val selectedOriginSet = selectedOrigins.toSet()
+
+    LaunchedEffect(stationScope, selectedOriginSet, podcasts) {
         val needed = if (stationScope == StationScope.ALL_SHOWS) {
             podcasts.map { it.origin }
         } else {
-            selectedOrigins.toList()
+            selectedOriginSet.toList()
         }
-        val missing = needed.filter { it !in episodesByOrigin }.distinct()
-        if (missing.isEmpty()) return@LaunchedEffect
-        val fetched = withContext(Dispatchers.IO) {
-            val grouped = HashMap<String, List<PodcastEpisodeBundle>>(missing.size)
-            for (origin in missing) grouped[origin] = emptyList()
-            for (chunk in missing.chunked(50)) {
-                db.podcastEpisodes().getUnplayedByOriginsLight(chunk)
-                    .groupBy { it.episode.origin }
-                    .forEach { (k, v) -> grouped[k] = v }
+        val missingUnplayed = needed.filter { it !in episodesByOrigin }.distinct()
+        val missingRecent = needed.filter { it !in recentEpisodesByOrigin }.distinct()
+        if (missingUnplayed.isEmpty() && missingRecent.isEmpty()) return@LaunchedEffect
+
+        val (fetchedUnplayed, fetchedRecent) = withContext(Dispatchers.IO) {
+            val unplayed = if (missingUnplayed.isEmpty()) {
+                emptyMap()
+            } else {
+                val grouped = HashMap<String, List<PodcastEpisodeBundle>>(missingUnplayed.size)
+                for (origin in missingUnplayed) grouped[origin] = emptyList()
+                PlaybackOrchestrator.loadEpisodesByOriginBatched(db, missingUnplayed).forEach { (k, v) ->
+                    grouped[k] = v
+                }
+                grouped
             }
-            grouped
+            val recent = if (missingRecent.isEmpty()) {
+                emptyMap()
+            } else {
+                val grouped = HashMap<String, List<PodcastEpisodeBundle>>(missingRecent.size)
+                for (origin in missingRecent) grouped[origin] = emptyList()
+                PlaybackOrchestrator.loadRecentEpisodesByOriginBatched(db, missingRecent, perOriginLimit = 18)
+                    .forEach { (k, v) -> grouped[k] = v }
+                grouped
+            }
+            unplayed to recent
         }
-        episodesByOrigin = episodesByOrigin + fetched
+        if (fetchedUnplayed.isNotEmpty()) episodesByOrigin = episodesByOrigin + fetchedUnplayed
+        if (fetchedRecent.isNotEmpty()) recentEpisodesByOrigin = recentEpisodesByOrigin + fetchedRecent
     }
 
-    val previewLineup by produceState<app.hushpod.scanner.StationLineupResult?>(
-        initialValue = null,
-        stationScope, mode, durationFilter, recencyFilter, dayStartHour, fallback,
-        downloadedOnly, speed, selectedOrigins.toList(), podcasts, episodesByOrigin
+    val customizedShowsCount by produceState(
+        initialValue = 0,
+        stationScope,
+        selectedOriginSet,
+        podcasts,
+        allPrefs
     ) {
+        val targetOrigins = if (stationScope == StationScope.ALL_SHOWS) {
+            podcasts.map { it.origin }
+        } else {
+            selectedOriginSet.toList()
+        }
+        if (targetOrigins.isEmpty()) {
+            value = 0
+            return@produceState
+        }
+        value = withContext(Dispatchers.IO) {
+            val adPolicyOrigins = AutoMuteDatabase.getInstance(context).dao()
+                .getAllPodcastAdPolicies()
+                .mapTo(HashSet()) { it.podcastOrigin }
+            val prefsSnap = allPrefs
+            targetOrigins.count { origin ->
+                val wordOverride = prefsSnap?.get(booleanPreferencesKey("podcast_word_muting_${origin.hashCode()}"))
+                val profOverride = HushCastPrefs.getPodcastProfanityLevel(context, origin)
+                wordOverride != null || profOverride != null || origin in adPolicyOrigins
+            }
+        }
+    }
+
+    val customSpeedShowsCount = remember(stationScope, selectedOriginSet, podcasts, allPrefs) {
+        val prefsSnap = allPrefs ?: return@remember 0
+        val targetOrigins = if (stationScope == StationScope.ALL_SHOWS) podcasts.map { it.origin } else selectedOriginSet
+        targetOrigins.count { origin ->
+            val sp = prefsSnap[floatPreferencesKey("podcast_speed_${origin.hashCode()}")] ?: 0f
+            sp > 0f
+        }
+    }
+
+    val previewLineup by produceState<StationLineupResult?>(
+        initialValue = null,
+        stationScope,
+        mode,
+        durationFilter,
+        recencyFilter,
+        dayStartHour,
+        fallback,
+        downloadedOnly,
+        filterLevel,
+        filterExplicit,
+        filterReligious,
+        adPolicy,
+        holdUntilClean,
+        speed,
+        globalSpeed,
+        globalWordMuting,
+        globalAdPolicy,
+        globalFilters,
+        allPrefs,
+        selectedOrigins.toList(),
+        podcasts,
+        episodesByOrigin,
+        recentEpisodesByOrigin
+    ) {
+        // Restarts (and cancels this delay) on every key change, so a drag builds the preview once it settles.
+        delay(PREVIEW_DEBOUNCE_MS)
+        val originsSnapshot = selectedOrigins.toList()
         value = withContext(Dispatchers.Default) {
             val draftStation = StationModel(
                 id = "preview",
@@ -339,1008 +1017,1381 @@ fun NewStationWizardSheet(
                 speed = speed,
                 holdUntilClean = holdUntilClean
             )
-            val draftShows = selectedOrigins.mapIndexed { idx, origin ->
+            val draftShows = originsSnapshot.mapIndexed { idx, origin ->
                 StationShowModel(stationId = "preview", origin = origin, priorityRank = idx)
             }
+            val effectiveAd = adPolicy?.let { runCatching { AdPolicyMode.valueOf(it) }.getOrNull() } ?: globalAdPolicy
+            val allCandidateBundles = if (stationScope == StationScope.ALL_SHOWS) {
+                episodesByOrigin.values.flatten()
+            } else {
+                val originSet = originsSnapshot.toHashSet()
+                episodesByOrigin.filterKeys { it in originSet }.values.flatten()
+            }
+            val readinessMap = if (
+                downloadedOnly ||
+                (effectiveAd == AdPolicyMode.AUTO_SKIP && durationFilter != StationDurationFilter.ANY)
+            ) {
+                PlaybackOrchestrator.computeReadinessMap(
+                    context = context,
+                    bundles = allCandidateBundles,
+                    includeSponsorSavings = effectiveAd == AdPolicyMode.AUTO_SKIP && durationFilter != StationDurationFilter.ANY,
+                    checkDiskFiles = downloadedOnly
+                )
+            } else {
+                emptyMap()
+            }
+            val prefsSnap = allPrefs
             StationSelectionEngine.buildLineup(
                 details = StationWithDetails(station = draftStation, shows = draftShows),
                 subscribedPodcasts = podcasts,
                 episodesByOrigin = episodesByOrigin,
+                historyByOrigin = recentEpisodesByOrigin.mapValues { (_, list) -> list.map { it.episode } },
+                readinessByEpisodeId = readinessMap,
+                effectiveSpeedForPodcast = { pod ->
+                    speed?.takeIf { it > 0f }
+                        ?: prefsSnap?.get(floatPreferencesKey("podcast_speed_${pod.origin.hashCode()}"))?.takeIf { it > 0f }
+                        ?: globalSpeed
+                },
                 continuationLimit = 5
             )
         }
     }
 
-    ModalBottomSheet(
-        sheetState = sheetState,
-        onDismissRequest = onDismiss
+    // ---- Derived state shared by the steps and the "All settings" page ----
+
+    val filteredPods = remember(podcasts, showSearchQuery, showFolderFilterId, gridState.folders) {
+        val folderOrigins = showFolderFilterId?.let { id ->
+            gridState.folders.firstOrNull { it.id == id }?.origins?.toSet()
+        }
+        podcasts.filter { pod ->
+            (folderOrigins == null || pod.origin in folderOrigins) &&
+                (showSearchQuery.isBlank() || pod.fetchTitle().contains(showSearchQuery, ignoreCase = true))
+        }
+    }
+    val chunkedPods = remember(filteredPods) { filteredPods.chunked(3) }
+    val podsByOrigin = remember(podcasts) { podcasts.associateBy { it.origin } }
+    val (displayedOrigins, nextItemByOrigin) = remember(
+        selectedOrigins.toList(),
+        mode,
+        previewLineup
     ) {
-        SheetOverscroll {
+        computeDisplayedOrigins(selectedOrigins.toList(), mode, previewLineup)
+    }
+    val cadenceCache = remember { ShowCadenceCache() }
+
+    val moveWizardShow: (Any, Any) -> Unit = { fromKey, toKey ->
+        val fromOrigin = (fromKey as? String)?.removePrefix("wiz_show_")
+        val toOrigin = (toKey as? String)?.removePrefix("wiz_show_")
+        if (fromOrigin != null && toOrigin != null) {
+            val currentOrder = displayedOrigins
+            val fromIdx = currentOrder.indexOf(fromOrigin)
+            val toIdx = currentOrder.indexOf(toOrigin)
+            if (fromIdx != -1 && toIdx != -1) {
+                val mutable = currentOrder.toMutableList()
+                mutable.add(toIdx, mutable.removeAt(fromIdx))
+                applyWizardOrder(mutable)
+                if (hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                }
+            }
+        }
+    }
+    val step2ListState = rememberLazyListState()
+    val step2ReorderState = rememberReorderableLazyListState(step2ListState) { from, to ->
+        moveWizardShow(from.key, to.key)
+    }
+    val allSettingsListState = rememberLazyListState()
+    val allSettingsReorderState = rememberReorderableLazyListState(allSettingsListState) { from, to ->
+        moveWizardShow(from.key, to.key)
+    }
+
+    val previewTitle = stringResource(R.string.station_editor_preview_title)
+    val previewCountLabel = lineupCountLabel(previewLineup)
+    val previewDurationLabel = listeningTimeShort(previewLineup?.totalPrimaryAdjustedSec ?: 0)
+    val previewFiltersActive = durationFilter != StationDurationFilter.ANY ||
+        recencyFilter != StationRecencyFilter.ANYTIME ||
+        downloadedOnly
+    val resetPreviewFilters: () -> Unit = {
+        durationFilter = StationDurationFilter.ANY
+        recencyFilter = StationRecencyFilter.ANYTIME
+        downloadedOnly = false
+    }
+    val canCreate = stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty()
+
+    // ---- Step content as list sections: the steps and the "All settings" page reuse the same items ----
+
+    val showsSection: LazyListScope.(Boolean) -> Unit = { includePreview ->
+        item(key = "step1_head") {
+            // Bottom/top padding keep the old 12dp gap around the 8dp-spaced grid.
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                modifier = Modifier.padding(bottom = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Wizard Top Bar + Clickable 3-Step Progress Bar (matching scanner_mockups.html)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(
-                            onClick = { if (step > 1) step -= 1 else onDismiss() },
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.station_editor_wizard_step1_title),
+                        style = MaterialTheme.typography.titleLargeEmphasized
+                    )
+                    Text(
+                        text = stringResource(R.string.station_editor_wizard_step1_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.station_editor_quick_starters),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(StationSelectionEngine.STARTER_TEMPLATES, key = { it.id }) { tpl ->
+                        val tplPal = ScannerPalette.deriveForTheme(tpl.accentColor)
+                        val isSelected = selectedTemplateId == tpl.id
+                        ToggleButton(
+                            checked = isSelected,
+                            onCheckedChange = { applyTemplate(tpl, false) },
+                            colors = ToggleButtonDefaults.colors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                checkedContainerColor = tplPal.container,
+                                checkedContentColor = tplPal.accentText
+                            ),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text(if (step > 1) "Back" else "Cancel")
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (loadingTemplateId == tpl.id) {
+                                LoadingIndicator(modifier = Modifier.size(18.dp))
+                            } else {
+                                Icon(
+                                    imageVector = ScannerIcons.resolve(tpl.iconId),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "New Station",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "Step $step of 3",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Spacer(Modifier.width(56.dp))
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf(1, 2, 3).forEach { idx ->
-                            // Mockup: done steps in the accent at .6, the current step solid, colour eased over 150ms.
-                            val segColor by androidx.compose.animation.animateColorAsState(
-                                targetValue = when {
-                                    idx < step -> palette.accent.copy(alpha = 0.6f)
-                                    idx == step -> palette.accent
-                                    else -> MaterialTheme.colorScheme.surfaceContainerHighest
-                                },
-                                animationSpec = tween(150),
-                                label = "wizardSegment"
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(6.dp)
-                                    .clip(CircleShape)
-                                    .background(segColor)
-                                    .clickable {
-                                        if (idx <= step || stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty()) {
-                                            step = idx
-                                        }
-                                    }
+                                text = starterTemplateTileRes(tpl.id)?.let { stringResource(it) } ?: tpl.name,
+                                style = MaterialTheme.typography.labelLarge
                             )
                         }
                     }
                 }
 
-                // Shared-axis step change: forward slides in from the right, Back from the left, and the
-                // sheet height follows with the same emphasized curve instead of jumping.
-                Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState())
+                HorizontalDivider()
+
+                // Wraps instead of squeezing: in longer languages the two labels don't fit side by side at 360 dp.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                AnimatedContent(
-                    targetState = step,
-                    transitionSpec = {
-                        val dir = if (targetState > initialState) 1 else -1
-                        val spec = tween<androidx.compose.ui.unit.IntOffset>(300, easing = M3E_EMPHASIZED_DECELERATE)
-                        (androidx.compose.animation.slideInHorizontally(spec) { (it * 0.18f).toInt() * dir } +
-                            fadeIn(tween(210, delayMillis = 60)))
-                            .togetherWith(
-                                androidx.compose.animation.slideOutHorizontally(spec) { -(it * 0.18f).toInt() * dir } +
-                                    fadeOut(tween(90))
-                            )
-                            .using(androidx.compose.animation.SizeTransform(clip = false) { _, _ ->
-                                tween(300, easing = M3E_EMPHASIZED_DECELERATE)
-                            })
-                    },
-                    label = "wizardStep"
-                ) { currentStep ->
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when (currentStep) {
-                    1 -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "What should this station play?",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "Start from a quick starter or tap any shows below.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    FilterChip(
+                        selected = stationScope == StationScope.SELECTED_SHOWS && showFolderFilterId == null,
+                        onClick = {
+                            stationScope = StationScope.SELECTED_SHOWS
+                            showFolderFilterId = null
+                        },
+                        label = { Text(stringResource(R.string.station_editor_scope_selected_shows, selectedOrigins.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    )
+                    FilterChip(
+                        selected = stationScope == StationScope.ALL_SHOWS,
+                        onClick = {
+                            stationScope = StationScope.ALL_SHOWS
+                            sourceFolderId = null
+                            showFolderFilterId = null
+                        },
+                        label = { Text(stringResource(R.string.station_editor_scope_all_shows, podcasts.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    )
+                }
 
-                        var selectedTemplateId by remember { mutableStateOf<String?>(null) }
-                        Text(
-                            text = "Quick starters",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(StationSelectionEngine.STARTER_TEMPLATES, key = { it.id }) { tpl ->
-                                val tplPal = ScannerPalette.deriveForTheme(tpl.accentColor)
-                                val isSelected = selectedTemplateId == tpl.id
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (isSelected) tplPal.container else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    modifier = Modifier
-                                        .border(
-                                            width = if (isSelected) 1.5.dp else 1.dp,
-                                            color = if (isSelected) tplPal.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                            shape = CircleShape
-                                        )
-                                        .clickable {
-                                            selectedTemplateId = tpl.id
-                                            val (built, shows) = tpl.build(podcasts, episodesByOrigin, 0)
-                                            name = built.name
-                                            iconId = built.iconId
-                                            accentHex = built.accentColor
-                                            stationScope = built.scopeEnum
-                                            mode = built.modeEnum
-                                            durationFilter = built.durationFilterEnum
-                                            recencyFilter = built.recencyFilterEnum
-                                            dayStartHour = built.dayStartHour
-                                            fallback = built.fallbackEnum
-                                            downloadedOnly = built.downloadedOnly
-                                            keepOfflineCount = built.keepOfflineCount
-                                            filterLevel = built.filterLevel
-                                            filterExplicit = built.filterExplicit
-                                            filterReligious = built.filterReligious
-                                            adPolicy = built.adPolicy
-                                            speed = built.speed
-                                            holdUntilClean = built.holdUntilClean
-                                            sourceFolderId = null
-                                            selectedOrigins.clear()
-                                            selectedOrigins.addAll(shows.map { it.origin })
-                                        }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = ScannerIcons.resolve(tpl.iconId),
-                                            contentDescription = null,
-                                            tint = tplPal.accent,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = tpl.name,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (isSelected) tplPal.accent else MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        HorizontalDivider()
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                if (gridState.folders.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        gridState.folders.forEach { folder ->
+                            val activeFolderFilter = showFolderFilterId == folder.id
                             FilterChip(
-                                selected = stationScope == StationScope.SELECTED_SHOWS && showFolderFilterId == null,
+                                selected = activeFolderFilter,
                                 onClick = {
+                                    showFolderFilterId = if (activeFolderFilter) null else folder.id
                                     stationScope = StationScope.SELECTED_SHOWS
-                                    showFolderFilterId = null
                                 },
-                                label = { Text("Pick shows (${selectedOrigins.size})") }
-                            )
-                            FilterChip(
-                                selected = stationScope == StationScope.ALL_SHOWS,
-                                onClick = {
-                                    stationScope = StationScope.ALL_SHOWS
-                                    sourceFolderId = null
-                                    showFolderFilterId = null
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
                                 },
-                                label = { Text("All shows (${podcasts.size})") }
+                                label = {
+                                    Text(stringResource(R.string.station_editor_folder_chip, folder.name, folder.origins.size))
+                                },
+                                modifier = Modifier.minimumInteractiveComponentSize()
                             )
                         }
-
-                        if (gridState.folders.isNotEmpty()) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                gridState.folders.forEach { folder ->
-                                    FilterChip(
-                                        selected = showFolderFilterId == folder.id,
-                                        onClick = {
-                                            if (showFolderFilterId == folder.id) {
-                                                showFolderFilterId = null
-                                            } else {
-                                                showFolderFilterId = folder.id
-                                                stationScope = StationScope.SELECTED_SHOWS
-                                                if (name.isBlank()) name = folder.name
-                                                sourceFolderId = folder.id
-                                                accentHex = ScannerPalette.PRESETS[folder.colorIndex.mod(ScannerPalette.PRESETS.size)].accentHex
-                                                selectedOrigins.clear()
-                                                selectedOrigins.addAll(folder.origins)
-                                            }
-                                        },
-                                        leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                        label = { Text("${folder.name} (${folder.origins.size})") }
-                                    )
-                                }
-                            }
-                        }
-
-                        if (stationScope == StationScope.SELECTED_SHOWS) {
-                            OutlinedTextField(
-                                value = showSearchQuery,
-                                onValueChange = { showSearchQuery = it },
-                                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                                placeholder = { Text("Search your shows…") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            val filteredPods = remember(podcasts, showSearchQuery, showFolderFilterId, gridState.folders) {
-                                val folderOrigins = showFolderFilterId?.let { id ->
-                                    gridState.folders.firstOrNull { it.id == id }?.origins?.toSet()
-                                }
-                                podcasts.filter { pod ->
-                                    (folderOrigins == null || pod.origin in folderOrigins) &&
-                                        (showSearchQuery.isBlank() || pod.fetchTitle().contains(showSearchQuery, ignoreCase = true))
-                                }
-                            }
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(3),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 120.dp, max = 230.dp)
-                            ) {
-                                gridItems(filteredPods, key = { it.origin }) { pod ->
-                                    val checked = pod.origin in selectedOrigins
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (checked) palette.container else MaterialTheme.colorScheme.surfaceContainer,
-                                        modifier = Modifier
-                                            .border(
-                                                width = if (checked) 1.5.dp else 1.dp,
-                                                color = if (checked) palette.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                                shape = RoundedCornerShape(12.dp)
-                                            )
-                                            .clickable {
-                                                sourceFolderId = null
-                                                if (checked) selectedOrigins.remove(pod.origin)
-                                                else selectedOrigins.add(pod.origin)
-                                            }
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(8.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Box {
-                                                ShimmerAsyncImage(
-                                                    modifier = Modifier
-                                                        .size(56.dp)
-                                                        .clip(RoundedCornerShape(10.dp)),
-                                                    model = pod.imageUrl,
-                                                    contentDescription = null,
-                                                    contentScale = ContentScale.Crop,
-                                                    targetSizePx = 128
-                                                )
-                                                if (checked) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.CheckCircle,
-                                                        contentDescription = "Selected",
-                                                        tint = palette.accent,
-                                                        modifier = Modifier
-                                                            .align(Alignment.TopEnd)
-                                                            .size(18.dp)
-                                                            .background(MaterialTheme.colorScheme.surface, CircleShape)
-                                                    )
-                                                }
-                                            }
-                                            Text(
-                                                text = pod.fetchTitle(),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        LiveLineupPreviewCard(
-                            title = "Lineup preview",
-                            countText = previewLineup?.countBadgeText ?: "0",
-                            durationText = formatListeningSecondsShort(previewLineup?.totalPrimaryAdjustedSec ?: 0),
-                            items = previewLineup?.primaryItems.orEmpty().take(5),
-                            accentColor = palette.accent,
-                            containerColor = palette.container,
-                            collapsible = true,
-                            initialExpanded = false,
-                            onResetFilters = if (
-                                durationFilter != StationDurationFilter.ANY ||
-                                recencyFilter != StationRecencyFilter.ANYTIME ||
-                                downloadedOnly
-                            ) {
-                                {
-                                    durationFilter = StationDurationFilter.ANY
-                                    recencyFilter = StationRecencyFilter.ANYTIME
-                                    downloadedOnly = false
-                                }
-                            } else null
-                        )
-
                     }
-
-                    2 -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "How should it play & sound?",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "Pick a play style and audio filter—you can tweak these anytime.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Text("Play style", style = MaterialTheme.typography.labelLarge)
-                        StationPlayStyleGrid(
-                            selected = mode,
-                            allShowsScope = stationScope == StationScope.ALL_SHOWS,
-                            accentColor = palette.accent,
-                            accentOnColor = palette.accentOn,
-                            onSelect = { mode = it }
-                        )
-                        Text(
-                            text = if (stationScope == StationScope.ALL_SHOWS) {
-                                "${mode.description} (My order is only available for Selected shows)"
-                            } else mode.description,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        if (stationScope == StationScope.SELECTED_SHOWS && selectedOrigins.isNotEmpty()) {
-                            val wizOrderListState = rememberLazyListState()
-                            val wizReorderState = rememberReorderableLazyListState(wizOrderListState) { from, to ->
-                                if (from.index in selectedOrigins.indices && to.index in selectedOrigins.indices) {
-                                    sourceFolderId = null
-                                    mode = StationMode.MY_ORDER
-                                    selectedOrigins.add(to.index, selectedOrigins.removeAt(from.index))
-                                }
-                            }
-                            Text(
-                                text = if (mode == StationMode.MY_ORDER) {
-                                    "Show order (drag to reorder)"
-                                } else {
-                                    "Show order (drag to switch to My order)"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = palette.accent
-                            )
-                            LazyColumn(
-                                state = wizOrderListState,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 64.dp, max = 180.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                itemsIndexed(selectedOrigins, key = { _, origin -> origin }) { idx, origin ->
-                                    val pod = podcasts.firstOrNull { it.origin == origin } ?: return@itemsIndexed
-                                    val cadenceLabel = remember(pod.origin, episodesByOrigin) {
-                                        ShowTypeClassifier.computeShowCadenceLabel(
-                                            pod,
-                                            episodesByOrigin[pod.origin].orEmpty().map { it.episode }
-                                        )
-                                    }
-                                    ReorderableItem(wizReorderState, key = origin) { isDragging ->
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            shadowElevation = if (isDragging) 6.dp else 0.dp,
-                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.DragHandle,
-                                                    contentDescription = "Reorder show",
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier
-                                                        .padding(end = 6.dp)
-                                                        .draggableHandle()
-                                                )
-                                                ShimmerAsyncImage(
-                                                    modifier = Modifier
-                                                        .size(32.dp)
-                                                        .clip(RoundedCornerShape(8.dp)),
-                                                    model = pod.imageUrl,
-                                                    contentDescription = null,
-                                                    contentScale = ContentScale.Crop,
-                                                    targetSizePx = 96
-                                                )
-                                                Spacer(Modifier.width(10.dp))
-                                                Column(Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = pod.fetchTitle(),
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        fontWeight = FontWeight.Medium,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        text = cadenceLabel,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                                IconButton(
-                                                    onClick = {
-                                                        sourceFolderId = null
-                                                        selectedOrigins.removeAt(idx)
-                                                    },
-                                                    modifier = Modifier.size(28.dp)
-                                                ) {
-                                                    Icon(Icons.Rounded.Close, contentDescription = "Remove show", modifier = Modifier.size(16.dp))
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Compact 2×2 Clean Audio preset grid + inline Speed chip (matches mockup)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    val activeFolder = showFolderFilterId?.let { id ->
+                        gridState.folders.firstOrNull { it.id == id }
+                    }
+                    if (activeFolder != null) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("What to filter", style = MaterialTheme.typography.labelLarge)
-                            Box {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable { speedMenuOpen = true }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "Speed: ${formatStationSpeed(speed)}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Icon(
-                                            Icons.Rounded.ArrowDropDown,
-                                            contentDescription = "Station speed",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(16.dp)
-                                        )
+                            OutlinedButton(
+                                onClick = {
+                                    selectedTemplateId = null
+                                    sourceFolderId = null
+                                    activeFolder.origins.forEach { orig ->
+                                        if (orig !in selectedOrigins) selectedOrigins.add(orig)
                                     }
-                                }
-                                DropdownMenu(
-                                    expanded = speedMenuOpen,
-                                    onDismissRequest = { speedMenuOpen = false }
-                                ) {
-                                    listOf(null, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f).forEach { sp ->
-                                        DropdownMenuItem(
-                                            text = { Text(formatStationSpeed(sp)) },
-                                            onClick = {
-                                                speed = sp
-                                                speedMenuOpen = false
-                                            },
-                                            leadingIcon = {
-                                                if (speed == sp) Icon(Icons.Rounded.Check, contentDescription = null)
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        val applyPreset: (AudioPresetChoice) -> Unit = { preset ->
-                            when (preset) {
-                                AudioPresetChoice.DEFAULT -> {
-                                    filterLevel = null; filterExplicit = null; filterReligious = null; adPolicy = null
-                                }
-                                AudioPresetChoice.FAMILY -> {
-                                    filterLevel = ProfanityLevel.STRICT.name
-                                    filterExplicit = true
-                                    filterReligious = true
-                                    adPolicy = AdPolicyMode.AUTO_SKIP.name
-                                    holdUntilClean = true
-                                }
-                                AudioPresetChoice.BALANCED -> {
-                                    filterLevel = ProfanityLevel.STANDARD.name
-                                    filterExplicit = false
-                                    filterReligious = false
-                                    adPolicy = AdPolicyMode.AUTO_SKIP.name
-                                }
-                                AudioPresetChoice.ADS_ONLY -> {
-                                    filterLevel = ProfanityLevel.OFF.name
-                                    filterExplicit = false
-                                    filterReligious = false
-                                    adPolicy = AdPolicyMode.AUTO_SKIP.name
-                                }
-                                AudioPresetChoice.ORIGINAL -> {
-                                    filterLevel = ProfanityLevel.OFF.name
-                                    filterExplicit = false
-                                    filterReligious = false
-                                    adPolicy = AdPolicyMode.OFF.name
-                                }
-                                AudioPresetChoice.CUSTOM -> Unit
-                            }
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(
-                                AudioPresetChoice.DEFAULT to AudioPresetChoice.FAMILY,
-                                AudioPresetChoice.BALANCED to AudioPresetChoice.ADS_ONLY
-                            ).forEach { (left, right) ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    listOf(left, right).forEach { preset ->
-                                        val selected = wizardPreset == preset
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = if (selected) palette.accent else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .clickable { applyPreset(preset) }
-                                        ) {
-                                            Box(
-                                                modifier = Modifier.padding(vertical = 9.dp, horizontal = 8.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = preset.label,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                                    color = if (selected) palette.accentOn else MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            val origSelected = wizardPreset == AudioPresetChoice.ORIGINAL
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (origSelected) palette.accent else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable { applyPreset(AudioPresetChoice.ORIGINAL) }
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier.padding(vertical = 7.dp, horizontal = 8.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = AudioPresetChoice.ORIGINAL.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (origSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                        color = if (origSelected) palette.accentOn else MaterialTheme.colorScheme.onSurface
+                                Text(
+                                    pluralStringResource(
+                                        R.plurals.station_editor_add_folder_shows,
+                                        activeFolder.origins.size,
+                                        activeFolder.origins.size
                                     )
-                                }
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    selectedTemplateId = null
+                                    if (name.isBlank()) name = activeFolder.name
+                                    sourceFolderId = activeFolder.id
+                                    accentHex = ScannerPalette.PRESETS[
+                                        activeFolder.colorIndex.mod(ScannerPalette.PRESETS.size)
+                                    ].accentHex
+                                    selectedOrigins.clear()
+                                    selectedOrigins.addAll(activeFolder.origins)
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text(
+                                    if (sourceFolderId == activeFolder.id) {
+                                        stringResource(R.string.station_editor_folder_linked, activeFolder.name)
+                                    } else {
+                                        stringResource(R.string.station_editor_folder_use_and_link)
+                                    }
+                                )
                             }
                         }
-                        Text(
-                            text = wizardPreset.summary,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    }
+                }
 
-                        // Collapsed Refine episodes drawer
+                if (stationScope == StationScope.SELECTED_SHOWS) {
+                    OutlinedTextField(
+                        value = showSearchQuery,
+                        onValueChange = { showSearchQuery = it },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        placeholder = { Text(stringResource(R.string.station_editor_search_shows)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+        if (stationScope == StationScope.SELECTED_SHOWS) {
+            items(chunkedPods) { rowPods ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowPods.forEach { pod ->
+                        val checked = pod.origin in selectedOrigins
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier.fillMaxWidth()
+                            color = if (checked) palette.container else MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 96.dp)
+                                .border(
+                                    width = if (checked) 1.5.dp else 1.dp,
+                                    color = if (checked) palette.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    selectedTemplateId = null
+                                    sourceFolderId = null
+                                    if (checked) selectedOrigins.remove(pod.origin)
+                                    else selectedOrigins.add(pod.origin)
+                                }
                         ) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { refineExpanded = !refineExpanded },
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("Refine episodes", style = MaterialTheme.typography.labelLarge, color = palette.accent)
-                                        Text(
-                                            "(optional)",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Column(
+                                modifier = Modifier.padding(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box {
+                                    ShimmerAsyncImage(
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(RoundedCornerShape(10.dp)),
+                                        model = pod.imageUrl,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        targetSizePx = 128
+                                    )
+                                    if (checked) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = stringResource(R.string.station_editor_selected),
+                                            tint = palette.accentTextOn(MaterialTheme.colorScheme.surface),
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(20.dp)
+                                                .background(MaterialTheme.colorScheme.surface, CircleShape)
                                         )
                                     }
-                                    val activePills = buildList {
-                                        if (durationFilter != StationDurationFilter.ANY) add(durationFilter.label)
-                                        if (recencyFilter != StationRecencyFilter.ANYTIME) add(recencyFilter.label)
-                                        if (downloadedOnly) add("Downloaded")
-                                        if (holdUntilClean) add("Checked")
-                                    }
-                                    if (!refineExpanded && activePills.isNotEmpty()) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            activePills.take(2).forEach { pill ->
-                                                Surface(
-                                                    shape = CircleShape,
-                                                    color = palette.container
-                                                ) {
-                                                    Text(
-                                                        text = pill,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = palette.accent,
-                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Icon(
-                                        imageVector = if (refineExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                        contentDescription = "Toggle episode filters"
-                                    )
                                 }
-                                AnimatedVisibility(visible = refineExpanded) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Text("Episode length", style = MaterialTheme.typography.labelMedium)
-                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            StationDurationFilter.entries.forEach { df ->
-                                                FilterChip(
-                                                    selected = durationFilter == df,
-                                                    onClick = { durationFilter = df },
-                                                    label = { Text(df.label) }
-                                                )
-                                            }
-                                        }
-                                        Text("Published window", style = MaterialTheme.typography.labelMedium)
-                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            StationRecencyFilter.entries.forEach { rf ->
-                                                FilterChip(
-                                                    selected = recencyFilter == rf,
-                                                    onClick = { recencyFilter = rf },
-                                                    label = { Text(rf.label) }
-                                                )
-                                            }
-                                        }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text("Downloaded only", style = MaterialTheme.typography.bodySmall)
-                                            Switch(checked = downloadedOnly, onCheckedChange = { downloadedOnly = it })
-                                        }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(Modifier.weight(1f)) {
-                                                Text("Keep ready offline", style = MaterialTheme.typography.bodySmall)
-                                                Text(
-                                                    "Pre-downloads & filters upcoming episodes on Wi-Fi",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                            Switch(
-                                                checked = (keepOfflineCount ?: 0) > 0,
-                                                onCheckedChange = { enabled ->
-                                                    keepOfflineCount = if (enabled) 5 else null
-                                                }
-                                            )
-                                        }
-                                        if ((keepOfflineCount ?: 0) > 0) {
-                                            Row(
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    "Keep ahead:",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                listOf(3, 5, 10).forEach { cnt ->
-                                                    FilterChip(
-                                                        selected = keepOfflineCount == cnt,
-                                                        onClick = { keepOfflineCount = cnt },
-                                                        label = { Text("Next $cnt") }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text("Wait until checked", style = MaterialTheme.typography.bodySmall)
-                                            Switch(checked = holdUntilClean, onCheckedChange = { holdUntilClean = it })
-                                        }
-                                    }
-                                }
+                                Text(
+                                    text = pod.fetchTitle(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
-
-                        LiveLineupPreviewCard(
-                            title = "Lineup preview",
-                            countText = previewLineup?.countBadgeText ?: "0",
-                            durationText = formatListeningSecondsShort(previewLineup?.totalPrimaryAdjustedSec ?: 0),
-                            items = previewLineup?.primaryItems.orEmpty().take(5),
-                            accentColor = palette.accent,
-                            containerColor = palette.container,
-                            collapsible = true,
-                            initialExpanded = false,
-                            onResetFilters = if (
-                                durationFilter != StationDurationFilter.ANY ||
-                                recencyFilter != StationRecencyFilter.ANYTIME ||
-                                downloadedOnly
-                            ) {
-                                {
-                                    durationFilter = StationDurationFilter.ANY
-                                    recencyFilter = StationRecencyFilter.ANYTIME
-                                    downloadedOnly = false
-                                }
-                            } else null
-                        )
-
                     }
+                    repeat(3 - rowPods.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
 
-                    3 -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "Make it yours",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "Name your station, pick a look, and check what’s lined up.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+        if (includePreview) {
+            item(key = "step1_preview") {
+                Column(modifier = Modifier.padding(top = 4.dp)) {
+                    LiveLineupPreviewCard(
+                        title = previewTitle,
+                        countText = previewCountLabel,
+                        durationText = previewDurationLabel,
+                        items = previewLineup?.primaryItems.orEmpty().take(5),
+                        accentColor = palette.accentText,
+                        containerColor = palette.container,
+                        collapsible = true,
+                        initialExpanded = false,
+                        onResetFilters = if (previewFiltersActive) resetPreviewFilters else null
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
+            }
+        }
+    }
+
+    val playAndSoundSection: LazyListScope.(ReorderableLazyListState, Boolean) -> Unit = { reorderState, includePreview ->
+        item(key = "step2_header") {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.station_editor_wizard_step2_title),
+                    style = MaterialTheme.typography.titleLargeEmphasized
+                )
+                Text(
+                    text = stringResource(R.string.station_editor_wizard_step2_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item(key = "step2_play_style") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.station_editor_play_style), style = MaterialTheme.typography.labelLarge)
+                StationPlayStyleGrid(
+                    selected = mode,
+                    allShowsScope = stationScope == StationScope.ALL_SHOWS,
+                    accentColor = palette.accent,
+                    accentOnColor = palette.accentOn,
+                    onSelect = { mode = it; wizardOrderUndo = null }
+                )
+                val modeDescription = stringResource(mode.descriptionRes())
+                Text(
+                    text = if (stationScope == StationScope.ALL_SHOWS) {
+                        stringResource(R.string.station_editor_mode_description_all_shows, modeDescription)
+                    } else {
+                        modeDescription
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        if (stationScope == StationScope.SELECTED_SHOWS && displayedOrigins.isNotEmpty()) {
+            item(key = "step2_show_order_header") {
+                ShowOrderHeader(
+                    mode = mode,
+                    accentColor = palette.accentText,
+                    undoFrom = wizardOrderUndo?.first?.takeIf { mode == StationMode.MY_ORDER },
+                    onUndo = {
+                        wizardOrderUndo?.let { (prevMode, prevOrder) ->
+                            selectedOrigins.clear()
+                            selectedOrigins.addAll(prevOrder.filter { it in displayedOrigins } +
+                                displayedOrigins.filter { it !in prevOrder })
+                            mode = prevMode
                         }
+                        wizardOrderUndo = null
+                    },
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+
+            itemsIndexed(displayedOrigins, key = { _, origin -> "wiz_show_$origin" }) { idx, origin ->
+                val pod = podsByOrigin[origin] ?: return@itemsIndexed
+                val (cadence, showType) = cadenceCache.get(
+                    pod,
+                    recentEpisodesByOrigin[origin] ?: episodesByOrigin[origin]
+                )
+                val cadenceLabel = cadence.displayLabel()
+                val nextCue = nextEpisodeCue(nextItemByOrigin[origin], mode, showType)
+                val title = pod.fetchTitle()
+                val moveUpLabel = stringResource(R.string.station_editor_move_up, title)
+                val moveDownLabel = stringResource(R.string.station_editor_move_down, title)
+                ReorderableItem(reorderState, key = "wiz_show_$origin") { isDragging ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        shadowElevation = if (isDragging) 6.dp else 0.dp,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics {
+                                customActions = buildList {
+                                    if (idx > 0) add(CustomAccessibilityAction(moveUpLabel) {
+                                        val mutable = displayedOrigins.toMutableList()
+                                        mutable.add(idx - 1, mutable.removeAt(idx))
+                                        applyWizardOrder(mutable)
+                                        true
+                                    })
+                                    if (idx < displayedOrigins.lastIndex) add(CustomAccessibilityAction(moveDownLabel) {
+                                        val mutable = displayedOrigins.toMutableList()
+                                        mutable.add(idx + 1, mutable.removeAt(idx))
+                                        applyWizardOrder(mutable)
+                                        true
+                                    })
+                                }
+                            }
+                    ) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
                                     .size(48.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(palette.container)
-                                    .border(1.5.dp, palette.accent, RoundedCornerShape(14.dp))
-                                    .clickable { showIconPicker = true },
+                                    .draggableHandle(
+                                        onDragStarted = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                        },
+                                        onDragStopped = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                        }
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = ScannerIcons.resolve(iconId),
-                                    contentDescription = "Station icon",
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(24.dp)
+                                    imageVector = Icons.Rounded.DragHandle,
+                                    contentDescription = stringResource(R.string.station_editor_reorder_show, title),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
-                            OutlinedTextField(
-                                value = name,
-                                onValueChange = { name = it },
-                                label = { Text("Station name") },
-                                placeholder = { Text("e.g. Morning Commute") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                        Text("Icon", style = MaterialTheme.typography.labelLarge)
-                        val quickIds = remember(iconId) {
-                            val list = ScannerIcons.DEFAULT_QUICK_IDS.toMutableList()
-                            if (iconId !in list) list[0] = iconId
-                            list
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            quickIds.forEach { id ->
-                                val selected = id.equals(iconId, ignoreCase = true)
-                                Box(
-                                    modifier = Modifier
-                                        .size(42.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (selected) palette.container else MaterialTheme.colorScheme.surfaceContainerHigh)
-                                        .border(
-                                            width = if (selected) 1.5.dp else 1.dp,
-                                            color = if (selected) palette.accent else MaterialTheme.colorScheme.outlineVariant,
-                                            shape = RoundedCornerShape(12.dp)
-                                        )
-                                        .clickable { iconId = id },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = ScannerIcons.resolve(id),
-                                        contentDescription = id,
-                                        tint = if (selected) palette.accent else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                            Box(
+                            ShimmerAsyncImage(
                                 modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-                                    .clickable { showIconPicker = true },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Rounded.Add, contentDescription = "More icons")
-                            }
-                        }
-
-                        Text("Accent color", style = MaterialTheme.typography.labelLarge)
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            ScannerPalette.PRESETS.forEach { p ->
-                                val selected = p.accentHex.equals(accentHex, ignoreCase = true)
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(p.accent)
-                                        .border(
-                                            width = if (selected) 2.5.dp else 1.dp,
-                                            color = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                                            shape = CircleShape
-                                        )
-                                        .clickable { accentHex = p.accentHex },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (selected) {
-                                        Icon(
-                                            Icons.Rounded.Check,
-                                            contentDescription = p.name,
-                                            tint = p.accentOn,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            }
-                            IconButton(onClick = { showCustomColorDialog = true }) {
-                                Icon(Icons.Rounded.Palette, contentDescription = "Custom hex color")
-                            }
-                        }
-
-                        LiveLineupPreviewCard(
-                            title = "Full episode preview",
-                            countText = previewLineup?.countBadgeText ?: "0",
-                            durationText = formatListeningSecondsShort(previewLineup?.totalPrimaryAdjustedSec ?: 0),
-                            items = previewLineup?.primaryItems.orEmpty().take(5),
-                            accentColor = palette.accent,
-                            containerColor = palette.container,
-                            collapsible = false,
-                            initialExpanded = true
-                        )
-
-                    }
-                }
-                }
-                } // end scrollable body
-
-                // Pinned sticky footer: stays anchored even when Refine episodes or Lineup preview expands.
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                val createStation: (Boolean) -> Unit = { autoPlay ->
-                    saving = true
-                    scope.launch {
-                        val created = withContext(Dispatchers.IO) {
-                            val nextOrder = db.stations().nextSortOrder()
-                            val id = UUID.randomUUID().toString()
-                            val st = StationModel(
-                                id = id,
-                                name = name.trim().ifBlank { "My Station" },
-                                iconId = iconId,
-                                accentColor = accentHex,
-                                sortOrder = nextOrder,
-                                scope = stationScope.dbValue,
-                                mode = mode.dbValue,
-                                durationFilter = durationFilter.dbValue,
-                                recencyFilter = recencyFilter.dbValue,
-                                dayStartHour = dayStartHour,
-                                fallback = fallback.dbValue,
-                                downloadedOnly = downloadedOnly,
-                                keepOfflineCount = keepOfflineCount,
-                                filterLevel = filterLevel,
-                                filterExplicit = filterExplicit,
-                                filterReligious = filterReligious,
-                                adPolicy = adPolicy,
-                                speed = speed,
-                                holdUntilClean = holdUntilClean,
-                                sourceFolderId = sourceFolderId
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(8.dp)),
+                                model = pod.imageUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                targetSizePx = 96
                             )
-                            val shows = if (stationScope == StationScope.SELECTED_SHOWS) {
-                                selectedOrigins.distinct().mapIndexed { idx, origin ->
-                                    StationShowModel(stationId = id, origin = origin, priorityRank = idx)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val line2 = if (mode == StationMode.MY_ORDER) {
+                                    if (cadenceLabel.isNotBlank()) "$cadenceLabel · $nextCue" else nextCue
+                                } else {
+                                    if (cadenceLabel.isNotBlank()) "$nextCue · $cadenceLabel" else nextCue
                                 }
-                            } else emptyList()
-                            db.stations().saveStationWithShows(st, shows)
-                            if ((keepOfflineCount ?: 0) > 0) {
-                                StationPrewarmScheduler.enqueueAsync(context, onlyStationId = id)
+                                Text(
+                                    text = line2,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = if (mode != StationMode.MY_ORDER && nextItemByOrigin[origin] != null) {
+                                        palette.accentText
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            st
+                            IconButton(
+                                onClick = {
+                                    selectedTemplateId = null
+                                    sourceFolderId = null
+                                    selectedOrigins.removeAll { it == origin }
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.station_editor_remove_show, title),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
-                        saving = false
-                        onStationCreated(created, autoPlay)
                     }
                 }
+            }
+        }
+
+        item(key = "step2_audio_filter") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (step > 1) {
-                        TextButton(onClick = { step -= 1 }) { Text("Back") }
-                    } else {
-                        Spacer(Modifier.width(1.dp))
-                    }
-                    if (step < 3) {
-                        Button(
-                            enabled = stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty(),
-                            onClick = { step += 1 }
+                    Text(stringResource(R.string.station_editor_clean_audio_and_speed), style = MaterialTheme.typography.labelLarge)
+                    Box {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(CircleShape)
+                                .clickable { speedMenuOpen = true }
                         ) {
-                            Text("Next →")
-                        }
-                    } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedButton(
-                                enabled = !saving && (stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty()),
-                                onClick = { createStation(false) }
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Create")
-                            }
-                            Button(
-                                enabled = !saving && (stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty()),
-                                onClick = { createStation(true) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = palette.accent,
-                                    contentColor = palette.accentOn
+                                Text(
+                                    text = stringResource(R.string.station_editor_speed_chip, stationSpeedChipLabel(speed, globalSpeed)),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                            ) {
-                                if (saving) {
-                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                    Spacer(Modifier.width(8.dp))
-                                }
-                                Text("Create & Play")
+                                Spacer(Modifier.width(2.dp))
+                                Icon(
+                                    Icons.Rounded.ArrowDropDown,
+                                    contentDescription = stringResource(R.string.station_editor_station_speed),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = speedMenuOpen,
+                            onDismissRequest = { speedMenuOpen = false }
+                        ) {
+                            SPEED_PRESETS.forEach { sp ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stationSpeedLabel(sp, globalSpeed),
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+                                        )
+                                    },
+                                    onClick = {
+                                        speed = sp
+                                        speedMenuOpen = false
+                                    },
+                                    leadingIcon = {
+                                        if (speed == sp) Icon(Icons.Rounded.Check, contentDescription = null)
+                                    }
+                                )
                             }
                         }
                     }
                 }
+
+                val applyPreset: (AudioPresetChoice) -> Unit = { preset ->
+                    when (preset) {
+                        AudioPresetChoice.DEFAULT -> {
+                            filterLevel = null; filterExplicit = null; filterReligious = null; adPolicy = null
+                        }
+                        AudioPresetChoice.FAMILY -> {
+                            filterLevel = ProfanityLevel.STRICT.name
+                            filterExplicit = true
+                            filterReligious = true
+                            adPolicy = AdPolicyMode.AUTO_SKIP.name
+                            holdUntilClean = true
+                        }
+                        AudioPresetChoice.BALANCED -> {
+                            filterLevel = ProfanityLevel.STANDARD.name
+                            filterExplicit = false
+                            filterReligious = false
+                            adPolicy = AdPolicyMode.AUTO_SKIP.name
+                        }
+                        AudioPresetChoice.ADS_ONLY -> {
+                            filterLevel = ProfanityLevel.OFF.name
+                            filterExplicit = false
+                            filterReligious = false
+                            adPolicy = AdPolicyMode.AUTO_SKIP.name
+                        }
+                        AudioPresetChoice.ORIGINAL -> {
+                            filterLevel = ProfanityLevel.OFF.name
+                            filterExplicit = false
+                            filterReligious = false
+                            adPolicy = AdPolicyMode.OFF.name
+                        }
+                        AudioPresetChoice.CUSTOM -> Unit
+                    }
                 }
-                Spacer(Modifier.height(12.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        AudioPresetChoice.DEFAULT to AudioPresetChoice.FAMILY,
+                        AudioPresetChoice.BALANCED to AudioPresetChoice.ADS_ONLY
+                    ).forEach { (left, right) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(left, right).forEach { preset ->
+                                val selected = wizardPreset == preset
+                                ToggleButton(
+                                    checked = selected,
+                                    onCheckedChange = { applyPreset(preset) },
+                                    colors = ToggleButtonDefaults.colors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                        checkedContainerColor = palette.accent,
+                                        checkedContentColor = palette.accentOn
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .semantics { role = Role.RadioButton }
+                                ) {
+                                    Text(
+                                        text = stringResource(preset.labelRes),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    val origSelected = wizardPreset == AudioPresetChoice.ORIGINAL
+                    ToggleButton(
+                        checked = origSelected,
+                        onCheckedChange = { applyPreset(AudioPresetChoice.ORIGINAL) },
+                        colors = ToggleButtonDefaults.colors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            checkedContainerColor = palette.accent,
+                            checkedContentColor = palette.accentOn
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .semantics { role = Role.RadioButton }
+                    ) {
+                        Text(
+                            text = stringResource(AudioPresetChoice.ORIGINAL.labelRes),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+
+                val defaultSummaryText = if (wizardPreset == AudioPresetChoice.DEFAULT) {
+                    val audioPart = remember(globalWordMuting, globalFilters, globalAdPolicy, customizedShowsCount) {
+                        AudioPolicyResolver.summarizeDefaultAudioPolicy(
+                            globalWordMuting = globalWordMuting,
+                            globalFilters = globalFilters,
+                            globalAdPolicy = globalAdPolicy,
+                            customizedShowsCount = customizedShowsCount
+                        )
+                    }.displayText()
+                    if (speed == null && customSpeedShowsCount > 0) {
+                        pluralStringResource(
+                            R.plurals.station_editor_default_summary_custom_speed,
+                            customSpeedShowsCount,
+                            audioPart,
+                            customSpeedShowsCount
+                        )
+                    } else {
+                        audioPart
+                    }
+                } else {
+                    stringResource(wizardPreset.summaryRes)
+                }
+                Text(
+                    text = defaultSummaryText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item(key = "step2_refine_drawer") {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { refineExpanded = !refineExpanded }
+                            .padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                stringResource(R.string.station_editor_refine_episodes),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.accentText
+                            )
+                            Text(
+                                stringResource(R.string.station_editor_optional),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        val activePills = buildList {
+                            if (durationFilter != StationDurationFilter.ANY) add(stringResource(durationFilter.labelRes()))
+                            if (recencyFilter != StationRecencyFilter.ANYTIME) add(stringResource(recencyFilter.labelRes()))
+                            if (downloadedOnly) add(stringResource(R.string.station_editor_pill_downloaded))
+                            if (holdUntilClean) add(stringResource(R.string.station_editor_pill_checked))
+                        }
+                        if (!refineExpanded && activePills.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                activePills.take(2).forEach { pill ->
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = palette.container
+                                    ) {
+                                        Text(
+                                            text = pill,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.accentText,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Icon(
+                            imageVector = if (refineExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = stringResource(
+                                if (refineExpanded) R.string.station_editor_hide_episode_filters
+                                else R.string.station_editor_show_episode_filters
+                            )
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = refineExpanded,
+                        enter = AppMotion.expandVerticallyIn(),
+                        exit = AppMotion.shrinkVerticallyOut()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(bottom = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(stringResource(R.string.station_editor_episode_length), style = MaterialTheme.typography.labelMedium)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                StationDurationFilter.entries.forEach { df ->
+                                    FilterChip(
+                                        selected = durationFilter == df,
+                                        onClick = { durationFilter = df },
+                                        label = { Text(stringResource(df.labelRes())) },
+                                        modifier = Modifier.minimumInteractiveComponentSize()
+                                    )
+                                }
+                            }
+                            Text(stringResource(R.string.station_editor_only_episodes_from), style = MaterialTheme.typography.labelMedium)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                StationRecencyFilter.entries.forEach { rf ->
+                                    FilterChip(
+                                        selected = recencyFilter == rf,
+                                        onClick = { recencyFilter = rf },
+                                        label = { Text(stringResource(rf.labelRes())) },
+                                        modifier = Modifier.minimumInteractiveComponentSize()
+                                    )
+                                }
+                            }
+                            if (recencyFilter == StationRecencyFilter.TODAY || dayStartHour != 0) {
+                                DayStartControl(
+                                    hour = dayStartHour,
+                                    onSelect = { dayStartHour = it },
+                                    labelStyle = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            StationSwitchRow(
+                                title = stringResource(R.string.station_editor_downloaded_episodes_only),
+                                description = stringResource(R.string.station_editor_downloaded_episodes_only_description),
+                                checked = downloadedOnly,
+                                onCheckedChange = { downloadedOnly = it },
+                                titleStyle = MaterialTheme.typography.bodySmall,
+                                descriptionStyle = MaterialTheme.typography.labelSmall
+                            )
+                            StationSwitchRow(
+                                title = stringResource(R.string.station_editor_keep_ready_offline),
+                                description = stringResource(R.string.station_editor_keep_ready_offline_description),
+                                checked = (keepOfflineCount ?: 0) > 0,
+                                onCheckedChange = { enabled -> keepOfflineCount = if (enabled) 5 else null },
+                                titleStyle = MaterialTheme.typography.bodySmall,
+                                descriptionStyle = MaterialTheme.typography.labelSmall
+                            )
+                            if ((keepOfflineCount ?: 0) > 0) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        stringResource(R.string.station_editor_keep_ready_count_label),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.align(Alignment.CenterVertically)
+                                    )
+                                    listOf(3, 5, 10).forEach { cnt ->
+                                        FilterChip(
+                                            selected = keepOfflineCount == cnt,
+                                            onClick = { keepOfflineCount = cnt },
+                                            label = { Text(stringResource(R.string.station_editor_keep_ready_next_count, cnt)) },
+                                            modifier = Modifier.minimumInteractiveComponentSize()
+                                        )
+                                    }
+                                }
+                            }
+                            StationSwitchRow(
+                                title = stringResource(R.string.station_editor_wait_until_checked),
+                                description = stringResource(R.string.station_editor_wait_until_checked_description),
+                                checked = holdUntilClean,
+                                onCheckedChange = { holdUntilClean = it },
+                                titleStyle = MaterialTheme.typography.bodySmall,
+                                descriptionStyle = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (includePreview) {
+            item(key = "step2_preview") {
+                LiveLineupPreviewCard(
+                    title = previewTitle,
+                    countText = previewCountLabel,
+                    durationText = previewDurationLabel,
+                    items = previewLineup?.primaryItems.orEmpty().take(5),
+                    accentColor = palette.accentText,
+                    containerColor = palette.container,
+                    collapsible = true,
+                    initialExpanded = false,
+                    onResetFilters = if (previewFiltersActive) resetPreviewFilters else null
+                )
+            }
+        }
+    }
+
+    val nameAndLookSection: LazyListScope.() -> Unit = {
+        item(key = "step3_identity") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.station_editor_wizard_step3_title),
+                        style = MaterialTheme.typography.titleLargeEmphasized
+                    )
+                    Text(
+                        text = stringResource(R.string.station_editor_wizard_step3_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.container)
+                            .border(1.5.dp, palette.accent, RoundedCornerShape(14.dp))
+                            .clickable { showIconPicker = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = ScannerIcons.resolve(iconId),
+                            contentDescription = stringResource(R.string.station_editor_choose_icon),
+                            tint = palette.accentText,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(stringResource(R.string.station_editor_station_name)) },
+                        placeholder = { Text(stringResource(R.string.station_editor_station_name_placeholder)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Text(stringResource(R.string.station_editor_icon), style = MaterialTheme.typography.labelLarge)
+                val quickIds = remember(iconId) {
+                    val list = ScannerIcons.DEFAULT_QUICK_IDS.toMutableList()
+                    if (iconId !in list) list[0] = iconId
+                    list
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    quickIds.forEach { id ->
+                        val selected = id.equals(iconId, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) palette.container else MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .border(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) palette.accent else MaterialTheme.colorScheme.outlineVariant,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable { iconId = id },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = ScannerIcons.resolve(id),
+                                contentDescription = id,
+                                tint = if (selected) palette.accentText else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                            .clickable { showIconPicker = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.station_editor_more_icons))
+                    }
+                }
+
+                Text(stringResource(R.string.station_editor_color), style = MaterialTheme.typography.labelLarge)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    ScannerPalette.PRESETS.forEach { p ->
+                        val selected = p.accentHex.equals(accentHex, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable { accentHex = p.accentHex },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(p.accent)
+                                    .border(
+                                        width = if (selected) 2.5.dp else 1.dp,
+                                        color = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        Icons.Rounded.Check,
+                                        contentDescription = p.name,
+                                        tint = p.accentOn,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    IconButton(
+                        onClick = { showCustomColorDialog = true },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(Icons.Rounded.Palette, contentDescription = stringResource(R.string.station_editor_custom_color))
+                    }
+                }
+            }
+        }
+
+        item(key = "step3_preview") {
+            LiveLineupPreviewCard(
+                title = previewTitle,
+                countText = previewCountLabel,
+                durationText = previewDurationLabel,
+                items = previewLineup?.primaryItems.orEmpty().take(5),
+                accentColor = palette.accentText,
+                containerColor = palette.container,
+                collapsible = false,
+                initialExpanded = true,
+                onResetFilters = if (previewFiltersActive) resetPreviewFilters else null
+            )
+        }
+    }
+
+    // Anything picked or typed (or moved past the first step): closing then asks before dropping it.
+    val wizardDirty = currentWizardDraft() != (templateBaseline ?: openedDraft) || step > firstStep
+    val discardGuard = remember { DiscardGuard() }
+    val sheetState = rememberDiscardGuardedSheetState(wizardDirty, discardGuard)
+
+    ModalBottomSheet(
+        sheetState = sheetState,
+        onDismissRequest = onDismiss
+    ) {
+        // Inside the sheet: it is its own window with its own back dispatcher, so a handler placed
+        // outside never sees the gesture and back closed the whole Wizard. Steps back instead (and leaves
+        // "All settings" for the steps, keeping everything entered); on the first step, asks before
+        // dropping what was entered.
+        BackHandler(enabled = allSettings || step > 1 || wizardDirty) {
+            when {
+                allSettings -> allSettings = false
+                step > 1 -> step -= 1
+                else -> discardGuard.prompting = true
+            }
+        }
+        SheetOverscroll {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
+            ) {
+                // Never taller than the space actually left (the keyboard shrinks maxHeight).
+                val maxSheetHeight = (maxHeight * 0.88f).coerceAtLeast(minOf(360.dp, maxHeight))
+                val minSheetHeight = (maxHeight * 0.72f).coerceIn(minOf(320.dp, maxSheetHeight), maxSheetHeight)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = minSheetHeight, max = maxSheetHeight)
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Header: title, step counter and the "All settings" shortcut, then the clickable
+                    // 3-step progress bar (single navigation in the bottom footer).
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.station_editor_wizard_title),
+                                    style = MaterialTheme.typography.titleMediumEmphasized,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (allSettings) {
+                                        stringResource(R.string.station_editor_all_settings_subtitle)
+                                    } else {
+                                        stringResource(R.string.station_editor_step_counter, step, 3)
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(
+                                onClick = { allSettings = !allSettings },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("wizard_all_settings_button")
+                            ) {
+                                Text(
+                                    stringResource(
+                                        if (allSettings) R.string.station_editor_step_by_step
+                                        else R.string.station_editor_all_settings
+                                    )
+                                )
+                            }
+                        }
+                        if (!allSettings) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectableGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(1, 2, 3).forEach { idx ->
+                                    val segColor by animateColorAsState(
+                                        targetValue = when {
+                                            idx < step -> palette.accent.copy(alpha = 0.6f)
+                                            idx == step -> palette.accent
+                                            else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                        },
+                                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                        label = "wizardSegment"
+                                    )
+                                    val canOpen = idx <= step || canCreate
+                                    val stepDescription = stringResource(
+                                        R.string.station_editor_step_a11y,
+                                        idx,
+                                        3,
+                                        stringResource(wizardStepNameRes(idx))
+                                    )
+                                    // 48dp-tall touch target around the 6dp bar.
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .selectable(
+                                                selected = idx == step,
+                                                enabled = canOpen,
+                                                role = Role.Tab,
+                                                onClick = { step = idx }
+                                            )
+                                            .semantics { contentDescription = stepDescription },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(6.dp)
+                                                .clip(CircleShape)
+                                                .background(segColor)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f, fill = true)
+                            .fillMaxWidth()
+                    ) {
+                        if (allSettings) {
+                            // Every section on one page: shows, play style & filters & speed & refine,
+                            // name/icon/color, then the preview.
+                            LazyColumn(
+                                state = allSettingsListState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("wizard_all_settings_page"),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(bottom = 8.dp)
+                            ) {
+                                showsSection(false)
+                                playAndSoundSection(allSettingsReorderState, false)
+                                nameAndLookSection()
+                            }
+                        } else {
+                            // M3E Shared-axis step transition backed by MaterialTheme.motionScheme
+                            val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+                            val sizeSpec = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>()
+                            val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                            val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                            AnimatedContent(
+                                targetState = step,
+                                transitionSpec = {
+                                    val dir = if (targetState > initialState) 1 else -1
+                                    (slideInHorizontally(spatialSpec) { (it * 0.16f).toInt() * dir } +
+                                        fadeIn(fadeInSpec))
+                                        .togetherWith(
+                                            slideOutHorizontally(spatialSpec) { -(it * 0.16f).toInt() * dir } +
+                                                fadeOut(fadeOutSpec)
+                                        )
+                                        .using(SizeTransform(clip = false) { _, _ -> sizeSpec })
+                                },
+                                label = "wizardStep",
+                                modifier = Modifier.fillMaxSize()
+                            ) { currentStep ->
+                                when (currentStep) {
+                                    // Lazy pages: with a big library the show grid is built as it scrolls into view (an
+                                    // eager Column built every tile on open, on each return to step 1 and per keystroke).
+                                    1 -> LazyColumn(
+                                        modifier = Modifier.fillMaxSize(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        showsSection(true)
+                                    }
+
+                                    2 -> LazyColumn(
+                                        state = step2ListState,
+                                        modifier = Modifier.fillMaxSize(),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        contentPadding = PaddingValues(bottom = 8.dp)
+                                    ) {
+                                        playAndSoundSection(step2ReorderState, true)
+                                    }
+
+                                    else -> LazyColumn(
+                                        modifier = Modifier.fillMaxSize(),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                        contentPadding = PaddingValues(bottom = 4.dp)
+                                    ) {
+                                        nameAndLookSection()
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Sticky bottom navigation bar: strictly anchored across all 3 steps
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    val defaultStationName = stringResource(R.string.station_editor_default_station_name)
+                    val createStation: (Boolean) -> Unit = { autoPlay ->
+                        saving = true
+                        scope.launch {
+                            val created = withContext(Dispatchers.IO) {
+                                val nextOrder = db.stations().nextSortOrder()
+                                val id = UUID.randomUUID().toString()
+                                val st = StationModel(
+                                    id = id,
+                                    name = name.trim().ifBlank { defaultStationName },
+                                    iconId = iconId,
+                                    accentColor = accentHex,
+                                    sortOrder = nextOrder,
+                                    scope = stationScope.dbValue,
+                                    mode = mode.dbValue,
+                                    durationFilter = durationFilter.dbValue,
+                                    recencyFilter = recencyFilter.dbValue,
+                                    dayStartHour = dayStartHour,
+                                    fallback = fallback.dbValue,
+                                    downloadedOnly = downloadedOnly,
+                                    keepOfflineCount = keepOfflineCount,
+                                    filterLevel = filterLevel,
+                                    filterExplicit = filterExplicit,
+                                    filterReligious = filterReligious,
+                                    adPolicy = adPolicy,
+                                    speed = speed,
+                                    holdUntilClean = holdUntilClean,
+                                    sourceFolderId = sourceFolderId
+                                )
+                                val shows = if (stationScope == StationScope.SELECTED_SHOWS) {
+                                    selectedOrigins.distinct().mapIndexed { idx, origin ->
+                                        StationShowModel(stationId = id, origin = origin, priorityRank = idx)
+                                    }
+                                } else {
+                                    emptyList()
+                                }
+                                db.stations().saveStationWithShows(st, shows)
+                                if ((keepOfflineCount ?: 0) > 0) {
+                                    StationPrewarmScheduler.enqueueAsync(context, onlyStationId = id)
+                                }
+                                st
+                            }
+                            saving = false
+                            onStationCreated(created, autoPlay)
+                        }
+                    }
+                    val showBack = !allSettings && step > 1
+                    val backOrCancelButton: @Composable () -> Unit = {
+                        TextButton(
+                            onClick = { if (showBack) step -= 1 else onDismiss() },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("wizard_back_cancel_button")
+                        ) {
+                            Text(
+                                stringResource(if (showBack) R.string.station_editor_back else R.string.station_editor_cancel),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (!allSettings && step < 3) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            backOrCancelButton()
+                            Button(
+                                enabled = canCreate,
+                                onClick = { step += 1 },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("wizard_next_button")
+                            ) {
+                                Text(stringResource(R.string.station_editor_next))
+                            }
+                        }
+                    } else {
+                        WizardCreateFooter(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp),
+                            back = backOrCancelButton,
+                            create = {
+                                OutlinedButton(
+                                    enabled = !saving && canCreate,
+                                    onClick = { createStation(false) },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("wizard_create_button")
+                                ) {
+                                    Text(
+                                        stringResource(R.string.station_editor_create),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            },
+                            createAndPlay = {
+                                Button(
+                                    enabled = !saving && canCreate,
+                                    onClick = { createStation(true) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = palette.accent,
+                                        contentColor = palette.accentOn
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("wizard_create_play_button")
+                                ) {
+                                    if (saving) {
+                                        LoadingIndicator(modifier = Modifier.size(20.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                    }
+                                    Text(
+                                        stringResource(R.string.station_editor_create_and_play),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        )
+                    }
+                }
             }
         }
     }
@@ -1348,7 +2399,7 @@ fun NewStationWizardSheet(
     if (showIconPicker) {
         ScannerIconPickerSheet(
             selectedIconId = iconId,
-            accentColor = palette.accent,
+            accentColor = palette.accentText,
             containerColor = palette.container,
             onSelect = { iconId = it },
             onDismiss = { showIconPicker = false }
@@ -1365,11 +2416,18 @@ fun NewStationWizardSheet(
             onDismiss = { showCustomColorDialog = false }
         )
     }
+
+    if (discardGuard.prompting) {
+        DiscardChangesDialog(
+            onKeepEditing = { discardGuard.prompting = false },
+            onDiscard = { discardGuard.discard(scope, sheetState, onDismiss) }
+        )
+    }
 }
 
 /**
  * Single-page full Station Editor with sticky Live Lineup Preview, Show Picker, Clean Audio profile,
- * Share modal trigger, and Delete confirmation.
+ * interactive channel slot picker, Share modal trigger, and Delete confirmation.
  */
 @Composable
 fun StationEditorSheet(
@@ -1383,8 +2441,8 @@ fun StationEditorSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val initial = details.station
     var name by remember(initial.id) { mutableStateOf(initial.name) }
@@ -1397,8 +2455,33 @@ fun StationEditorSheet(
     var dayStartHour by remember(initial.id) { mutableIntStateOf(initial.dayStartHour) }
     var downloadedOnly by remember(initial.id) { mutableStateOf(initial.downloadedOnly) }
     var keepOfflineCount by remember(initial.id) { mutableStateOf(initial.keepOfflineCount) }
-    var fallback by remember(initial.id) { mutableStateOf(initial.fallbackEnum) }
-    var rolloverStationId by remember(initial.id) { mutableStateOf(initial.rolloverStationId) }
+    // A rollover target must be another live station. While the station list is still loading (empty)
+    // nothing can be judged, so the saved value is kept until it arrives.
+    fun isLiveRolloverTarget(id: String?): Boolean =
+        !id.isNullOrBlank() && id != initial.id && allStations.any { it.station.id == id }
+    // A saved "Another station" whose target was deleted (or never set) would silently stop and keep
+    // Save disabled: it is treated as, and shown as, Stop.
+    val savedRolloverMissing = initial.fallbackEnum == StationFallback.ROLLOVER_STATION &&
+        allStations.isNotEmpty() && !isLiveRolloverTarget(initial.rolloverStationId)
+    var fallback by remember(initial.id) {
+        mutableStateOf(if (savedRolloverMissing) StationFallback.STOP else initial.fallbackEnum)
+    }
+    var rolloverStationId by remember(initial.id) {
+        mutableStateOf(if (savedRolloverMissing) null else initial.rolloverStationId)
+    }
+    var rolloverChecked by remember(initial.id) { mutableStateOf(allStations.isNotEmpty()) }
+    LaunchedEffect(initial.id, allStations.isNotEmpty()) {
+        if (!rolloverChecked && allStations.isNotEmpty()) {
+            rolloverChecked = true
+            if (fallback == StationFallback.ROLLOVER_STATION &&
+                rolloverStationId == initial.rolloverStationId &&
+                !isLiveRolloverTarget(rolloverStationId)
+            ) {
+                fallback = StationFallback.STOP
+                rolloverStationId = null
+            }
+        }
+    }
 
     var filterLevel by remember(initial.id) { mutableStateOf(initial.filterLevel) }
     var filterExplicit by remember(initial.id) { mutableStateOf(initial.filterExplicit) }
@@ -1407,6 +2490,8 @@ fun StationEditorSheet(
     var speed by remember(initial.id) { mutableStateOf(initial.speed) }
     var holdUntilClean by remember(initial.id) { mutableStateOf(initial.holdUntilClean) }
     var sourceFolderId by remember(initial.id) { mutableStateOf(initial.sourceFolderId) }
+    // See the Wizard's wizardOrderUndo: what a sorted-mode drag/move replaced.
+    var editorOrderUndo by remember(initial.id) { mutableStateOf<Pair<StationMode, List<String>>?>(null) }
 
     val orderedShows = remember(initial.id) {
         mutableStateListOf<StationShowModel>().apply { addAll(details.orderedShows) }
@@ -1414,7 +2499,17 @@ fun StationEditorSheet(
 
     var podcasts by remember { mutableStateOf<List<PodcastModel>>(emptyList()) }
     var episodesByOrigin by remember { mutableStateOf<Map<String, List<PodcastEpisodeBundle>>>(emptyMap()) }
+    var recentEpisodesByOrigin by remember { mutableStateOf<Map<String, List<PodcastEpisodeBundle>>>(emptyMap()) }
     val gridState by PodcastGridOrganization.state.collectAsState()
+
+    val globalSpeed by settingsRepository.behavior.playerPlaybackSpeed.collectAsState(initial = 1.0f)
+    // Reorder ticks follow the Scanner's own haptics switch, like the dial and the reorder-stations sheet.
+    val hapticsEnabled by settingsRepository.scanner.hapticsEnabled.collectAsState(initial = true)
+    val globalWordMuting by settingsRepository.hushCast.wordMutingEnabled.collectAsState(initial = true)
+    val globalAdPolicy by settingsRepository.hushCast.adPolicyMode.collectAsState(initial = AdPolicyMode.AUTO_SKIP)
+    val globalFilters by remember(context) { HushCastPrefs.filterSettingsFlow(context) }
+        .collectAsState(initial = remember(context) { HushCastPrefs.getFilterSettings(context) })
+    val allPrefs by settingsRepository.dataStore.data.collectAsState(initial = null)
 
     LaunchedEffect(Unit) {
         val pods = withContext(Dispatchers.IO) {
@@ -1424,25 +2519,43 @@ fun StationEditorSheet(
         podcasts = pods
     }
 
-    LaunchedEffect(stationScope, orderedShows.map { it.origin }, podcasts) {
+    // Which shows are picked, ignoring their order (see the Wizard's selectedOriginSet).
+    val orderedOriginSet = orderedShows.mapTo(HashSet()) { it.origin }
+
+    LaunchedEffect(stationScope, orderedOriginSet, podcasts) {
         val needed = if (stationScope == StationScope.ALL_SHOWS) {
             podcasts.map { it.origin }
         } else {
-            orderedShows.map { it.origin }
+            orderedOriginSet.toList()
         }
-        val missing = needed.filter { it !in episodesByOrigin }.distinct()
-        if (missing.isEmpty()) return@LaunchedEffect
-        val fetched = withContext(Dispatchers.IO) {
-            val grouped = HashMap<String, List<PodcastEpisodeBundle>>(missing.size)
-            for (origin in missing) grouped[origin] = emptyList()
-            for (chunk in missing.chunked(50)) {
-                db.podcastEpisodes().getUnplayedByOriginsLight(chunk)
-                    .groupBy { it.episode.origin }
-                    .forEach { (k, v) -> grouped[k] = v }
+        val missingUnplayed = needed.filter { it !in episodesByOrigin }.distinct()
+        val missingRecent = needed.filter { it !in recentEpisodesByOrigin }.distinct()
+        if (missingUnplayed.isEmpty() && missingRecent.isEmpty()) return@LaunchedEffect
+
+        val (fetchedUnplayed, fetchedRecent) = withContext(Dispatchers.IO) {
+            val unplayed = if (missingUnplayed.isEmpty()) {
+                emptyMap()
+            } else {
+                val grouped = HashMap<String, List<PodcastEpisodeBundle>>(missingUnplayed.size)
+                for (origin in missingUnplayed) grouped[origin] = emptyList()
+                PlaybackOrchestrator.loadEpisodesByOriginBatched(db, missingUnplayed).forEach { (k, v) ->
+                    grouped[k] = v
+                }
+                grouped
             }
-            grouped
+            val recent = if (missingRecent.isEmpty()) {
+                emptyMap()
+            } else {
+                val grouped = HashMap<String, List<PodcastEpisodeBundle>>(missingRecent.size)
+                for (origin in missingRecent) grouped[origin] = emptyList()
+                PlaybackOrchestrator.loadRecentEpisodesByOriginBatched(db, missingRecent, perOriginLimit = 18)
+                    .forEach { (k, v) -> grouped[k] = v }
+                grouped
+            }
+            unplayed to recent
         }
-        episodesByOrigin = episodesByOrigin + fetched
+        if (fetchedUnplayed.isNotEmpty()) episodesByOrigin = episodesByOrigin + fetchedUnplayed
+        if (fetchedRecent.isNotEmpty()) recentEpisodesByOrigin = recentEpisodesByOrigin + fetchedRecent
     }
 
     val podcastsByOrigin = remember(podcasts) { podcasts.associateBy { it.origin } }
@@ -1452,8 +2565,8 @@ fun StationEditorSheet(
     var showCustomColorDialog by remember { mutableStateOf(false) }
     var showShowPickerDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var deleteDependants by remember { mutableStateOf<List<StationModel>>(emptyList()) }
 
-    // Enforce recency != ANYTIME disabling KEEP_PLAYING
     LaunchedEffect(recencyFilter) {
         if (recencyFilter != StationRecencyFilter.ANYTIME && fallback == StationFallback.KEEP_PLAYING) {
             fallback = StationFallback.STOP
@@ -1488,30 +2601,122 @@ fun StationEditorSheet(
         )
     }
 
-    val previewLineup by produceState<app.hushpod.scanner.StationLineupResult?>(
-        initialValue = null,
-        stationScope, mode, durationFilter, recencyFilter, dayStartHour,
-        downloadedOnly, fallback, speed, orderedShows.toList(), podcasts, episodesByOrigin
+    val customizedShowsCount by produceState(
+        initialValue = 0,
+        stationScope,
+        orderedOriginSet,
+        podcasts,
+        allPrefs
     ) {
+        val targetOrigins = if (stationScope == StationScope.ALL_SHOWS) {
+            podcasts.map { it.origin }
+        } else {
+            orderedOriginSet.toList()
+        }
+        if (targetOrigins.isEmpty()) {
+            value = 0
+            return@produceState
+        }
+        value = withContext(Dispatchers.IO) {
+            val adPolicyOrigins = AutoMuteDatabase.getInstance(context).dao()
+                .getAllPodcastAdPolicies()
+                .mapTo(HashSet()) { it.podcastOrigin }
+            val prefsSnap = allPrefs
+            targetOrigins.count { origin ->
+                val wordOverride = prefsSnap?.get(booleanPreferencesKey("podcast_word_muting_${origin.hashCode()}"))
+                val profOverride = HushCastPrefs.getPodcastProfanityLevel(context, origin)
+                wordOverride != null || profOverride != null || origin in adPolicyOrigins
+            }
+        }
+    }
+
+    val customSpeedShowsCount = remember(stationScope, orderedOriginSet, podcasts, allPrefs) {
+        val prefsSnap = allPrefs ?: return@remember 0
+        val targetOrigins = if (stationScope == StationScope.ALL_SHOWS) podcasts.map { it.origin } else orderedOriginSet
+        targetOrigins.count { origin ->
+            val sp = prefsSnap[floatPreferencesKey("podcast_speed_${origin.hashCode()}")] ?: 0f
+            sp > 0f
+        }
+    }
+
+    val previewLineup by produceState<StationLineupResult?>(
+        initialValue = null,
+        stationScope,
+        mode,
+        durationFilter,
+        recencyFilter,
+        dayStartHour,
+        downloadedOnly,
+        fallback,
+        filterLevel,
+        filterExplicit,
+        filterReligious,
+        adPolicy,
+        holdUntilClean,
+        speed,
+        globalSpeed,
+        globalWordMuting,
+        globalAdPolicy,
+        globalFilters,
+        allPrefs,
+        orderedShows.toList(),
+        podcasts,
+        episodesByOrigin,
+        recentEpisodesByOrigin
+    ) {
+        // Restarts (and cancels this delay) on every key change, so a drag builds the preview once it settles.
+        delay(PREVIEW_DEBOUNCE_MS)
+        val draft = currentDraftDetails()
         value = withContext(Dispatchers.Default) {
+            val effectiveAd = adPolicy?.let { runCatching { AdPolicyMode.valueOf(it) }.getOrNull() } ?: globalAdPolicy
+            val allCandidateBundles = if (stationScope == StationScope.ALL_SHOWS) {
+                episodesByOrigin.values.flatten()
+            } else {
+                val originSet = orderedShows.mapTo(HashSet()) { it.origin }
+                episodesByOrigin.filterKeys { it in originSet }.values.flatten()
+            }
+            val readinessMap = if (
+                downloadedOnly ||
+                (effectiveAd == AdPolicyMode.AUTO_SKIP && durationFilter != StationDurationFilter.ANY)
+            ) {
+                PlaybackOrchestrator.computeReadinessMap(
+                    context = context,
+                    bundles = allCandidateBundles,
+                    includeSponsorSavings = effectiveAd == AdPolicyMode.AUTO_SKIP && durationFilter != StationDurationFilter.ANY,
+                    checkDiskFiles = downloadedOnly
+                )
+            } else {
+                emptyMap()
+            }
+            val prefsSnap = allPrefs
             StationSelectionEngine.buildLineup(
-                details = currentDraftDetails(),
+                details = draft,
                 subscribedPodcasts = podcasts,
                 episodesByOrigin = episodesByOrigin,
+                historyByOrigin = recentEpisodesByOrigin.mapValues { (_, list) -> list.map { it.episode } },
+                readinessByEpisodeId = readinessMap,
+                effectiveSpeedForPodcast = { pod ->
+                    speed?.takeIf { it > 0f }
+                        ?: prefsSnap?.get(floatPreferencesKey("podcast_speed_${pod.origin.hashCode()}"))?.takeIf { it > 0f }
+                        ?: globalSpeed
+                },
                 continuationLimit = 5
             )
         }
     }
-    val cadenceInsight = remember(stationScope, orderedShows.toList(), podcasts, episodesByOrigin) {
+
+    val cadenceInsight = remember(stationScope, orderedOriginSet, podcasts, recentEpisodesByOrigin, episodesByOrigin) {
         val targetPods = if (stationScope == StationScope.ALL_SHOWS) podcasts else {
-            val origins = orderedShows.mapTo(HashSet()) { it.origin }
-            podcasts.filter { it.origin in origins }
+            podcasts.filter { it.origin in orderedOriginSet }
         }
         if (targetPods.isEmpty()) null
-        else ShowTypeClassifier.computeCadenceInsight(
-            targetPods,
-            episodesByOrigin.mapValues { (_, list) -> list.map { it.episode } }
-        )
+        else {
+            val epsMap = targetPods.associate { pod ->
+                val list = (recentEpisodesByOrigin[pod.origin] ?: episodesByOrigin[pod.origin]).orEmpty().map { it.episode }
+                pod.origin to list
+            }
+            ShowTypeClassifier.cadenceInsight(targetPods, epsMap)
+        }
     }
 
     LaunchedEffect(stationScope) {
@@ -1520,591 +2725,911 @@ fun StationEditorSheet(
         }
     }
 
-    var dayStartMenuOpen by remember { mutableStateOf(false) }
     var speedMenuOpen by remember { mutableStateOf(false) }
-    var channelSlotIndex by remember(initial.id) {
-        mutableIntStateOf(allStations.indexOfFirst { it.station.id == initial.id }.takeIf { it >= 0 } ?: 0)
-    }
+    var channelSlotMenuOpen by remember { mutableStateOf(false) }
+    // The station's own slot is read from allStations on every pass: some callers hand in a list that
+    // starts empty and fills a moment later, and a slot remembered from that empty list would be 0.
+    // Save only reorders once a slot was actually picked from the menu.
+    val savedSlotIndex = allStations.indexOfFirst { it.station.id == initial.id }.takeIf { it >= 0 } ?: 0
+    var pickedSlotIndex by remember(initial.id) { mutableStateOf<Int?>(null) }
+    val channelSlotIndex = pickedSlotIndex ?: savedSlotIndex
 
     val audioPreset = remember(filterLevel, filterExplicit, filterReligious, adPolicy) {
         detectAudioPreset(filterLevel, filterExplicit, filterReligious, adPolicy)
     }
 
+    val (displayedOrigins, nextItemByOrigin) = remember(orderedShows.map { it.origin }, mode, previewLineup) {
+        computeDisplayedOrigins(orderedShows.map { it.origin }, mode, previewLineup)
+    }
+    val orderedShowsByOrigin = remember(orderedShows.toList()) { orderedShows.associateBy { it.origin } }
+    val displayedShows = remember(displayedOrigins, orderedShowsByOrigin) {
+        displayedOrigins.mapNotNull { orderedShowsByOrigin[it] }
+    }
+    // Cadence label + show type per show, computed once per show (never per reorder).
+    val cadenceCache = remember { ShowCadenceCache() }
+
+    val editorListState = rememberLazyListState()
+    // Any manual reorder: unlink the folder (the station now has its own order) and remember what a
+    // sorted-mode drag replaced, so it can be undone.
+    val applyEditorOrder: (List<StationShowModel>) -> Unit = { newOrder ->
+        if (mode != StationMode.MY_ORDER) {
+            editorOrderUndo = mode to orderedShows.map { it.origin }
+        }
+        orderedShows.clear()
+        orderedShows.addAll(newOrder)
+        sourceFolderId = null
+        mode = StationMode.MY_ORDER
+    }
+    val editorReorderState = rememberReorderableLazyListState(editorListState) { from, to ->
+        val fromOrigin = (from.key as? String)?.removePrefix("ed_show_") ?: return@rememberReorderableLazyListState
+        val toOrigin = (to.key as? String)?.removePrefix("ed_show_") ?: return@rememberReorderableLazyListState
+        val base = displayedShows
+        val fromIdx = base.indexOfFirst { it.origin == fromOrigin }
+        val toIdx = base.indexOfFirst { it.origin == toOrigin }
+        if (fromIdx != -1 && toIdx != -1) {
+            val mutable = base.toMutableList()
+            mutable.add(toIdx, mutable.removeAt(fromIdx))
+            applyEditorOrder(mutable)
+            if (hapticsEnabled) {
+                haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+            }
+        }
+    }
+
+    // The station as the editor opened it, after the clean-ups the fields make on their own (a deleted
+    // rollover target shows as Stop, Keep playing can't follow Today or This week, All shows can't play
+    // in My order), so opening and closing without touching anything is never a change.
+    val openedEditorDraft = remember(initial.id, allStations.isNotEmpty()) {
+        var openedFallback = initial.fallbackEnum
+        var openedRollover = initial.rolloverStationId
+        if (openedFallback == StationFallback.ROLLOVER_STATION &&
+            allStations.isNotEmpty() && !isLiveRolloverTarget(openedRollover)
+        ) {
+            openedFallback = StationFallback.STOP
+            openedRollover = null
+        }
+        if (initial.recencyFilterEnum != StationRecencyFilter.ANYTIME && openedFallback == StationFallback.KEEP_PLAYING) {
+            openedFallback = StationFallback.STOP
+        }
+        val openedMode = if (initial.scopeEnum == StationScope.ALL_SHOWS && initial.modeEnum == StationMode.MY_ORDER) {
+            StationMode.NEWEST_FIRST
+        } else {
+            initial.modeEnum
+        }
+        StationDraftSnapshot(
+            name = initial.name,
+            iconId = initial.iconId,
+            accentHex = initial.accentColor,
+            scope = initial.scopeEnum,
+            mode = openedMode,
+            durationFilter = initial.durationFilterEnum,
+            recencyFilter = initial.recencyFilterEnum,
+            dayStartHour = initial.dayStartHour,
+            fallback = openedFallback,
+            rolloverStationId = openedRollover.takeIf { openedFallback == StationFallback.ROLLOVER_STATION },
+            downloadedOnly = initial.downloadedOnly,
+            keepOfflineCount = initial.keepOfflineCount,
+            filterLevel = initial.filterLevel,
+            filterExplicit = initial.filterExplicit,
+            filterReligious = initial.filterReligious,
+            adPolicy = initial.adPolicy,
+            speed = initial.speed,
+            holdUntilClean = initial.holdUntilClean,
+            sourceFolderId = initial.sourceFolderId,
+            shows = details.orderedShows.map { it.copy(priorityRank = 0) }
+        )
+    }
+    val editorDirty = StationDraftSnapshot(
+        name = name,
+        iconId = iconId,
+        accentHex = accentHex,
+        scope = stationScope,
+        mode = mode,
+        durationFilter = durationFilter,
+        recencyFilter = recencyFilter,
+        dayStartHour = dayStartHour,
+        fallback = fallback,
+        rolloverStationId = rolloverStationId.takeIf { fallback == StationFallback.ROLLOVER_STATION },
+        downloadedOnly = downloadedOnly,
+        keepOfflineCount = keepOfflineCount,
+        filterLevel = filterLevel,
+        filterExplicit = filterExplicit,
+        filterReligious = filterReligious,
+        adPolicy = adPolicy,
+        speed = speed,
+        holdUntilClean = holdUntilClean,
+        sourceFolderId = sourceFolderId,
+        shows = orderedShows.map { it.copy(priorityRank = 0) }
+    ) != openedEditorDraft || pickedSlotIndex.let { it != null && it != savedSlotIndex }
+    val discardGuard = remember { DiscardGuard() }
+    val sheetState = rememberDiscardGuardedSheetState(editorDirty, discardGuard)
+
     ModalBottomSheet(
         sheetState = sheetState,
         onDismissRequest = onDismiss
     ) {
+        // Back would close the sheet: with unsaved edits it asks first (inside the sheet, which has its
+        // own back dispatcher).
+        BackHandler(enabled = editorDirty) { discardGuard.prompting = true }
         SheetOverscroll {
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .navigationBarsPadding()
+                    .imePadding()
             ) {
-                // Header + Prominent Share + CH N reorder
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Edit station",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        if (allStations.size > 1) {
-                            Surface(
-                                shape = CircleShape,
-                                color = palette.container
-                            ) {
-                                Text(
-                                    text = "CH ${channelSlotIndex + 1}/${allStations.size}",
-                                    fontFamily = FontFamily.Monospace,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.accent,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(
-                            onClick = { onShare(currentDraftDetails()) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Share", style = MaterialTheme.typography.labelMedium)
-                        }
-                        IconButton(onClick = { showDeleteConfirm = true }) {
-                            Icon(
-                                Icons.Rounded.Delete,
-                                contentDescription = "Delete station",
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                }
-
-                // Pinned Scrollable Live Lineup Preview
-                LiveLineupPreviewCard(
-                    title = "Live lineup preview",
-                    countText = previewLineup?.countBadgeText ?: "0",
-                    durationText = formatListeningSecondsShort(previewLineup?.totalPrimaryAdjustedSec ?: 0),
-                    cadenceInsight = cadenceInsight,
-                    items = previewLineup?.primaryItems.orEmpty().take(6),
-                    accentColor = palette.accent,
-                    containerColor = palette.container,
-                    collapsible = true,
-                    initialExpanded = false,
-                    onResetFilters = if (
-                        durationFilter != StationDurationFilter.ANY ||
-                        recencyFilter != StationRecencyFilter.ANYTIME ||
-                        downloadedOnly
-                    ) {
-                        {
-                            durationFilter = StationDurationFilter.ANY
-                            recencyFilter = StationRecencyFilter.ANYTIME
-                            downloadedOnly = false
-                        }
-                    } else null
-                )
-
+                // Never taller than the space actually left (the keyboard shrinks maxHeight).
+                val maxSheetHeight = (maxHeight * 0.88f).coerceAtLeast(minOf(360.dp, maxHeight))
                 Column(
                     modifier = Modifier
-                        .weight(1f, fill = false)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                        .heightIn(max = maxSheetHeight)
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-
-                // Identity: Icon + Name + Color
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(palette.container)
-                            .border(1.5.dp, palette.accent, RoundedCornerShape(14.dp))
-                            .clickable { showIconPicker = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = ScannerIcons.resolve(iconId),
-                            contentDescription = "Choose icon",
-                            tint = palette.accent,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Station name") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ScannerPalette.PRESETS.forEach { p ->
-                        val selected = p.accentHex.equals(accentHex, ignoreCase = true)
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(p.accent)
-                                .border(
-                                    width = if (selected) 2.5.dp else 1.dp,
-                                    color = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                                    shape = CircleShape
-                                )
-                                .clickable { accentHex = p.accentHex },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (selected) {
-                                Icon(Icons.Rounded.Check, contentDescription = p.name, tint = p.accentOn, modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    }
-                    TextButton(onClick = { showCustomColorDialog = true }) {
-                        Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Hex")
-                    }
-                    TextButton(onClick = { showIconPicker = true }) {
-                        Text("25 icons")
-                    }
-                }
-
-                HorizontalDivider()
-
-                // Scope & Shows
-                Text("Shows", style = MaterialTheme.typography.titleMedium)
-                if (sourceFolderId != null) {
-                    val linkedName = gridState.folders.firstOrNull { it.id == sourceFolderId }?.name ?: "Home folder"
+                    // Header + Interactive CH X/Y slot selector + Share + Delete
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Synced one-way from \"$linkedName\"",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.accent,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = { sourceFolderId = null }) {
-                            Icon(Icons.Rounded.LinkOff, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Unlink")
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = stationScope == StationScope.SELECTED_SHOWS,
-                        onClick = { stationScope = StationScope.SELECTED_SHOWS },
-                        label = { Text("Selected shows (${orderedShows.size})") }
-                    )
-                    FilterChip(
-                        selected = stationScope == StationScope.ALL_SHOWS,
-                        onClick = {
-                            stationScope = StationScope.ALL_SHOWS
-                            sourceFolderId = null
-                        },
-                        label = { Text("All shows (${podcasts.size})") }
-                    )
-                }
-
-                if (stationScope == StationScope.SELECTED_SHOWS) {
-                    OutlinedButton(
-                        onClick = { showShowPickerDialog = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Choose shows or copy from folder")
-                    }
-
-                    val showsListState = rememberLazyListState()
-                    val showsReorderState = rememberReorderableLazyListState(showsListState) { from, to ->
-                        if (from.index in orderedShows.indices && to.index in orderedShows.indices) {
-                            sourceFolderId = null
-                            orderedShows.add(to.index, orderedShows.removeAt(from.index))
-                        }
-                    }
-
-                    LazyColumn(
-                        state = showsListState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 80.dp, max = 260.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        itemsIndexed(orderedShows, key = { _, s -> s.origin }) { idx, showModel ->
-                            val pod = podcastsByOrigin[showModel.origin] ?: return@itemsIndexed
-                            val isSerial = ShowTypeClassifier.classify(
-                                pod,
-                                episodesByOrigin[pod.origin].orEmpty().map { it.episode }
-                            ).type == ResolvedShowType.SERIAL
-
-                            ReorderableItem(showsReorderState, key = showModel.origin) { isDragging ->
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    shadowElevation = if (isDragging) 6.dp else 0.dp,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(Modifier.padding(10.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        ) {
+                            Text(
+                                text = stringResource(R.string.station_editor_editor_title),
+                                style = MaterialTheme.typography.titleLargeEmphasized,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (allStations.size > 1) {
+                                Box {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = palette.container,
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .clip(CircleShape)
+                                            .clickable { channelSlotMenuOpen = true }
+                                    ) {
+                                        val channelDescription = stringResource(
+                                            R.string.station_editor_channel_position_a11y,
+                                            channelSlotIndex + 1,
+                                            allStations.size
+                                        )
+                                        Row(
+                                            modifier = Modifier
+                                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                                .semantics(mergeDescendants = true) { contentDescription = channelDescription },
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.station_editor_channel_position, channelSlotIndex + 1),
+                                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                                color = palette.accentText
+                                            )
                                             Icon(
-                                                imageVector = Icons.Rounded.DragHandle,
-                                                contentDescription = "Reorder show",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier
-                                                    .padding(end = 6.dp)
-                                                    .draggableHandle()
-                                            )
-                                            ShimmerAsyncImage(
-                                                modifier = Modifier
-                                                    .size(36.dp)
-                                                    .clip(RoundedCornerShape(8.dp)),
-                                                model = pod.imageUrl,
+                                                Icons.Rounded.ArrowDropDown,
                                                 contentDescription = null,
-                                                contentScale = ContentScale.Crop,
-                                                targetSizePx = 96
+                                                tint = palette.accentText,
+                                                modifier = Modifier.size(16.dp)
                                             )
-                                            Spacer(Modifier.width(10.dp))
-                                            val cadenceLabel = remember(pod.origin, episodesByOrigin) {
-                                                ShowTypeClassifier.computeShowCadenceLabel(
-                                                    pod,
-                                                    episodesByOrigin[pod.origin].orEmpty().map { it.episode }
-                                                )
-                                            }
-                                            Column(Modifier.weight(1f)) {
-                                                Text(
-                                                    text = pod.fetchTitle(),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text(
-                                                    text = cadenceLabel,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                            IconButton(
-                                                onClick = {
-                                                    sourceFolderId = null
-                                                    orderedShows.removeAt(idx)
-                                                }
-                                            ) {
-                                                Icon(Icons.Rounded.Close, contentDescription = "Remove show", modifier = Modifier.size(18.dp))
-                                            }
                                         }
-                                        if (isSerial) {
-                                            Row(
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                modifier = Modifier.padding(top = 4.dp)
+                                    }
+                                    DropdownMenu(
+                                        expanded = channelSlotMenuOpen,
+                                        onDismissRequest = { channelSlotMenuOpen = false }
+                                    ) {
+                                        allStations.forEachIndexed { idx, slotStation ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    val currentHere = if (slotStation.station.id == initial.id) {
+                                                        stringResource(R.string.station_editor_channel_current_position)
+                                                    } else {
+                                                        slotStation.station.name
+                                                    }
+                                                    Text(
+                                                        text = stringResource(R.string.station_editor_channel_slot_item, idx + 1, currentHere),
+                                                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    if (channelSlotIndex == idx) Icon(Icons.Rounded.Check, contentDescription = null)
+                                                },
+                                                onClick = {
+                                                    pickedSlotIndex = idx
+                                                    channelSlotMenuOpen = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(
+                                onClick = { onShare(currentDraftDetails()) },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("editor_share_button")
+                            ) {
+                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.station_editor_share), style = MaterialTheme.typography.labelMedium)
+                            }
+                            IconButton(
+                                onClick = {
+                                    // Name the stations that roll over to this one in the confirmation.
+                                    scope.launch {
+                                        deleteDependants = withContext(Dispatchers.IO) {
+                                            db.stations().getRolloverDependants(initial.id)
+                                        }
+                                        showDeleteConfirm = true
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("editor_delete_button")
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Delete,
+                                    contentDescription = stringResource(R.string.station_editor_delete_station),
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+
+                    // Pinned Live Lineup Preview (non-nested Column inside). Hidden while the keyboard is
+                    // up: on a small phone it otherwise squeezes out the name field being typed into.
+                    if (!WindowInsets.isImeVisible) LiveLineupPreviewCard(
+                        title = stringResource(R.string.station_editor_preview_title),
+                        countText = lineupCountLabel(previewLineup),
+                        durationText = listeningTimeShort(previewLineup?.totalPrimaryAdjustedSec ?: 0),
+                        cadenceInsight = cadenceInsight?.displayLabel(),
+                        items = previewLineup?.primaryItems.orEmpty().take(6),
+                        accentColor = palette.accentText,
+                        containerColor = palette.container,
+                        collapsible = true,
+                        initialExpanded = false,
+                        onResetFilters = if (
+                            durationFilter != StationDurationFilter.ANY ||
+                            recencyFilter != StationRecencyFilter.ANYTIME ||
+                            downloadedOnly
+                        ) {
+                            {
+                                durationFilter = StationDurationFilter.ANY
+                                recencyFilter = StationRecencyFilter.ANYTIME
+                                downloadedOnly = false
+                            }
+                        } else null,
+                        bodyMaxHeight = minOf(168.dp, maxSheetHeight * 0.28f)
+                    )
+
+                    // Single unified LazyColumn eliminating nested scrolling in Editor
+                    LazyColumn(
+                        state = editorListState,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(bottom = 8.dp)
+                    ) {
+                        item(key = "ed_identity") {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(palette.container)
+                                            .border(1.5.dp, palette.accent, RoundedCornerShape(14.dp))
+                                            .clickable { showIconPicker = true },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = ScannerIcons.resolve(iconId),
+                                            contentDescription = stringResource(R.string.station_editor_choose_icon),
+                                            tint = palette.accentText,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    OutlinedTextField(
+                                        value = name,
+                                        onValueChange = { name = it },
+                                        label = { Text(stringResource(R.string.station_editor_station_name)) },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    ScannerPalette.PRESETS.forEach { p ->
+                                        val selected = p.accentHex.equals(accentHex, ignoreCase = true)
+                                        Box(
+                                            modifier = Modifier
+                                                .size(48.dp)
+                                                .clip(CircleShape)
+                                                .clickable { accentHex = p.accentHex },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .clip(CircleShape)
+                                                    .background(p.accent)
+                                                    .border(
+                                                        width = if (selected) 2.5.dp else 1.dp,
+                                                        color = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                                        shape = CircleShape
+                                                    ),
+                                                contentAlignment = Alignment.Center
                                             ) {
-                                                SerializedPacing.entries.forEach { p ->
-                                                    FilterChip(
-                                                        selected = showModel.serializedPacingEnum == p,
-                                                        onClick = {
-                                                            orderedShows[idx] = showModel.copy(serializedPacing = p.dbValue)
-                                                        },
-                                                        label = { Text(p.label, style = MaterialTheme.typography.labelSmall) }
+                                                if (selected) {
+                                                    Icon(
+                                                        Icons.Rounded.Check,
+                                                        contentDescription = p.name,
+                                                        tint = p.accentOn,
+                                                        modifier = Modifier.size(18.dp)
                                                     )
                                                 }
                                             }
                                         }
                                     }
+                                    TextButton(
+                                        onClick = { showCustomColorDialog = true },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(stringResource(R.string.station_editor_custom_color_button))
+                                    }
+                                    TextButton(
+                                        onClick = { showIconPicker = true },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text(stringResource(R.string.station_editor_more_icons))
+                                    }
                                 }
                             }
                         }
-                    }
-                }
 
-                HorizontalDivider()
-
-                // Play Mode & Filters
-                Text("Play order & filters", style = MaterialTheme.typography.titleMedium)
-                StationPlayStyleGrid(
-                    selected = mode,
-                    allShowsScope = stationScope == StationScope.ALL_SHOWS,
-                    accentColor = palette.accent,
-                    accentOnColor = palette.accentOn,
-                    onSelect = { mode = it }
-                )
-                Text(mode.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                Text("Episode length", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StationDurationFilter.entries.forEach { df ->
-                        FilterChip(
-                            selected = durationFilter == df,
-                            onClick = { durationFilter = df },
-                            label = { Text(df.label) }
-                        )
-                    }
-                }
-
-                Text("Published window", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StationRecencyFilter.entries.forEach { rf ->
-                        FilterChip(
-                            selected = recencyFilter == rf,
-                            onClick = { recencyFilter = rf },
-                            label = { Text(rf.label) }
-                        )
-                    }
-                }
-
-                if (recencyFilter != StationRecencyFilter.ANYTIME) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Day starts at", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            text = formatDayStartHour(dayStartHour),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Box {
-                        OutlinedButton(onClick = { dayStartMenuOpen = true }) {
-                            Text(formatDayStartHour(dayStartHour))
-                            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
-                        }
-                        DropdownMenu(
-                            expanded = dayStartMenuOpen,
-                            onDismissRequest = { dayStartMenuOpen = false }
-                        ) {
-                            listOf(0, 4, 17, 21).forEach { hr ->
-                                DropdownMenuItem(
-                                    text = { Text(formatDayStartHour(hr)) },
-                                    onClick = {
-                                        dayStartHour = hr
-                                        dayStartMenuOpen = false
-                                    },
-                                    leadingIcon = {
-                                        if (dayStartHour == hr) Icon(Icons.Rounded.Check, contentDescription = null)
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Downloaded episodes only", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "Only play episodes already saved on this phone",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(checked = downloadedOnly, onCheckedChange = { downloadedOnly = it })
-                }
-
-                if (!downloadedOnly) {
-                    Text("Keep ready offline (Wi-Fi pre-warm)", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(null to "Off", 3 to "Top 3", 5 to "Top 5", 10 to "Top 10").forEach { (cnt, lbl) ->
-                            FilterChip(
-                                selected = keepOfflineCount == cnt,
-                                onClick = { keepOfflineCount = cnt },
-                                label = { Text(lbl) }
-                            )
-                        }
-                    }
-                }
-
-                Text("When fresh episodes finish", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StationFallback.entries.forEach { fb ->
-                        val enabled = !(fb == StationFallback.KEEP_PLAYING && recencyFilter != StationRecencyFilter.ANYTIME)
-                        FilterChip(
-                            selected = fallback == fb,
-                            enabled = enabled,
-                            onClick = { fallback = fb },
-                            label = { Text(fb.label) }
-                        )
-                    }
-                }
-                if (fallback == StationFallback.ROLLOVER_STATION) {
-                    val otherStations = allStations.filter { it.station.id != initial.id }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        otherStations.forEach { st ->
-                            FilterChip(
-                                selected = rolloverStationId == st.station.id,
-                                onClick = { rolloverStationId = st.station.id },
-                                label = { Text(st.station.name) }
-                            )
-                        }
-                    }
-                }
-
-                HorizontalDivider()
-
-                // Station Clean Audio & Speed Profile
-                Text("Station Clean Audio & speed", style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(
-                        AudioPresetChoice.DEFAULT,
-                        AudioPresetChoice.FAMILY,
-                        AudioPresetChoice.BALANCED,
-                        AudioPresetChoice.ADS_ONLY,
-                        AudioPresetChoice.ORIGINAL
-                    ).forEach { preset ->
-                        FilterChip(
-                            selected = audioPreset == preset,
-                            onClick = {
-                                when (preset) {
-                                    AudioPresetChoice.DEFAULT -> {
-                                        filterLevel = null; filterExplicit = null; filterReligious = null; adPolicy = null
-                                    }
-                                    AudioPresetChoice.FAMILY -> {
-                                        filterLevel = ProfanityLevel.STRICT.name
-                                        filterExplicit = true
-                                        filterReligious = true
-                                        adPolicy = AdPolicyMode.AUTO_SKIP.name
-                                        holdUntilClean = true
-                                    }
-                                    AudioPresetChoice.BALANCED -> {
-                                        filterLevel = ProfanityLevel.STANDARD.name
-                                        filterExplicit = false
-                                        filterReligious = false
-                                        adPolicy = AdPolicyMode.AUTO_SKIP.name
-                                    }
-                                    AudioPresetChoice.ADS_ONLY -> {
-                                        filterLevel = ProfanityLevel.OFF.name
-                                        filterExplicit = false
-                                        filterReligious = false
-                                        adPolicy = AdPolicyMode.AUTO_SKIP.name
-                                    }
-                                    AudioPresetChoice.ORIGINAL -> {
-                                        filterLevel = ProfanityLevel.OFF.name
-                                        filterExplicit = false
-                                        filterReligious = false
-                                        adPolicy = AdPolicyMode.OFF.name
-                                    }
-                                    AudioPresetChoice.CUSTOM -> Unit
-                                }
-                            },
-                            label = { Text(preset.label) }
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Wait until checked", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "Never play unchecked audio on this station—skips ahead to ready episodes first",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(checked = holdUntilClean, onCheckedChange = { holdUntilClean = it })
-                }
-
-                // Station Speed override (anchored DropdownMenu + clean decimal formatting)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Station playback speed", style = MaterialTheme.typography.labelLarge)
-                    Box {
-                        OutlinedButton(onClick = { speedMenuOpen = true }) {
-                            Text(formatStationSpeed(speed), color = palette.accent)
-                            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
-                        }
-                        DropdownMenu(
-                            expanded = speedMenuOpen,
-                            onDismissRequest = { speedMenuOpen = false }
-                        ) {
-                            listOf(null, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f).forEach { sp ->
-                                DropdownMenuItem(
-                                    text = { Text(formatStationSpeed(sp)) },
-                                    onClick = {
-                                        speed = sp
-                                        speedMenuOpen = false
-                                    },
-                                    leadingIcon = {
-                                        if (speed == sp) Icon(Icons.Rounded.Check, contentDescription = null)
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                } // end scrollable column
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Spacer(Modifier.width(8.dp))
-                    Button(
-                        enabled = name.isNotBlank() &&
-                            (stationScope == StationScope.ALL_SHOWS || orderedShows.isNotEmpty()) &&
-                            (fallback != StationFallback.ROLLOVER_STATION || !rolloverStationId.isNullOrBlank()),
-                        onClick = {
-                            val updatedDetails = currentDraftDetails()
-                            scope.launch {
-                                withContext(Dispatchers.IO) {
-                                    db.stations().saveStationWithShows(
-                                        station = updatedDetails.station,
-                                        shows = if (stationScope == StationScope.SELECTED_SHOWS) updatedDetails.shows else emptyList()
-                                    )
-                                    if (allStations.size > 1 && channelSlotIndex in allStations.indices) {
-                                        val reorderedIds = allStations.map { it.station.id }.toMutableList()
-                                        reorderedIds.remove(updatedDetails.station.id)
-                                        reorderedIds.add(channelSlotIndex.coerceIn(0, reorderedIds.size), updatedDetails.station.id)
-                                        reorderedIds.forEachIndexed { idx, stId ->
-                                            db.stations().updateSortOrder(stId, idx)
+                        item(key = "ed_shows_header") {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                HorizontalDivider()
+                                Text(stringResource(R.string.station_editor_shows), style = MaterialTheme.typography.titleMediumEmphasized)
+                                if (sourceFolderId != null) {
+                                    val linkedName = gridState.folders.firstOrNull { it.id == sourceFolderId }?.name
+                                        ?: stringResource(R.string.station_editor_home_folder)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.station_editor_synced_from_folder, linkedName),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = palette.accentText,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TextButton(
+                                            onClick = { sourceFolderId = null },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.LinkOff, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(stringResource(R.string.station_editor_unlink))
                                         }
                                     }
-                                    StationPrewarmScheduler.enqueueAsync(context, onlyStationId = updatedDetails.station.id)
                                 }
-                                onSaved(updatedDetails.station)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = stationScope == StationScope.SELECTED_SHOWS,
+                                        onClick = { stationScope = StationScope.SELECTED_SHOWS },
+                                        label = { Text(stringResource(R.string.station_editor_scope_selected_shows, orderedShows.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        modifier = Modifier.minimumInteractiveComponentSize()
+                                    )
+                                    FilterChip(
+                                        selected = stationScope == StationScope.ALL_SHOWS,
+                                        onClick = {
+                                            stationScope = StationScope.ALL_SHOWS
+                                            sourceFolderId = null
+                                        },
+                                        label = { Text(stringResource(R.string.station_editor_scope_all_shows, podcasts.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        modifier = Modifier.minimumInteractiveComponentSize()
+                                    )
+                                }
+                                if (stationScope == StationScope.SELECTED_SHOWS) {
+                                    OutlinedButton(
+                                        onClick = { showShowPickerDialog = true },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(stringResource(R.string.station_editor_choose_shows))
+                                    }
+                                    if (displayedShows.isNotEmpty()) {
+                                        ShowOrderHeader(
+                                            mode = mode,
+                                            accentColor = palette.accentText,
+                                            undoFrom = editorOrderUndo?.first?.takeIf { mode == StationMode.MY_ORDER },
+                                            onUndo = {
+                                                editorOrderUndo?.let { (prevMode, prevOrder) ->
+                                                    val byOrigin = orderedShows.associateBy { it.origin }
+                                                    val restored = prevOrder.mapNotNull { byOrigin[it] } +
+                                                        orderedShows.filter { it.origin !in prevOrder }
+                                                    orderedShows.clear()
+                                                    orderedShows.addAll(restored)
+                                                    mode = prevMode
+                                                }
+                                                editorOrderUndo = null
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         }
+
+                        if (stationScope == StationScope.SELECTED_SHOWS) {
+                            itemsIndexed(displayedShows, key = { _, s -> "ed_show_${s.origin}" }) { idx, showModel ->
+                                val pod = podcastsByOrigin[showModel.origin] ?: return@itemsIndexed
+                                val (cadence, resolvedType) = cadenceCache.get(
+                                    pod,
+                                    recentEpisodesByOrigin[pod.origin] ?: episodesByOrigin[pod.origin]
+                                )
+                                val cadenceLabel = cadence.displayLabel()
+                                val isSerial = resolvedType == ResolvedShowType.SERIAL
+                                val nextCue = nextEpisodeCue(nextItemByOrigin[pod.origin], mode, resolvedType)
+                                val showTitle = pod.fetchTitle()
+                                val moveUpLabel = stringResource(R.string.station_editor_move_up, showTitle)
+                                val moveDownLabel = stringResource(R.string.station_editor_move_down, showTitle)
+
+                                ReorderableItem(editorReorderState, key = "ed_show_${showModel.origin}") { isDragging ->
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        shadowElevation = if (isDragging) 6.dp else 0.dp,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .semantics {
+                                                customActions = buildList {
+                                                    if (idx > 0) add(CustomAccessibilityAction(moveUpLabel) {
+                                                        val mutable = displayedShows.toMutableList()
+                                                        mutable.add(idx - 1, mutable.removeAt(idx))
+                                                        applyEditorOrder(mutable)
+                                                        true
+                                                    })
+                                                    if (idx < displayedShows.lastIndex) add(CustomAccessibilityAction(moveDownLabel) {
+                                                        val mutable = displayedShows.toMutableList()
+                                                        mutable.add(idx + 1, mutable.removeAt(idx))
+                                                        applyEditorOrder(mutable)
+                                                        true
+                                                    })
+                                                }
+                                            }
+                                    ) {
+                                        Column(Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .draggableHandle(
+                                                            onDragStarted = {
+                                                                haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                                            },
+                                                            onDragStopped = {
+                                                                haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                                            }
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.DragHandle,
+                                                        contentDescription = stringResource(R.string.station_editor_reorder_show, showTitle),
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                                ShimmerAsyncImage(
+                                                    modifier = Modifier
+                                                        .size(36.dp)
+                                                        .clip(RoundedCornerShape(8.dp)),
+                                                    model = pod.imageUrl,
+                                                    contentDescription = null,
+                                                    contentScale = ContentScale.Crop,
+                                                    targetSizePx = 96
+                                                )
+                                                Spacer(Modifier.width(10.dp))
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = pod.fetchTitle(),
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = FontWeight.Medium,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    val line2 = if (mode == StationMode.MY_ORDER) {
+                                                        if (cadenceLabel.isNotBlank()) "$cadenceLabel · $nextCue" else nextCue
+                                                    } else {
+                                                        if (cadenceLabel.isNotBlank()) "$nextCue · $cadenceLabel" else nextCue
+                                                    }
+                                                    Text(
+                                                        text = line2,
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                                        color = if (mode != StationMode.MY_ORDER && nextItemByOrigin[pod.origin] != null) {
+                                                            palette.accentText
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        },
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        sourceFolderId = null
+                                                        orderedShows.removeAll { it.origin == showModel.origin }
+                                                    }
+                                                ) {
+                                                    Icon(
+                                                        Icons.Rounded.Close,
+                                                        contentDescription = stringResource(R.string.station_editor_remove_show, showTitle),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                            if (isSerial) {
+                                                FlowRow(
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                    modifier = Modifier.padding(start = 12.dp, top = 4.dp)
+                                                ) {
+                                                    SerializedPacing.entries.forEach { p ->
+                                                        FilterChip(
+                                                            selected = showModel.serializedPacingEnum == p,
+                                                            onClick = {
+                                                                val orderedIdx = orderedShows.indexOfFirst { it.origin == showModel.origin }
+                                                                if (orderedIdx >= 0) {
+                                                                    orderedShows[orderedIdx] = showModel.copy(serializedPacing = p.dbValue)
+                                                                }
+                                                            },
+                                                            label = { Text(stringResource(p.labelRes()), style = MaterialTheme.typography.labelSmall) },
+                                                            modifier = Modifier.minimumInteractiveComponentSize()
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item(key = "ed_play_and_filters") {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                HorizontalDivider()
+                                Text(stringResource(R.string.station_editor_play_order_and_filters), style = MaterialTheme.typography.titleMediumEmphasized)
+                                StationPlayStyleGrid(
+                                    selected = mode,
+                                    allShowsScope = stationScope == StationScope.ALL_SHOWS,
+                                    accentColor = palette.accent,
+                                    accentOnColor = palette.accentOn,
+                                    onSelect = { mode = it; editorOrderUndo = null }
+                                )
+                                Text(stringResource(mode.descriptionRes()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                                Text(stringResource(R.string.station_editor_episode_length), style = MaterialTheme.typography.labelLarge)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    StationDurationFilter.entries.forEach { df ->
+                                        FilterChip(
+                                            selected = durationFilter == df,
+                                            onClick = { durationFilter = df },
+                                            label = { Text(stringResource(df.labelRes())) },
+                                            modifier = Modifier.minimumInteractiveComponentSize()
+                                        )
+                                    }
+                                }
+
+                                Text(stringResource(R.string.station_editor_only_episodes_from), style = MaterialTheme.typography.labelLarge)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    StationRecencyFilter.entries.forEach { rf ->
+                                        FilterChip(
+                                            selected = recencyFilter == rf,
+                                            onClick = { recencyFilter = rf },
+                                            label = { Text(stringResource(rf.labelRes())) },
+                                            modifier = Modifier.minimumInteractiveComponentSize()
+                                        )
+                                    }
+                                }
+
+                                // Shown for Today, and whenever the day doesn't start at midnight: "Skipped until
+                                // tomorrow" also resets at this hour.
+                                if (recencyFilter == StationRecencyFilter.TODAY || dayStartHour != 0) {
+                                    DayStartControl(hour = dayStartHour, onSelect = { dayStartHour = it })
+                                }
+
+                                StationSwitchRow(
+                                    title = stringResource(R.string.station_editor_downloaded_episodes_only),
+                                    description = stringResource(R.string.station_editor_downloaded_episodes_only_description),
+                                    checked = downloadedOnly,
+                                    onCheckedChange = { downloadedOnly = it }
+                                )
+
+                                if (!downloadedOnly) {
+                                    Text(stringResource(R.string.station_editor_keep_ready_offline_wifi), style = MaterialTheme.typography.labelLarge)
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        listOf(null, 3, 5, 10).forEach { cnt ->
+                                            FilterChip(
+                                                selected = keepOfflineCount == cnt,
+                                                onClick = { keepOfflineCount = cnt },
+                                                label = {
+                                                    Text(
+                                                        if (cnt == null) stringResource(R.string.station_editor_off)
+                                                        else stringResource(R.string.station_editor_keep_ready_next_count, cnt)
+                                                    )
+                                                },
+                                                modifier = Modifier.minimumInteractiveComponentSize()
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Text(stringResource(R.string.station_editor_when_fresh_episodes_finish), style = MaterialTheme.typography.labelLarge)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    StationFallback.entries.forEach { fb ->
+                                        val enabled = !(fb == StationFallback.KEEP_PLAYING && recencyFilter != StationRecencyFilter.ANYTIME)
+                                        FilterChip(
+                                            selected = fallback == fb,
+                                            enabled = enabled,
+                                            onClick = { fallback = fb },
+                                            label = { Text(stringResource(fb.labelRes())) },
+                                            modifier = Modifier.minimumInteractiveComponentSize()
+                                        )
+                                    }
+                                }
+                                if (fallback == StationFallback.ROLLOVER_STATION) {
+                                    val otherStations = allStations.filter { it.station.id != initial.id }
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        otherStations.forEach { st ->
+                                            FilterChip(
+                                                selected = rolloverStationId == st.station.id,
+                                                onClick = { rolloverStationId = st.station.id },
+                                                label = { Text(st.station.name) },
+                                                modifier = Modifier.minimumInteractiveComponentSize()
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item(key = "ed_clean_audio") {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                HorizontalDivider()
+                                Text(stringResource(R.string.station_editor_clean_audio_and_speed), style = MaterialTheme.typography.titleMediumEmphasized)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf(
+                                        AudioPresetChoice.DEFAULT,
+                                        AudioPresetChoice.FAMILY,
+                                        AudioPresetChoice.BALANCED,
+                                        AudioPresetChoice.ADS_ONLY,
+                                        AudioPresetChoice.ORIGINAL
+                                    ).forEach { preset ->
+                                        val selected = audioPreset == preset
+                                        ToggleButton(
+                                            checked = selected,
+                                            onCheckedChange = {
+                                                when (preset) {
+                                                    AudioPresetChoice.DEFAULT -> {
+                                                        filterLevel = null; filterExplicit = null; filterReligious = null; adPolicy = null
+                                                    }
+                                                    AudioPresetChoice.FAMILY -> {
+                                                        filterLevel = ProfanityLevel.STRICT.name
+                                                        filterExplicit = true
+                                                        filterReligious = true
+                                                        adPolicy = AdPolicyMode.AUTO_SKIP.name
+                                                        holdUntilClean = true
+                                                    }
+                                                    AudioPresetChoice.BALANCED -> {
+                                                        filterLevel = ProfanityLevel.STANDARD.name
+                                                        filterExplicit = false
+                                                        filterReligious = false
+                                                        adPolicy = AdPolicyMode.AUTO_SKIP.name
+                                                    }
+                                                    AudioPresetChoice.ADS_ONLY -> {
+                                                        filterLevel = ProfanityLevel.OFF.name
+                                                        filterExplicit = false
+                                                        filterReligious = false
+                                                        adPolicy = AdPolicyMode.AUTO_SKIP.name
+                                                    }
+                                                    AudioPresetChoice.ORIGINAL -> {
+                                                        filterLevel = ProfanityLevel.OFF.name
+                                                        filterExplicit = false
+                                                        filterReligious = false
+                                                        adPolicy = AdPolicyMode.OFF.name
+                                                    }
+                                                    AudioPresetChoice.CUSTOM -> Unit
+                                                }
+                                            },
+                                            colors = ToggleButtonDefaults.colors(
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                                checkedContainerColor = palette.accent,
+                                                checkedContentColor = palette.accentOn
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .semantics { role = Role.RadioButton }
+                                        ) {
+                                            Text(stringResource(preset.labelRes), style = MaterialTheme.typography.labelLarge)
+                                        }
+                                    }
+                                }
+
+                                val defaultSummary = if (audioPreset == AudioPresetChoice.DEFAULT) {
+                                    remember(globalWordMuting, globalFilters, globalAdPolicy, customizedShowsCount) {
+                                        AudioPolicyResolver.summarizeDefaultAudioPolicy(
+                                            globalWordMuting = globalWordMuting,
+                                            globalFilters = globalFilters,
+                                            globalAdPolicy = globalAdPolicy,
+                                            customizedShowsCount = customizedShowsCount
+                                        )
+                                    }.displayText()
+                                } else {
+                                    stringResource(audioPreset.summaryRes)
+                                }
+                                Text(
+                                    text = defaultSummary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                StationSwitchRow(
+                                    title = stringResource(R.string.station_editor_wait_until_checked),
+                                    description = stringResource(R.string.station_editor_wait_until_checked_description),
+                                    checked = holdUntilClean,
+                                    onCheckedChange = { holdUntilClean = it }
+                                )
+
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(stringResource(R.string.station_editor_playback_speed), style = MaterialTheme.typography.labelLarge)
+                                        Box {
+                                            OutlinedButton(
+                                                onClick = { speedMenuOpen = true },
+                                                modifier = Modifier.heightIn(min = 48.dp)
+                                            ) {
+                                                Text(
+                                                    stationSpeedLabel(speed, globalSpeed),
+                                                    color = palette.accentText,
+                                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
+                                                )
+                                                Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                                            }
+                                            DropdownMenu(
+                                                expanded = speedMenuOpen,
+                                                onDismissRequest = { speedMenuOpen = false }
+                                            ) {
+                                                SPEED_PRESETS.forEach { sp ->
+                                                    DropdownMenuItem(
+                                                        text = {
+                                                            Text(
+                                                                stationSpeedLabel(sp, globalSpeed),
+                                                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+                                                            )
+                                                        },
+                                                        onClick = {
+                                                            speed = sp
+                                                            speedMenuOpen = false
+                                                        },
+                                                        leadingIcon = {
+                                                            if (speed == sp) Icon(Icons.Rounded.Check, contentDescription = null)
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (speed == null && customSpeedShowsCount > 0) {
+                                        Text(
+                                            text = pluralStringResource(
+                                                R.plurals.station_editor_custom_speed_shows,
+                                                customSpeedShowsCount,
+                                                customSpeedShowsCount
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Sticky bottom Save / Cancel bar
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Save changes")
+                        TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(stringResource(R.string.station_editor_cancel))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Button(
+                            enabled = name.isNotBlank() &&
+                                (stationScope == StationScope.ALL_SHOWS || orderedShows.isNotEmpty()) &&
+                                (fallback != StationFallback.ROLLOVER_STATION || isLiveRolloverTarget(rolloverStationId)),
+                            onClick = {
+                                val updatedDetails = currentDraftDetails()
+                                val stationsSnapshot = allStations
+                                val moveToSlot = pickedSlotIndex?.takeIf { slot ->
+                                    slot in stationsSnapshot.indices &&
+                                        stationsSnapshot.getOrNull(slot)?.station?.id != initial.id
+                                }
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        db.stations().saveStationWithShows(
+                                            station = updatedDetails.station,
+                                            shows = if (stationScope == StationScope.SELECTED_SHOWS) updatedDetails.shows else emptyList()
+                                        )
+                                        if (moveToSlot != null && stationsSnapshot.size > 1) {
+                                            val reorderedIds = stationsSnapshot.map { it.station.id }.toMutableList()
+                                            reorderedIds.remove(updatedDetails.station.id)
+                                            reorderedIds.add(moveToSlot.coerceIn(0, reorderedIds.size), updatedDetails.station.id)
+                                            db.stations().reorderStations(reorderedIds)
+                                        }
+                                        StationPrewarmScheduler.enqueueAsync(context, onlyStationId = updatedDetails.station.id)
+                                    }
+                                    onSaved(updatedDetails.station)
+                                }
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("editor_save_button")
+                        ) {
+                            Text(stringResource(R.string.station_editor_save_changes))
+                        }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
             }
         }
     }
@@ -2160,8 +3685,25 @@ fun StationEditorSheet(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete \"${initial.name}\"?") },
-            text = { Text("Your podcasts and episode progress stay untouched—only this Scanner station is removed.") },
+            title = { Text(stringResource(R.string.station_editor_delete_title, initial.name)) },
+            text = {
+                val dependants = deleteDependants
+                Text(
+                    buildString {
+                        append(stringResource(R.string.station_editor_delete_message))
+                        if (dependants.isNotEmpty()) {
+                            append("\n\n")
+                            append(
+                                pluralStringResource(
+                                    R.plurals.station_editor_delete_rollover_dependants,
+                                    dependants.size,
+                                    dependants.joinToString(", ") { it.name }
+                                )
+                            )
+                        }
+                    }
+                )
+            },
             confirmButton = {
                 Button(
                     colors = ButtonDefaults.buttonColors(
@@ -2176,14 +3718,27 @@ fun StationEditorSheet(
                             }
                             onDeleted(initial.id)
                         }
-                    }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Delete")
+                    Text(stringResource(R.string.station_editor_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") }
+                TextButton(
+                    onClick = { showDeleteConfirm = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.station_editor_cancel))
+                }
             }
+        )
+    }
+
+    if (discardGuard.prompting) {
+        DiscardChangesDialog(
+            onKeepEditing = { discardGuard.prompting = false },
+            onDiscard = { discardGuard.discard(scope, sheetState, onDismiss) }
         )
     }
 }
@@ -2196,48 +3751,77 @@ private fun StationPlayStyleGrid(
     accentOnColor: Color,
     onSelect: (StationMode) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(
             StationMode.MY_ORDER to StationMode.NEWEST_FIRST,
             StationMode.SHORTEST_FIRST to StationMode.CATCH_UP
         ).forEach { (left, right) ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf(left, right).forEach { m ->
                     val enabled = !(allShowsScope && m == StationMode.MY_ORDER)
                     val isSelected = selected == m
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = when {
-                            isSelected -> accentColor
-                            else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
+                    ToggleButton(
+                        checked = isSelected,
+                        onCheckedChange = { if (enabled) onSelect(m) },
+                        enabled = enabled,
+                        colors = ToggleButtonDefaults.colors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            checkedContainerColor = accentColor,
+                            checkedContentColor = accentOnColor
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(enabled = enabled) { onSelect(m) }
+                            .heightIn(min = 48.dp)
+                            .semantics { role = Role.RadioButton }
                     ) {
-                        Box(
-                            modifier = Modifier.padding(vertical = 9.dp, horizontal = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = m.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = when {
-                                    isSelected -> accentOnColor
-                                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                    else -> MaterialTheme.colorScheme.onSurface
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = stringResource(m.labelRes()),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** "Show order" label; after a drag switched a sorted style to My order, offers to switch back. */
+@Composable
+private fun ShowOrderHeader(
+    mode: StationMode,
+    accentColor: Color,
+    undoFrom: StationMode?,
+    onUndo: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = when {
+                undoFrom != null -> stringResource(R.string.station_editor_order_switched_to_my_order)
+                mode == StationMode.MY_ORDER -> stringResource(R.string.station_editor_order_my_order)
+                else -> stringResource(R.string.station_editor_order_sorted, stringResource(mode.labelRes()))
+            },
+            style = MaterialTheme.typography.labelMedium,
+            color = accentColor,
+            modifier = Modifier.weight(1f)
+        )
+        if (undoFrom != null) {
+            TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(
+                    stringResource(R.string.station_editor_order_back_to, stringResource(undoFrom.labelRes())),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = accentColor
+                )
             }
         }
     }
@@ -2249,12 +3833,15 @@ internal fun LiveLineupPreviewCard(
     countText: String,
     durationText: String,
     cadenceInsight: String? = null,
-    items: List<app.hushpod.scanner.StationLineupItem>,
+    items: List<StationLineupItem>,
     accentColor: Color,
     containerColor: Color,
     collapsible: Boolean = true,
     initialExpanded: Boolean = false,
-    onResetFilters: (() -> Unit)? = null
+    onResetFilters: (() -> Unit)? = null,
+    // Set where the card is pinned outside a scrolling list (the Editor): the rows then scroll inside
+    // this height instead of pushing the content below (the Save row) off the sheet.
+    bodyMaxHeight: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified
 ) {
     var expanded by remember(initialExpanded) { mutableStateOf(initialExpanded) }
     val showBody = !collapsible || expanded
@@ -2266,13 +3853,16 @@ internal fun LiveLineupPreviewCard(
             .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (collapsible) Modifier.clickable { expanded = !expanded } else Modifier),
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .then(if (collapsible) Modifier.clickable { expanded = !expanded } else Modifier)
+                    .padding(vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -2286,16 +3876,18 @@ internal fun LiveLineupPreviewCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "$countText ep · $durationText",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = stringResource(R.string.station_editor_preview_count_and_duration, countText, durationText),
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (collapsible) {
                         Icon(
                             imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = if (expanded) "Hide preview" else "Show preview",
+                            contentDescription = stringResource(
+                                if (expanded) R.string.station_editor_hide_preview else R.string.station_editor_show_preview
+                            ),
                             tint = accentColor,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -2307,46 +3899,61 @@ internal fun LiveLineupPreviewCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            AnimatedVisibility(visible = showBody) {
+            AnimatedVisibility(
+                visible = showBody,
+                enter = AppMotion.expandVerticallyIn(),
+                exit = AppMotion.shrinkVerticallyOut()
+            ) {
                 if (items.isEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "No matching unplayed episodes right now.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.station_editor_preview_empty_title),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = stringResource(R.string.station_editor_preview_empty_text),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         if (onResetFilters != null) {
                             Spacer(Modifier.width(8.dp))
-                            Surface(
-                                shape = CircleShape,
-                                color = accentColor.copy(alpha = 0.18f),
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable(onClick = onResetFilters)
+                            TextButton(
+                                onClick = onResetFilters,
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text(
-                                    text = "Reset filters",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = accentColor,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    text = stringResource(R.string.station_editor_reset_filters),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = accentColor
                                 )
                             }
                         }
                     }
                 } else {
-                    LazyColumn(
+                    // A plain Column inside the Wizard's page scroll; capped with its own scroll when pinned.
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 168.dp),
+                            .then(
+                                if (bodyMaxHeight != androidx.compose.ui.unit.Dp.Unspecified) {
+                                    Modifier
+                                        .heightIn(max = bodyMaxHeight)
+                                        .verticalScroll(rememberScrollState())
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .padding(bottom = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        itemsIndexed(items, key = { _, it -> it.bundle.episode.id }) { idx, item ->
+                        items.forEachIndexed { idx, item ->
                             val isDownloaded = item.bundle.download?.state == app.hushpod.api.db.model.PodcastEpisodeDownloadState.DOWNLOADED.value
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -2354,7 +3961,7 @@ internal fun LiveLineupPreviewCard(
                             ) {
                                 Text(
                                     text = "${idx + 1}",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                     color = accentColor
                                 )
                                 ShimmerAsyncImage(
@@ -2375,24 +3982,27 @@ internal fun LiveLineupPreviewCard(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     val isSerial = item.showType == ResolvedShowType.SERIAL
+                                    val serialLabel = stringResource(R.string.station_editor_serial)
+                                    val remaining = listeningTimeShort(item.adjustedRemainingSec)
                                     val subLine = buildString {
-                                        if (isSerial) append("Serial · ")
+                                        if (isSerial) append(serialLabel).append(" · ")
                                         append(item.podcast.fetchTitle())
                                         append(" · ")
-                                        append(formatListeningSecondsShort(item.adjustedRemainingSec))
+                                        append(remaining)
                                     }
                                     Text(
                                         text = subLine,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 if (isDownloaded) {
+                                    // Not CheckCircle: that means "Selected" in the show grids.
                                     Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = "Downloaded",
+                                        imageVector = Icons.Rounded.DownloadForOffline,
+                                        contentDescription = stringResource(R.string.station_editor_downloaded),
                                         tint = accentColor,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -2429,130 +4039,178 @@ private fun StationShowPickerDialog(
         if (searchQuery.isBlank()) pool
         else pool.filter { it.fetchTitle().contains(searchQuery, ignoreCase = true) }
     }
+    val chunkedPodcasts = remember(displayedPodcasts) { displayedPodcasts.chunked(3) }
 
     ModalBottomSheet(
         sheetState = sheetState,
         onDismissRequest = onDismiss
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Choose shows (${selected.size})", style = MaterialTheme.typography.titleLarge)
-                Button(onClick = { onApplyOrigins(selected.toList(), linkedFolderId) }) {
-                    Text("Apply")
-                }
-            }
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                placeholder = { Text("Search podcasts…") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (folders.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = filterFolderId == null,
-                        onClick = { filterFolderId = null },
-                        label = { Text("All") }
-                    )
-                    folders.forEach { f ->
-                        FilterChip(
-                            selected = filterFolderId == f.id,
-                            onClick = { filterFolderId = f.id },
-                            label = { Text(f.name) }
-                        )
-                    }
-                }
-                filterFolderId?.let { fId ->
-                    val folder = folders.firstOrNull { it.id == fId }
-                    if (folder != null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = {
-                                    // Non-destructive folder copy: adds shows without auto-linking
-                                    folder.origins.forEach { orig -> if (orig !in selected) selected.add(orig) }
-                                    linkedFolderId = null
-                                }
-                            ) {
-                                Text("Copy ${folder.origins.size} from \"${folder.name}\"")
-                            }
-                            TextButton(
-                                onClick = {
-                                    selected.clear()
-                                    selected.addAll(folder.origins)
-                                    linkedFolderId = folder.id
-                                }
-                            ) {
-                                Text("Link folder")
-                            }
-                        }
-                    }
-                }
-            }
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        SheetOverscroll {
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 160.dp, max = 380.dp)
+                    .navigationBarsPadding()
+                    .imePadding()
             ) {
-                gridItems(displayedPodcasts, key = { it.origin }) { pod ->
-                    val checked = pod.origin in selected
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.clickable {
-                            linkedFolderId = null
-                            if (checked) selected.remove(pod.origin) else selected.add(pod.origin)
-                        }
+                val maxSheetHeight = (maxHeight * 0.86f).coerceAtLeast(360.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = maxSheetHeight)
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            modifier = Modifier.padding(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        Text(
+                            stringResource(R.string.station_editor_choose_shows_count, selected.size),
+                            style = MaterialTheme.typography.titleLargeEmphasized
+                        )
+                        Button(
+                            onClick = { onApplyOrigins(selected.toList(), linkedFolderId) },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Box {
-                                ShimmerAsyncImage(
-                                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)),
-                                    model = pod.imageUrl,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    targetSizePx = 128
+                            Text(stringResource(R.string.station_editor_apply))
+                        }
+                    }
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        placeholder = { Text(stringResource(R.string.station_editor_search_shows)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (folders.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            FilterChip(
+                                selected = filterFolderId == null,
+                                onClick = { filterFolderId = null },
+                                label = { Text(stringResource(R.string.station_editor_folder_filter_all)) },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            )
+                            folders.forEach { f ->
+                                FilterChip(
+                                    selected = filterFolderId == f.id,
+                                    onClick = { filterFolderId = f.id },
+                                    label = { Text(f.name) },
+                                    modifier = Modifier.minimumInteractiveComponentSize()
                                 )
-                                if (checked) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = "Selected",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .size(18.dp)
-                                            .background(MaterialTheme.colorScheme.surface, CircleShape)
-                                    )
+                            }
+                        }
+                        filterFolderId?.let { fId ->
+                            val folder = folders.firstOrNull { it.id == fId }
+                            if (folder != null) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            folder.origins.forEach { orig -> if (orig !in selected) selected.add(orig) }
+                                            linkedFolderId = null
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text(
+                                            pluralStringResource(
+                                                R.plurals.station_editor_copy_folder_shows,
+                                                folder.origins.size,
+                                                folder.origins.size,
+                                                folder.name
+                                            )
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            selected.clear()
+                                            selected.addAll(folder.origins)
+                                            linkedFolderId = folder.id
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text(stringResource(R.string.station_editor_link_folder))
+                                    }
                                 }
                             }
-                            Text(
-                                text = pod.fetchTitle(),
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        }
+                    }
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 14.dp)
+                    ) {
+                        items(chunkedPodcasts, key = { row -> row.joinToString("|") { it.origin } }) { rowPods ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowPods.forEach { pod ->
+                                    val checked = pod.origin in selected
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 96.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable {
+                                                linkedFolderId = null
+                                                if (checked) selected.remove(pod.origin) else selected.add(pod.origin)
+                                            }
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(8.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Box {
+                                                ShimmerAsyncImage(
+                                                    modifier = Modifier
+                                                        .size(56.dp)
+                                                        .clip(RoundedCornerShape(10.dp)),
+                                                    model = pod.imageUrl,
+                                                    contentDescription = null,
+                                                    contentScale = ContentScale.Crop,
+                                                    targetSizePx = 128
+                                                )
+                                                if (checked) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.CheckCircle,
+                                                        contentDescription = stringResource(R.string.station_editor_selected),
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .size(20.dp)
+                                                            .background(MaterialTheme.colorScheme.surface, CircleShape)
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = pod.fetchTitle(),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                                repeat(3 - rowPods.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
         }
     }
 }
@@ -2568,30 +4226,41 @@ internal fun CustomStationColorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Custom station color") },
+        title = { Text(stringResource(R.string.station_editor_custom_color_title), style = MaterialTheme.typography.titleLargeEmphasized) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     ScannerPalette.EXTENDED_HEX_SWATCHES.forEach { hex ->
                         val sw = ScannerPalette.derive(hex)
+                        val selected = rawHex.equals(hex, ignoreCase = true)
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
-                                .background(sw.accent)
-                                .border(
-                                    width = if (rawHex.equals(hex, ignoreCase = true)) 2.5.dp else 1.dp,
-                                    color = if (rawHex.equals(hex, ignoreCase = true)) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                                    shape = CircleShape
-                                )
-                                .clickable { rawHex = hex }
-                        )
+                                .clickable { rawHex = hex },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(sw.accent)
+                                    .border(
+                                        width = if (selected) 2.5.dp else 1.dp,
+                                        color = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                        shape = CircleShape
+                                    )
+                            )
+                        }
                     }
                 }
                 OutlinedTextField(
                     value = rawHex,
                     onValueChange = { rawHex = it },
-                    label = { Text("Hex (#RRGGBB)") },
+                    label = { Text(stringResource(R.string.station_editor_hex_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2607,7 +4276,11 @@ internal fun CustomStationColorDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Tonal preview", color = derived.accent, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            stringResource(R.string.station_editor_color_preview),
+                            color = derived.accentText,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         Surface(shape = CircleShape, color = derived.accent) {
                             Text(
                                 text = derived.accentHex,
@@ -2621,10 +4294,20 @@ internal fun CustomStationColorDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onApply(derived.accentHex) }) { Text("Apply") }
+            Button(
+                onClick = { onApply(derived.accentHex) },
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(stringResource(R.string.station_editor_apply))
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(stringResource(R.string.station_editor_cancel))
+            }
         }
     )
 }
@@ -2658,19 +4341,30 @@ fun StationShareSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "Share \"${details.station.name}\"",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
+                text = stringResource(R.string.station_editor_share_title, details.station.name),
+                style = MaterialTheme.typography.titleLargeEmphasized
             )
             if (result == null) {
-                CircularProgressIndicator()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    LoadingIndicator()
+                }
             } else {
                 Text(
-                    text = "${result.payload.shows.size} public show${if (result.payload.shows.size == 1) "" else "s"} · Open .hushstation.json & instant link",
+                    text = pluralStringResource(
+                        R.plurals.station_editor_share_public_shows,
+                        result.payload.shows.size,
+                        result.payload.shows.size
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2680,7 +4374,11 @@ fun StationShareSheet(
                         color = MaterialTheme.colorScheme.secondaryContainer
                     ) {
                         Text(
-                            text = "${result.strippedPrivateFeedCount} private/member feed${if (result.strippedPrivateFeedCount == 1) " was" else "s were"} excluded to protect your personal feed tokens.",
+                            text = pluralStringResource(
+                                R.plurals.station_editor_share_private_feeds_left_out,
+                                result.strippedPrivateFeedCount,
+                                result.strippedPrivateFeedCount
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(12.dp)
@@ -2688,34 +4386,44 @@ fun StationShareSheet(
                     }
                 }
 
+                val shareSubject = stringResource(R.string.station_editor_share_subject, details.station.name)
+                val shareText = stringResource(R.string.station_editor_share_text, details.station.name, result.shareUrl)
+                val shareLinkTitle = stringResource(R.string.station_editor_share_link)
                 Button(
                     onClick = {
                         val sendIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "${details.station.name} — Scanner by HushPod")
-                            putExtra(Intent.EXTRA_TEXT, "Tune into my \"${details.station.name}\" station on HushPod:\n${result.shareUrl}")
+                            putExtra(Intent.EXTRA_SUBJECT, shareSubject)
+                            putExtra(Intent.EXTRA_TEXT, shareText)
                         }
-                        context.startActivity(Intent.createChooser(sendIntent, "Share station link"))
+                        context.startActivity(Intent.createChooser(sendIntent, shareLinkTitle))
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Share station link")
+                    Text(shareLinkTitle)
                 }
 
+                val clipLabel = stringResource(R.string.station_editor_clip_label)
+                val copiedMessage = stringResource(R.string.station_editor_link_copied)
+                val exportChooserTitle = stringResource(R.string.station_editor_export_chooser_title)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("HushPod Station Link", result.shareUrl))
-                            Toast.makeText(context, "Copied station link", Toast.LENGTH_SHORT).show()
+                            cm?.setPrimaryClip(ClipData.newPlainText(clipLabel, result.shareUrl))
+                            Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Copy link")
+                        Text(stringResource(R.string.station_editor_copy_link))
                     }
 
                     val shareScope = rememberCoroutineScope()
@@ -2738,12 +4446,14 @@ fun StationShareSheet(
                                     putExtra(Intent.EXTRA_STREAM, uri)
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
-                                context.startActivity(Intent.createChooser(intent, "Export .hushstation.json"))
+                                context.startActivity(Intent.createChooser(intent, exportChooserTitle))
                             }
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
                     ) {
-                        Text("Export .json")
+                        Text(stringResource(R.string.station_editor_export_file))
                     }
                 }
             }
@@ -2755,7 +4465,7 @@ fun StationShareSheet(
 /**
  * Station Import Sheet for `https://hushpod.app/s#<payload>`, `hushpod://station#<payload>`,
  * and `.hushstation.json` files. Matches existing subscriptions by `<podcast:guid>` then normalized feed URL,
- * and subscribes selected missing shows in one tap!
+ * subscribes selected missing shows, and keeps errors visible on partial failures.
  */
 @Composable
 fun StationImportSheet(
@@ -2767,25 +4477,27 @@ fun StationImportSheet(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val palette = remember(payload.accentColor) { ScannerPalette.derive(payload.accentColor) }
+    val palette = ScannerPalette.deriveForTheme(payload.accentColor)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var matchedShows by remember { mutableStateOf<List<app.hushpod.scanner.MatchedImportShow>>(emptyList()) }
     val subscribeToggleByUrl = remember { mutableStateMapOf<String, Boolean>() }
     var importing by remember { mutableStateOf(false) }
-    var duplicateExists by remember { mutableStateOf(false) }
+    // Set when a station already has this name: the import is added under this free "Name (2)" instead.
+    var duplicateImportName by remember { mutableStateOf<String?>(null) }
     var failedFeeds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var importedStationPendingConfirm by remember { mutableStateOf<StationModel?>(null) }
 
     LaunchedEffect(payload) {
-        val (matches, hasDup) = withContext(Dispatchers.IO) {
+        val (matches, uniqueName) = withContext(Dispatchers.IO) {
             val subOrigins = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
             val subscribedPods = db.podcasts().allSync().filter { it.origin in subOrigins }
             val m = StationPortabilityManager.matchImportedShows(payload.shows, subscribedPods)
-            val normName = payload.name.trim().lowercase(Locale.ROOT)
-            val dup = db.stations().getActiveStationsSync().any { it.station.name.trim().lowercase(Locale.ROOT) == normName }
-            m to dup
+            val existingNames = db.stations().getActiveStationsSync().map { it.station.name }
+            m to StationPortabilityManager.uniqueStationName(payload.name, existingNames)
         }
         matchedShows = matches
-        duplicateExists = hasDup
+        duplicateImportName = uniqueName.takeIf { it != payload.name.trim() }
         subscribeToggleByUrl.clear()
         matches.forEach { m ->
             if (m.matchedPodcast == null && m.dto.feedUrl.isNotBlank()) {
@@ -2794,182 +4506,272 @@ fun StationImportSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = { if (!importing) onDismiss() }) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(palette.container)
-                        .border(1.5.dp, palette.accent, RoundedCornerShape(14.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = ScannerIcons.resolve(payload.iconId),
-                        contentDescription = null,
-                        tint = palette.accent,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = payload.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    val modeLabel = StationMode.fromDb(payload.mode).label
-                    val speedStr = payload.audioProfile?.speed?.let { " · ${it}×" }.orEmpty()
-                    Text(
-                        text = "Shared Scanner station · $modeLabel$speedStr",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+    ModalBottomSheet(
+        sheetState = sheetState,
+        // After a partial failure the station already exists: closing the sheet any way finishes
+        // the import (tunes it) just like Done, instead of leaving it created but never tuned.
+        onDismissRequest = {
+            val pending = importedStationPendingConfirm
+            when {
+                pending != null -> onImported(pending)
+                !importing -> onDismiss()
             }
-
-            if (matchedShows.isNotEmpty()) {
-                LazyColumn(
+        }
+    ) {
+        SheetOverscroll {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
+            ) {
+                val maxSheetHeight = (maxHeight * 0.85f).coerceAtLeast(320.dp)
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 260.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .heightIn(max = maxSheetHeight)
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    itemsIndexed(matchedShows) { _, item ->
-                        val existing = item.matchedPodcast
-                        val feedUrl = item.dto.feedUrl
-                        val shouldSub = existing != null || (subscribeToggleByUrl[feedUrl] == true)
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier.fillMaxWidth()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.container)
+                                .border(1.5.dp, palette.accent, RoundedCornerShape(14.dp)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Checkbox(
-                                    checked = shouldSub,
-                                    enabled = existing == null && !importing,
-                                    onCheckedChange = { subscribeToggleByUrl[feedUrl] = it }
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = existing?.fetchTitle() ?: item.dto.title.ifBlank { feedUrl },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = if (existing != null) "Already in your library" else "Will subscribe & add",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (existing != null) palette.accent else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+                            Icon(
+                                imageVector = ScannerIcons.resolve(payload.iconId),
+                                contentDescription = null,
+                                tint = palette.accentText,
+                                modifier = Modifier.size(24.dp)
+                            )
                         }
-                    }
-                }
-            }
-
-            if (failedFeeds.isNotEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "Some feeds failed to subscribe:",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                        failedFeeds.forEach { feed ->
+                        Column(Modifier.weight(1f)) {
                             Text(
-                                text = "• $feed",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = payload.name,
+                                style = MaterialTheme.typography.titleLargeEmphasized
+                            )
+                            val modeLabel = stringResource(StationMode.fromDb(payload.mode).labelRes())
+                            val speedStr = payload.audioProfile?.speed?.let { " · ${AudioPolicyResolver.formatSpeed(it)}" }.orEmpty()
+                            Text(
+                                text = stringResource(R.string.station_editor_import_subtitle, modeLabel + speedStr),
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                TextButton(enabled = !importing, onClick = onDismiss) { Text("Cancel") }
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    enabled = !importing,
-                    onClick = {
-                        importing = true
-                        failedFeeds = emptyList()
-                        scope.launch {
-                            val (created, failures) = withContext(Dispatchers.IO) {
-                                val manager = PodcastManager(db)
-                                val resolvedOrigins = ArrayList<String>()
-                                val matchedDtosByOrigin = HashMap<String, app.hushpod.scanner.HushStationShowDto>()
-                                val failList = ArrayList<String>()
-                                for (m in matchedShows) {
-                                    if (m.matchedPodcast != null) {
-                                        resolvedOrigins += m.matchedPodcast.origin
-                                        matchedDtosByOrigin[m.matchedPodcast.origin] = m.dto
-                                    } else if (subscribeToggleByUrl[m.dto.feedUrl] == true && m.dto.feedUrl.isNotBlank()) {
-                                        val ok = runCatching { manager.addPodcast(m.dto.feedUrl, null) }.isSuccess
-                                        if (ok) {
-                                            val added = db.podcasts().getSync(m.dto.feedUrl)
-                                                ?: db.podcasts().allSync().firstOrNull {
-                                                    it.origin.equals(m.dto.feedUrl, ignoreCase = true) ||
-                                                        it.feedUrl.equals(m.dto.feedUrl, ignoreCase = true)
+                    duplicateImportName?.let { newName ->
+                        Text(
+                            text = stringResource(R.string.station_editor_import_duplicate_name, payload.name.trim(), newName),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("import_duplicate_name_notice")
+                        )
+                    }
+
+                    if (matchedShows.isNotEmpty()) {
+                        LazyColumn(
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            itemsIndexed(matchedShows) { _, item ->
+                                val existing = item.matchedPodcast
+                                val feedUrl = item.dto.feedUrl
+                                val shouldSub = existing != null || (subscribeToggleByUrl[feedUrl] == true)
+                                val canToggle = existing == null && !importing && importedStationPendingConfirm == null
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        // One focus stop per show: the row is the checkbox (shows already in the
+                                        // library read as checked and disabled).
+                                        .toggleable(
+                                            value = shouldSub,
+                                            enabled = canToggle && feedUrl.isNotBlank(),
+                                            role = Role.Checkbox,
+                                            onValueChange = { subscribeToggleByUrl[feedUrl] = it }
+                                        )
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = shouldSub,
+                                            enabled = canToggle,
+                                            onCheckedChange = null,
+                                            modifier = Modifier.minimumInteractiveComponentSize()
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                text = existing?.fetchTitle() ?: item.dto.title.ifBlank { feedUrl },
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = stringResource(
+                                                    when {
+                                                        existing != null -> R.string.station_editor_import_in_library
+                                                        shouldSub -> R.string.station_editor_import_will_subscribe
+                                                        else -> R.string.station_editor_import_wont_be_added
+                                                    }
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (existing != null) {
+                                                    palette.accentTextOn(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
                                                 }
-                                            val resolvedOrigin = added?.origin ?: m.dto.feedUrl
-                                            resolvedOrigins += resolvedOrigin
-                                            matchedDtosByOrigin[resolvedOrigin] = m.dto
-                                        } else {
-                                            failList += m.dto.title.ifBlank { m.dto.feedUrl }
+                                            )
                                         }
                                     }
                                 }
-                                val sortOrder = db.stations().nextSortOrder()
-                                val (st, shows) = StationPortabilityManager.toStationEntities(
-                                    payload = payload,
-                                    resolvedOriginsInOrder = resolvedOrigins,
-                                    sortOrder = sortOrder,
-                                    matchedDtosByOrigin = matchedDtosByOrigin
-                                )
-                                db.stations().saveStationWithShows(st, shows)
-                                StationPrewarmScheduler.enqueueAsync(context, onlyStationId = st.id)
-                                st to failList
                             }
-                            importing = false
-                            if (failures.isNotEmpty()) {
-                                failedFeeds = failures
-                            }
-                            onImported(created)
                         }
                     }
-                ) {
-                    if (importing) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
+
+                    if (failedFeeds.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.WarningAmber,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = pluralStringResource(
+                                            R.plurals.station_editor_import_failed_feeds,
+                                            failedFeeds.size,
+                                            failedFeeds.size
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                                failedFeeds.forEach { feed ->
+                                    Text(
+                                        text = "• $feed",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
-                    Text(if (duplicateExists) "Duplicate" else "Add station")
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        val pending = importedStationPendingConfirm
+                        if (pending != null) {
+                            Button(
+                                onClick = { onImported(pending) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text(stringResource(R.string.station_editor_done))
+                            }
+                        } else {
+                            TextButton(
+                                enabled = !importing,
+                                onClick = onDismiss,
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text(stringResource(R.string.station_editor_cancel))
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            val importedFallbackName = stringResource(R.string.station_editor_imported_station_name)
+                            Button(
+                                enabled = !importing,
+                                onClick = {
+                                    importing = true
+                                    failedFeeds = emptyList()
+                                    scope.launch {
+                                        val (created, failures) = withContext(Dispatchers.IO) {
+                                            val manager = PodcastManager(db)
+                                            val resolvedOrigins = ArrayList<String>()
+                                            val matchedDtosByOrigin = HashMap<String, app.hushpod.scanner.HushStationShowDto>()
+                                            val failList = ArrayList<String>()
+                                            for (m in matchedShows) {
+                                                if (m.matchedPodcast != null) {
+                                                    resolvedOrigins += m.matchedPodcast.origin
+                                                    matchedDtosByOrigin[m.matchedPodcast.origin] = m.dto
+                                                } else if (subscribeToggleByUrl[m.dto.feedUrl] == true && m.dto.feedUrl.isNotBlank()) {
+                                                    val ok = runCatching { manager.addPodcast(m.dto.feedUrl, null) }.isSuccess
+                                                    if (ok) {
+                                                        val added = db.podcasts().getSync(m.dto.feedUrl)
+                                                            ?: db.podcasts().allSync().firstOrNull {
+                                                                it.origin.equals(m.dto.feedUrl, ignoreCase = true) ||
+                                                                    it.feedUrl.equals(m.dto.feedUrl, ignoreCase = true)
+                                                            }
+                                                        val resolvedOrigin = added?.origin ?: m.dto.feedUrl
+                                                        resolvedOrigins += resolvedOrigin
+                                                        matchedDtosByOrigin[resolvedOrigin] = m.dto
+                                                    } else {
+                                                        failList += m.dto.title.ifBlank { m.dto.feedUrl }
+                                                    }
+                                                }
+                                            }
+                                            val sortOrder = db.stations().nextSortOrder()
+                                            // A name already in use gets "Name (2)", "Name (3)"…
+                                            val existingNames = db.stations().getActiveStationsSync().map { it.station.name }
+                                            val (st, shows) = StationPortabilityManager.toStationEntities(
+                                                payload = payload,
+                                                resolvedOriginsInOrder = resolvedOrigins,
+                                                sortOrder = sortOrder,
+                                                matchedDtosByOrigin = matchedDtosByOrigin,
+                                                existingStationNames = existingNames,
+                                                fallbackName = importedFallbackName
+                                            )
+                                            db.stations().saveStationWithShows(st, shows)
+                                            StationPrewarmScheduler.enqueueAsync(context, onlyStationId = st.id)
+                                            st to failList
+                                        }
+                                        importing = false
+                                        if (failures.isNotEmpty()) {
+                                            failedFeeds = failures
+                                            importedStationPendingConfirm = created
+                                        } else {
+                                            onImported(created)
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                if (importing) {
+                                    LoadingIndicator(modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Text(stringResource(R.string.station_editor_add_station))
+                            }
+                        }
+                    }
                 }
             }
-            Spacer(Modifier.height(10.dp))
         }
     }
 }

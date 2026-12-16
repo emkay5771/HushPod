@@ -7,6 +7,7 @@
 package app.hushpod.ui.route.settings.pane
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Edit
@@ -30,7 +32,9 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -40,12 +44,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import app.hushpod.R
 import app.hushpod.ScannerLayout
 import app.hushpod.SwipeQueuePreference
+import app.hushpod.api.db.model.StationScope
 import app.hushpod.api.db.model.StationWithDetails
 import app.hushpod.ui.component.settings.SettingsListItem
 import app.hushpod.ui.component.settings.SettingsSwitchListItem
@@ -57,6 +69,7 @@ import app.hushpod.ui.scanner.NewStationWizardSheet
 import app.hushpod.ui.scanner.ScannerIcons
 import app.hushpod.ui.scanner.StationEditorSheet
 import app.hushpod.ui.scanner.StationShareSheet
+import app.hushpod.ui.scanner.displayLabel
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
@@ -85,6 +98,9 @@ fun SettingsScannerPane(
     val stations by remember(db) { db.stations().observeActiveStations() }.collectAsState(initial = emptyList())
     val requestTurnOffScanner = app.hushpod.ui.scanner.LocalRequestTurnOffScanner.current
 
+    // Group headers are plain strings built outside composition (lint: LocalContextGetResourceValueCall).
+    val resources = LocalResources.current
+
     var showCreateWizard by remember { mutableStateOf(false) }
     var editingStation by remember { mutableStateOf<StationWithDetails?>(null) }
     var sharingStation by remember { mutableStateOf<StationWithDetails?>(null) }
@@ -95,7 +111,7 @@ fun SettingsScannerPane(
             CenterAlignedTopAppBar(
                 scrollBehavior = scrollBehavior,
                 navigationIcon = navigationIcon,
-                title = { Text("Scanner") }
+                title = { Text(stringResource(R.string.route_scanner)) }
             )
         }
     ) { inset ->
@@ -106,7 +122,7 @@ fun SettingsScannerPane(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
         ) {
-            settingsGroup(header = "Scanner tab & Android Auto", key = "scanner_master", spaceAbove = 0.dp) {
+            settingsGroup(header = resources.getString(R.string.scanner_settings_section_tab), key = "scanner_master", spaceAbove = 0.dp) {
                 row { pos ->
                     SettingsSwitchListItem(
                         checked = scannerEnabled,
@@ -118,15 +134,15 @@ fun SettingsScannerPane(
                             }
                         },
                         icon = { Icon(Icons.Rounded.Radio, contentDescription = null) },
-                        label = "Enable Scanner",
-                        description = "Show the Scanner tab and station switcher",
+                        label = stringResource(R.string.scanner_settings_enable),
+                        description = stringResource(R.string.scanner_settings_enable_description),
                         index = pos.index,
                         count = pos.count
                     )
                 }
                 row { pos ->
                     SettingsSwitchListItem(
-                        modifier = Modifier.alpha(if (scannerEnabled) 1f else 0.45f),
+                        enabled = scannerEnabled,
                         checked = showPlaylists,
                         onCheckedChange = { show ->
                             if (scannerEnabled) {
@@ -134,23 +150,23 @@ fun SettingsScannerPane(
                             }
                         },
                         icon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, contentDescription = null) },
-                        label = "Show playlists on Scanner",
-                        description = "Include enabled playlists as dial channels",
+                        label = stringResource(R.string.scanner_show_playlists),
+                        description = stringResource(R.string.scanner_settings_show_playlists_description),
                         index = pos.index,
                         count = pos.count
                     )
                 }
             }
 
-            settingsGroup(header = "Tuner feel", key = "scanner_feel") {
+            settingsGroup(header = resources.getString(R.string.scanner_settings_section_feel), key = "scanner_feel") {
                 row { pos ->
-                    SettingsListItem(
-                        modifier = Modifier.alpha(if (scannerEnabled) 1f else 0.45f),
-                        icon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
-                        label = "Dial style",
+                    ScannerChoiceRow(
+                        icon = Icons.Rounded.Tune,
+                        label = stringResource(R.string.scanner_dial_layout_title),
+                        enabled = scannerEnabled,
                         supportingContent = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Choose how you tune between stations")
+                                Text(stringResource(R.string.scanner_settings_dial_layout_description))
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     ScannerLayout.entries.forEach { layout ->
                                         FilterChip(
@@ -159,20 +175,19 @@ fun SettingsScannerPane(
                                             onClick = {
                                                 scope.launch { settingsRepository.scanner.setScannerLayout(layout) }
                                             },
-                                            label = { Text(layout.label) }
+                                            label = { Text(layout.displayLabel()) }
                                         )
                                     }
                                 }
                             }
                         },
                         index = pos.index,
-                        count = pos.count,
-                        onClick = {}
+                        count = pos.count
                     )
                 }
                 row { pos ->
                     SettingsSwitchListItem(
-                        modifier = Modifier.alpha(if (scannerEnabled) 1f else 0.45f),
+                        enabled = scannerEnabled,
                         checked = sfxEnabled,
                         onCheckedChange = { on ->
                             if (scannerEnabled) {
@@ -180,15 +195,15 @@ fun SettingsScannerPane(
                             }
                         },
                         icon = { Icon(Icons.Rounded.GraphicEq, contentDescription = null) },
-                        label = "Tuning sounds",
-                        description = "Play subtle clicks and a lock chime when tuning",
+                        label = stringResource(R.string.scanner_settings_sounds),
+                        description = stringResource(R.string.scanner_settings_sounds_description),
                         index = pos.index,
                         count = pos.count
                     )
                 }
                 row { pos ->
                     SettingsSwitchListItem(
-                        modifier = Modifier.alpha(if (scannerEnabled) 1f else 0.45f),
+                        enabled = scannerEnabled,
                         checked = hapticsEnabled,
                         onCheckedChange = { on ->
                             if (scannerEnabled) {
@@ -196,15 +211,15 @@ fun SettingsScannerPane(
                             }
                         },
                         icon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
-                        label = "Haptic feedback",
-                        description = "Vibrate on dial ticks and station lock",
+                        label = stringResource(R.string.scanner_settings_haptics),
+                        description = stringResource(R.string.scanner_settings_haptics_description),
                         index = pos.index,
                         count = pos.count
                     )
                 }
                 row { pos ->
                     SettingsSwitchListItem(
-                        modifier = Modifier.alpha(if (scannerEnabled) 1f else 0.45f),
+                        enabled = scannerEnabled,
                         checked = motionEnabled,
                         onCheckedChange = { on ->
                             if (scannerEnabled) {
@@ -212,15 +227,15 @@ fun SettingsScannerPane(
                             }
                         },
                         icon = { Icon(Icons.Rounded.MotionPhotosOn, contentDescription = null) },
-                        label = "Tuning animations",
-                        description = "Animate dial and card transitions",
+                        label = stringResource(R.string.scanner_settings_animations),
+                        description = stringResource(R.string.scanner_settings_animations_description),
                         index = pos.index,
                         count = pos.count
                     )
                 }
                 row { pos ->
                     SettingsSwitchListItem(
-                        modifier = Modifier.alpha(if (scannerEnabled) 1f else 0.45f),
+                        enabled = scannerEnabled,
                         checked = loopEnabled,
                         onCheckedChange = { on ->
                             if (scannerEnabled) {
@@ -228,26 +243,26 @@ fun SettingsScannerPane(
                             }
                         },
                         icon = { Icon(Icons.Rounded.Loop, contentDescription = null) },
-                        label = "Loop around dial ends",
-                        description = "Wrap from the last station back to the first",
+                        label = stringResource(R.string.scanner_settings_loop),
+                        description = stringResource(R.string.scanner_settings_loop_description),
                         index = pos.index,
                         count = pos.count
                     )
                 }
                 row { pos ->
-                    SettingsListItem(
-                        modifier = Modifier.alpha(if (scannerEnabled) 1f else 0.45f),
-                        icon = { Icon(Icons.Rounded.SwipeRight, contentDescription = null) },
-                        label = "\"Play next\" swipe target",
+                    ScannerChoiceRow(
+                        icon = Icons.Rounded.SwipeRight,
+                        label = stringResource(R.string.scanner_settings_swipe_target),
+                        enabled = scannerEnabled,
                         supportingContent = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Where swiping an episode to Play next sends it while a station is active")
+                                Text(stringResource(R.string.scanner_settings_swipe_target_description))
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf(
-                                        SwipeQueuePreference.ASK to "Ask each time",
-                                        SwipeQueuePreference.STATION_NEXT to "Active station",
-                                        SwipeQueuePreference.UP_NEXT_TOP to "Up Next (top)",
-                                        SwipeQueuePreference.UP_NEXT_BOTTOM to "Up Next (end)"
+                                        SwipeQueuePreference.ASK to stringResource(R.string.scanner_settings_swipe_ask),
+                                        SwipeQueuePreference.STATION_NEXT to stringResource(R.string.scanner_settings_swipe_station),
+                                        SwipeQueuePreference.UP_NEXT_TOP to stringResource(R.string.scanner_settings_swipe_up_next_top),
+                                        SwipeQueuePreference.UP_NEXT_BOTTOM to stringResource(R.string.scanner_settings_swipe_up_next_end)
                                     ).forEach { (pref, lbl) ->
                                         FilterChip(
                                             selected = swipePref == pref,
@@ -262,21 +277,28 @@ fun SettingsScannerPane(
                             }
                         },
                         index = pos.index,
-                        count = pos.count,
-                        onClick = {}
+                        count = pos.count
                     )
                 }
             }
 
-            settingsGroup(header = "Your stations (${stations.size})", key = "scanner_stations") {
+            settingsGroup(header = resources.getString(R.string.scanner_settings_section_stations, stations.size), key = "scanner_stations") {
                 stations.forEach { st ->
                     row { pos ->
                         SettingsListItem(
-                            modifier = Modifier.alpha(if (scannerEnabled) 1f else 0.45f),
                             icon = { Icon(ScannerIcons.resolve(st.station.iconId), contentDescription = null) },
                             label = st.station.name,
-                            description = "${st.station.modeEnum.label} · ${if (st.station.scopeEnum.name == "ALL_SHOWS") "All shows" else "${st.shows.size} shows"}",
-                            trailingContent = { Icon(Icons.Rounded.Edit, contentDescription = "Edit") },
+                            description = stringResource(
+                                R.string.lineup_meta_join,
+                                st.station.modeEnum.displayLabel(),
+                                if (st.station.scopeEnum == StationScope.ALL_SHOWS) {
+                                    stringResource(R.string.scanner_settings_all_shows)
+                                } else {
+                                    pluralStringResource(R.plurals.scanner_settings_show_count, st.shows.size, st.shows.size)
+                                }
+                            ),
+                            trailingContent = { Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.common_action_edit)) },
+                            enabled = scannerEnabled,
                             index = pos.index,
                             count = pos.count,
                             onClick = { if (scannerEnabled) editingStation = st }
@@ -285,10 +307,10 @@ fun SettingsScannerPane(
                 }
                 row { pos ->
                     SettingsListItem(
-                        modifier = Modifier.alpha(if (scannerEnabled) 1f else 0.45f),
                         icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                        label = "Create new station",
-                        description = "Pick a starter template, link a Home folder, or build from scratch",
+                        label = stringResource(R.string.scanner_settings_create),
+                        description = stringResource(R.string.scanner_settings_create_description),
+                        enabled = scannerEnabled,
                         index = pos.index,
                         count = pos.count,
                         onClick = { if (scannerEnabled) showCreateWizard = true }
@@ -330,4 +352,43 @@ fun SettingsScannerPane(
             onDismiss = { sharingStation = null }
         )
     }
+}
+
+/**
+ * A settings row whose choices are the chips inside it.  Drawn like [SettingsListItem], but the row
+ * itself isn't a button: with an empty onClick TalkBack offered "double-tap to activate" and nothing
+ * happened.
+ */
+@Composable
+private fun ScannerChoiceRow(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    index: Int,
+    count: Int,
+    modifier: Modifier = Modifier,
+    supportingContent: @Composable () -> Unit
+) {
+    SegmentedListItem(
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        modifier = if (count == 1) modifier.clip(RoundedCornerShape(16.dp)) else modifier,
+        enabled = enabled,
+        leadingContent = {
+            // Decorative: the label names the row.
+            Box(
+                Modifier
+                    .padding(8.dp)
+                    .clearAndSetSemantics { },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null)
+            }
+        },
+        supportingContent = supportingContent,
+        verticalAlignment = Alignment.CenterVertically,
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ),
+        content = { Text(label) }
+    )
 }

@@ -110,11 +110,9 @@ interface ListDao {
         episodeId: String?
     )
 
-    @Query("UPDATE list SET resume_episode_id = NULL, updated_at = :updatedAt WHERE resume_episode_id = :episodeId")
-    suspend fun clearResumeForCompletedEpisode(
-        episodeId: String,
-        updatedAt: Long = System.currentTimeMillis()
-    )
+    // Leaves updated_at alone: finishing an episode isn't new content, and the Scanner's "new" dot reads updated_at.
+    @Query("UPDATE list SET resume_episode_id = NULL WHERE resume_episode_id = :episodeId")
+    suspend fun clearResumeForCompletedEpisode(episodeId: String)
 
     @Update
     suspend fun update(list: ListModel)

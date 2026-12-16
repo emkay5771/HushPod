@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Scanner screen, players' station controls (strings shared by the Scanner surfaces) -->
+    <string name="scanner_action_tune_in">Dinle</string>
+    <string name="scanner_station_created">%1$s oluşturuldu</string>
+    <string name="scanner_station_imported">%1$s eklendi</string>
+    <string name="scanner_action_undo">Geri al</string>
+    <string name="scanner_undo_skipped_until_tomorrow">Yarına kadar atlandı</string>
+    <string name="scanner_undo_skipped_until_time">%1$s saatine kadar atlandı</string>
+    <string name="scanner_undo_skipped_until_time_tomorrow">Yarın %1$s saatine kadar atlandı</string>
+    <string name="scanner_undo_skipped_new_around">Atlandı · Yeni bölüm %1$s civarı</string>
+    <string name="scanner_undo_skipped">Atlandı</string>
+    <string name="scanner_status_checking_audio">Yayında · Ses kontrol ediliyor…</string>
+    <string name="scanner_status_waiting_for_wifi">Yayında · Wi-Fi bekleniyor…</string>
+    <string name="scanner_channel_up_next">Sıradaki</string>
+    <string name="scanner_previous_channel">Önceki kanal</string>
+    <string name="scanner_next_channel">Sonraki kanal</string>
+    <string name="scanner_rail_audio_check_failed">%1$s · Ses kontrolü başarısız oldu</string>
+    <string name="scanner_rail_checking_audio">%1$s · Ses kontrol ediliyor…</string>
+    <string name="scanner_rail_waiting_for_wifi">%1$s · Wi-Fi bekleniyor…</string>
+    <string name="scanner_turned_off">Scanner kapatıldı</string>
+    <string name="scanner_a11y_tuner">Kanal kadranı, %1$s</string>
+    <string name="scanner_a11y_channel_state">Kanal %1$d / %2$d, %3$s</string>
+    <string name="scanner_a11y_playlist_state">Çalma listesi, %1$s</string>
+    <string name="scanner_a11y_new_episodes">Yeni bölümler</string>
+    <string name="scanner_a11y_channel_list">Tüm kanalları göster</string>
+    <string name="scanner_a11y_expanded">Genişletildi</string>
+    <string name="scanner_a11y_collapsed">Daraltıldı</string>
+    <string name="scanner_action_go_to_show">Podcast’e git</string>
+    <string name="scanner_action_open_now_playing">Oynatıcıyı aç</string>
+    <string name="scanner_popover_up_next_sub">Seçtiğiniz bölümler</string>
+    <string name="scanner_popover_playlist_sub">Çalma listesi</string>
+    <string name="scanner_action_skip_episode">Bölümü atla</string>
+    <string name="scanner_a11y_skip_playlist_episode">%1$s atla</string>
+    <string name="scanner_status_check_failed">Duraklatıldı · Ses kontrolü başarısız oldu</string>
+    <string name="scanner_status_on_air_original">Yayında · Orijinal ses</string>
+    <string name="scanner_status_paused_original">Duraklatıldı · Orijinal ses</string>
+    <string name="scanner_status_on_air_clean">Yayında · Temiz ve hazır</string>
+    <string name="scanner_status_paused_clean">Duraklatıldı · Temiz ve hazır</string>
+    <string name="scanner_status_on_air_ads">Yayında · Reklamlar atlandı</string>
+    <string name="scanner_status_paused_ads">Duraklatıldı · Reklamlar atlandı</string>
+    <string name="scanner_status_on_air_ready">Yayında · Hazır</string>
+    <string name="scanner_status_paused_ready">Duraklatıldı · Hazır</string>
+    <plurals name="scanner_status_up_next_episodes">
+        <item quantity="one">Sıradaki · %1$d bölüm</item>
+        <item quantity="other">Sıradaki · %1$d bölüm</item>
+    </plurals>
+    <plurals name="scanner_status_playlist_episodes">
+        <item quantity="one">Çalma listesi · %1$d bölüm</item>
+        <item quantity="other">Çalma listesi · %1$d bölüm</item>
+    </plurals>
+    <string name="scanner_action_retry">Yeniden dene</string>
+    <string name="scanner_queued_next_on">%1$s içinde sıraya alındı</string>
+    <string name="scanner_action_play">Oynat</string>
+    <string name="scanner_action_pause">Duraklat</string>
+    <string name="scanner_key_playing">Çalıyor</string>
+    <string name="scanner_coming_up_next">Sonraki yayın</string>
+    <string name="scanner_full_lineup">Tüm yayın akışı</string>
+
+    <!-- Top bar and overflow menu (ScannerRoute) -->
+    <string name="scanner_a11y_menu">Scanner menüsü</string>
+    <string name="scanner_a11y_enabled">Etkin</string>
+    <string name="scanner_menu_reorder_stations">İstasyonları yeniden sırala…</string>
+    <string name="scanner_menu_import_link">İstasyon bağlantısını içe aktar…</string>
+    <string name="scanner_menu_import_file">.hushstation.json içe aktar…</string>
+    <string name="scanner_show_playlists">Çalma listelerini Scanner’da göster</string>
+    <string name="scanner_menu_edit_playlist">Çalma listesi ayarlarını düzenle…</string>
+    <string name="scanner_menu_dial_layout">Kadran düzeni…</string>
+    <string name="scanner_menu_settings">Scanner ayarları</string>
+    <string name="scanner_menu_turn_off">Scanner’ı kapat</string>
+    <string name="scanner_import_file_error">Bu .hushstation.json dosyası okunamadı.</string>
+
+    <!-- Import station link dialog -->
+    <string name="scanner_import_link_title">İstasyon bağlantısını içe aktar</string>
+    <string name="scanner_import_link_label">İstasyon bağlantısı veya JSON</string>
+    <string name="scanner_import_link_error">Bu istasyon bağlantısı veya JSON okunamadı.</string>
+    <string name="scanner_import_link_preview">Önizleme</string>
+
+    <!-- Dial layout dialog and the three layouts (also the Settings chips) -->
+    <string name="scanner_dial_layout_title">Kadran düzeni</string>
+    <string name="scanner_layout_thumb_arc_description">Radyo ekranı ve kayıtlı istasyonlarla köşede büyük kadran</string>
+    <string name="scanner_layout_jog_description">Jog tekerlekli radyo frekans bandı</string>
+    <string name="scanner_layout_modern_description">Bir sıra istasyon düğmesi olan sade kart</string>
+
+    <!-- Reorder stations sheet -->
+    <string name="scanner_reorder_title">İstasyonları yeniden sırala</string>
+    <string name="scanner_reorder_subtitle">Kadran sırasını belirlemek için tutamaçları sürükleyin</string>
+    <string name="scanner_reorder_drag">%1$s öğesini taşımak için sürükleyin</string>
+    <string name="scanner_reorder_channel">CH %1$d</string>
+    <string name="scanner_reorder_save">Sırayı kaydet</string>
+
+    <!-- First-run card (no stations yet) -->
+    <string name="scanner_starter_title">Podcast’lerinizi kişisel radyo istasyonlarına dönüştürün</string>
+    <string name="scanner_starter_body">İstasyon kurmak için bir şablon seçin ya da kendinizinkini oluşturun. Her istasyon kaldığınız yeri hatırlar ve kendi ses ayarlarına sahiptir.</string>
+    <string name="scanner_starter_custom">Özel istasyon oluştur</string>
+
+    <!-- Tuner deck: radio display, preset bank and dock (the ALL CAPS text is display text by design) -->
+    <string name="scanner_readout_channel">CH %1$d/%2$d</string>
+    <string name="scanner_readout_playlist">LİSTE</string>
+    <string name="scanner_vfd_up_next">SIRADAKİ</string>
+    <string name="scanner_toggle_dial">KADRAN</string>
+    <string name="scanner_toggle_jog">JOG</string>
+    <string name="scanner_dial_tune">ÇEVİR</string>
+    <string name="scanner_preset_bank_title">HAFIZA · DOĞRUDAN AYAR</string>
+    <string name="scanner_preset_new_station">YENİ İSTASYON</string>
+    <string name="scanner_a11y_hide_channel_list">Tüm kanalları gizle</string>
+    <string name="scanner_dock_new">Yeni</string>
+
+    <!-- On Air card -->
+    <string name="scanner_a11y_share_station">İstasyonu paylaş</string>
+    <string name="scanner_card_nothing_queued">Şu an sırada bir şey yok</string>
+    <string name="scanner_card_all_caught_up">Bu kanaldaki her şeyi dinlediniz</string>
+    <string name="scanner_badge_custom_filter">Özel filtre</string>
+    <string name="scanner_badge_downloaded_only">Yalnızca indirilenler</string>
+    <string name="scanner_age_yesterday">Dün</string>
+    <plurals name="scanner_age_days_ago">
+        <item quantity="one">%1$d gün önce</item>
+        <item quantity="other">%1$d gün önce</item>
+    </plurals>
+    <plurals name="scanner_age_weeks_ago">
+        <item quantity="one">%1$d hafta önce</item>
+        <item quantity="other">%1$d hafta önce</item>
+    </plurals>
+    <string name="scanner_audio_check_failed_detail">Ses kontrolü başarısız oldu: %1$s</string>
+    <string name="scanner_check_downloading_first">İndiriliyor, ardından ses kontrol edilecek</string>
+    <string name="scanner_check_waiting_for_charger">Ses, telefon şarj olurken kontrol edilecek. Devam etmek için bölümü atlayın.</string>
+
+    <!-- Now Playing station switcher -->
+    <string name="scanner_popover_title">İSTASYON DEĞİŞTİR</string>
+    <string name="scanner_popover_switch_to_up_next_count">Sıradakine geç (%1$d)</string>
+    <string name="scanner_popover_go_to_up_next">CH 0 →</string>
+
+    <!-- Icon picker -->
+    <string name="scanner_icon_search">Simge ara…</string>
+    <string name="scanner_icon_category_daily">Günlük</string>
+    <string name="scanner_icon_category_mood">Ruh hali</string>
+    <string name="scanner_icon_category_topics">Konular</string>
+    <string name="scanner_icon_category_drive">Yolda</string>
+    <string name="scanner_icon_coffee">Kahve</string>
+    <string name="scanner_icon_heart">Kalp</string>
+    <string name="scanner_icon_bolt">Şimşek</string>
+    <string name="scanner_icon_book">Kitap</string>
+    <string name="scanner_icon_car">Araba</string>
+    <string name="scanner_icon_headphones">Kulaklık</string>
+    <string name="scanner_icon_sun">Güneş</string>
+    <string name="scanner_icon_moon">Ay</string>
+    <string name="scanner_icon_train">Tren</string>
+    <string name="scanner_icon_mic">Mikrofon</string>
+    <string name="scanner_icon_globe">Dünya</string>
+    <string name="scanner_icon_flame">Alev</string>
+    <string name="scanner_icon_leaf">Yaprak</string>
+    <string name="scanner_icon_workout">Egzersiz</string>
+    <string name="scanner_icon_music">Müzik</string>
+    <string name="scanner_icon_work">İş</string>
+    <string name="scanner_icon_home">Ev</string>
+    <string name="scanner_icon_sparkles">Pırıltı</string>
+    <string name="scanner_icon_compass">Pusula</string>
+    <string name="scanner_icon_clock">Saat</string>
+    <string name="scanner_icon_kids">Çocuklar</string>
+    <string name="scanner_icon_film">Film</string>
+    <string name="scanner_icon_gamepad">Oyun kolu</string>
+    <string name="scanner_icon_cook">Yemek</string>
+    <string name="scanner_icon_walk">Yürüyüş</string>
+
+    <!-- Settings → Scanner, and the Scanner row on the Settings home -->
+    <string name="scanner_settings_section_tab">Scanner sekmesi ve Android Auto</string>
+    <string name="scanner_settings_enable">Scanner’ı etkinleştir</string>
+    <string name="scanner_settings_enable_description">Scanner sekmesini ve istasyon değiştiriciyi gösterir</string>
+    <string name="scanner_settings_show_playlists_description">Etkin çalma listelerini kadranda kanal olarak ekler</string>
+    <string name="scanner_settings_section_feel">Kadran hissi</string>
+    <string name="scanner_settings_dial_layout_description">İstasyonlar arasında nasıl geçeceğinizi seçin</string>
+    <string name="scanner_settings_sounds">Kadran sesleri</string>
+    <string name="scanner_settings_sounds_description">Kadranı çevirirken hafif tıklamalar ve istasyon bulununca bir ses çalar</string>
+    <string name="scanner_settings_haptics">Dokunsal geri bildirim</string>
+    <string name="scanner_settings_haptics_description">Kadranın her adımında ve istasyon bulununca titrer</string>
+    <string name="scanner_settings_animations">Kadran animasyonları</string>
+    <string name="scanner_settings_animations_description">Kadranı ve kart geçişlerini canlandırır</string>
+    <string name="scanner_settings_loop">Kadranın sonunda başa dön</string>
+    <string name="scanner_settings_loop_description">Son istasyondan ilkine geri döner</string>
+    <string name="scanner_settings_swipe_target">\"Sonra çal\" kaydırma hedefi</string>
+    <string name="scanner_settings_swipe_target_description">Bir istasyon çalarken \"Sonra çal\" kaydırmasının bölümü nereye ekleyeceği</string>
+    <string name="scanner_settings_swipe_ask">Her seferinde sor</string>
+    <string name="scanner_settings_swipe_station">Etkin istasyon</string>
+    <string name="scanner_settings_swipe_up_next_top">Sıradaki (en üste)</string>
+    <string name="scanner_settings_swipe_up_next_end">Sıradaki (en sona)</string>
+    <string name="scanner_settings_section_stations">İstasyonlarınız (%1$d)</string>
+    <string name="scanner_settings_all_shows">Tüm podcast’ler</string>
+    <plurals name="scanner_settings_show_count">
+        <item quantity="one">%1$d podcast</item>
+        <item quantity="other">%1$d podcast</item>
+    </plurals>
+    <string name="scanner_settings_create">Yeni istasyon oluştur</string>
+    <string name="scanner_settings_create_description">Bir şablon seçin, ana sayfa klasörü bağlayın ya da sıfırdan oluşturun</string>
+    <string name="scanner_settings_summary_on">Açık · %1$s · %2$s</string>
+    <string name="scanner_settings_summary_no_stations">Henüz istasyon yok</string>
+    <plurals name="scanner_settings_summary_stations">
+        <item quantity="one">%1$d istasyon</item>
+        <item quantity="other">%1$d istasyon</item>
+    </plurals>
+    <string name="scanner_settings_summary_off">Kapalı — kişisel radyo istasyonlarını açmak için dokunun</string>
+
+    <!-- Turn off Scanner dialog and the "bottom bar is full" notice (Main) -->
+    <string name="scanner_turn_off_title">Scanner kapatılsın mı?</string>
+    <string name="scanner_turn_off_body">Scanner istasyonları ve çalma listeleri kayıtlı kalır. Scanner’ı istediğiniz zaman Ayarlar → Scanner bölümünden yeniden açabilirsiniz.</string>
+    <string name="scanner_turn_off_confirm">Kapat</string>
+    <string name="scanner_tabs_full_title">Scanner istasyonları hazır</string>
+    <string name="scanner_tabs_full_body">Alt çubuğunuzda zaten 5 özel sekme olduğu için düzeninizi değiştirmedik. Scanner’ı istediğiniz zaman Ayarlar → Görünüm → Navigation bölümünden alt çubuğa ekleyebilir veya istasyonları Ayarlar → Scanner bölümünden yönetebilirsiniz.</string>
+    <string name="scanner_tabs_full_customize">Sekmeleri özelleştir</string>
+    <string name="scanner_tabs_full_got_it">Anladım</string>
+
+    <!-- Play next / Add to playlist while a station or playlist is playing (swipe actions, queue button) -->
+    <string name="scanner_play_next">Sonra çal</string>
+    <string name="scanner_play_last">En son çal</string>
+    <string name="scanner_play_next_in_up_next">Sıradakinin başına ekle</string>
+    <string name="scanner_play_last_in_up_next">Sıradakinin sonuna ekle</string>
+    <string name="scanner_play_next_in_station">%1$s içinde sonra çal</string>
+    <string name="scanner_add_to_playlist">%1$s listesine ekle</string>
+    <string name="scanner_swipe_remember_choice">Kaydırmalar için seçimimi hatırla</string>
+    <string name="scanner_will_play_next">Sonra çalınacak</string>
+    <string name="scanner_will_play_next_in_up_next">Sıradakinin başına eklendi</string>
+    <string name="scanner_added_to_end_of_up_next">Sıradakinin sonuna eklendi</string>
+    <string name="scanner_added_to_playlist">%1$s listesine eklendi</string>
+    <string name="scanner_already_in_playlist">Zaten %1$s listesinde</string>
+
+    <!-- "Use default" audio summary in the station wizard and editor -->
+    <string name="scanner_policy_words_strict">Sıkı kelime susturma</string>
+    <string name="scanner_policy_words_standard">Kelime susturma</string>
+    <string name="scanner_policy_words_light">Hafif kelime susturma</string>
+    <string name="scanner_policy_skip_explicit_religious">Müstehcen ve dini içeriği atla</string>
+    <string name="scanner_policy_skip_explicit">Müstehcen içeriği atla</string>
+    <string name="scanner_policy_skip_religious">Dini içeriği atla</string>
+    <string name="scanner_policy_skip_ads">Reklamları atla</string>
+    <string name="scanner_policy_currently_both">Şu an: %1$s + %2$s</string>
+    <string name="scanner_policy_currently_only">Şu an: yalnızca %1$s</string>
+    <string name="scanner_policy_currently_original">Şu an: Orijinal ses (filtre yok)</string>
+    <plurals name="scanner_policy_customized_shows">
+        <item quantity="one">%1$s · %2$d podcast özelleştirildi</item>
+        <item quantity="other">%1$s · %2$d podcast özelleştirildi</item>
+    </plurals>
+
+    <!-- When shows release episodes (station wizard and editor show lists and preview) -->
+    <string name="scanner_cadence_in_order">Sırayla çalar</string>
+    <string name="scanner_cadence_weekdays">Hafta içi</string>
+    <string name="scanner_cadence_daily">Her gün</string>
+    <string name="scanner_cadence_weekly_on">Haftalık · %1$s</string>
+    <string name="scanner_cadence_with_time">%1$s · ~%2$s</string>
+    <string name="scanner_cadence_two_days">%1$s ve %2$s</string>
+    <string name="scanner_cadence_three_days">%1$s, %2$s ve %3$s</string>
+    <string name="scanner_cadence_times_per_week">Haftada %1$d kez</string>
+    <string name="scanner_cadence_no_schedule">Düzenli bir takvimi yok</string>
+    <string name="scanner_insight_daily">Yeni günlük bölümler ~%1$s civarında</string>
+    <plurals name="scanner_insight_weekly_on_days">
+        <item quantity="one">%1$d haftalık podcast (%2$s)</item>
+        <item quantity="other">%1$d haftalık podcast (%2$s)</item>
+    </plurals>
+    <plurals name="scanner_insight_weekly">
+        <item quantity="one">%1$d haftalık podcast</item>
+        <item quantity="other">%1$d haftalık podcast</item>
+    </plurals>
+    <plurals name="scanner_insight_serial">
+        <item quantity="one">%1$d dizi podcast</item>
+        <item quantity="other">%1$d dizi podcast</item>
+    </plurals>
+</resources>

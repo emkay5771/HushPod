@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lineup_tab_station">Bu istasyon (%1$s)</string>
+    <string name="lineup_tab_station_plain">Bu istasyon</string>
+    <string name="lineup_tab_playlist">Bu çalma listesi (%1$s)</string>
+    <string name="lineup_tab_playlist_plain">Bu çalma listesi</string>
+    <string name="lineup_tab_up_next">Sıradaki (%1$d)</string>
+    <string name="lineup_up_next_name">Sıradaki</string>
+    <string name="lineup_header_playing_from">Çalan: %1$s · %2$s</string>
+    <string name="lineup_header_playing_from_no_time">Çalan: %1$s</string>
+    <string name="lineup_header_name_time">%1$s · %2$s</string>
+    <string name="lineup_station_downloaded_only">Yalnızca indirilen bölümler</string>
+    <plurals name="lineup_playlist_status">
+        <item quantity="one">Çalma listesi · %1$d bölüm</item>
+        <item quantity="other">Çalma listesi · %1$d bölüm</item>
+    </plurals>
+    <string name="lineup_up_next_saved_note">Sıradakine geri döndüğünüzde kaldığınız yerden devam eder</string>
+    <string name="lineup_action_switch_to_up_next">Sıradakine geç</string>
+    <string name="lineup_action_edit_station">İstasyonu düzenle</string>
+    <string name="lineup_action_clear">Temizle</string>
+    <string name="lineup_action_clear_up_next">Sıradakini temizle</string>
+    <string name="lineup_clear_dialog_title">Sıradaki temizlensin mi?</string>
+    <plurals name="lineup_clear_dialog_body">
+        <item quantity="one">%1$d bölüm sıradan çıkarılsın mı? Çalan bölüm çalmaya devam eder.</item>
+        <item quantity="other">%1$d bölümün tümü sıradan çıkarılsın mı? Çalan bölüm çalmaya devam eder.</item>
+    </plurals>
+    <string name="lineup_action_cancel">İptal</string>
+    <string name="lineup_loading">Yayın akışı yükleniyor</string>
+
+    <string name="lineup_section_queued_next">SIRAYA EKLENENLER</string>
+    <string name="lineup_section_coming_up">SIRADA</string>
+    <string name="lineup_section_more_unplayed">Ardından dinlenmemiş diğer bölümler</string>
+    <string name="lineup_section_skipped_today">Bugün atlananlar (%1$d)</string>
+    <string name="lineup_section_resets_tomorrow">Yarın geri gelir</string>
+    <string name="lineup_section_resets_at">%1$s itibarıyla geri gelir</string>
+    <string name="lineup_section_resets_at_tomorrow">Yarın %1$s itibarıyla geri gelir</string>
+
+    <string name="lineup_tag_on_air">YAYINDA</string>
+    <string name="lineup_tag_in_progress">DEVAM EDİYOR</string>
+    <string name="lineup_chip_new_today_just_now">Bugün yeni · Az önce</string>
+    <string name="lineup_chip_new_today_hours_ago">Bugün yeni · %1$d sa önce</string>
+    <string name="lineup_chip_new_around">Yeni bölüm %1$s civarı · Beklemek için bunu atlayın</string>
+    <string name="lineup_chip_waiting_for_wifi">İndirmek için Wi-Fi bekleniyor</string>
+    <string name="lineup_chip_checking_before_play">Çalmadan önce ses kontrol ediliyor</string>
+    <string name="lineup_meta_next_in_series">Serinin sonraki bölümü</string>
+    <string name="lineup_meta_older_episode">Eski bölüm</string>
+
+    <string name="lineup_time_minutes">%1$d dk</string>
+    <string name="lineup_time_hours">%1$d sa</string>
+    <string name="lineup_time_hours_minutes">%1$d sa %2$d dk</string>
+    <string name="lineup_time_left">%1$s kaldı</string>
+
+    <string name="lineup_action_skip_until_tomorrow">Yarına kadar atla</string>
+    <string name="lineup_action_skip_until_tomorrow_named">Yarına kadar atla: %1$s</string>
+    <string name="lineup_action_skip_until_time">%1$s saatine kadar atla</string>
+    <string name="lineup_action_skip_until_time_tomorrow">Yarın %1$s saatine kadar atla</string>
+    <string name="lineup_action_skip_until_time_named">%2$s saatine kadar atla: %1$s</string>
+    <string name="lineup_action_skip_until_time_tomorrow_named">Yarın %2$s saatine kadar atla: %1$s</string>
+    <string name="lineup_action_skip_episode">Bölümü atla</string>
+    <string name="lineup_action_skip_episode_named">Atla: %1$s</string>
+    <string name="lineup_action_remove_from_up_next">Sıradakinden çıkar</string>
+    <string name="lineup_action_remove_from_up_next_named">Sıradakinden çıkar: %1$s</string>
+    <string name="lineup_action_remove_from_queue">Sıraya eklenenlerden çıkar</string>
+    <string name="lineup_action_remove_from_queue_named">Sıraya eklenenlerden çıkar: %1$s</string>
+    <string name="lineup_action_restore">Geri yükle</string>
+    <string name="lineup_action_restore_named">Geri yükle: %1$s</string>
+    <string name="lineup_action_episode_info">Bölüm bilgisi</string>
+    <string name="lineup_action_check_audio">Sesi kontrol et</string>
+    <string name="lineup_action_more_options">Diğer seçenekler</string>
+    <string name="lineup_action_move_up">Yukarı taşı</string>
+    <string name="lineup_action_move_down">Aşağı taşı</string>
+    <string name="lineup_action_play">Oynat</string>
+    <string name="lineup_action_pause">Duraklat</string>
+    <string name="lineup_action_play_episode">Bölümü oynat</string>
+    <string name="lineup_action_open_episode">Bölümü aç</string>
+    <string name="lineup_swipe_remove">Çıkar</string>
+
+    <string name="lineup_undo_removed_from_up_next">Sıradakinden çıkarıldı</string>
+    <string name="lineup_undo_removed_from_queue">Sıraya eklenenlerden çıkarıldı</string>
+    <string name="lineup_nothing_to_skip">Atlanacak bir şey yok</string>
+
+    <string name="lineup_shield_not_checked">Ses kontrol edilmedi</string>
+    <string name="lineup_shield_failed">Ses kontrolü başarısız oldu</string>
+    <string name="lineup_shield_word_mute">Kelimeler kontrol edildi</string>
+    <string name="lineup_shield_queued">Sırada</string>
+    <string name="lineup_shield_checking">İşleniyor</string>
+    <string name="lineup_shield_checking_percent">İşleniyor, %%%1$d</string>
+    <string name="lineup_shield_ready">Filtrelendi</string>
+    <string name="lineup_check_sent_to_worker">HushPod çalışanınıza gönderildi</string>
+    <string name="lineup_check_started_on_device">Ses bu telefonda kontrol ediliyor</string>
+    <string name="lineup_check_waiting_for_charger">Telefon şarj olurken ses kontrol edilecek</string>
+
+    <string name="lineup_empty_station_title">Bugünlük hepsi dinlendi</string>
+    <string name="lineup_empty_station_body">%1$s için yeni bölümler burada görünecek.</string>
+    <string name="lineup_empty_keep_playing_title">Bugün yeni bölüm kalmadı</string>
+    <string name="lineup_empty_keep_playing_body">%1$s eski bölümleri çalmaya devam edecek.</string>
+    <string name="lineup_empty_rollover_body">Sonraki: %1$s</string>
+    <string name="lineup_empty_up_next_title">Sıradaki boş</string>
+    <string name="lineup_empty_up_next_body">Herhangi bir bölümde \"Sonra çal\" veya \"En son çal\" seçeneğini kullanın.</string>
+    <string name="lineup_empty_playlist_title">Çalınacak bir şey kalmadı</string>
+    <string name="lineup_empty_playlist_body">%1$s listesindeki her şeyi dinlediniz.</string>
+
+    <string name="lineup_item_reorder">Bölümü yeniden sırala</string>
+    <string name="lineup_item_badge_hushed">Filtrelendi</string>
+    <string name="lineup_item_badge_word_mute">Kelimeler kontrol edildi</string>
+    <string name="lineup_item_badge_queued">Sırada</string>
+    <string name="lineup_item_badge_processing">İşleniyor</string>
+    <string name="lineup_item_queued_for_worker">HushPod çalışanınız için sırada</string>
+    <string name="lineup_item_process">HushPod ile işle</string>
+    <string name="lineup_item_remove">Çıkar</string>
+</resources>

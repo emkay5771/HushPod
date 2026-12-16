@@ -226,6 +226,8 @@ class PodcastUpdateWork(
             firstError = firstError.get()
         )
         runCatching { onFeedsDone(summary) }.onFailure { if (it is CancellationException) throw it }
+        // New drops reach the playing station's lineup (and the Scanner's dial) without a re-tune.
+        if (summary.newEpisodes > 0) app.hushpod.scanner.LineupRefreshBus.invalidate()
 
         runCatching {
             app.hushpod.scanner.StationPrewarmScheduler.prewarmAllStationsIfEligible(

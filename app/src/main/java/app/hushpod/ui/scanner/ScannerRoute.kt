@@ -7,58 +7,47 @@
 package app.hushpod.ui.scanner
 
 import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.scaleIn
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.horizontalDrag
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.text.TextStyle
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -68,15 +57,19 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -89,61 +82,65 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
-import kotlinx.coroutines.coroutineScope
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.semantics.stateDescription
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.FilledTonalButton
+import app.hushpod.api.db.model.StationFallback
+import androidx.compose.ui.semantics.heading
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -152,13 +149,15 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -167,24 +166,51 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate as drawRotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import java.time.LocalTime
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import app.hushpod.ScannerLayout
+import app.hushpod.ui.component.common.SheetOverscroll
 import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.api.db.model.PodcastEpisodeModel
 import app.hushpod.api.db.model.PodcastModel
@@ -197,14 +223,18 @@ import app.hushpod.automute.matcher.ProfanityLevel
 import app.hushpod.background.ActivePlaybackSource
 import app.hushpod.background.HushCastEngineBridge
 import app.hushpod.background.PlaybackStatePrefs
+import app.hushpod.scanner.AudioPolicyResolver
 import app.hushpod.scanner.DialChannelDescriptor
 import app.hushpod.scanner.HushStationSharePayload
 import app.hushpod.scanner.PlaybackOrchestrator
 import app.hushpod.scanner.ScannerPalette
-import app.hushpod.scanner.pubDateMs
+import app.hushpod.scanner.SkipReturn
 import app.hushpod.scanner.StationLineupResult
 import app.hushpod.scanner.StationPortabilityManager
 import app.hushpod.scanner.StationSelectionEngine
+import app.hushpod.scanner.pubDateMs
+import app.hushpod.R
+import androidx.compose.ui.res.stringResource
 import app.hushpod.ui.component.PodiumSnackbarHost
 import app.hushpod.ui.component.media.FloatingMediaPlayerSpacer
 import app.hushpod.ui.dialog.ShimmerAsyncImage
@@ -212,6 +242,7 @@ import app.hushpod.ui.dialog.bottomsheet.ListEditBottomSheet
 import app.hushpod.ui.dialog.bottomsheet.ListEditBottomSheetState
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
+import app.hushpod.ui.theme.Typography
 import app.hushpod.ui.vm.MediaPlayerViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -227,35 +258,92 @@ import kotlin.math.sin
  * - Supports all 3 tactile dial styles (`THUMB_ARC` Flywheel + VFD `CH 0/N` + rounded `◂`/`▸`,
  *   `JOG` machined horizontal cylinder, `MODERN` clean M3E dock)
  * - Tappable Preset Bank (`Up Next` slot 0 + stations `01..NN` + enabled playlists with unseen accent dots + `+ New`)
- * - Editorial On Air card + active policy pills + inline `Skip ep ⏭` station dismiss + "Coming up next" preview
+ * - Editorial On Air card + active policy pills + inline "Skip episode" station dismiss + "Coming up next" preview
  * - Shared `⋮` menu (`Show playlists on Scanner`, `Edit playlist settings…`, `Scanner settings…`, `Turn off Scanner` w/ Undo)
  */
 internal object ScannerTabCache {
     @Volatile
     var lastChannels: List<DialChannelDescriptor> = emptyList()
+
+    // Instant tab switch: the first frame of every visit uses what the last visit (or the launch prewarm) saw,
+    // instead of defaults that flash the starter card, the wrong dial layout and an empty dial for a few frames.
+    @Volatile
+    var lastStations: List<StationWithDetails>? = null
+    @Volatile
+    var lastScannerLists: List<app.hushpod.api.db.model.ListModel>? = null
+    @Volatile
+    var lastLayout: ScannerLayout? = null
+    @Volatile
+    var lastShowPlaylists: Boolean? = null
+
+    /** What [lastChannels] was built from, and when, so a quick return to the tab can reuse it as is. */
+    @Volatile
+    var lastBuildKey: Any? = null
+    @Volatile
+    var lastBuiltAtMs: Long = 0L
+
+    /**
+     * Builds the channels in the background once per process, shortly after launch, so the first visit to the
+     * Scanner after starting the app shows the dial and On Air card on its first frame too.
+     */
+    suspend fun prewarm(
+        context: android.content.Context,
+        db: app.hushpod.api.db.AppDatabase,
+        settingsRepository: app.hushpod.SettingsRepository
+    ) {
+        if (lastChannels.isNotEmpty()) return
+        withContext(Dispatchers.IO) {
+            runCatching {
+                lastLayout = settingsRepository.scanner.scannerLayout.first()
+                lastShowPlaylists = settingsRepository.scanner.showPlaylistsOnScanner.first()
+                lastStations = db.stations().observeActiveStations().first()
+                lastScannerLists = db.lists().observeScannerLists().first()
+                val active = app.hushpod.background.PlaybackStatePrefs.loadActiveSource(context)
+                val built = PlaybackOrchestrator.getOrderedDialChannels(
+                    db = db,
+                    settingsRepository = settingsRepository,
+                    context = context.applicationContext,
+                    activeSourceRaw = active
+                )
+                if (lastChannels.isEmpty()) lastChannels = built
+            }
+            ScannerFeedback.prewarm(context)
+        }
+    }
 }
 
-/** "Skipped "{title}" until tomorrow · Undo" banner state. [retune] is set when the playing episode was skipped. */
+/** "Skipped until tomorrow · {title} · Undo" strip state. [retune] is set when the playing episode was skipped. */
 private data class SkippedUndo(
     val episodeId: String,
     val stationId: String?,
     val title: String,
-    val retune: Boolean
+    val retune: Boolean,
+    /** Set when the playing episode was skipped: the service puts it back exactly (item, position, play state). */
+    val tokenId: String? = null,
+    /** A playlist skip only moves on to the next item: "Skipped", not "until tomorrow". */
+    val isPlaylist: Boolean = false,
+    /** A station skip: when the episode comes back (the station's next day start). */
+    val returnsAt: SkipReturn? = null,
+    /** The skipped row had "New around 8 AM": the strip says the new episode is coming instead. */
+    val newEpisodeAt: LocalTime? = null,
+    /** An Up Next removal from Coming up next: puts the episode back where it was. */
+    val restoreToUpNext: (suspend () -> Unit)? = null
 )
 
 private const val CHANNEL_RELOAD_DEBOUNCE_MS = 120L
 
-/** How long the "Skipped until tomorrow · Undo" strip stays in the list. */
-private const val UNDO_VISIBLE_MS = 6_000L
+/** Thumb-Arc stop dots around the needle, nearest first. */
+private val DOT_SLOT_OFFSETS = intArrayOf(0, 1, -1, 2, -2, 3, -3, 4, -4)
 
-/** The strip's resting height: a plain Coming-up row's (36dp art + 8dp padding top and bottom). */
-private const val UNDO_STRIP_HEIGHT_DP = 52f
+/** The tab's entry animation runs first; the refresh after it lands on a settled screen. */
+private const val TAB_ENTRY_RELOAD_DELAY_MS = 450L
+
+/** Channels built this recently, from the same data, are reused as they are when the tab is opened again. */
+private const val CHANNEL_CACHE_REUSE_MS = 15_000L
+
 /** How long the dial must rest before the service is asked to tune (one tune per flick, not per detent). */
 private const val TUNE_SETTLE_MS = 180L
-/** Mockup `tuneSlideNext/Prev` (`.anim-tune-*`): 320ms cubic-bezier(.22,1.18,.36,1). */
-private const val TUNE_SLIDE_MS = 320
-private val TUNE_SLIDE_EASING = CubicBezierEasing(0.22f, 1.18f, 0.36f, 1f)
-/** Mockup cap/band glide: 300–320ms cubic-bezier(0.22,1,0.36,1). */
+/** Physical dial glide easing (non-composable Animatable). */
 private val DIAL_GLIDE_EASING = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 @Composable
@@ -266,18 +354,28 @@ fun ScannerRoute(
     onClickEpisode: (episode: PodcastEpisodeModel) -> Unit
 ) {
     val context = LocalContext.current
+    // Configuration-aware resources for text set from callbacks (lint: LocalContextGetResourceValueCall).
+    val resources = LocalResources.current
     val db = LocalDatabase.current
     val settingsRepository = LocalSettingsRepository.current
+    val tapUpNextToPlay by settingsRepository.behavior.tapUpNextToPlay.collectAsState(initial = true)
     val playerVm = viewModel<MediaPlayerViewModel>()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val scannerLayout by settingsRepository.scanner.scannerLayout.collectAsState(initial = ScannerLayout.THUMB_ARC)
-    val showPlaylists by settingsRepository.scanner.showPlaylistsOnScanner.collectAsState(initial = true)
+    val scannerLayout by settingsRepository.scanner.scannerLayout
+        .collectAsState(initial = ScannerTabCache.lastLayout ?: ScannerLayout.THUMB_ARC)
+    val showPlaylists by settingsRepository.scanner.showPlaylistsOnScanner
+        .collectAsState(initial = ScannerTabCache.lastShowPlaylists ?: true)
+    SideEffect {
+        ScannerTabCache.lastLayout = scannerLayout
+        ScannerTabCache.lastShowPlaylists = showPlaylists
+    }
     val sfxEnabled by settingsRepository.scanner.sfxEnabled.collectAsState(initial = true)
     val hapticsEnabled by settingsRepository.scanner.hapticsEnabled.collectAsState(initial = true)
     val userMotionEnabled by settingsRepository.scanner.tuneMotionEnabled.collectAsState(initial = true)
     val loopAround by settingsRepository.scanner.loopAroundEnabled.collectAsState(initial = true)
+    val globalSpeed by settingsRepository.behavior.playerPlaybackSpeed.collectAsState(initial = 1f)
     val motionEnabled = rememberScannerMotionEnabled(userMotionEnabled)
 
     LaunchedEffect(Unit) {
@@ -286,34 +384,52 @@ fun ScannerRoute(
 
     val activeSourceRaw by PlaybackStatePrefs.activeSourceFlow.collectAsState()
     val waitingEpisodeId by HushCastEngineBridge.waitingForFilteringEpisodeId.collectAsState()
-    val stations by remember(db) { db.stations().observeActiveStations() }.collectAsState(initial = emptyList())
-    val scannerLists by remember(db) { db.lists().observeScannerLists() }.collectAsState(initial = emptyList())
+    val waitingFilteringError by HushCastEngineBridge.waitingForFilteringErrorFlow.collectAsState()
+    // Null until the database answers, so the starter card never flashes for people who have stations.
+    val stationsOrNull by remember(db) { db.stations().observeActiveStations() }
+        .collectAsState(initial = ScannerTabCache.lastStations)
+    val stations = stationsOrNull.orEmpty()
+    SideEffect { stationsOrNull?.let { ScannerTabCache.lastStations = it } }
+    val scannerListsOrNull by remember(db) { db.lists().observeScannerLists() }
+        .collectAsState(initial = ScannerTabCache.lastScannerLists)
+    val scannerLists = scannerListsOrNull.orEmpty()
+    SideEffect { scannerListsOrNull?.let { ScannerTabCache.lastScannerLists = it } }
     val seenTimestamps by settingsRepository.scanner.channelSeenTimestamps.collectAsState(initial = emptyMap())
 
-    var channels by remember { mutableStateOf(ScannerTabCache.lastChannels) }
+    var rawChannels by remember { mutableStateOf(ScannerTabCache.lastChannels) }
+    // The unseen dot compares each channel's newest content with when it was last tuned, here, so tuning
+    // (which marks the channel seen) never rebuilds every lineup.
+    val channels = remember(rawChannels, seenTimestamps) {
+        rawChannels.map { ch ->
+            val seenAt = seenTimestamps[ch.source.raw] ?: 0L
+            val unseen = ch.newestContentAt > seenAt
+            if (unseen == ch.hasUnseen) ch else ch.copy(hasUnseen = unseen)
+        }
+    }
     var tuneDirection by remember { mutableIntStateOf(1) }
     // Channel the finger is over while the dial is being dragged (UI only; nothing is tuned until release).
     var dragPreviewIndex by remember { mutableStateOf<Int?>(null) }
+    // The settle job runs on viewModelScope on purpose and is NOT cancelled when the Scanner leaves
+    // composition: the active source is saved before the delay, so cancelling would leave the saved
+    // source (whose filter/hold/speed the service applies) pointing at a station that never tuned.
     val pendingTune = remember { arrayOfNulls<Job>(1) }
 
     var showNewStationWizard by remember { mutableStateOf(false) }
+    var wizardTemplateId by remember { mutableStateOf<String?>(null) }
     var editingStation by remember { mutableStateOf<StationWithDetails?>(null) }
     var sharingStation by remember { mutableStateOf<StationWithDetails?>(null) }
     var importingPayload by remember { mutableStateOf<HushStationSharePayload?>(null) }
     var showPasteLinkDialog by remember { mutableStateOf(false) }
     var showReorderDialog by remember { mutableStateOf(false) }
+    var showDialLayoutDialog by remember { mutableStateOf(false) }
     var showLineupSheet by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showPresetBank by remember { mutableStateOf(false) }
     var skippedUndo by remember { mutableStateOf<SkippedUndo?>(null) }
-    // The in-list undo strip folds away on its own; "Dismissed today" in Full lineup still restores.
-    LaunchedEffect(skippedUndo) {
-        if (skippedUndo != null) {
-            delay(UNDO_VISIBLE_MS)
-            skippedUndo = null
-        }
-    }
-    val locallyDismissed = remember { mutableStateListOf<String>() }
+    // Rows skipped or removed in Coming up next hide at once, per channel (source raw to episode id), until the
+    // rebuilt lineup no longer lists them; a later "Restore" in Skipped today then shows them again. The in-list
+    // undo strip folds away on its own (ScannerUndoStrip's timer).
+    val locallyDismissed = remember { mutableStateListOf<Pair<String, String>>() }
     val density = LocalDensity.current
     val listEditState = remember { ListEditBottomSheetState() }
     val requestTurnOffScanner = LocalRequestTurnOffScanner.current
@@ -343,7 +459,7 @@ fun ScannerRoute(
             if (decoded != null) {
                 importingPayload = decoded
             } else {
-                snackbarHostState.showSnackbar("Couldn't read that .hushstation.json file.")
+                snackbarHostState.showSnackbar(resources.getString(R.string.scanner_import_file_error))
             }
         }
     }
@@ -352,17 +468,111 @@ fun ScannerRoute(
     // badges), so switching channels never waits on the database. This reloads only when the data behind the
     // dial changes, never because the user tuned: tuning used to restart this effect 3-5 times per flip and the
     // card showed the previous channel's episodes until the last run finished.
-    val queueKey = playerVm.queue.toList()
+    //
+    // Keyed only on what changes a lineup. Not on the seen timestamps (the unseen dot is computed above), not on
+    // the station or playlist rows' resume pointer / updated_at (rewritten at every episode start and tune), and
+    // not on Up Next: the Up Next slot is rebuilt on its own below. New drops and episodes played anywhere arrive
+    // through LineupRefreshBus.
+    val stationsKey = remember(stationsOrNull) {
+        stationsOrNull?.map { it.copy(station = it.station.copy(resumeEpisodeId = null, updatedAt = 0L)) }
+    }
+    // A playlist channel doesn't use its resume pointer (its rows come from the list's items). A list's
+    // updated_at stays in the key: real edits bump it.
+    val listsKey = remember(scannerLists) { scannerLists.map { it.copy(resumeEpisodeId = null) } }
+    // The resume pointers on their own. One that only names its station's current lead (an episode started, a
+    // station was tuned) changes nothing; one that moves elsewhere (a row tapped to play) moves the lineup.
+    val resumeKey = remember(stationsOrNull) {
+        stationsOrNull?.associate { it.station.id to it.station.resumeEpisodeId }.orEmpty()
+    }
+    val builtResume = remember { arrayOfNulls<Map<String, String?>>(1) }
+    val savedQueue by remember(db) { db.playbackQueue().observeQueue() }.collectAsState(initial = null)
+    val upNextActive = activeSourceRaw == PlaybackStatePrefs.SOURCE_UP_NEXT
+    var lineupNonce by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        app.hushpod.scanner.LineupRefreshBus.events.collect { lineupNonce++ }
+    }
     val activeMissing = channels.isNotEmpty() && channels.none { it.source.raw == activeSourceRaw }
-    LaunchedEffect(stations, scannerLists, showPlaylists, seenTimestamps, playerVm.metadataEpisodeId, queueKey, activeMissing) {
-        // Coalesce the burst of emissions a tune causes (station row, seen timestamp, metadata, queue).
-        if (channels.isNotEmpty() && !activeMissing) delay(CHANNEL_RELOAD_DEBOUNCE_MS)
-        val resolved = PlaybackOrchestrator.getOrderedDialChannels(db, settingsRepository)
+    // Counts Up Next-only rebuilds, so a full build that started before one doesn't put back an older Up Next.
+    val upNextGen = remember { IntArray(1) }
+    val firstBuildOfVisit = remember { BooleanArray(1) { true } }
+    LaunchedEffect(stationsKey, listsKey, showPlaylists, lineupNonce, activeMissing, resumeKey) {
+        if (stationsKey == null) return@LaunchedEffect
+        val buildKey = listOf(stationsKey, listsKey, showPlaylists, app.hushpod.scanner.LineupRefreshBus.version)
+        if (channels.isNotEmpty() && !activeMissing) {
+            val firstRun = firstBuildOfVisit[0]
+            firstBuildOfVisit[0] = false
+            // Back on the tab within a few seconds with nothing changed: the cached channels are current.
+            if (firstRun && buildKey == ScannerTabCache.lastBuildKey &&
+                android.os.SystemClock.elapsedRealtime() - ScannerTabCache.lastBuiltAtMs < CHANNEL_CACHE_REUSE_MS
+            ) {
+                builtResume[0] = resumeKey
+                return@LaunchedEffect
+            }
+            if (!firstRun && buildKey == ScannerTabCache.lastBuildKey) {
+                val before = builtResume[0]
+                val moved = resumeKey.any { (stationId, resumeId) ->
+                    resumeId != null && resumeId != before?.get(stationId) &&
+                        resumeId != rawChannels.firstOrNull {
+                            (it.source as? ActivePlaybackSource.Station)?.stationId == stationId
+                        }?.lineup?.primaryItems?.firstOrNull()?.bundle?.episode?.id
+                }
+                if (!moved) {
+                    builtResume[0] = resumeKey
+                    return@LaunchedEffect
+                }
+            }
+            // First run of a visit: wait out the tab's entry animation. Later: coalesce bursts (a skip writes a
+            // dismissal, the queue and a resume pointer within a few ms).
+            delay(if (firstRun) TAB_ENTRY_RELOAD_DELAY_MS else CHANNEL_RELOAD_DEBOUNCE_MS)
+        }
+        val genAtStart = upNextGen[0]
+        val built = PlaybackOrchestrator.getOrderedDialChannels(
+            db = db,
+            settingsRepository = settingsRepository,
+            context = context.applicationContext,
+            activeSourceRaw = activeSourceRaw
+        )
+        val resolved = if (upNextGen[0] == genAtStart) {
+            built
+        } else {
+            val newerUpNext = rawChannels.firstOrNull { it.source is ActivePlaybackSource.UpNext }
+            built.map { if (it.source is ActivePlaybackSource.UpNext && newerUpNext != null) newerUpNext else it }
+        }
         ScannerTabCache.lastChannels = resolved
-        channels = resolved
+        ScannerTabCache.lastBuildKey = buildKey
+        ScannerTabCache.lastBuiltAtMs = android.os.SystemClock.elapsedRealtime()
+        builtResume[0] = resumeKey
+        rawChannels = resolved
+        if (locallyDismissed.isNotEmpty()) {
+            val listed = resolved.associate { ch ->
+                ch.source.raw to HashSet<String>().apply {
+                    ch.lineup?.allPlayableItems?.forEach { add(it.bundle.episode.id) }
+                    ch.previewBundles.forEach { add(it.episode.id) }
+                }
+            }
+            locallyDismissed.retainAll { (raw, id) -> listed[raw]?.contains(id) == true }
+        }
+    }
+    // Up Next changes (add, remove, reorder, every advance) rebuild only the Up Next slot.
+    LaunchedEffect(savedQueue, upNextActive) {
+        if (savedQueue == null || rawChannels.none { it.source is ActivePlaybackSource.UpNext }) return@LaunchedEffect
+        upNextGen[0]++
+        delay(CHANNEL_RELOAD_DEBOUNCE_MS)
+        val upNext = PlaybackOrchestrator.buildUpNextChannel(db, settingsRepository, context.applicationContext)
+        val current = rawChannels
+        val idx = current.indexOfFirst { it.source is ActivePlaybackSource.UpNext }
+        if (idx >= 0 && current[idx] != upNext) {
+            val updated = current.toMutableList().also { it[idx] = upNext }
+            ScannerTabCache.lastChannels = updated
+            rawChannels = updated
+            if (locallyDismissed.isNotEmpty()) {
+                val listed = upNext.previewBundles.mapTo(HashSet()) { it.episode.id }
+                locallyDismissed.retainAll { (raw, id) -> raw != upNext.source.raw || id in listed }
+            }
+        }
     }
 
-    LaunchedEffect(Unit) { ScannerFeedback.prewarm(context) }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { ScannerFeedback.prewarm(context) } }
 
     // Keep showing the last resolved channel while a just-created/imported channel is still loading,
     // instead of falling back to Up Next for a second.
@@ -382,7 +592,9 @@ fun ScannerRoute(
         if (targetIdx == committedIndex) return
         tuneDirection = dirHint
         val target = channels[targetIdx]
-        val autoPlay = playerVm.isPlaying || target.source !is ActivePlaybackSource.UpNext
+        // Switching channels keeps play/pause as it was: paused stays paused until the listener presses play.
+        // playWhenReady (not isPlaying) so a second turn while the new station is still buffering keeps playing.
+        val autoPlay = playerVm.playWhenReady
         // The UI moves at once (the pref feeds activeSourceFlow); the service tune waits until the user stops
         // turning, so flipping through five stations sends one tune instead of five overlapping ones.
         PlaybackStatePrefs.saveActiveSource(context, target.source.raw)
@@ -423,51 +635,37 @@ fun ScannerRoute(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "Scanner",
-                            fontWeight = FontWeight.SemiBold
+                            text = stringResource(R.string.route_scanner),
+                            style = MaterialTheme.typography.titleLargeEmphasized
                         )
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showNewStationWizard = true }) {
-                        Icon(Icons.Rounded.Add, contentDescription = "New station")
+                    IconButton(
+                        onClick = {
+                            wizardTemplateId = null
+                            showNewStationWizard = true
+                        },
+                        modifier = Modifier.testTag("scanner_add_station_button")
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.station_editor_wizard_title))
                     }
                     Box {
-                        IconButton(onClick = { showOverflowMenu = true }) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = "Scanner menu")
+                        IconButton(
+                            onClick = { showOverflowMenu = true },
+                            modifier = Modifier.testTag("scanner_overflow_button")
+                        ) {
+                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.scanner_a11y_menu))
                         }
                         DropdownMenu(
                             expanded = showOverflowMenu,
                             onDismissRequest = { showOverflowMenu = false }
                         ) {
-                            DropdownMenuItem(
-                                text = { Text("New station…") },
-                                leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    showNewStationWizard = true
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Import station link…") },
-                                leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    showPasteLinkDialog = true
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Import .hushstation.json…") },
-                                leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    openStationFileLauncher.launch(arrayOf("application/json", "*/*"))
-                                }
-                            )
+                            // Group 1: Stations & Import
                             if (stations.size > 1) {
                                 DropdownMenuItem(
-                                    text = { Text("Reorder stations…") },
-                                    leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                                    text = { Text(stringResource(R.string.scanner_menu_reorder_stations)) },
+                                    leadingIcon = { Icon(Icons.Rounded.SwapVert, contentDescription = null) },
                                     onClick = {
                                         showOverflowMenu = false
                                         showReorderDialog = true
@@ -475,10 +673,31 @@ fun ScannerRoute(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Show playlists on Scanner") },
+                                text = { Text(stringResource(R.string.scanner_menu_import_link)) },
+                                leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showPasteLinkDialog = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.scanner_menu_import_file)) },
+                                leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    openStationFileLauncher.launch(arrayOf("application/json", "*/*"))
+                                }
+                            )
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                            // Group 2: Display & Preferences
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.scanner_show_playlists)) },
+                                leadingIcon = { Icon(Icons.Rounded.Radio, contentDescription = null) },
                                 trailingIcon = {
                                     if (showPlaylists) {
-                                        Icon(Icons.Rounded.Check, contentDescription = "Enabled")
+                                        Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.scanner_a11y_enabled))
                                     }
                                 },
                                 onClick = {
@@ -491,7 +710,7 @@ fun ScannerRoute(
                             val activePlaylist = (activeChannel?.source as? ActivePlaybackSource.Playlist)?.listId
                             if (activePlaylist != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Edit playlist settings…") },
+                                    text = { Text(stringResource(R.string.scanner_menu_edit_playlist)) },
                                     leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
                                     onClick = {
                                         showOverflowMenu = false
@@ -500,15 +719,34 @@ fun ScannerRoute(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Scanner settings…") },
+                                text = { Text(stringResource(R.string.scanner_menu_dial_layout)) },
+                                leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showDialLayoutDialog = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.scanner_menu_settings)) },
                                 leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
                                 onClick = {
                                     showOverflowMenu = false
                                     onOpenScannerSettings()
                                 }
                             )
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                            // Group 3: Disable
                             DropdownMenuItem(
-                                text = { Text("Turn off Scanner") },
+                                text = { Text(stringResource(R.string.scanner_menu_turn_off), color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Rounded.PowerSettingsNew,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                },
                                 onClick = {
                                     showOverflowMenu = false
                                     if (requestTurnOffScanner != null) {
@@ -527,40 +765,46 @@ fun ScannerRoute(
             )
         }
     ) { inset ->
-        Column(
-            modifier = Modifier
-                .padding(inset)
-                .fillMaxSize()
-        ) {
+        val compactHeight = scannerCompactHeight()
+        // Landscape phones: the deck sits beside the card instead of under it (at 640x360 the Modern dock
+        // covered part of the On Air card).
+        val landscape = scannerLandscape()
+        val scannerListState = rememberLazyListState()
+        // The Undo strip opens at the top of Coming up next. On short screens that can be below the fold after a
+        // skip from the On Air card: scroll just far enough to show it, or there would be no way to undo.
+        val stripRevealPx = with(LocalDensity.current) { 132.dp.roundToPx() }
+        LaunchedEffect(skippedUndo?.episodeId) {
+            if (skippedUndo == null) return@LaunchedEffect
+            val info = scannerListState.layoutInfo
+            val sectionTop = info.visibleItemsInfo.firstOrNull { it.key == "coming_up_next" }?.offset
+                // Not laid out yet: it starts right under the On Air card.
+                ?: info.visibleItemsInfo.lastOrNull()?.takeIf { it.key == "on_air_card" }
+                    ?.let { it.offset + it.size + info.mainAxisItemSpacing }
+                ?: return@LaunchedEffect
+            val overflow = sectionTop + stripRevealPx - info.viewportEndOffset
+            if (overflow > 0) scannerListState.animateScrollBy(overflow.toFloat())
+        }
+        val listPane: @Composable (Modifier) -> Unit = { paneModifier ->
             LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = paneModifier,
+                state = scannerListState,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = if (compactHeight) 6.dp else 10.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compactHeight) 8.dp else 12.dp)
             ) {
-                // 1. Starter onboarding card when user has 0 stations yet
-                if (stations.isEmpty()) {
+                // 1. Starter onboarding card when user has 0 stations yet (only once the database has answered)
+                if (stationsOrNull?.isEmpty() == true) {
                     item(key = "starter_banner") {
                         StarterStationsBanner(
+                            // A starter opens the wizard filled in, for review (Family Carpool's picked
+                            // shows included), instead of building and playing a station in one tap.
                             onPickStarter = { templateId ->
-                                scope.launch {
-                                    val created = withContext(Dispatchers.IO) {
-                                        val subOrigins = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
-                                        val pods = db.podcasts().allSync().filter { it.origin in subOrigins }
-                                        val epMap = db.podcastEpisodes().getUnplayedByOriginsLight(pods.map { it.origin }).groupBy { it.episode.origin }
-                                        val tpl = StationSelectionEngine.STARTER_TEMPLATES.firstOrNull { it.id == templateId }
-                                            ?: StationSelectionEngine.STARTER_TEMPLATES.first()
-                                        val order = db.stations().nextSortOrder()
-                                        val (st, shows) = tpl.build(pods, epMap, order)
-                                        db.stations().saveStationWithShows(st, shows)
-                                        st
-                                    }
-                                    ScannerFeedback.fireStationLock(context, sfxEnabled, 1, hapticsEnabled)
-                                    playerVm.tuneSource(PlaybackStatePrefs.stationSource(created.id), autoPlay = true)
-                                }
+                                wizardTemplateId = templateId
+                                showNewStationWizard = true
                             },
-                            onCustomStation = { showNewStationWizard = true }
+                            onCustomStation = {
+                                wizardTemplateId = null
+                                showNewStationWizard = true
+                            }
                         )
                     }
                 }
@@ -568,20 +812,34 @@ fun ScannerRoute(
                 // 2. Editorial On Air card. Every channel carries its own lineup, so the incoming card renders
                 //    complete on its first frame and slides in with the mockup's tune motion (320ms, ±32dp,
                 //    scale .96, opacity .25 -> 1, cubic-bezier(.22,1.18,.36,1)).
-                if (activeChannel != null) {
+                // While the dial is being dragged the card stays on the tuned channel (dimmed; the deck shows
+                // the channel under the finger) and slides once on release, instead of swapping at every detent.
+                val cardChannel = channels.getOrNull(committedIndex) ?: activeChannel
+                if (cardChannel != null) {
                     item(key = "on_air_card") {
+                        val motionScheme = MaterialTheme.motionScheme
+                        val previewing = dragPreviewIndex != null && dragPreviewIndex != committedIndex
+                        val cardAlpha by animateFloatAsState(
+                            targetValue = if (previewing) 0.55f else 1f,
+                            animationSpec = motionScheme.fastEffectsSpec(),
+                            label = "onAirPreviewDim"
+                        )
                         AnimatedContent(
-                            targetState = activeChannel,
+                            targetState = cardChannel,
+                            modifier = Modifier.graphicsLayer { alpha = cardAlpha },
                             contentKey = { it.source.raw },
                             transitionSpec = {
                                 if (motionEnabled) {
                                     val dir = if (tuneDirection >= 0) 1 else -1
                                     val shift = with(density) { 32.dp.roundToPx() }
-                                    (slideInHorizontally(tween(TUNE_SLIDE_MS, easing = TUNE_SLIDE_EASING)) { shift * dir } +
-                                        scaleIn(tween(TUNE_SLIDE_MS, easing = TUNE_SLIDE_EASING), initialScale = 0.96f) +
-                                        fadeIn(tween(TUNE_SLIDE_MS, easing = TUNE_SLIDE_EASING), initialAlpha = 0.25f))
-                                        .togetherWith(fadeOut(tween(90)))
-                                        .using(SizeTransform(clip = false) { _, _ -> tween(300, easing = M3E_EMPHASIZED_DECELERATE) })
+                                    val spatial = motionScheme.defaultSpatialSpec<IntOffset>()
+                                    val effects = motionScheme.defaultEffectsSpec<Float>()
+                                    val fastEffects = motionScheme.fastEffectsSpec<Float>()
+                                    (slideInHorizontally(spatial) { shift * dir } +
+                                        scaleIn(motionScheme.defaultSpatialSpec(), initialScale = 0.96f) +
+                                        fadeIn(effects, initialAlpha = 0.25f))
+                                        .togetherWith(fadeOut(fastEffects))
+                                        .using(SizeTransform(clip = false))
                                 } else {
                                     EnterTransition.None.togetherWith(ExitTransition.None)
                                 }
@@ -589,12 +847,41 @@ fun ScannerRoute(
                             label = "scannerOnAirCard"
                         ) { animChannel ->
                             val animPalette = ScannerPalette.deriveForTheme(animChannel.accentColor)
+                            val isLoadedWaiting = !waitingEpisodeId.isNullOrBlank() &&
+                                waitingEpisodeId == playerVm.metadataEpisodeId &&
+                                animChannel.source.raw == activeSourceRaw
+                            val channelFilteringError = waitingFilteringError?.takeIf { isLoadedWaiting }
                             OnAirEditorialCard(
                                 activeChannel = animChannel,
                                 activeSourceRaw = activeSourceRaw,
                                 palette = animPalette,
                                 playerVm = playerVm,
-                                isCheckingAudio = !waitingEpisodeId.isNullOrBlank() && waitingEpisodeId == playerVm.metadataEpisodeId,
+                                globalSpeed = globalSpeed,
+                                isCheckingAudio = isLoadedWaiting && channelFilteringError.isNullOrBlank(),
+                                filteringError = channelFilteringError,
+                                onRetryFiltering = {
+                                    val epId = playerVm.metadataEpisodeId
+                                    HushCastEngineBridge.waitingForFilteringErrorFlow.value = null
+                                    if (!epId.isNullOrBlank()) {
+                                        scope.launch {
+                                            val outcome = app.hushpod.ui.hushcast.HushCastAnalyze.retryHeldCheck(
+                                                context = context,
+                                                db = db,
+                                                episodeId = epId,
+                                                actionMode = HushCastEngineBridge.defaultActionMode
+                                            )
+                                            // The hold is still waiting and resumes by itself once the check
+                                            // passes; only re-arm it if it was let go (e.g. the user paused).
+                                            if (HushCastEngineBridge.waitingForFilteringEpisodeId.value != epId) {
+                                                playerVm.play()
+                                            }
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            snackbarHostState.showSnackbar(
+                                                resources.getString(audioCheckRetryMessageRes(outcome))
+                                            )
+                                        }
+                                    }
+                                },
                                 motionEnabled = motionEnabled,
                                 onEditStation = { details -> editingStation = details },
                                 onShareStation = { details -> sharingStation = details },
@@ -603,8 +890,43 @@ fun ScannerRoute(
                                     else lead?.let(onClickEpisode)
                                 },
                                 onSkipEpisode = { epId, stId, title ->
-                                    skippedUndo = SkippedUndo(epId, stId, title, retune = true)
-                                    playerVm.dismissCurrentStationEpisode()
+                                    HushCastEngineBridge.waitingForFilteringErrorFlow.value = null
+                                    val loadedHere = animChannel.source.raw == activeSourceRaw &&
+                                        playerVm.metadataEpisodeId == epId
+                                    if (!loadedHere) {
+                                        // Not in the player yet (e.g. right after launch): skip the lead in the
+                                        // station's lineup; Undo restores it there.
+                                        if (!stId.isNullOrBlank() && epId.isNotBlank()) {
+                                            val dayStartHour = animChannel.stationDetails?.station?.dayStartHour ?: 0
+                                            val newAt = animChannel.lineup?.primaryItems
+                                                ?.firstOrNull { it.bundle.episode.id == epId }?.expectedNewAt
+                                            scope.launch {
+                                                PlaybackOrchestrator.dismissEpisodeFromStation(db, stId, epId)
+                                                app.hushpod.scanner.LineupRefreshBus.invalidate()
+                                                skippedUndo = SkippedUndo(
+                                                    epId, stId, title, retune = false,
+                                                    returnsAt = skipReturnNow(dayStartHour),
+                                                    newEpisodeAt = newAt
+                                                )
+                                            }
+                                        }
+                                        return@OnAirEditorialCard
+                                    }
+                                    val lineupNow = animChannel.lineup
+                                    scope.launch {
+                                        val result = playerVm.skipEpisode() ?: return@launch
+                                        skippedUndo = SkippedUndo(
+                                            episodeId = result.episodeId,
+                                            stationId = result.stationId,
+                                            title = result.title,
+                                            retune = true,
+                                            tokenId = result.tokenId,
+                                            isPlaylist = result.isPlaylist,
+                                            returnsAt = result.dayStartHour?.let(::skipReturnNow),
+                                            newEpisodeAt = lineupNow?.primaryItems
+                                                ?.firstOrNull { it.bundle.episode.id == result.episodeId }?.expectedNewAt
+                                        )
+                                    }
                                 },
                                 onClickPodcast = onClickPodcast
                             )
@@ -615,33 +937,56 @@ fun ScannerRoute(
                     //    "Skipped … until tomorrow · Undo" banner on top like the mockup.
                     item(key = "coming_up_next") {
                         ComingUpNextPreviewCard(
-                            activeChannel = activeChannel,
+                            activeChannel = cardChannel,
                             // Whatever the On Air card is showing, so the lead never repeats below it.
-                            currentEpisodeId = onAirEpisodeIdFor(activeChannel, activeSourceRaw, playerVm),
+                            currentEpisodeId = onAirEpisodeIdFor(cardChannel, activeSourceRaw, playerVm),
                             maxRows = if (scannerLayout == ScannerLayout.MODERN) 5 else 2,
-                            hiddenEpisodeIds = locallyDismissed,
+                            hiddenEpisodeIds = remember(cardChannel.source.raw) {
+                                derivedStateOf {
+                                    locallyDismissed.mapNotNullTo(HashSet()) { (raw, id) -> id.takeIf { raw == cardChannel.source.raw } }
+                                }
+                            }.value,
                             undo = skippedUndo,
+                            tapToPlay = tapUpNextToPlay,
+                            rollover = remember(cardChannel, stationsOrNull) {
+                                val st = cardChannel.stationDetails?.station
+                                val rid = st?.rolloverStationId
+                                if (cardChannel.lineup?.effectiveFallback == StationFallback.ROLLOVER_STATION &&
+                                    rid != null && rid != st.id
+                                ) {
+                                    stationsOrNull?.firstOrNull { it.station.id == rid }?.let { rid to it.station.name }
+                                } else {
+                                    null
+                                }
+                            },
                             onUndo = { undo ->
                                 skippedUndo = null
-                                locallyDismissed.remove(undo.episodeId)
+                                locallyDismissed.removeAll { it.second == undo.episodeId }
+                                val token = undo.tokenId
                                 val stId = undo.stationId
-                                if (!stId.isNullOrBlank()) {
+                                val restoreToUpNext = undo.restoreToUpNext
+                                if (restoreToUpNext != null) {
+                                    scope.launch { restoreToUpNext() }
+                                } else if (token != null) {
+                                    // The playing episode: back on air at the same position, play/pause as before.
+                                    playerVm.undoSkip(token)
+                                } else if (!stId.isNullOrBlank()) {
+                                    // An upcoming row: the service puts it back into what plays next by itself.
                                     scope.launch {
-                                        withContext(Dispatchers.IO) {
-                                            PlaybackOrchestrator.restoreDismissedEpisode(db, stId, undo.episodeId)
-                                        }
-                                        if (undo.retune) {
-                                            playerVm.tuneSource(PlaybackStatePrefs.stationSource(stId), autoPlay = playerVm.isPlaying)
-                                        }
+                                        PlaybackOrchestrator.restoreDismissedEpisode(db, stId, undo.episodeId)
                                     }
                                 }
                             },
                             onCloseUndo = { skippedUndo = null },
-                            onDismiss = { bundle ->
-                                val stId = (activeChannel.source as? ActivePlaybackSource.Station)?.stationId
+                            onDismiss = { bundle, newAt ->
+                                val stId = (cardChannel.source as? ActivePlaybackSource.Station)?.stationId
                                 if (!stId.isNullOrBlank()) {
-                                    locallyDismissed.add(bundle.episode.id)
-                                    skippedUndo = SkippedUndo(bundle.episode.id, stId, bundle.episode.title, retune = false)
+                                    locallyDismissed.add(cardChannel.source.raw to bundle.episode.id)
+                                    skippedUndo = SkippedUndo(
+                                        bundle.episode.id, stId, bundle.episode.title, retune = false,
+                                        returnsAt = skipReturnNow(cardChannel.stationDetails?.station?.dayStartHour ?: 0),
+                                        newEpisodeAt = newAt
+                                    )
                                     scope.launch {
                                         withContext(Dispatchers.IO) {
                                             PlaybackOrchestrator.dismissEpisodeFromStation(db, stId, bundle.episode.id)
@@ -649,6 +994,43 @@ fun ScannerRoute(
                                     }
                                 }
                             },
+                            onRemoveFromUpNext = { bundle ->
+                                val epId = bundle.episode.id
+                                val hidden = cardChannel.source.raw to epId
+                                locallyDismissed.add(hidden)
+                                scope.launch {
+                                    val restore = removeFromUpNextWithUndo(context, db, playerVm, bundle)
+                                    if (restore == null) {
+                                        locallyDismissed.remove(hidden)
+                                    } else {
+                                        skippedUndo = SkippedUndo(
+                                            epId, null, bundle.episode.title, retune = false,
+                                            restoreToUpNext = restore
+                                        )
+                                    }
+                                }
+                            },
+                            onPlayEpisode = { bundle ->
+                                when (val src = cardChannel.source) {
+                                    is ActivePlaybackSource.Station -> scope.launch {
+                                        withContext(Dispatchers.IO) { db.stations().setResumeEpisodeId(src.stationId, bundle.episode.id) }
+                                        playerVm.tuneSource(src.raw, autoPlay = true)
+                                    }
+                                    is ActivePlaybackSource.Playlist -> scope.launch {
+                                        withContext(Dispatchers.IO) { db.lists().setResumeEpisodeId(src.listId, bundle.episode.id) }
+                                        playerVm.tuneSource(src.raw, autoPlay = true)
+                                    }
+                                    ActivePlaybackSource.UpNext -> {
+                                        val idx = playerVm.queue.indexOf(bundle.episode.id)
+                                        if (PlaybackStatePrefs.isUpNextActive(context) && idx in playerVm.queueIndex.indices) {
+                                            playerVm.playFromQueue(idx)
+                                        } else {
+                                            playerVm.play(context, bundle)
+                                        }
+                                    }
+                                }
+                            },
+                            onTuneRollover = { id -> playerVm.tuneSource(PlaybackStatePrefs.stationSource(id), autoPlay = true) },
                             onOpenFullLineup = { showLineupSheet = true },
                             onClickEpisode = onClickEpisode
                         )
@@ -656,11 +1038,12 @@ fun ScannerRoute(
                 }
             }
 
+        }
+        val deckPane: @Composable (Modifier) -> Unit = { paneModifier ->
             // 4. Bottom-anchored Thumb-Reach Tactile Tuner Deck + Toggleable Preset Bank
             if (channels.isNotEmpty() && activeChannel != null) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
+                    modifier = paneModifier
                         .padding(
                             horizontal = if (scannerLayout == ScannerLayout.MODERN) 0.dp else 16.dp,
                             vertical = if (scannerLayout == ScannerLayout.MODERN) 0.dp else 8.dp
@@ -675,6 +1058,7 @@ fun ScannerRoute(
                         isPlaying = playerVm.isPlaying && activeSourceRaw == activeChannel.source.raw,
                         motionEnabled = motionEnabled,
                         sfxEnabled = sfxEnabled,
+                        hapticsEnabled = hapticsEnabled,
                         showPresetBank = showPresetBank,
                         committedIndex = committedIndex,
                         loopAround = loopAround,
@@ -705,18 +1089,70 @@ fun ScannerRoute(
                 }
             }
         }
+        if (landscape) {
+            Row(
+                modifier = Modifier
+                    .padding(inset)
+                    .fillMaxSize()
+            ) {
+                listPane(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    deckPane(Modifier.fillMaxWidth())
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .padding(inset)
+                    .fillMaxSize()
+            ) {
+                listPane(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                )
+                deckPane(Modifier.fillMaxWidth())
+            }
+        }
     }
 
     if (showNewStationWizard) {
         NewStationWizardSheet(
             db = db,
             settingsRepository = settingsRepository,
+            initialTemplateId = wizardTemplateId,
             onStationCreated = { created, autoPlay ->
                 showNewStationWizard = false
+                wizardTemplateId = null
                 ScannerFeedback.fireStationLock(context, sfxEnabled, channels.size, hapticsEnabled)
-                playerVm.tuneSource(PlaybackStatePrefs.stationSource(created.id), autoPlay = autoPlay)
+                if (autoPlay) {
+                    playerVm.tuneSource(PlaybackStatePrefs.stationSource(created.id), autoPlay = true)
+                } else {
+                    scope.launch {
+                        val result = snackbarHostState.showSnackbar(
+                            message = resources.getString(R.string.scanner_station_created, created.name),
+                            actionLabel = resources.getString(R.string.scanner_action_tune_in),
+                            duration = SnackbarDuration.Short
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            playerVm.tuneSource(PlaybackStatePrefs.stationSource(created.id), autoPlay = true)
+                        }
+                    }
+                }
             },
-            onDismiss = { showNewStationWizard = false }
+            onDismiss = {
+                showNewStationWizard = false
+                wizardTemplateId = null
+            }
         )
     }
 
@@ -726,11 +1162,10 @@ fun ScannerRoute(
             allStations = stations,
             db = db,
             settingsRepository = settingsRepository,
-            onSaved = { updated ->
+            onSaved = { _ ->
+                // No re-tune. The service sees the edit and refreshes only what plays after the current
+                // episode; filter, speed and hold changes already apply live through the station observer.
                 editingStation = null
-                if (activeSourceRaw == PlaybackStatePrefs.stationSource(updated.id)) {
-                    playerVm.tuneSource(PlaybackStatePrefs.stationSource(updated.id), autoPlay = playerVm.isPlaying)
-                }
             },
             onDeleted = { deletedId ->
                 editingStation = null
@@ -761,8 +1196,17 @@ fun ScannerRoute(
             settingsRepository = settingsRepository,
             onImported = { created ->
                 importingPayload = null
-                ScannerFeedback.fireStationLock(context, sfxEnabled, 1)
-                playerVm.tuneSource(PlaybackStatePrefs.stationSource(created.id), autoPlay = true)
+                ScannerFeedback.fireStationLock(context, sfxEnabled, 1, hapticsEnabled)
+                scope.launch {
+                    val result = snackbarHostState.showSnackbar(
+                        message = resources.getString(R.string.scanner_station_imported, created.name),
+                        actionLabel = resources.getString(R.string.scanner_action_tune_in),
+                        duration = SnackbarDuration.Long
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        playerVm.tuneSource(PlaybackStatePrefs.stationSource(created.id), autoPlay = true)
+                    }
+                }
             },
             onDismiss = { importingPayload = null }
         )
@@ -773,7 +1217,7 @@ fun ScannerRoute(
         var errorText by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showPasteLinkDialog = false },
-            title = { Text("Import station link") },
+            title = { Text(stringResource(R.string.scanner_import_link_title), style = MaterialTheme.typography.titleLargeEmphasized) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -782,7 +1226,8 @@ fun ScannerRoute(
                             rawLink = it
                             errorText = null
                         },
-                        label = { Text("https://hushpod.app/s#… or JSON") },
+                        label = { Text(stringResource(R.string.scanner_import_link_label)) },
+                        placeholder = { Text(stringResource(R.string.scanner_import_link_placeholder)) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     errorText?.let {
@@ -792,83 +1237,200 @@ fun ScannerRoute(
             },
             confirmButton = {
                 Button(
+                    modifier = Modifier.heightIn(min = 48.dp),
                     onClick = {
                         val decoded = StationPortabilityManager.decodePayload(rawLink)
                         if (decoded != null) {
                             showPasteLinkDialog = false
                             importingPayload = decoded
                         } else {
-                            errorText = "Couldn't read that station link or JSON."
+                            errorText = resources.getString(R.string.scanner_import_link_error)
                         }
                     }
                 ) {
-                    Text("Preview")
+                    Text(stringResource(R.string.scanner_import_link_preview))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPasteLinkDialog = false }) { Text("Cancel") }
+                TextButton(
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    onClick = { showPasteLinkDialog = false }
+                ) { Text(stringResource(R.string.common_action_cancel)) }
             }
         )
     }
 
-    if (showReorderDialog) {
-        val ordered = remember(stations) {
-            mutableStateListOf<StationWithDetails>().apply { addAll(stations) }
-        }
+    if (showDialLayoutDialog) {
         AlertDialog(
-            onDismissRequest = { showReorderDialog = false },
-            title = { Text("Reorder stations") },
+            onDismissRequest = { showDialLayoutDialog = false },
+            title = { Text(stringResource(R.string.scanner_dial_layout_title), style = MaterialTheme.typography.titleLargeEmphasized) },
             text = {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    itemsIndexed(ordered, key = { _, it -> it.station.id }) { idx, item ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ScannerLayout.entries.forEach { option ->
+                        val selected = option == scannerLayout
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .selectable(selected = selected, role = Role.RadioButton) {
+                                    showDialLayoutDialog = false
+                                    scope.launch { settingsRepository.scanner.setScannerLayout(option) }
+                                }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(
-                                    text = "${idx + 1}. ${item.station.name}",
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                IconButton(
-                                    enabled = idx > 0,
-                                    onClick = {
-                                        val moved = ordered.removeAt(idx)
-                                        ordered.add(idx - 1, moved)
-                                    }
-                                ) { Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up") }
-                                IconButton(
-                                    enabled = idx < ordered.lastIndex,
-                                    onClick = {
-                                        val moved = ordered.removeAt(idx)
-                                        ordered.add(idx + 1, moved)
-                                    }
-                                ) { Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down") }
+                                RadioButton(selected = selected, onClick = null)
+                                Column(Modifier.weight(1f)) {
+                                    Text(stringResource(option.labelRes()), style = MaterialTheme.typography.titleSmallEmphasized)
+                                    Text(
+                                        stringResource(option.descriptionRes()),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
                 }
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showReorderDialog = false
-                        scope.launch(Dispatchers.IO) {
-                            db.stations().reorderStations(ordered.map { it.station.id })
+            // Picking a layout applies it and closes the dialog; outside tap or Back cancels.
+            confirmButton = {}
+        )
+    }
+
+    if (showReorderDialog) {
+        // Keyed on the station ids only: every auto-advance rewrites a station row (updated_at), and
+        // re-seeding on that would throw away a drag in progress.
+        val stationIdsKey = stations.map { it.station.id }
+        val ordered = remember(stationIdsKey) {
+            mutableStateListOf<StationWithDetails>().apply { addAll(stations) }
+        }
+        val haptic = LocalHapticFeedback.current
+        val reorderSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val reorderListState = rememberLazyListState()
+        val reorderState = rememberReorderableLazyListState(reorderListState) { from, to ->
+            if (from.index in ordered.indices && to.index in ordered.indices && from.index != to.index) {
+                val moved = ordered.removeAt(from.index)
+                ordered.add(to.index, moved)
+                if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+            }
+        }
+        ModalBottomSheet(
+            onDismissRequest = { showReorderDialog = false },
+            sheetState = reorderSheetState,
+            dragHandle = { BottomSheetDefaults.DragHandle() }
+        ) {
+            BackHandler { showReorderDialog = false }
+            SheetOverscroll {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.scanner_reorder_title), style = Typography.headlineMediumEmphasized)
+                    Text(
+                        stringResource(R.string.scanner_reorder_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                LazyColumn(
+                    state = reorderListState,
+                    // weight(fill = false): the list takes only what is left after the header and the
+                    // Save/Cancel row, so the buttons stay on screen in landscape and at large font sizes.
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .heightIn(max = 380.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    itemsIndexed(ordered, key = { _, it -> it.station.id }) { idx, item ->
+                        ReorderableItem(reorderState, key = item.station.id) { isDragging ->
+                            val stPal = ScannerPalette.deriveForTheme(item.station.accentColor)
+                            SegmentedListItem(
+                                shapes = ListItemDefaults.segmentedShapes(idx, ordered.size),
+                                colors = ListItemDefaults.segmentedColors(
+                                    containerColor = if (isDragging) {
+                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    }
+                                ),
+                                onClick = {},
+                                leadingContent = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .draggableHandle(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DragHandle,
+                                            contentDescription = stringResource(R.string.scanner_reorder_drag, item.station.name),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                },
+                                trailingContent = {
+                                    Icon(
+                                        imageVector = ScannerIcons.resolve(item.station.iconId),
+                                        contentDescription = null,
+                                        tint = stPal.accent,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                },
+                                overlineContent = {
+                                    Text(
+                                        text = stringResource(R.string.scanner_reorder_channel, idx + 1),
+                                        style = TabularNums.merge(MaterialTheme.typography.labelSmall)
+                                    )
+                                }
+                            ) {
+                                Text(
+                                    text = item.station.name,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
-                ) { Text("Save order") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showReorderDialog = false }) { Text("Cancel") }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { showReorderDialog = false },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    ) { Text(stringResource(R.string.common_action_cancel)) }
+                    Button(
+                        onClick = {
+                            showReorderDialog = false
+                            scope.launch(Dispatchers.IO) {
+                                db.stations().reorderStations(ordered.map { it.station.id })
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("reorder_stations_save_button")
+                    ) { Text(stringResource(R.string.scanner_reorder_save)) }
+                }
             }
-        )
+            }
+        }
     }
 
     if (showLineupSheet) {
@@ -914,12 +1476,11 @@ private fun StarterStationsBanner(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Turn your shows into personal radio stations",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+                text = stringResource(R.string.scanner_starter_title),
+                style = MaterialTheme.typography.titleMediumEmphasized
             )
             Text(
-                text = "Tap a starter preset to tune in immediately—each station remembers its own spot and Clean Audio rules.",
+                text = stringResource(R.string.scanner_starter_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -933,154 +1494,41 @@ private fun StarterStationsBanner(
                         shape = RoundedCornerShape(14.dp),
                         color = pal.container,
                         modifier = Modifier
+                            .heightIn(min = 48.dp)
                             .border(1.dp, pal.accent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                             .clickable { onPickStarter(tpl.id) }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
                                 imageVector = ScannerIcons.resolve(tpl.iconId),
                                 contentDescription = null,
-                                tint = pal.accent,
+                                tint = pal.accentText,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = tpl.name,
+                                text = starterTemplateTileRes(tpl.id)?.let { stringResource(it) } ?: tpl.name,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = pal.accent
+                                color = pal.accentText
                             )
                         }
                     }
                 }
             }
-            TextButton(onClick = onCustomStation) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Build a custom station")
-            }
-        }
-    }
-}
-
-@Composable
-private fun PresetBankRow(
-    channels: List<DialChannelDescriptor>,
-    activeIndex: Int,
-    onSelect: (Int) -> Unit,
-    onAddStation: () -> Unit,
-    onReorderStations: (List<String>) -> Unit
-) {
-    val lazyRowState = rememberLazyListState()
-    val localChannels = remember { mutableStateListOf<DialChannelDescriptor>() }
-    LaunchedEffect(channels) {
-        localChannels.clear()
-        localChannels.addAll(channels)
-    }
-
-    val reorderState = rememberReorderableLazyListState(lazyRowState) { from, to ->
-        val fromItem = localChannels.getOrNull(from.index) ?: return@rememberReorderableLazyListState
-        val toItem = localChannels.getOrNull(to.index) ?: return@rememberReorderableLazyListState
-        if (fromItem.source is ActivePlaybackSource.Station && toItem.source is ActivePlaybackSource.Station) {
-            localChannels.add(to.index, localChannels.removeAt(from.index))
-        }
-    }
-
-    LazyRow(
-        state = lazyRowState,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(vertical = 2.dp)
-    ) {
-        itemsIndexed(localChannels, key = { _, ch -> ch.source.raw }) { idx, ch ->
-            ReorderableItem(
-                state = reorderState,
-                key = ch.source.raw,
-                enabled = ch.source is ActivePlaybackSource.Station
-            ) { isDragging ->
-                val selected = ch.source.raw == channels.getOrNull(activeIndex)?.source?.raw
-                val pal = ScannerPalette.deriveForTheme(ch.accentColor)
-                val corner = if (selected) 12.dp else 16.dp
-                val slotTag = if (idx == 0) "Q" else String.format(java.util.Locale.US, "%02d", idx)
-                val dragMod = if (ch.source is ActivePlaybackSource.Station) {
-                    Modifier.longPressDraggableHandle(
-                        onDragStopped = {
-                            val stationIds = localChannels.mapNotNull {
-                                (it.source as? ActivePlaybackSource.Station)?.stationId
-                            }
-                            if (stationIds.size > 1) onReorderStations(stationIds)
-                        }
-                    )
-                } else Modifier
-
-                Surface(
-                    shape = RoundedCornerShape(corner),
-                    color = if (selected) pal.container else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shadowElevation = if (isDragging) 8.dp else if (selected) 1.dp else 3.dp,
-                    modifier = dragMod
-                        .border(
-                            width = if (selected) 1.5.dp else 1.dp,
-                            color = if (selected) pal.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                            shape = RoundedCornerShape(corner)
-                        )
-                        .clickable {
-                            val actualIdx = channels.indexOfFirst { it.source.raw == ch.source.raw }
-                            if (actualIdx >= 0) onSelect(actualIdx)
-                        }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Text(
-                            text = slotTag,
-                            fontFamily = FontFamily.Monospace,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) pal.accent else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Icon(
-                            imageVector = ScannerIcons.resolve(ch.iconId),
-                            contentDescription = null,
-                            tint = if (selected) pal.accent else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = ch.title,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (selected) pal.accent else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
-                        )
-                        if (ch.hasUnseen && !selected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(pal.accent)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        item(key = "preset_new_station") {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
+            TextButton(
+                onClick = onCustomStation,
                 modifier = Modifier
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
-                    .clickable(onClick = onAddStation)
+                    .heightIn(min = 48.dp)
+                    .testTag("starter_build_custom_station_button")
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text("New", style = MaterialTheme.typography.labelLarge)
-                }
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.scanner_starter_custom))
             }
         }
     }
@@ -1186,6 +1634,7 @@ private fun TactileTunerDeck(
     isPlaying: Boolean,
     motionEnabled: Boolean,
     sfxEnabled: Boolean,
+    hapticsEnabled: Boolean,
     showPresetBank: Boolean,
     committedIndex: Int,
     loopAround: Boolean,
@@ -1199,21 +1648,36 @@ private fun TactileTunerDeck(
     val context = LocalContext.current
     val isDark = ScannerPalette.isAppDarkTheme()
     val hw = rememberScannerHardwarePalette()
-    val vfdAccent = palette.accent
-    val stationCount = (channels.size - 1).coerceAtLeast(0)
-    val chReadout = when (activeChannel.source) {
-        is ActivePlaybackSource.UpNext -> "CH 0/$stationCount"
-        is ActivePlaybackSource.Playlist -> "PLAYLIST"
-        is ActivePlaybackSource.Station -> "CH $activeIndex/$stationCount"
+    // The VFD's name, icons and EQ are text on the dark glass: use the accent stepped to >= 4.5:1 there.
+    val vfdAccent = remember(palette, hw.vfdBottom) { palette.accentTextOn(hw.vfdBottom) }
+    // The CH readout counts stations only (playlists read "PLAYLIST"), matching the Editor's "CH 1/3".
+    val stationCount = channels.count { it.source is ActivePlaybackSource.Station }
+    val chReadout = channelReadout(activeChannel.source, activeIndex, stationCount)
+    val nextChannelLabel = stringResource(R.string.scanner_next_channel)
+    val previousChannelLabel = stringResource(R.string.scanner_previous_channel)
+    val tunerLabel = stringResource(R.string.scanner_a11y_tuner, activeChannel.displayTitle())
+    val channelListLabel = stringResource(R.string.scanner_a11y_channel_list)
+    val expandedLabel = stringResource(R.string.scanner_a11y_expanded)
+    val collapsedLabel = stringResource(R.string.scanner_a11y_collapsed)
+    val spokenState = when (activeChannel.source) {
+        is ActivePlaybackSource.UpNext -> stringResource(R.string.scanner_channel_up_next)
+        is ActivePlaybackSource.Playlist -> stringResource(R.string.scanner_a11y_playlist_state, activeChannel.title)
+        is ActivePlaybackSource.Station -> stringResource(R.string.scanner_a11y_channel_state, activeIndex, stationCount, activeChannel.title)
     }
     val latestActiveIndex by rememberUpdatedState(activeIndex)
     val latestSfxEnabled by rememberUpdatedState(sfxEnabled)
+    val latestHapticsEnabled by rememberUpdatedState(hapticsEnabled)
     val latestOnStep by rememberUpdatedState(onStep)
     val latestOnSelectIndex by rememberUpdatedState(onSelectIndex)
 
     val dialAccessibleModifier = Modifier.semantics {
-        contentDescription = "Station tuner, ${activeChannel.title}"
-        stateDescription = "Channel $activeIndex of $stationCount, ${activeChannel.title}"
+        contentDescription = tunerLabel
+        stateDescription = spokenState
+        // Next/previous channel as TalkBack actions (setProgress can't wrap around the dial).
+        customActions = listOf(
+            CustomAccessibilityAction(nextChannelLabel) { latestOnStep(1); true },
+            CustomAccessibilityAction(previousChannelLabel) { latestOnStep(-1); true }
+        )
         progressBarRangeInfo = ProgressBarRangeInfo(
             current = activeIndex.toFloat(),
             range = 0f..(channels.lastIndex.coerceAtLeast(0)).toFloat(),
@@ -1276,13 +1740,19 @@ private fun TactileTunerDeck(
             }
             .border(1.dp, hw.wellBorder, RoundedCornerShape(24.dp))
     ) {
+        val motionScheme = MaterialTheme.motionScheme
         AnimatedContent(
             targetState = layout,
             transitionSpec = {
                 if (motionEnabled) {
-                    (fadeIn(tween(220)) + expandVertically(tween(220))).togetherWith(fadeOut(tween(160)) + shrinkVertically(tween(160)))
+                    (fadeIn(motionScheme.defaultEffectsSpec()) +
+                        expandVertically(motionScheme.defaultSpatialSpec()))
+                        .togetherWith(
+                            fadeOut(motionScheme.fastEffectsSpec()) +
+                                shrinkVertically(motionScheme.defaultSpatialSpec())
+                        )
                 } else {
-                    fadeIn(tween(1)).togetherWith(fadeOut(tween(1)))
+                    EnterTransition.None.togetherWith(ExitTransition.None)
                 }
             },
             label = "scannerHardwareLayout"
@@ -1304,14 +1774,15 @@ private fun TactileTunerDeck(
                             onTogglePresetBank = onTogglePresetBank
                         )
 
-                        // Swap between 142dp Flywheel Dial Stage and Inline Neo-Retro Backlit Preset Bank
+                        // Swap between Flywheel Dial Stage and Inline Neo-Retro Backlit Preset Bank
                         AnimatedContent(
                             targetState = showPresetBank,
                             transitionSpec = {
                                 if (motionEnabled) {
-                                    fadeIn(tween(200)).togetherWith(fadeOut(tween(150)))
+                                    fadeIn(motionScheme.defaultEffectsSpec())
+                                        .togetherWith(fadeOut(motionScheme.fastEffectsSpec()))
                                 } else {
-                                    fadeIn(tween(1)).togetherWith(fadeOut(tween(1)))
+                                    EnterTransition.None.togetherWith(ExitTransition.None)
                                 }
                             },
                             label = "thumbArcPresetSwap"
@@ -1323,7 +1794,7 @@ private fun TactileTunerDeck(
                                     stationCount = stationCount,
                                     hw = hw,
                                     isDark = isDark,
-                                    toggleLabel = "DIAL",
+                                    toggleLabel = stringResource(R.string.scanner_toggle_dial),
                                     onSelect = { idx ->
                                         onSelectIndex(idx, if (idx >= activeIndex) 1 else -1)
                                         onTogglePresetBank()
@@ -1342,7 +1813,9 @@ private fun TactileTunerDeck(
                                     isDark = isDark,
                                     motionEnabled = motionEnabled,
                                     accessibleModifier = dialAccessibleModifier,
-                                    onDetentTick = { ScannerFeedback.fireDetentTick(context, latestSfxEnabled) },
+                                    onDetentTick = {
+                                        ScannerFeedback.fireDetentTick(context, latestSfxEnabled, latestHapticsEnabled)
+                                    },
                                     onPreviewIndex = onPreviewIndex,
                                     onStep = { delta -> latestOnStep(delta) },
                                     onSelectIndex = { idx, dir -> latestOnSelectIndex(idx, dir) }
@@ -1362,8 +1835,12 @@ private fun TactileTunerDeck(
                         AnimatedContent(
                             targetState = showPresetBank,
                             transitionSpec = {
-                                if (motionEnabled) fadeIn(tween(180)).togetherWith(fadeOut(tween(140)))
-                                else fadeIn(tween(1)).togetherWith(fadeOut(tween(1)))
+                                if (motionEnabled) {
+                                    fadeIn(motionScheme.defaultEffectsSpec())
+                                        .togetherWith(fadeOut(motionScheme.fastEffectsSpec()))
+                                } else {
+                                    EnterTransition.None.togetherWith(ExitTransition.None)
+                                }
                             },
                             label = "jogPresetSwap"
                         ) { presetOpen ->
@@ -1374,7 +1851,7 @@ private fun TactileTunerDeck(
                                     stationCount = stationCount,
                                     hw = hw,
                                     isDark = isDark,
-                                    toggleLabel = "JOG",
+                                    toggleLabel = stringResource(R.string.scanner_toggle_jog),
                                     onSelect = { idx ->
                                         onSelectIndex(idx, if (idx >= activeIndex) 1 else -1)
                                         onTogglePresetBank()
@@ -1392,7 +1869,9 @@ private fun TactileTunerDeck(
                                     isDark = isDark,
                                     motionEnabled = motionEnabled,
                                     accessibleModifier = dialAccessibleModifier,
-                                    onDetentTick = { ScannerFeedback.fireDetentTick(context, latestSfxEnabled) },
+                                    onDetentTick = {
+                                        ScannerFeedback.fireDetentTick(context, latestSfxEnabled, latestHapticsEnabled)
+                                    },
                                     onPreviewIndex = onPreviewIndex,
                                     onStep = { delta -> latestOnStep(delta) },
                                     onSelectIndex = { idx, dir -> latestOnSelectIndex(idx, dir) }
@@ -1400,16 +1879,17 @@ private fun TactileTunerDeck(
                             }
                         }
 
-                        // Compact Bottom VFD Footer (CH 1/N | ◂ [NAME ▾] ▸ | JOG)
+                        // Compact Bottom VFD Footer (CH 1/N | < [NAME ▾] > | JOG) with >= 48dp targets
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 52.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Brush.verticalGradient(listOf(hw.vfdTop, hw.vfdBottom)))
                                 .border(1.dp, hw.vfdBorder, RoundedCornerShape(12.dp))
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = chReadout,
@@ -1418,79 +1898,122 @@ private fun TactileTunerDeck(
                                 fontWeight = FontWeight.SemiBold,
                                 color = vfdAccent,
                                 maxLines = 1,
-                                modifier = Modifier.width(56.dp)
+                                modifier = Modifier
+                                    .widthIn(min = 48.dp)
+                                    .padding(start = 2.dp)
                             )
                             Row(
                                 modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(24.dp)
+                                        .size(48.dp)
                                         .clip(CircleShape)
-                                        .background(hw.vfdPillBg)
-                                        .border(1.dp, hw.vfdPillBorder, CircleShape)
                                         .clickable(enabled = channels.size > 1) { onStep(-1) },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("◂", color = hw.vfdText, fontSize = 11.sp)
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(CircleShape)
-                                        .background(hw.vfdPillBg)
-                                        .border(1.dp, hw.vfdPillBorder, CircleShape)
-                                        .clickable { onTogglePresetBank() }
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(
-                                        imageVector = ScannerIcons.resolve(activeChannel.iconId),
-                                        contentDescription = null,
-                                        tint = vfdAccent,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(
-                                        text = activeChannel.title.uppercase(java.util.Locale.US),
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.8.sp,
-                                        color = vfdAccent,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = if (showPresetBank) "▴" else "▾",
-                                        color = hw.vfdText.copy(alpha = 0.75f),
-                                        fontSize = 10.sp
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(hw.vfdPillBg)
+                                            .border(1.dp, hw.vfdPillBorder, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ChevronLeft,
+                                            contentDescription = stringResource(R.string.scanner_previous_channel),
+                                            tint = hw.vfdText,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
                                 Box(
                                     modifier = Modifier
-                                        .size(24.dp)
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
                                         .clip(CircleShape)
-                                        .background(hw.vfdPillBg)
-                                        .border(1.dp, hw.vfdPillBorder, CircleShape)
+                                        .clickable(
+                                            onClickLabel = channelListLabel,
+                                            role = Role.Button,
+                                            onClick = { onTogglePresetBank() }
+                                        )
+                                        .semantics {
+                                            stateDescription = if (showPresetBank) expandedLabel else collapsedLabel
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 32.dp)
+                                            .clip(CircleShape)
+                                            .background(hw.vfdPillBg)
+                                            .border(1.dp, hw.vfdPillBorder, CircleShape)
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = ScannerIcons.resolve(activeChannel.iconId),
+                                            contentDescription = null,
+                                            tint = vfdAccent,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(
+                                            text = activeChannel.displayTitleCaps(),
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.8.sp,
+                                            color = vfdAccent,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = if (showPresetBank) "▴" else "▾",
+                                            color = hw.vfdText.copy(alpha = 0.75f),
+                                            fontSize = 10.sp,
+                                            modifier = Modifier.clearAndSetSemantics { }
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
                                         .clickable(enabled = channels.size > 1) { onStep(1) },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("▸", color = hw.vfdText, fontSize = 11.sp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(hw.vfdPillBg)
+                                            .border(1.dp, hw.vfdPillBorder, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ChevronRight,
+                                            contentDescription = stringResource(R.string.scanner_next_channel),
+                                            tint = hw.vfdText,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
                             }
                             Text(
-                                text = "JOG",
+                                text = stringResource(R.string.scanner_toggle_jog),
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 9.sp,
                                 letterSpacing = 1.2.sp,
                                 color = hw.vfdText.copy(alpha = 0.55f),
-                                modifier = Modifier.width(34.dp)
+                                modifier = Modifier.padding(end = 2.dp)
                             )
                         }
                     }
@@ -1515,9 +2038,15 @@ private fun VfdGlassHeader(
     onStep: (Int) -> Unit,
     onTogglePresetBank: () -> Unit
 ) {
+    val channelListLabel = stringResource(R.string.scanner_a11y_channel_list)
+    val expandedLabel = stringResource(R.string.scanner_a11y_expanded)
+    val collapsedLabel = stringResource(R.string.scanner_a11y_collapsed)
+    // Compact windows: 40dp boxes, still 48dp to the touch via Compose's touch-target expansion.
+    val target = if (scannerCompactHeight()) 40.dp else 48.dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = target + 4.dp)
             .background(Brush.verticalGradient(listOf(hw.vfdTop, hw.vfdBottom)))
             .drawWithCache {
                 val scanColor = Color.White.copy(alpha = 0.03f)
@@ -1532,9 +2061,9 @@ private fun VfdGlassHeader(
                     drawLine(hw.vfdBorder, Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), strokeWidth = 1.dp.toPx())
                 }
             }
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
             text = chReadout,
@@ -1544,96 +2073,143 @@ private fun VfdGlassHeader(
             letterSpacing = 0.8.sp,
             color = vfdAccent,
             maxLines = 1,
-            modifier = Modifier.width(56.dp)
+            modifier = Modifier
+                .widthIn(min = 48.dp)
+                .padding(start = 2.dp)
         )
 
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(target)
                     .clip(CircleShape)
-                    .background(hw.vfdPillBg)
-                    .border(1.dp, hw.vfdPillBorder, CircleShape)
                     .clickable(enabled = canStep) { onStep(-1) },
                 contentAlignment = Alignment.Center
             ) {
-                Text("◂", color = hw.vfdText, fontSize = 11.sp)
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(hw.vfdPillBg)
+                        .border(1.dp, hw.vfdPillBorder, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronLeft,
+                        contentDescription = stringResource(R.string.scanner_previous_channel),
+                        tint = hw.vfdText,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
 
-            Row(
+            Box(
                 modifier = Modifier
                     .weight(1f)
+                    .heightIn(min = target)
                     .clip(CircleShape)
-                    .background(hw.vfdPillBg)
-                    .border(1.dp, hw.vfdPillBorder, CircleShape)
-                    .clickable { onTogglePresetBank() }
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
+                    // A button with an Expanded/Collapsed state; TalkBack no longer reads the ▾ glyph.
+                    .clickable(
+                        onClickLabel = channelListLabel,
+                        role = Role.Button,
+                        onClick = { onTogglePresetBank() }
+                    )
+                    .semantics {
+                        stateDescription = if (showPresetBank) expandedLabel else collapsedLabel
+                    },
+                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = ScannerIcons.resolve(activeChannel.iconId),
-                    contentDescription = null,
-                    tint = vfdAccent,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                if (motionEnabled) {
-                    AnimatedContent(
-                        targetState = activeChannel.title.uppercase(java.util.Locale.US),
-                        transitionSpec = {
-                            (slideInVertically(tween(180)) { it / 2 } + fadeIn(tween(150)))
-                                .togetherWith(slideOutVertically(tween(140)) { -it / 2 } + fadeOut(tween(120)))
-                        },
-                        modifier = Modifier.weight(1f, fill = false),
-                        label = "vfdTitleFlip"
-                    ) { title ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 32.dp)
+                        .clip(CircleShape)
+                        .background(hw.vfdPillBg)
+                        .border(1.dp, hw.vfdPillBorder, CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = ScannerIcons.resolve(activeChannel.iconId),
+                        contentDescription = null,
+                        tint = vfdAccent,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    if (motionEnabled) {
+                        val vfdMotionScheme = MaterialTheme.motionScheme
+                        AnimatedContent(
+                            targetState = activeChannel.displayTitleCaps(),
+                            transitionSpec = {
+                                val spatial = vfdMotionScheme.fastSpatialSpec<IntOffset>()
+                                val effects = vfdMotionScheme.fastEffectsSpec<Float>()
+                                (slideInVertically(spatial) { it / 2 } + fadeIn(effects))
+                                    .togetherWith(slideOutVertically(spatial) { -it / 2 } + fadeOut(effects))
+                            },
+                            modifier = Modifier.weight(1f, fill = false),
+                            label = "vfdTitleFlip"
+                        ) { title ->
+                            Text(
+                                text = title,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = vfdAccent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    } else {
                         Text(
-                            text = title,
+                            text = activeChannel.displayTitleCaps(),
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp,
                             color = vfdAccent,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     }
-                } else {
+                    Spacer(Modifier.width(4.dp))
                     Text(
-                        text = activeChannel.title.uppercase(java.util.Locale.US),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                        color = vfdAccent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        text = if (showPresetBank) "▴" else "▾",
+                        color = hw.vfdText.copy(alpha = 0.80f),
+                        fontSize = 10.sp,
+                        modifier = Modifier.clearAndSetSemantics { }
                     )
                 }
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = if (showPresetBank) "▴" else "▾",
-                    color = hw.vfdText.copy(alpha = 0.80f),
-                    fontSize = 10.sp
-                )
             }
 
             Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(target)
                     .clip(CircleShape)
-                    .background(hw.vfdPillBg)
-                    .border(1.dp, hw.vfdPillBorder, CircleShape)
                     .clickable(enabled = canStep) { onStep(1) },
                 contentAlignment = Alignment.Center
             ) {
-                Text("▸", color = hw.vfdText, fontSize = 11.sp)
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(hw.vfdPillBg)
+                        .border(1.dp, hw.vfdPillBorder, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = stringResource(R.string.scanner_next_channel),
+                        tint = hw.vfdText,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
         }
 
@@ -1648,7 +2224,8 @@ private fun VfdGlassHeader(
  */
 @Composable
 private fun VfdEqBars(accent: Color, playing: Boolean, animate: Boolean) {
-    val phase: State<Float>? = if (animate) {
+    // No frames while Now Playing covers the Scanner or the app is in the background.
+    val phase: State<Float>? = if (animate && rememberScannerOnScreen()) {
         rememberInfiniteTransition(label = "vfdEq").animateFloat(
             initialValue = 0f,
             targetValue = 1f,
@@ -1758,8 +2335,15 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.dialDrag
             return@awaitEachGesture
         }
         setDragging(true)
-        launch { pos.stop() }
+        val dragPosChannel = Channel<Float>(Channel.CONFLATED)
+        val dragSnapJob = launch {
+            pos.stop()
+            for (p in dragPosChannel) {
+                pos.snapTo(p)
+            }
+        }
         val startPos = pos.value
+        var lastSentPos = startPos
         val tracker = VelocityTracker()
         tracker.addPosition(drag.uptimeMillis, drag.position)
         var travelPx = overSlop
@@ -1772,7 +2356,8 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.dialDrag
                 val hi = n - 1 + 0.35f
                 p = p.coerceIn(lo, hi)
             }
-            launch { pos.snapTo(p) }
+            lastSentPos = p
+            dragPosChannel.trySend(p)
             val tick = (totalPx / tickPx).toInt()
             if (tick != lastTick) {
                 lastTick = tick
@@ -1793,10 +2378,12 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.dialDrag
             change.consume()
             update(travelPx)
         }
+        dragPosChannel.close()
+        dragSnapJob.cancel()
         setDragging(false)
         val velocityPx = if (completed) tracker.calculateVelocity().x else 0f
         // ~110ms of projected travel, at most two extra channels: a flick carries on a little, a slow drag stops where it is.
-        val projected = (pos.value - (velocityPx * 0.11f) / detentPx).coerceIn(pos.value - 2f, pos.value + 2f)
+        val projected = (lastSentPos - (velocityPx * 0.11f) / detentPx).coerceIn(lastSentPos - 2f, lastSentPos + 2f)
         var targetSlot = projected.roundToInt()
         if (!loop()) targetSlot = targetSlot.coerceIn(0, n - 1)
         val targetIdx = Math.floorMod(targetSlot, n)
@@ -1811,6 +2398,24 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.dialDrag
             else pos.snapTo(targetSlot.toFloat())
         }
     }
+}
+
+/**
+ * True on short windows (360×640-class phones, landscape). There the 48dp touch-target pass pushed the
+ * On Air card's Play row below the deck, so the card and the deck trim visual padding, show a one-line
+ * title and a slightly smaller dial. Small controls then rely on Compose's touch-target expansion, which
+ * still gives them an effective 48dp hit area (and reports it to accessibility), instead of 48dp of layout.
+ */
+@Composable
+private fun scannerLandscape(): Boolean {
+    val size = LocalWindowInfo.current.containerSize
+    return size.width > size.height && with(LocalDensity.current) { size.height.toDp() } < 600.dp
+}
+
+@Composable
+private fun scannerCompactHeight(): Boolean {
+    val containerPx = LocalWindowInfo.current.containerSize.height
+    return with(LocalDensity.current) { containerPx.toDp() } < 700.dp
 }
 
 @Composable
@@ -1875,11 +2480,13 @@ private fun ThumbArcFlywheelStage(
     val latestSelect by rememberUpdatedState(onSelectIndex)
     val latestStep by rememberUpdatedState(onStep)
 
+    // Compact windows draw the whole dial at 84% (stage 161dp instead of 192dp); proportions are kept.
+    val k = if (scannerCompactHeight()) 0.84f else 1f
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .systemGestureExclusion()
-            .height(174.dp)
+            .height(192.dp * k)
             // Mockup `#arc2DialStage` is overflow:hidden; the lower half of the bezel sits below the well.
             .clipToBounds()
             .then(accessibleModifier)
@@ -1917,9 +2524,9 @@ private fun ThumbArcFlywheelStage(
         val density = LocalDensity.current
         val stageW = with(density) { maxWidth.toPx() }
         val cx = stageW / 2f
-        val cy = with(density) { 171.dp.toPx() }
-        val dotRadius = with(density) { 127.dp.toPx() }
-        val iconRadius = with(density) { 151.dp.toPx() }
+        val cy = with(density) { (188.dp * k).toPx() }
+        val dotRadius = with(density) { (132.dp * k).toPx() }
+        val iconRadius = with(density) { (160.dp * k).toPx() }
         val stepDeg = when {
             total <= 1 -> 24f
             total == 2 -> 48f
@@ -1931,6 +2538,8 @@ private fun ThumbArcFlywheelStage(
         val ticksPerDetent = (stepDeg / subStepDeg).roundToInt().coerceAtLeast(1)
 
         // 1. Full -78°..+78° dot arc (a small tick every 6° around the whole bezel) + station stops at stepDeg.
+        // Drawn every frame of a drag or glide, so the stop slots go in a reused buffer instead of new lists.
+        val slotBuf = remember { IntArray(DOT_SLOT_OFFSETS.size) }
         Canvas(modifier = Modifier.fillMaxSize()) {
             val p = pos.value
             fun pt(deg: Float, r: Float): Offset {
@@ -1939,31 +2548,36 @@ private fun ThumbArcFlywheelStage(
             }
             fun edge(deg: Float) = ((78f - kotlin.math.abs(deg)) / 10f).coerceIn(0f, 1f)
             val anchor = p.roundToInt()
-            val dotSlots = if (total > 0) {
-                val offsets = listOf(0, 1, -1, 2, -2, 3, -3, 4, -4)
-                val seen = HashSet<Int>()
-                offsets.mapNotNull { o ->
+            // Nearest slots first (0, +1, -1, …) so a short looping dial keeps the stop closest to the needle.
+            var slotCount = 0
+            if (total > 0) {
+                for (o in DOT_SLOT_OFFSETS) {
                     val slot = anchor + o
-                    if (!loop && (slot < 0 || slot > total - 1)) return@mapNotNull null
+                    if (!loop && (slot < 0 || slot > total - 1)) continue
                     val idx = Math.floorMod(slot, total)
-                    if (seen.add(idx)) slot else null
-                }.sorted()
-            } else emptyList()
-            val stopDegs = dotSlots.map { (it - p) * stepDeg }
+                    var dup = false
+                    for (j in 0 until slotCount) if (Math.floorMod(slotBuf[j], total) == idx) { dup = true; break }
+                    if (!dup) slotBuf[slotCount++] = slot
+                }
+                java.util.Arrays.sort(slotBuf, 0, slotCount)
+            }
 
             // Draw full continuous 6° small-dot arc across -78°..+78°, skipping positions occupied by a station stop.
             val phaseDeg = ((-p * stepDeg) % subStepDeg + subStepDeg) % subStepDeg
             var d = -78f + phaseDeg
             while (d <= 78f) {
                 val e = edge(d)
-                if (e > 0f && stopDegs.none { kotlin.math.abs(it - d) < 2.5f }) {
+                var onStop = false
+                for (j in 0 until slotCount) if (kotlin.math.abs((slotBuf[j] - p) * stepDeg - d) < 2.5f) { onStop = true; break }
+                if (e > 0f && !onStop) {
                     drawCircle(hw.dotInactive.copy(alpha = hw.dotInactive.alpha * e), 1.4.dp.toPx(), pt(d, dotRadius))
                 }
                 d += subStepDeg
             }
 
             // Draw station stop dots.
-            for (slot in dotSlots) {
+            for (j in 0 until slotCount) {
+                val slot = slotBuf[j]
                 val stopDeg = (slot - p) * stepDeg
                 val e = edge(stopDeg)
                 if (e <= 0f) continue
@@ -1997,17 +2611,23 @@ private fun ThumbArcFlywheelStage(
                 }
             }
 
-            // Needle: scaled proportionally at y = 51dp.
-            val needleTop = 51.dp.toPx()
+            // Needle: scaled proportionally at y = 60dp.
+            val needleTop = 60.dp.toPx()
             val needleBottom = needleTop + 12.dp.toPx()
             drawLine(palette.accent.copy(alpha = 0.30f), Offset(cx, needleTop), Offset(cx, needleBottom), 7.dp.toPx(), StrokeCap.Round)
             drawLine(palette.accent, Offset(cx, needleTop), Offset(cx, needleBottom), 2.4.dp.toPx(), StrokeCap.Round)
         }
 
-        // 2. Station icons on the outer band (radius 151dp, 28dp buttons). Positions are read in the
-        //    layout phase, so turning the dial only re-runs placement, not composition.
+        // 2. Station icons on the outer band (radius 160dp, 48dp hit target wrapping 30dp visual circle).
         if (total > 0) {
-            val offsets = listOf(0, 1, -1, 2, -2, 3, -3)
+            // Edge slots whose 30dp icon would cross the clipped stage edge are left out (on a ~360dp
+            // phone that is ±3 at 72°, where the icon is mostly faded anyway) instead of being cut off.
+            val iconHalfPx = with(density) { 17.dp.toPx() }
+            val maxOffset = (1..3).lastOrNull { o ->
+                val sideDeg = o * stepDeg
+                sideDeg < 78f && cx - iconRadius * sin(sideDeg * PI / 180.0).toFloat() >= iconHalfPx
+            } ?: 1
+            val offsets = listOf(0, 1, -1, 2, -2, 3, -3).filter { kotlin.math.abs(it) <= maxOffset }
             val used = HashSet<Int>()
             val slots = offsets.mapNotNull { o ->
                 val slot = center + o
@@ -2015,7 +2635,7 @@ private fun ThumbArcFlywheelStage(
                 val idx = Math.floorMod(slot, total)
                 if (used.add(idx)) slot else null
             }
-            val btnHalfPx = with(density) { 14.dp.toPx() }
+            val btnHalfPx = with(density) { 24.dp.toPx() }
             slots.forEach { slot ->
                 key(slot) {
                     val stIdx = Math.floorMod(slot, total)
@@ -2040,30 +2660,37 @@ private fun ThumbArcFlywheelStage(
                                     else -> 0.52f
                                 } * ((78f - deg) / 10f).coerceIn(0f, 1f))
                             }
-                            .size(28.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(if (isCur) hw.iconActiveBg else Color.Transparent)
                             .clickable { latestSelect(stIdx, if (slot >= center) 1 else -1) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = ScannerIcons.resolve(ch.iconId),
-                            contentDescription = ch.title,
-                            tint = if (isCur) palette.accent else hw.iconInactive,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(if (isCur) hw.iconActiveBg else Color.Transparent),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = ScannerIcons.resolve(ch.iconId),
+                                contentDescription = ch.displayTitle(),
+                                tint = if (isCur) palette.accent else hw.iconInactive,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // 3. Half-recessed flywheel: 224dp bezel (top at y = 66dp), 180dp knurled cap, scaled proportionally (1.22x).
+        // 3. Half-recessed flywheel: 224dp bezel (top at y = 76dp), 180dp knurled cap.
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = 66.dp)
+                .offset(y = 76.dp * k)
                 .wrapContentHeight(align = Alignment.Top, unbounded = true)
-                .requiredSize(224.dp)
+                .requiredSize(224.dp * k)
                 .drawBehind {
                     drawCircle(
                         Brush.radialGradient(
@@ -2078,7 +2705,7 @@ private fun ThumbArcFlywheelStage(
         ) {
             Box(
                 modifier = Modifier
-                    .requiredSize(180.dp)
+                    .requiredSize(180.dp * k)
                     .clip(CircleShape)
                     .background(Brush.sweepGradient(hw.capColors))
                     .border(1.dp, Color.White.copy(alpha = if (isDark) 0.18f else 0.6f), CircleShape),
@@ -2104,7 +2731,7 @@ private fun ThumbArcFlywheelStage(
                 }
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
+                        .size(64.dp * k)
                         .clip(CircleShape)
                         .drawBehind {
                             if (isDark) {
@@ -2117,7 +2744,7 @@ private fun ThumbArcFlywheelStage(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "TUNE",
+                        text = stringResource(R.string.scanner_dial_tune),
                         fontFamily = FontFamily.Monospace,
                         fontSize = 9.sp,
                         letterSpacing = 0.9.sp,
@@ -2141,6 +2768,7 @@ private fun InlineBacklitPresetBank(
     onClose: () -> Unit,
     onAddStation: () -> Unit
 ) {
+    val presetNewEpisodesLabel = stringResource(R.string.scanner_a11y_new_episodes)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -2156,27 +2784,33 @@ private fun InlineBacklitPresetBank(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "PRESET BANK · DIRECT TUNE",
+                text = stringResource(R.string.scanner_preset_bank_title),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 9.5.sp,
                 letterSpacing = 1.sp,
                 color = if (isDark) Color.White.copy(alpha = 0.65f) else Color(0xFF475060)
             )
-            Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = Color.Transparent,
+            Box(
                 modifier = Modifier
-                    .border(1.dp, hw.presetCardBorder, RoundedCornerShape(6.dp))
-                    .clickable(onClick = onClose)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onClose),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = toggleLabel,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color.Transparent,
+                    modifier = Modifier.border(1.dp, hw.presetCardBorder, RoundedCornerShape(6.dp))
+                ) {
+                    Text(
+                        text = toggleLabel,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
 
@@ -2186,19 +2820,16 @@ private fun InlineBacklitPresetBank(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(112.dp)
+                .heightIn(min = 112.dp, max = 168.dp)
         ) {
             gridItemsIndexed(channels, key = { _, ch -> "pb_${ch.source.raw}" }) { idx, ch ->
                 val isAct = idx == activeIndex
                 val chPal = ScannerPalette.deriveForTheme(ch.accentColor)
-                val chTag = when (ch.source) {
-                    is ActivePlaybackSource.UpNext -> "CH 0/$stationCount"
-                    is ActivePlaybackSource.Playlist -> "PLAYLIST"
-                    is ActivePlaybackSource.Station -> "CH $idx/$stationCount"
-                }
+                val chTag = channelReadout(ch.source, idx, stationCount)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (isAct) chPal.accent.copy(alpha = 0.14f) else hw.presetCardBg)
                         .border(
@@ -2206,8 +2837,10 @@ private fun InlineBacklitPresetBank(
                             color = if (isAct) chPal.accent else hw.presetCardBorder,
                             shape = RoundedCornerShape(10.dp)
                         )
-                        .clickable { onSelect(idx) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        // Preset cards are tabs with a selected state; the unseen dot is spoken.
+                        .selectable(selected = isAct, role = Role.Tab, onClick = { onSelect(idx) })
+                        .semantics { if (ch.hasUnseen && !isAct) stateDescription = presetNewEpisodesLabel }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -2219,11 +2852,11 @@ private fun InlineBacklitPresetBank(
                     )
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = ch.title.uppercase(java.util.Locale.US),
+                            text = ch.displayTitleCaps(),
                             fontFamily = FontFamily.Monospace,
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isAct) chPal.accent else if (isDark) Color(0xFFE6E8EE) else Color(0xFF1A1F29),
+                            color = if (isAct) chPal.accentTextOn(hw.presetCardBg) else if (isDark) Color(0xFFE6E8EE) else Color(0xFF1A1F29),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -2249,6 +2882,7 @@ private fun InlineBacklitPresetBank(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(hw.presetCardBg)
                         .border(1.dp, hw.presetCardBorder, RoundedCornerShape(10.dp))
@@ -2265,7 +2899,7 @@ private fun InlineBacklitPresetBank(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "NEW STATION",
+                        text = stringResource(R.string.scanner_preset_new_station),
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -2300,8 +2934,12 @@ private fun JogWheelStage(
 
     // Roller feedback (mockup): interTickPulse 95ms scale 1.015 on every tick, hapticLockPulse 200ms scale 1.045 on lock.
     val rollerScale = remember { Animatable(1f) }
+    val runningPulsePeak = remember { FloatArray(1) }
     fun pulse(peak: Float, ms: Int) {
         if (!motionEnabled) return
+        // Ticks arrive every few ms while turning: let a running pulse finish unless a stronger one (lock) comes.
+        if (rollerScale.isRunning && peak <= runningPulsePeak[0]) return
+        runningPulsePeak[0] = peak
         scope.launch {
             rollerScale.animateTo(peak, tween(ms * 45 / 100))
             rollerScale.animateTo(1f, tween(ms * 55 / 100))
@@ -2345,22 +2983,22 @@ private fun JogWheelStage(
     val latestStep by rememberUpdatedState(onStep)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // 1. Station ruler: 58dp per stop, icon above a major tick, four minor ticks between stops.
+        // 1. Station ruler: 64dp per stop, 48dp icon touch box above major/minor ticks.
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp)
+                .height(54.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (isDark) Color.White.copy(alpha = 0.03f) else Color.Black.copy(alpha = 0.05f))
         ) {
             val density = LocalDensity.current
             val widthPx = with(density) { maxWidth.toPx() }
             val centerX = widthPx / 2f
-            val spacingPx = with(density) { 58.dp.toPx() }
+            val spacingPx = with(density) { 64.dp.toPx() }
 
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val p = pos.value
-                val tickBottom = size.height - 3.dp.toPx()
+                val tickBottom = size.height - 4.dp.toPx()
                 val base = kotlin.math.floor(p).toInt()
                 val span = (size.width / spacingPx).toInt() / 2 + 2
                 for (slot in (base - span)..(base + span)) {
@@ -2369,7 +3007,7 @@ private fun JogWheelStage(
                     val activeness = (1f - kotlin.math.abs(slot - p) * 2f).coerceIn(0f, 1f)
                     drawLine(
                         color = androidx.compose.ui.graphics.lerp(hw.dotStopInactive, palette.accent, activeness),
-                        start = Offset(x, tickBottom - (8f + 4f * activeness).dp.toPx()),
+                        start = Offset(x, tickBottom - (9f + 4f * activeness).dp.toPx()),
                         end = Offset(x, tickBottom),
                         strokeWidth = 2.dp.toPx()
                     )
@@ -2403,7 +3041,7 @@ private fun JogWheelStage(
                 drawLine(palette.accent, Offset(centerX, 2.dp.toPx()), Offset(centerX, size.height - 2.dp.toPx()), 4.dp.toPx(), StrokeCap.Round)
             }
 
-            val iconBtnHalfPx = with(density) { 11.dp.toPx() }
+            val iconBtnHalfPx = with(density) { 24.dp.toPx() }
             val visible = (widthPx / spacingPx).toInt() / 2 + 1
             val used = HashSet<Int>()
             val slots = (listOf(0) + (1..visible).flatMap { listOf(it, -it) }).mapNotNull { o ->
@@ -2422,34 +3060,35 @@ private fun JogWheelStage(
                             .offset {
                                 IntOffset(
                                     (centerX + (slot - pos.value) * spacingPx - iconBtnHalfPx).roundToInt(),
-                                    2.dp.roundToPx()
+                                    0
                                 )
                             }
                             .graphicsLayer {
                                 alpha = (1f - kotlin.math.abs(slot - pos.value) * 0.25f).coerceIn(0.35f, 1f)
                             }
-                            .size(22.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .clickable { latestSelect(idx, if (slot >= center) 1 else -1) },
+                            .clickable { latestSelect(idx, if (slot >= center) 1 else -1) }
+                            .padding(bottom = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = ScannerIcons.resolve(ch.iconId),
-                            contentDescription = ch.title,
+                            contentDescription = ch.displayTitle(),
                             tint = if (isCur) palette.accent else hw.iconInactive,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
             }
         }
 
-        // 2. Knurled roller (36dp): the 8dp knurl pattern scrolls with the finger, 28dp per channel.
+        // 2. Knurled roller (48dp): the 8dp knurl pattern scrolls with the finger, 28dp per channel.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .systemGestureExclusion()
-                .height(36.dp)
+                .height(48.dp)
                 .graphicsLayer {
                     scaleX = rollerScale.value
                     scaleY = rollerScale.value
@@ -2500,8 +3139,8 @@ private fun JogWheelStage(
                     )
                 )
                 val cx = size.width / 2f
-                drawRoundRect(palette.accent.copy(alpha = 0.30f), Offset(cx - 4.dp.toPx(), 4.dp.toPx()), Size(8.dp.toPx(), 28.dp.toPx()), CornerRadius(4.dp.toPx()))
-                drawRoundRect(palette.accent, Offset(cx - 2.dp.toPx(), 6.dp.toPx()), Size(4.dp.toPx(), 24.dp.toPx()), CornerRadius(2.dp.toPx()))
+                drawRoundRect(palette.accent.copy(alpha = 0.30f), Offset(cx - 4.dp.toPx(), 6.dp.toPx()), Size(8.dp.toPx(), size.height - 12.dp.toPx()), CornerRadius(4.dp.toPx()))
+                drawRoundRect(palette.accent, Offset(cx - 2.dp.toPx(), 8.dp.toPx()), Size(4.dp.toPx(), size.height - 16.dp.toPx()), CornerRadius(2.dp.toPx()))
             }
         }
     }
@@ -2515,6 +3154,8 @@ private fun ModernChannelDock(
     onAddStation: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val showChannelsLabel = stringResource(R.string.scanner_a11y_channel_list)
+    val hideChannelsLabel = stringResource(R.string.scanner_a11y_hide_channel_list)
 
     Surface(
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -2531,14 +3172,12 @@ private fun ModernChannelDock(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .animateContentSize(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec())
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Handle: tap toggles; drag up opens the grid and drag down closes it (F5, the brief's
-            // "swipe up to see all channels"; the mockup only wires the tap). It flips once the
-            // finger passes 24dp, or on release after a fling.
-            val dockDensity = androidx.compose.ui.platform.LocalDensity.current
+            // Handle: tap toggles; drag up opens the grid and drag down closes it.
+            val dockDensity = LocalDensity.current
             val dockThresholdPx = with(dockDensity) { 24.dp.toPx() }
             val dockFlingPx = with(dockDensity) { 500.dp.toPx() }
             var dockDrag by remember { mutableFloatStateOf(0f) }
@@ -2555,6 +3194,7 @@ private fun ModernChannelDock(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .draggable(
                         state = dockDragState,
                         orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
@@ -2566,7 +3206,9 @@ private fun ModernChannelDock(
                         }
                     )
                     .clickable { expanded = !expanded }
-                    .padding(vertical = 4.dp),
+                    .semantics {
+                        contentDescription = if (expanded) hideChannelsLabel else showChannelsLabel
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Box(
@@ -2579,18 +3221,25 @@ private fun ModernChannelDock(
             }
 
             if (!expanded) {
-                // Keep the active pill in view when the channel changes from elsewhere (pill swipe, car,
-                // notification), the way the mockup's dock scrolls to the lit pill.
-                val dockState = androidx.compose.foundation.lazy.rememberLazyListState(
+                // Keep the active pill in view when the channel changes from elsewhere.
+                val dockState = rememberLazyListState(
                     initialFirstVisibleItemIndex = (activeIndex - 1).coerceAtLeast(0)
                 )
+                // Centre the active chip (scrolling to activeIndex - 1 let a wide chip push it off screen).
                 LaunchedEffect(activeIndex) {
-                    val visible = dockState.layoutInfo.visibleItemsInfo
-                    val item = visible.firstOrNull { it.index == activeIndex }
-                    val fullyVisible = item != null && item.offset >= 0 &&
-                        item.offset + item.size <= dockState.layoutInfo.viewportEndOffset
-                    if (!fullyVisible) dockState.animateScrollToItem((activeIndex - 1).coerceAtLeast(0))
+                    val info = dockState.layoutInfo
+                    val item = info.visibleItemsInfo.firstOrNull { it.index == activeIndex }
+                    val viewport = info.viewportEndOffset - info.viewportStartOffset
+                    if (item != null) {
+                        val delta = (item.offset + item.size / 2f) - viewport / 2f
+                        if (kotlin.math.abs(delta) > 1f) dockState.animateScrollBy(delta)
+                    } else {
+                        dockState.scrollToItem(activeIndex.coerceAtLeast(0))
+                        val placed = dockState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == activeIndex }
+                        if (placed != null) dockState.scrollBy((placed.offset + placed.size / 2f) - viewport / 2f)
+                    }
                 }
+                val newEpisodesLabel = stringResource(R.string.scanner_a11y_new_episodes)
                 LazyRow(state = dockState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(channels, key = { _, ch -> "mod_${ch.source.raw}" }) { idx, ch ->
                         val isCur = idx == activeIndex
@@ -2599,31 +3248,66 @@ private fun ModernChannelDock(
                             shape = RoundedCornerShape(14.dp),
                             color = if (isCur) chPal.container else MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .widthIn(max = 180.dp)
                                 .border(
                                     width = if (isCur) 1.5.dp else 1.dp,
                                     color = if (isCur) chPal.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
                                     shape = RoundedCornerShape(14.dp)
                                 )
-                                .clickable { onSelectIndex(idx) }
+                                // A tab with a selected state; the unseen dot is spoken.
+                                .selectable(selected = isCur, role = Role.Tab, onClick = { onSelectIndex(idx) })
+                                .semantics {
+                                    if (ch.hasUnseen && !isCur) stateDescription = newEpisodesLabel
+                                }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
                                     imageVector = ScannerIcons.resolve(ch.iconId),
                                     contentDescription = null,
-                                    tint = if (isCur) chPal.accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(15.dp)
+                                    tint = if (isCur) chPal.accentText else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = ch.title,
-                                    style = MaterialTheme.typography.labelMedium,
+                                    text = ch.displayTitle(),
+                                    style = MaterialTheme.typography.labelLarge,
                                     fontWeight = if (isCur) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (isCur) chPal.accent else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1
+                                    color = if (isCur) chPal.accentText else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
+                                // The mockup's chip rail: count badge, and the unseen dot on other channels.
+                                if (ch.badgeCountText.isNotBlank() && ch.badgeCountText != "0") {
+                                    Text(
+                                        text = ch.badgeCountText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isCur) chPal.accentText else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isCur) chPal.accent.copy(alpha = 0.16f)
+                                                else MaterialTheme.colorScheme.surfaceContainerHighest
+                                            )
+                                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                                    )
+                                }
+                                if (ch.hasUnseen && !isCur) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(chPal.accent)
+                                    )
+                                }
                             }
                         }
                     }
@@ -2632,16 +3316,19 @@ private fun ModernChannelDock(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier
+                                .heightIn(min = 48.dp)
                                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
                                 .clickable(onClick = onAddStation)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(15.dp))
-                                Text("New", style = MaterialTheme.typography.labelMedium)
+                                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text(stringResource(R.string.scanner_dock_new), style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -2653,7 +3340,7 @@ private fun ModernChannelDock(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(170.dp)
+                        .heightIn(min = 120.dp, max = 210.dp)
                 ) {
                     gridItemsIndexed(channels, key = { _, ch -> "mod_grid_${ch.source.raw}" }) { idx, ch ->
                         val isCur = idx == activeIndex
@@ -2662,6 +3349,7 @@ private fun ModernChannelDock(
                             shape = RoundedCornerShape(14.dp),
                             color = if (isCur) chPal.container else MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier
+                                .heightIn(min = 48.dp)
                                 .border(
                                     width = if (isCur) 1.5.dp else 1.dp,
                                     color = if (isCur) chPal.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
@@ -2673,21 +3361,23 @@ private fun ModernChannelDock(
                                 }
                         ) {
                             Row(
-                                modifier = Modifier.padding(10.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
                                     imageVector = ScannerIcons.resolve(ch.iconId),
                                     contentDescription = null,
-                                    tint = if (isCur) chPal.accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (isCur) chPal.accentText else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = ch.title,
+                                    text = ch.displayTitle(),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (isCur) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (isCur) chPal.accent else MaterialTheme.colorScheme.onSurface,
+                                    color = if (isCur) chPal.accentText else MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
@@ -2701,10 +3391,9 @@ private fun ModernChannelDock(
     }
 }
 
-/** Text on the tinted station card (mockup: on-surface #E6E8EE in dark, on-surface in light). */
+/** Text on the tinted station card using MaterialTheme surface tokens. */
 @Composable
-private fun onCardTextColor(isDark: Boolean): Color =
-    if (isDark) Color(0xFFE6E8EE) else MaterialTheme.colorScheme.onSurface
+private fun onCardTextColor(): Color = MaterialTheme.colorScheme.onSurface
 
 private val TabularNums = TextStyle(fontFeatureSettings = "tnum")
 
@@ -2720,19 +3409,27 @@ private fun PresetKey(
     contentColor: Color,
     modifier: Modifier = Modifier,
     restingRadius: androidx.compose.ui.unit.Dp = 16.dp,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
     contentDescription: String? = null,
+    /** What a tap does, for TalkBack ("Pause" on a playing key that reads "Playing"). */
+    onClickLabel: String? = null,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val keyEasing = remember { CubicBezierEasing(0.2f, 0.9f, 0.3f, 1f) }
-    val scale = animateFloatAsState(if (pressed) 0.97f else 1f, tween(160, easing = keyEasing), label = "presetKeyScale")
-    val radius = androidx.compose.animation.core.animateDpAsState(
-        if (pressed) 12.dp else restingRadius, tween(180, easing = keyEasing), label = "presetKeyRadius"
+    val scale = animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "presetKeyScale"
+    )
+    val radius = animateDpAsState(
+        targetValue = if (pressed) 12.dp else restingRadius,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "presetKeyRadius"
     )
     Row(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .graphicsLayer {
                 scaleX = scale.value
                 scaleY = scale.value
@@ -2741,7 +3438,13 @@ private fun PresetKey(
                 shadowElevation = if (pressed) 1.dp.toPx() else 3.dp.toPx()
             }
             .background(containerColor)
-            .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(color = contentColor), onClick = onClick)
+            .clickable(
+                interactionSource = interaction,
+                indication = androidx.compose.material3.ripple(color = contentColor),
+                onClickLabel = onClickLabel,
+                role = Role.Button,
+                onClick = onClick
+            )
             .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier)
             .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -2753,10 +3456,22 @@ private fun PresetKey(
     }
 }
 
+/**
+ * True while the Scanner is actually seen: Now Playing isn't open over it and the screen is RESUMED.
+ * Looping decorations (EQ bars, the On Air LED) stop drawing frames otherwise.
+ */
+@Composable
+internal fun rememberScannerOnScreen(): Boolean {
+    val nowPlayingVisible = LocalNowPlayingVisible.current
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val state by lifecycle.currentStateFlow.collectAsState()
+    return !nowPlayingVisible && state.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+}
+
 /** On-air LED. Mockup `animate-pulse`: opacity 1 -> .5 -> 1 over 2s, cubic-bezier(.4,0,.6,1), only while playing. */
 @Composable
 private fun OnAirLed(color: Color, pulsing: Boolean, dimmed: Boolean) {
-    val alpha: State<Float> = if (pulsing) {
+    val alpha: State<Float> = if (pulsing && rememberScannerOnScreen()) {
         rememberInfiniteTransition(label = "onAirLed").animateFloat(
             initialValue = 1f,
             targetValue = 0.5f,
@@ -2775,10 +3490,9 @@ private fun OnAirLed(color: Color, pulsing: Boolean, dimmed: Boolean) {
     )
 }
 
-private fun formatMinutesLeft(sec: Int): String {
-    val min = ((sec + 59) / 60).coerceAtLeast(1)
-    return if (min < 60) "$min min left" else "${min / 60}h ${min % 60}m left"
-}
+/** "25 min left", "1 hr 5 min left", translated. */
+@Composable
+private fun formatMinutesLeft(sec: Int): String = stringResource(R.string.lineup_time_left, formatListeningTime(sec))
 
 /**
  * The card's 6dp scrub bar and its tabular times. It is its own scope so the once-a-second position tick
@@ -2796,6 +3510,8 @@ private fun CardScrubBar(
     textColor: Color,
     barModifier: Modifier
 ) {
+    val adColor = MaterialTheme.colorScheme.error.copy(alpha = 0.78f)
+    val muteColor = MaterialTheme.colorScheme.tertiary
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
@@ -2806,13 +3522,11 @@ private fun CardScrubBar(
         val posMs = (livePos?.value ?: staticPosMs).coerceIn(0L, durMs)
         drawRect(color = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f))
         drawRect(color = accent, size = Size(size.width * (posMs.toFloat() / durMs).coerceIn(0f, 1f), size.height))
-        val adColor = Color(0xFFD99BA8)
         adSegments.forEach { (startMs, endMs) ->
             val x0 = (startMs.toFloat() / durMs).coerceIn(0f, 1f) * size.width
             val x1 = (endMs.toFloat() / durMs).coerceIn(0f, 1f) * size.width
             drawRect(color = adColor, topLeft = Offset(x0, 0f), size = Size((x1 - x0).coerceAtLeast(2.dp.toPx()), size.height))
         }
-        val muteColor = Color(0xFFF09B6B)
         muteStarts.forEach { startMs ->
             val x = (startMs.toFloat() / durMs).coerceIn(0f, 1f) * size.width
             drawRect(color = muteColor, topLeft = Offset(x, 0f), size = Size(2.dp.toPx(), size.height))
@@ -2822,12 +3536,20 @@ private fun CardScrubBar(
     val posMs = (livePos?.value ?: staticPosMs).coerceIn(0L, durMs)
     val remainingAdMs = adSegments.sumOf { (s, e) -> (e - s.coerceAtLeast(posMs)).coerceAtLeast(0L) }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(text = formatClockMs(posMs), style = TabularNums, fontSize = 10.sp, color = textColor)
+        Text(
+            text = formatClockMs(posMs),
+            style = MaterialTheme.typography.labelSmall.merge(TabularNums),
+            color = textColor
+        )
         val remStr = buildString {
             append("-${formatClockMs((durMs - posMs).coerceAtLeast(0L))}")
             if (remainingAdMs >= 1000L) append(" (-${formatClockMs(remainingAdMs)})")
         }
-        Text(text = remStr, style = TabularNums, fontSize = 10.sp, color = textColor)
+        Text(
+            text = remStr,
+            style = MaterialTheme.typography.labelSmall.merge(TabularNums),
+            color = textColor
+        )
     }
 }
 
@@ -2861,7 +3583,10 @@ private fun OnAirEditorialCard(
     activeSourceRaw: String,
     palette: app.hushpod.scanner.TonalStationPalette,
     playerVm: MediaPlayerViewModel,
+    globalSpeed: Float,
     isCheckingAudio: Boolean,
+    filteringError: String? = null,
+    onRetryFiltering: () -> Unit = {},
     motionEnabled: Boolean,
     onEditStation: (StationWithDetails) -> Unit,
     onShareStation: (StationWithDetails) -> Unit,
@@ -2870,9 +3595,13 @@ private fun OnAirEditorialCard(
     onClickPodcast: (String) -> Unit = {}
 ) {
     val resolvedPolicy by HushCastEngineBridge.resolvedAudioPolicyFlow.collectAsState()
+    // Short windows: tighter spacing, one-line title, 36dp header buttons (48dp effective touch target).
+    val compact = scannerCompactHeight()
+    val gap = if (compact) 6.dp else 10.dp
     val leadBundle = leadBundleOf(activeChannel)
     val loadedEpisodeId = playerVm.metadataEpisodeId
     val isThisChannelLoadedInPlayer = isChannelLoadedInPlayer(activeChannel, activeSourceRaw, playerVm)
+    val cardShowOrigin = if (isThisChannelLoadedInPlayer) playerVm.metadataOrigin else leadBundle?.episode?.origin
     // playerVm.currentPosition only changes on player events, so the card's bar and times sat still while
     // playing (in 1.2.0 too). The live position ticks once a second and is read only by the scrub bar and a
     // minute-granular derived value, so the rest of the card does not recompose every tick.
@@ -2886,16 +3615,16 @@ private fun OnAirEditorialCard(
     val displayTitle = if (isThisChannelLoadedInPlayer) {
         playerVm.mediaMetadata?.title?.toString()?.takeIf { it.isNotBlank() }
             ?: leadBundle?.episode?.title
-            ?: "Nothing queued right now"
+            ?: stringResource(R.string.scanner_card_nothing_queued)
     } else {
-        leadBundle?.episode?.title ?: "All caught up on this channel"
+        leadBundle?.episode?.title ?: stringResource(R.string.scanner_card_all_caught_up)
     }
     val displayShow = if (isThisChannelLoadedInPlayer) {
         playerVm.mediaMetadata?.artist?.toString()?.takeIf { it.isNotBlank() }
             ?: leadBundle?.episode?.podcastTitle
-            ?: activeChannel.subtitle
+            ?: activeChannel.displaySubtitle()
     } else {
-        leadBundle?.episode?.podcastTitle ?: activeChannel.subtitle
+        leadBundle?.episode?.podcastTitle ?: activeChannel.displaySubtitle()
     }
     val displayArt: Any? = if (isThisChannelLoadedInPlayer) {
         playerVm.mediaMetadata?.artworkUri ?: leadBundle?.episode?.imageUrl
@@ -2917,26 +3646,40 @@ private fun OnAirEditorialCard(
     val tuningIntoPlay = !isThisChannelLoadedInPlayer && leadBundle != null &&
         (playerVm.isPlaying || activeChannel.source !is ActivePlaybackSource.UpNext)
     val isActivelyPlaying = (isThisChannelLoadedInPlayer && playerVm.isPlaying) || tuningIntoPlay
-    val statusPrefix = if (isActivelyPlaying) "On air" else "Paused"
+    // The brief's status lines, the same words as Now Playing ("On air · Checking audio…" while the hold
+    // waits, even though the player is technically paused).
+    val waitingForWifi by HushCastEngineBridge.waitingForWifiFlow.collectAsState()
+    val res = LocalResources.current
     val statusText = when {
-        isCheckingAudio -> "$statusPrefix · Checking audio…"
+        !filteringError.isNullOrBlank() -> stringResource(R.string.scanner_status_check_failed)
+        isCheckingAudio && waitingForWifi -> stringResource(R.string.scanner_status_waiting_for_wifi)
+        isCheckingAudio -> stringResource(R.string.scanner_status_checking_audio)
         activeChannel.source is ActivePlaybackSource.UpNext -> {
             val n = activeChannel.badgeCountText.toIntOrNull() ?: 0
-            "Manual queue · $n ${if (n == 1) "episode" else "episodes"}"
+            res.getQuantityString(R.plurals.scanner_status_up_next_episodes, n, n)
         }
-        activeChannel.source is ActivePlaybackSource.Playlist -> "$statusPrefix · ${activeChannel.badgeCountText} items"
-        resolvedPolicy?.isAnyProtectionActive == false -> "$statusPrefix · Original audio"
-        resolvedPolicy?.wordMutingEnabled == true -> "$statusPrefix · Clean & ready"
-        resolvedPolicy?.adPolicy == AdPolicyMode.AUTO_SKIP -> "$statusPrefix · Ads skipped"
-        else -> "$statusPrefix · Ready"
+        activeChannel.source is ActivePlaybackSource.Playlist -> {
+            val n = activeChannel.badgeCountText.toIntOrNull() ?: 0
+            res.getQuantityString(R.plurals.scanner_status_playlist_episodes, n, n)
+        }
+        resolvedPolicy?.isAnyProtectionActive == false ->
+            stringResource(if (isActivelyPlaying) R.string.scanner_status_on_air_original else R.string.scanner_status_paused_original)
+        resolvedPolicy?.wordMutingEnabled == true ->
+            stringResource(if (isActivelyPlaying) R.string.scanner_status_on_air_clean else R.string.scanner_status_paused_clean)
+        resolvedPolicy?.adPolicy == AdPolicyMode.AUTO_SKIP ->
+            stringResource(if (isActivelyPlaying) R.string.scanner_status_on_air_ads else R.string.scanner_status_paused_ads)
+        else -> stringResource(if (isActivelyPlaying) R.string.scanner_status_on_air_ready else R.string.scanner_status_paused_ready)
     }
 
     val sharedScope = LocalSharedTransitionScope.current
     val nowPlayingVisible = LocalNowPlayingVisible.current
     val boundsTransform = remember(motionEnabled) { scannerSharedBoundsTransform(motionEnabled) }
+    var showCardMenu by remember { mutableStateOf(false) }
+    val goToShowLabel = stringResource(R.string.scanner_action_go_to_show)
+    val openNowPlayingLabel = stringResource(R.string.scanner_action_open_now_playing)
 
     val isDark = ScannerPalette.isAppDarkTheme()
-    val onCard = onCardTextColor(isDark)
+    val onCard = onCardTextColor()
     val context = LocalContext.current
     var adSegments by remember { mutableStateOf<List<Pair<Long, Long>>>(emptyList()) }
     var muteStarts by remember { mutableStateOf<List<Long>>(emptyList()) }
@@ -2969,8 +3712,8 @@ private fun OnAirEditorialCard(
             .fillMaxWidth()
             .border(1.dp, palette.accent.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            // Header: LED + status · share / edit
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = if (compact) 10.dp else 14.dp)) {
+            // Header: LED + status · share / edit (48dp touch targets)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2986,18 +3729,27 @@ private fun OnAirEditorialCard(
                     }
                 } else Modifier
                 Row(
-                    modifier = pillMod.weight(1f, fill = false),
+                    modifier = pillMod
+                        .weight(1f, fill = false)
+                        .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OnAirLed(
-                        color = palette.accent,
-                        pulsing = isActivelyPlaying && motionEnabled,
-                        dimmed = !isActivelyPlaying
-                    )
+                    if (isCheckingAudio) {
+                        LoadingIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = palette.accent
+                        )
+                    } else {
+                        OnAirLed(
+                            color = palette.accent,
+                            pulsing = isActivelyPlaying && motionEnabled,
+                            dimmed = !isActivelyPlaying
+                        )
+                    }
                     Text(
                         text = statusText,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -3005,33 +3757,45 @@ private fun OnAirEditorialCard(
                 }
 
                 activeChannel.stationDetails?.let { st ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val chipBg = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
-                        Box(
+                    Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                        val chipBg = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.10f else 0.06f)
+                        IconButton(
+                            onClick = { onShareStation(st) },
                             modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(chipBg)
-                                .clickable { onShareStation(st) },
-                            contentAlignment = Alignment.Center
+                                .size(if (compact) 36.dp else 48.dp)
+                                .testTag("scanner_share_station_button")
                         ) {
-                            Icon(Icons.Rounded.Share, contentDescription = "Share station", modifier = Modifier.size(14.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(chipBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.scanner_a11y_share_station), modifier = Modifier.size(16.dp))
+                            }
                         }
-                        Box(
+                        IconButton(
+                            onClick = { onEditStation(st) },
                             modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(chipBg)
-                                .clickable { onEditStation(st) },
-                            contentAlignment = Alignment.Center
+                                .size(if (compact) 36.dp else 48.dp)
+                                .testTag("scanner_edit_station_button")
                         ) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "Edit station", modifier = Modifier.size(14.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(chipBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.lineup_action_edit_station), modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            if (!compact) Spacer(Modifier.height(4.dp))
 
             // Art row (opens Now Playing)
             Row(
@@ -3039,8 +3803,24 @@ private fun OnAirEditorialCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = isThisChannelLoadedInPlayer || leadBundle != null) {
-                        onOpenNowPlaying(leadBundle?.episode)
+                    // The row opens Now Playing; "Go to show" is a long-press (and a TalkBack action), so
+                    // the subtitle no longer steals taps meant for the title.
+                    .combinedClickable(
+                        enabled = isThisChannelLoadedInPlayer || leadBundle != null || !cardShowOrigin.isNullOrBlank(),
+                        onClickLabel = openNowPlayingLabel,
+                        onLongClickLabel = goToShowLabel,
+                        onClick = {
+                            if (isThisChannelLoadedInPlayer || leadBundle != null) onOpenNowPlaying(leadBundle?.episode)
+                        },
+                        onLongClick = if (cardShowOrigin.isNullOrBlank()) null else ({ showCardMenu = true })
+                    )
+                    .semantics {
+                        val origin = cardShowOrigin
+                        if (!origin.isNullOrBlank()) {
+                            customActions = listOf(
+                                CustomAccessibilityAction(goToShowLabel) { onClickPodcast(origin); true }
+                            )
+                        }
                     }
             ) {
                 val artSharedMod = if (sharedScope != null && sharedEpId.isNotBlank()) {
@@ -3062,94 +3842,88 @@ private fun OnAirEditorialCard(
                     }
                 } else Modifier
 
-                ShimmerAsyncImage(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .then(artSharedMod),
-                    model = displayArt,
-                    contentDescription = displayTitle,
-                    contentScale = ContentScale.Crop,
-                    targetSizePx = 168
-                )
+                Box {
+                    ShimmerAsyncImage(
+                        modifier = Modifier
+                            .size(if (compact) 48.dp else 56.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .then(artSharedMod),
+                        model = displayArt,
+                        // The row reads the title already (merged semantics); naming the art too read it twice.
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        targetSizePx = 168
+                    )
+                    // Anchored to the art: a popup in the Row itself took a spacing slot and nudged the art.
+                    DropdownMenu(expanded = showCardMenu, onDismissRequest = { showCardMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(goToShowLabel) },
+                            leadingIcon = { Icon(Icons.Rounded.Podcasts, contentDescription = null) },
+                            onClick = {
+                                showCardMenu = false
+                                cardShowOrigin?.let(onClickPodcast)
+                            }
+                        )
+                    }
+                }
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = displayTitle,
-                        fontSize = 15.5.sp,
-                        lineHeight = 21.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMediumEmphasized,
                         color = onCard.copy(alpha = 0.95f),
-                        maxLines = 2,
+                        maxLines = if (compact) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = titleSharedMod
                     )
-                    val podOrigin = if (isThisChannelLoadedInPlayer) playerVm.metadataOrigin else leadBundle?.episode?.origin
                     val remainingSec = if (isThisChannelLoadedInPlayer && playerVm.currentDuration > 0L) {
                         loadedRemainingSec
                     } else {
-                        // Same basis as the loaded case: what is left after the saved position.
                         ((leadBundle?.episode?.duration ?: 0) - (leadBundle?.playState?.state ?: 0)).coerceAtLeast(0)
                     }
-                    val released = displayBundle?.episode?.pubDateMs?.let { app.hushpod.scanner.ShowTypeClassifier.formatRelativeReleaseAge(it) }.orEmpty()
+                    val released = displayBundle?.episode?.pubDateMs?.let { releaseAgeLabel(it) }.orEmpty()
+                    val minutesLeft = if (remainingSec > 0) formatMinutesLeft(remainingSec) else ""
                     val enrichedSub = buildString {
                         append(displayShow)
                         if (released.isNotBlank()) append(" · $released")
-                        if (remainingSec > 0) append(" · ${formatMinutesLeft(remainingSec)}")
+                        if (minutesLeft.isNotBlank()) append(" · $minutesLeft")
                     }
-                    Spacer(Modifier.height(2.dp))
+                    // Plain text, as in the mockup (`arc2ShowSub`).
                     Text(
                         text = enrichedSub,
-                        fontSize = 11.5.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = onCard.copy(alpha = 0.8f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable(enabled = !podOrigin.isNullOrBlank()) {
-                            podOrigin?.let(onClickPodcast)
-                        }
+                        modifier = Modifier.padding(top = 6.dp)
                     )
                 }
             }
 
-            // Policy chips (mockup: 10.5sp, px 8 / py 2, rgba(0,0,0,.24), on-card text)
+            // Unified policy chips from AudioPolicyResolver
             activeChannel.stationDetails?.station?.let { st ->
-                val pills = buildList {
-                    val preset = when {
-                        st.filterLevel == ProfanityLevel.STRICT.name && st.filterExplicit == true && st.filterReligious == true -> "Family-friendly"
-                        st.filterLevel == ProfanityLevel.STANDARD.name -> "Balanced"
-                        st.filterLevel == ProfanityLevel.OFF.name && st.adPolicy == AdPolicyMode.AUTO_SKIP.name -> "Ads only"
-                        st.filterLevel == ProfanityLevel.OFF.name && st.adPolicy == AdPolicyMode.OFF.name -> "Original audio"
-                        st.filterLevel != null -> st.filterLevel.lowercase().replaceFirstChar { it.uppercase() }
-                        else -> null
-                    }
-                    if (preset != null) add(preset)
-                    if (st.speed != null && st.speed > 0f && kotlin.math.abs(st.speed - 1.0f) > 0.01f) {
-                        add("${st.speed}×")
-                    }
-                    if (st.holdUntilClean) add("Wait until checked")
-                    if (st.downloadedOnly) add("Offline only")
-                }
+                val pills = stationPolicyBadgeLabels(
+                    station = st,
+                    globalSpeed = globalSpeed
+                )
                 if (pills.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         pills.forEach { pill ->
                             Text(
                                 text = pill,
-                                fontSize = 10.5.sp,
-                                lineHeight = 14.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = onCard,
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(Color.Black.copy(alpha = if (isDark) 0.24f else 0.08f))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.12f else 0.08f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
                 }
             }
 
-            // Scrub bar: 6dp track rgba(255,255,255,.12), accent fill, ad-pink blocks, mute-orange ticks, tnum times.
-            // A channel that is not loaded yet shows the lead episode's saved progress, so the card keeps its
-            // height while you turn the dial instead of growing a bar when the tune lands.
+            // Scrub bar: 6dp track, accent fill, error/tertiary ad/mute blocks, tnum times.
             val leadDurMs = (displayBundle?.episode?.duration ?: leadBundle?.episode?.duration ?: 0) * 1000L
             val loadedBar = isThisChannelLoadedInPlayer && playerVm.currentDuration > 0L
             if (loadedBar || leadDurMs > 0L) {
@@ -3164,7 +3938,7 @@ private fun OnAirEditorialCard(
                         )
                     }
                 } else Modifier
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(gap))
                 CardScrubBar(
                     livePos = if (loadedBar) livePos else null,
                     staticPosMs = staticPosMs,
@@ -3178,60 +3952,152 @@ private fun OnAirEditorialCard(
                 )
             }
 
-            // Play / Playing preset key + "Skip ep"
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                PresetKey(
-                    onClick = {
-                        if (isThisChannelLoadedInPlayer && playerVm.isPlaying) {
-                            playerVm.pause()
-                        } else if (isThisChannelLoadedInPlayer) {
-                            playerVm.play()
-                        } else {
-                            playerVm.tuneSource(activeChannel.source.raw, autoPlay = true)
-                        }
-                    },
-                    containerColor = palette.accent,
-                    contentColor = palette.accentOn,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    modifier = Modifier.weight(1f)
+            // Play / Playing M3E morphing preset key + "Skip ep"
+            if (!filteringError.isNullOrBlank()) {
+                Spacer(Modifier.height(gap))
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        imageVector = if (isActivelyPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = if (isActivelyPlaying) "Playing" else "Play",
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.lineup_shield_failed),
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = filteringError,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(
+                            onClick = onRetryFiltering,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("scanner_retry_filtering_button")
+                        ) {
+                            Text(stringResource(R.string.scanner_action_retry), color = MaterialTheme.colorScheme.onErrorContainer)
+                        }
+                    }
                 }
-
-                val canSkipChannel = activeChannel.source is ActivePlaybackSource.Station ||
-                    activeChannel.source is ActivePlaybackSource.Playlist
-                val skipEpId = (if (isThisChannelLoadedInPlayer) loadedEpisodeId else leadBundle?.episode?.id).orEmpty()
-                if (canSkipChannel && (isThisChannelLoadedInPlayer || leadBundle != null)) {
+            }
+            Spacer(Modifier.height(gap))
+            val keyLabelStyle = MaterialTheme.typography.labelLarge
+            val playKeyLabel = stringResource(if (isActivelyPlaying) R.string.scanner_key_playing else R.string.scanner_action_play)
+            val skipKeyLabel = stringResource(R.string.scanner_action_skip_episode)
+            // Measured, not guessed: where "Skip episode" and Play don't both fit on one line (narrow phones,
+            // longer languages, large text), the skip key shows only its icon so Play never breaks mid-word.
+            val keyTextMeasurer = rememberTextMeasurer()
+            val playKeyTextWidths = listOf(
+                stringResource(R.string.scanner_key_playing),
+                stringResource(R.string.scanner_action_play)
+            ).let { labels ->
+                remember(labels, keyLabelStyle) {
+                    labels.maxOf {
+                        keyTextMeasurer.measure(it, keyLabelStyle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1).size.width
+                    }
+                }
+            }
+            val skipKeyTextWidth = remember(skipKeyLabel, keyLabelStyle) {
+                keyTextMeasurer.measure(skipKeyLabel, keyLabelStyle, maxLines = 1).size.width
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val keyChromeWidth = with(LocalDensity.current) {
+                    // Each key's padding (16 + 16) and the gap between them, plus the play icon and its spacer.
+                    (32.dp + 32.dp + 8.dp + 24.dp).toPx()
+                }
+                val skipIconOnly = playKeyTextWidths + skipKeyTextWidth + keyChromeWidth >
+                    constraints.maxWidth
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     PresetKey(
                         onClick = {
-                            onSkipEpisode(
-                                skipEpId,
-                                (activeChannel.source as? ActivePlaybackSource.Station)?.stationId,
-                                displayTitle
-                            )
+                            if (isThisChannelLoadedInPlayer && playerVm.isPlaying) {
+                                playerVm.pause()
+                            } else if (isThisChannelLoadedInPlayer) {
+                                playerVm.play()
+                            } else {
+                                playerVm.tuneSource(activeChannel.source.raw, autoPlay = true)
+                            }
                         },
-                        containerColor = Color.Black.copy(alpha = if (isDark) 0.28f else 0.08f),
-                        contentColor = onCard,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        contentDescription = "Skip episode in this channel"
+                        containerColor = palette.accent,
+                        contentColor = palette.accentOn,
+                        restingRadius = if (isActivelyPlaying) 14.dp else 24.dp,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        // TalkBack says what a tap does, not the key's state.
+                        onClickLabel = stringResource(if (isActivelyPlaying) R.string.scanner_action_pause else R.string.scanner_action_play),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("scanner_play_button")
                     ) {
-                        Text("Skip ep", fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
+                        Icon(
+                            imageVector = if (isActivelyPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = playKeyLabel,
+                            style = keyLabelStyle,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    val canSkipChannel = activeChannel.source is ActivePlaybackSource.Station ||
+                        activeChannel.source is ActivePlaybackSource.Playlist
+                    val skipEpId = (if (isThisChannelLoadedInPlayer) loadedEpisodeId else leadBundle?.episode?.id).orEmpty()
+                    val skipTexts = rememberSkipTexts()
+                    val skipButtonDescription = if (activeChannel.source is ActivePlaybackSource.Playlist) {
+                        stringResource(R.string.scanner_a11y_skip_playlist_episode, displayTitle)
+                    } else {
+                        skipTexts.skipAction(skipReturnNow(activeChannel.stationDetails?.station?.dayStartHour ?: 0), displayTitle)
+                    }
+                    if (canSkipChannel && (isThisChannelLoadedInPlayer || leadBundle != null)) {
+                        PresetKey(
+                            onClick = {
+                                onSkipEpisode(
+                                    skipEpId,
+                                    (activeChannel.source as? ActivePlaybackSource.Station)?.stationId,
+                                    displayTitle
+                                )
+                            },
+                            containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.14f else 0.08f),
+                            contentColor = onCard,
+                            restingRadius = 24.dp,
+                            contentPadding = PaddingValues(horizontal = if (skipIconOnly) 12.dp else 16.dp, vertical = 10.dp),
+                            contentDescription = skipButtonDescription,
+                            modifier = Modifier
+                                .widthIn(min = 48.dp)
+                                .testTag("scanner_skip_episode_button")
+                        ) {
+                            if (skipIconOnly) {
+                                Icon(Icons.Rounded.SkipNext, contentDescription = null, modifier = Modifier.size(22.dp))
+                            } else {
+                                Text(
+                                    skipKeyLabel,
+                                    style = keyLabelStyle,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -3254,7 +4120,10 @@ private fun formatClockMs(ms: Long): String {
 private data class UpcomingRow(
     val bundle: PodcastEpisodeBundle,
     val freshBadge: String?,
-    val waitHint: String?
+    /** "New around 8 AM · Skip to wait for it": when today's episode of the show should arrive. */
+    val expectedNewAt: LocalTime?,
+    /** Time left at the station's speed, minus skipped ads, as the full lineup shows it. */
+    val adjustedRemainingSec: Int?
 )
 
 @Composable
@@ -3262,28 +4131,39 @@ private fun ComingUpNextPreviewCard(
     activeChannel: DialChannelDescriptor,
     currentEpisodeId: String?,
     maxRows: Int,
-    hiddenEpisodeIds: List<String>,
+    hiddenEpisodeIds: Set<String>,
     undo: SkippedUndo?,
+    /** The "Tap an Up Next episode to play it" setting, honored here like in the full lineup. */
+    tapToPlay: Boolean,
+    /** (id, name) of the station this one rolls over to once it's empty, for the empty state's Tune in. */
+    rollover: Pair<String, String>?,
     onUndo: (SkippedUndo) -> Unit,
     onCloseUndo: () -> Unit,
-    onDismiss: (PodcastEpisodeBundle) -> Unit,
+    /** Station rows: skip until the station's day starts again ([UpcomingRow.expectedNewAt] for the strip). */
+    onDismiss: (PodcastEpisodeBundle, LocalTime?) -> Unit,
+    /** Up Next rows: take the episode out of Up Next (Undo puts it back). */
+    onRemoveFromUpNext: (PodcastEpisodeBundle) -> Unit,
+    onPlayEpisode: (PodcastEpisodeBundle) -> Unit,
+    onTuneRollover: (String) -> Unit,
     onOpenFullLineup: () -> Unit,
     onClickEpisode: (PodcastEpisodeModel) -> Unit
 ) {
     val isStation = activeChannel.source is ActivePlaybackSource.Station
-    val upcomingRows: List<UpcomingRow> = remember(activeChannel, currentEpisodeId, hiddenEpisodeIds.toList(), maxRows) {
+    val isUpNext = activeChannel.source is ActivePlaybackSource.UpNext
+    val skipTexts = rememberSkipTexts()
+    val upcomingRows: List<UpcomingRow> = remember(activeChannel, currentEpisodeId, hiddenEpisodeIds, maxRows) {
         when (activeChannel.source) {
             is ActivePlaybackSource.Station -> activeChannel.lineup?.primaryItems.orEmpty()
                 .asSequence()
                 .filter { it.bundle.episode.id != currentEpisodeId && it.bundle.episode.id !in hiddenEpisodeIds }
                 .take(maxRows)
-                .map { UpcomingRow(it.bundle, it.freshBadge, it.waitHint) }
+                .map { UpcomingRow(it.bundle, it.freshBadge, it.expectedNewAt, it.adjustedRemainingSec.takeIf { sec -> sec > 0 }) }
                 .toList()
             else -> activeChannel.previewBundles
                 .asSequence()
-                .filter { it.episode.id != currentEpisodeId }
+                .filter { it.episode.id != currentEpisodeId && it.episode.id !in hiddenEpisodeIds }
                 .take(maxRows)
-                .map { UpcomingRow(it, null, null) }
+                .map { UpcomingRow(it, null, null, null) }
                 .toList()
         }
     }
@@ -3309,7 +4189,8 @@ private fun ComingUpNextPreviewCard(
     // (nothing below it moves in the first frame) and then settle to its own height.
     val rowHeightsPx = remember(activeChannel.source.raw) { HashMap<String, Int>() }
     val firstPass = remember(activeChannel.source.raw) { booleanArrayOf(true) }
-    val accent = ScannerPalette.deriveForTheme(activeChannel.accentColor).accent
+    // Used for the Undo label and tags, so the contrast-checked tone.
+    val accent = ScannerPalette.deriveForTheme(activeChannel.accentColor).accentText
 
     // Where the undo strip sits: the slot the dismissed row had (the top when it was the On Air lead).
     // The last undo and slot are kept while the strip folds away.
@@ -3330,25 +4211,34 @@ private fun ComingUpNextPreviewCard(
     val undoStrip: @Composable () -> Unit = {
         AnimatedVisibility(
             visible = undo != null,
-            // Replacing a row: it takes over the row's slot at once and crossfades in. Inserted at the
-            // top (skipped from the On Air card): it unfolds.
             enter = if (fromRowPx > 0) {
-                fadeIn(tween(180))
+                fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
             } else {
-                fadeIn(tween(160, delayMillis = 40)) +
-                    expandVertically(tween(240, easing = M3E_EMPHASIZED_DECELERATE), expandFrom = Alignment.Top)
+                fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                    expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec(), expandFrom = Alignment.Top)
             },
-            exit = fadeOut(tween(120)) + shrinkVertically(tween(220, easing = M3E_EMPHASIZED_DECELERATE))
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec())
         ) {
             lastUndo[0]?.let { u ->
-                SkippedUndoStrip(
-                    undo = u,
+                ScannerUndoStrip(
+                    key = u.tokenId ?: u.episodeId,
+                    message = when {
+                        u.restoreToUpNext != null -> stringResource(R.string.lineup_undo_removed_from_up_next)
+                        u.isPlaylist -> stringResource(R.string.scanner_undo_skipped)
+                        u.newEpisodeAt != null -> skipTexts.skippedForNewEpisode(u.newEpisodeAt)
+                        else -> skipTexts.skipped(u.returnsAt ?: SkipReturn(hour = 0, isTomorrow = true))
+                    },
+                    icon = if (u.restoreToUpNext != null) Icons.Rounded.PlaylistRemove else Icons.Rounded.SkipNext,
+                    detail = u.title,
                     accent = accent,
                     fromRowHeightPx = fromRowPx,
                     onUndo = {
                         preDismiss[0]?.takeIf { it.first == u.episodeId }?.let { heldAfterUndo = it }
                         onUndo(u)
-                    }
+                    },
+                    onTimeout = onCloseUndo,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -3361,66 +4251,142 @@ private fun ComingUpNextPreviewCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onOpenFullLineup)
-                .padding(horizontal = 2.dp, vertical = 2.dp),
+                .clickable(role = Role.Button, onClick = onOpenFullLineup)
+                .testTag("scanner_full_lineup_button")
+                .padding(horizontal = 4.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Coming up next",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = stringResource(R.string.scanner_coming_up_next),
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { heading() }
             )
-            Text(
-                text = "Full lineup ⌃",
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Medium,
-                // Mockup: the fixed HushPod peach (--hp-peach), not the dynamic theme primary.
-                color = if (ScannerPalette.isAppDarkTheme()) Color(0xFFF7B98B) else Color(0xFF8F4C1C)
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.scanner_full_lineup),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowUp,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
 
         if (shownRows.isEmpty()) {
             if (undoSlot >= 0) undoStrip()
-            Text(
-                text = "All caught up for today",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            )
-        } else {
-            shownRows.forEachIndexed { i, row ->
-                if (i == undoSlot) undoStrip()
-                key(row.bundle.episode.id) {
-                    // Rows that arrive after the first frame (the backfill after a Dismiss, or the
-                    // row an Undo brings back) unfold into place instead of popping in.
-                    val rowVisible = remember {
-                        MutableTransitionState(firstPass[0] || row.bundle.episode.id in seenRowIds)
-                            .apply { targetState = true }
-                    }
-                    AnimatedVisibility(
-                        visibleState = rowVisible,
-                        modifier = Modifier.onSizeChanged { rowHeightsPx[row.bundle.episode.id] = it.height },
-                        enter = fadeIn(tween(180, delayMillis = 60)) +
-                            expandVertically(tween(260, easing = M3E_EMPHASIZED_DECELERATE), expandFrom = Alignment.Top)
+            // The same empty states and copy as the full lineup.
+            val lineup = activeChannel.lineup
+            val keepsPlaying = lineup != null && lineup.effectiveFallback == StationFallback.KEEP_PLAYING &&
+                (lineup.continuationItems.isNotEmpty() || lineup.hasInfiniteContinuation)
+            when {
+                activeChannel.source is ActivePlaybackSource.UpNext -> EmptyLineup(
+                    title = stringResource(R.string.lineup_empty_up_next_title),
+                    body = stringResource(R.string.lineup_empty_up_next_body),
+                    compact = true
+                )
+                activeChannel.source is ActivePlaybackSource.Playlist -> EmptyLineup(
+                    title = stringResource(R.string.lineup_empty_playlist_title),
+                    body = stringResource(R.string.lineup_empty_playlist_body, activeChannel.title),
+                    compact = true
+                )
+                keepsPlaying -> EmptyLineup(
+                    title = stringResource(R.string.lineup_empty_keep_playing_title),
+                    body = stringResource(R.string.lineup_empty_keep_playing_body, activeChannel.title),
+                    compact = true
+                )
+                rollover != null -> EmptyLineup(
+                    title = stringResource(R.string.lineup_empty_station_title),
+                    body = stringResource(R.string.lineup_empty_rollover_body, rollover.second),
+                    compact = true
+                ) {
+                    FilledTonalButton(
+                        onClick = { onTuneRollover(rollover.first) },
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        ComingUpRow(
-                            row = row,
-                            canDismiss = isStation,
-                            onDismiss = {
-                                seenRowIds.remove(row.bundle.episode.id)
-                                heldAfterUndo = null
-                                preDismiss[0] = row.bundle.episode.id to shownRows
-                                onDismiss(row.bundle)
-                            },
-                            onClick = { onClickEpisode(row.bundle.episode) }
-                        )
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.scanner_action_tune_in))
+                    }
+                }
+                else -> EmptyLineup(
+                    title = stringResource(R.string.lineup_empty_station_title),
+                    body = stringResource(R.string.lineup_empty_station_body, activeChannel.title),
+                    compact = true
+                )
+            }
+        } else {
+            val skipReturn = skipReturnNow(activeChannel.stationDetails?.station?.dayStartHour ?: 0)
+            val skipLabel = skipTexts.skipAction(skipReturn)
+            val removeLabel = stringResource(R.string.lineup_action_remove_from_up_next)
+            val rowClickLabel = stringResource(
+                if (tapToPlay) R.string.lineup_action_play_episode else R.string.lineup_action_open_episode
+            )
+            // The same rows as the full lineup (shield, chips, ✕ and menu), grouped like a segmented list.
+            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                shownRows.forEachIndexed { i, row ->
+                    if (i == undoSlot) undoStrip()
+                    key(row.bundle.episode.id) {
+                        val rowVisible = remember {
+                            MutableTransitionState(firstPass[0] || row.bundle.episode.id in seenRowIds)
+                                .apply { targetState = true }
+                        }
+                        AnimatedVisibility(
+                            visibleState = rowVisible,
+                            modifier = Modifier.onSizeChanged { rowHeightsPx[row.bundle.episode.id] = it.height },
+                            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                                expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec(), expandFrom = Alignment.Top)
+                        ) {
+                            val ep = row.bundle.episode
+                            LineupRow(
+                                bundle = row.bundle,
+                                showName = ep.podcastTitle,
+                                index = i,
+                                count = shownRows.size,
+                                // The Scanner's background is darker than the sheet's: keep the rows visible as a group.
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                freshLabel = if (!row.freshBadge.isNullOrBlank()) freshChipLabel(ep.pubDateMs) else null,
+                                waitLabel = row.expectedNewAt?.let(skipTexts::waitChip),
+                                meta = lineupRowMeta(row.bundle, row.adjustedRemainingSec, null),
+                                action = if (isStation) {
+                                    LineupRowAction(
+                                        label = skipLabel,
+                                        contentDescription = skipTexts.skipAction(skipReturn, ep.title),
+                                        icon = Icons.Rounded.SkipNext,
+                                        onClick = {
+                                            seenRowIds.remove(ep.id)
+                                            heldAfterUndo = null
+                                            preDismiss[0] = ep.id to shownRows
+                                            onDismiss(row.bundle, row.expectedNewAt)
+                                        }
+                                    )
+                                } else if (isUpNext) {
+                                    LineupRowAction(
+                                        label = removeLabel,
+                                        contentDescription = stringResource(R.string.lineup_action_remove_from_up_next_named, ep.title),
+                                        icon = Icons.Rounded.PlaylistRemove,
+                                        onClick = {
+                                            seenRowIds.remove(ep.id)
+                                            heldAfterUndo = null
+                                            preDismiss[0] = ep.id to shownRows
+                                            onRemoveFromUpNext(row.bundle)
+                                        }
+                                    )
+                                } else {
+                                    null
+                                },
+                                onClick = { if (tapToPlay) onPlayEpisode(row.bundle) else onClickEpisode(ep) },
+                                onClickLabel = rowClickLabel,
+                                onOpenInfo = { onClickEpisode(ep) }
+                            )
+                        }
                     }
                 }
             }
@@ -3429,194 +4395,6 @@ private fun ComingUpNextPreviewCard(
         SideEffect {
             firstPass[0] = false
             shownRows.forEach { seenRowIds.add(it.bundle.episode.id) }
-        }
-    }
-}
-
-/**
- * "Skipped until tomorrow · Undo", folded into the slot the dismissed row left (it replaces the
- * mockup's light floating banner, which read as a system toast on top of the list). It is a dashed
- * outline of a row, tinted with the station's accent, and a hairline along the bottom counts down
- * to when it folds away.
- */
-@Composable
-private fun SkippedUndoStrip(
-    undo: SkippedUndo,
-    accent: Color,
-    fromRowHeightPx: Int,
-    onUndo: () -> Unit
-) {
-    val outline = MaterialTheme.colorScheme.outlineVariant
-    val density = LocalDensity.current
-    val stripHeight = remember(undo.episodeId) {
-        Animatable(if (fromRowHeightPx > 0) with(density) { fromRowHeightPx.toDp().value } else UNDO_STRIP_HEIGHT_DP)
-    }
-    LaunchedEffect(undo.episodeId) {
-        stripHeight.animateTo(UNDO_STRIP_HEIGHT_DP, tween(260, easing = M3E_EMPHASIZED_DECELERATE))
-    }
-    val countdown = remember(undo.episodeId) { Animatable(1f) }
-    LaunchedEffect(undo.episodeId) {
-        countdown.animateTo(0f, tween(UNDO_VISIBLE_MS.toInt(), easing = LinearEasing))
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(stripHeight.value.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.6f))
-            .drawBehind {
-                val stroke = 1.dp.toPx()
-                drawRoundRect(
-                    color = outline,
-                    topLeft = Offset(stroke / 2f, stroke / 2f),
-                    size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
-                    cornerRadius = CornerRadius(12.dp.toPx() - stroke / 2f),
-                    style = Stroke(
-                        width = stroke,
-                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                            floatArrayOf(5.dp.toPx(), 4.dp.toPx())
-                        )
-                    )
-                )
-                val barH = 2.dp.toPx()
-                drawRect(
-                    color = accent.copy(alpha = 0.55f),
-                    topLeft = Offset(12.dp.toPx(), size.height - barH - 3.dp.toPx()),
-                    size = androidx.compose.ui.geometry.Size((size.width - 24.dp.toPx()) * countdown.value, barH)
-                )
-            }
-            .padding(start = 12.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.SkipNext,
-            contentDescription = null,
-            tint = accent.copy(alpha = 0.85f),
-            modifier = Modifier.size(16.dp)
-        )
-        Text(
-            text = androidx.compose.ui.text.buildAnnotatedString {
-                append("Skipped until tomorrow · ")
-                pushStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.onSurface))
-                append(undo.title)
-                pop()
-            },
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Box(
-            modifier = Modifier
-                .height(28.dp)
-                .clip(CircleShape)
-                .background(accent.copy(alpha = 0.16f))
-                .clickable(onClick = onUndo)
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("Undo", fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = accent)
-        }
-    }
-}
-
-/** Mockup lookahead row: px 12 / py 8, surface-high, 36dp art, 12sp title, 10.5sp "{show} · {tag}", badge chip, Dismiss. */
-@Composable
-private fun ComingUpRow(
-    row: UpcomingRow,
-    canDismiss: Boolean,
-    onDismiss: () -> Unit,
-    onClick: () -> Unit
-) {
-    val ep = row.bundle.episode
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(onClick = onClick)
-            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        ShimmerAsyncImage(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(8.dp)),
-            model = ep.imageUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            targetSizePx = 108
-        )
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = ep.title,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            val sub = remember(ep.id, ep.pubDateMs, ep.duration) {
-                buildString {
-                    append(ep.podcastTitle)
-                    val rel = app.hushpod.scanner.ShowTypeClassifier.formatRelativeReleaseAge(ep.pubDateMs)
-                    if (rel.isNotBlank()) append(" · $rel")
-                    if (ep.duration > 0) append(" · ${formatListeningSecondsShort(ep.duration)}")
-                }
-            }
-            Text(
-                text = sub,
-                fontSize = 10.5.sp,
-                lineHeight = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            when {
-                !row.freshBadge.isNullOrBlank() -> {
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(Color(0xFF1F3A2E))
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF34D399)))
-                        Text(row.freshBadge, fontSize = 9.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF6EE7B7))
-                    }
-                }
-                !row.waitHint.isNullOrBlank() -> {
-                    val peach = Color(0xFFF7B98B)
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(peach.copy(alpha = 0.12f))
-                            .border(1.dp, peach.copy(alpha = 0.38f), CircleShape)
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text("\u23F1", fontSize = 9.5.sp, lineHeight = 13.sp, color = peach)
-                        Text(row.waitHint, fontSize = 9.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = peach)
-                    }
-                }
-            }
-        }
-        if (canDismiss) {
-            TextButton(
-                onClick = onDismiss,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                modifier = Modifier.height(32.dp)
-            ) {
-                Text("Dismiss", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
         }
     }
 }

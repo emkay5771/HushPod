@@ -49,8 +49,28 @@ interface StationDao {
     @Query("UPDATE station SET rollover_station_id = NULL, updated_at = :now WHERE rollover_station_id = :deletedStationId")
     suspend fun clearRolloverReferencesTo(deletedStationId: String, now: Long = System.currentTimeMillis())
 
+    /**
+     * Active stations whose "When fresh episodes finish" is "Another station" pointing at [stationId]
+     * (the stations a delete of [stationId] would switch to Stop). Query it before confirming a delete.
+     */
+    @Query(
+        "SELECT * FROM station WHERE rollover_station_id = :stationId AND id != :stationId " +
+            "AND UPPER(TRIM(fallback)) = 'ROLLOVER_STATION' AND deleted_at IS NULL " +
+            "ORDER BY sort_order ASC, created_at ASC"
+    )
+    suspend fun getRolloverDependants(stationId: String): List<StationModel>
+
+    /** Dependants of a deleted rollover target fall back to Stop ("STOP") instead of nothing. */
+    @Query(
+        "UPDATE station SET fallback = 'STOP', rollover_station_id = NULL, updated_at = :now " +
+            "WHERE rollover_station_id = :deletedStationId AND UPPER(TRIM(fallback)) = 'ROLLOVER_STATION'"
+    )
+    suspend fun stopRolloverDependantsOf(deletedStationId: String, now: Long = System.currentTimeMillis())
+
     @Transaction
     suspend fun deleteStationAndCleanup(stationId: String, now: Long = System.currentTimeMillis()) {
+        // "Another station" with no target silently stopped and blocked Save in its editor: switch to Stop.
+        stopRolloverDependantsOf(stationId, now)
         clearRolloverReferencesTo(stationId, now)
         hardDeleteStation(stationId)
     }

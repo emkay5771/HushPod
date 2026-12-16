@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Scanner screen, players' station controls (strings shared by the Scanner surfaces) -->
+    <string name="scanner_action_tune_in">Tune in</string>
+    <string name="scanner_station_created">Created %1$s</string>
+    <string name="scanner_station_imported">Added %1$s</string>
+    <string name="scanner_action_undo">Undo</string>
+    <string name="scanner_undo_skipped_until_tomorrow">Skipped until tomorrow</string>
+    <string name="scanner_undo_skipped_until_time">Skipped until %1$s</string>
+    <string name="scanner_undo_skipped_until_time_tomorrow">Skipped until %1$s tomorrow</string>
+    <string name="scanner_undo_skipped_new_around">Skipped · New episode around %1$s</string>
+    <string name="scanner_undo_skipped">Skipped</string>
+    <string name="scanner_status_checking_audio">On air · Checking audio…</string>
+    <string name="scanner_status_waiting_for_wifi">On air · Waiting for Wi-Fi…</string>
+    <string name="scanner_channel_up_next">Up Next</string>
+    <string name="scanner_previous_channel">Previous channel</string>
+    <string name="scanner_next_channel">Next channel</string>
+    <string name="scanner_rail_audio_check_failed">%1$s · Audio check failed</string>
+    <string name="scanner_rail_checking_audio">%1$s · Checking audio…</string>
+    <string name="scanner_rail_waiting_for_wifi">%1$s · Waiting for Wi-Fi…</string>
+    <string name="scanner_turned_off">Scanner turned off</string>
+    <string name="scanner_a11y_tuner">Channel dial, %1$s</string>
+    <string name="scanner_a11y_channel_state">Channel %1$d of %2$d, %3$s</string>
+    <string name="scanner_a11y_playlist_state">Playlist, %1$s</string>
+    <string name="scanner_a11y_new_episodes">New episodes</string>
+    <string name="scanner_a11y_channel_list">Show all channels</string>
+    <string name="scanner_a11y_expanded">Expanded</string>
+    <string name="scanner_a11y_collapsed">Collapsed</string>
+    <string name="scanner_action_go_to_show">Go to show</string>
+    <string name="scanner_action_open_now_playing">Open Now Playing</string>
+    <string name="scanner_popover_up_next_sub">Episodes you picked</string>
+    <string name="scanner_popover_playlist_sub">Playlist</string>
+    <string name="scanner_action_skip_episode">Skip episode</string>
+    <string name="scanner_a11y_skip_playlist_episode">Skip %1$s</string>
+    <string name="scanner_status_check_failed">Paused · Audio check failed</string>
+    <string name="scanner_status_on_air_original">On air · Original audio</string>
+    <string name="scanner_status_paused_original">Paused · Original audio</string>
+    <string name="scanner_status_on_air_clean">On air · Clean &amp; ready</string>
+    <string name="scanner_status_paused_clean">Paused · Clean &amp; ready</string>
+    <string name="scanner_status_on_air_ads">On air · Ads skipped</string>
+    <string name="scanner_status_paused_ads">Paused · Ads skipped</string>
+    <string name="scanner_status_on_air_ready">On air · Ready</string>
+    <string name="scanner_status_paused_ready">Paused · Ready</string>
+    <plurals name="scanner_status_up_next_episodes">
+        <item quantity="one">Up Next · %1$d episode</item>
+        <item quantity="other">Up Next · %1$d episodes</item>
+    </plurals>
+    <plurals name="scanner_status_playlist_episodes">
+        <item quantity="one">Playlist · %1$d episode</item>
+        <item quantity="other">Playlist · %1$d episodes</item>
+    </plurals>
+    <string name="scanner_action_retry">Retry</string>
+    <string name="scanner_queued_next_on">Queued next in %1$s</string>
+    <string name="scanner_action_play">Play</string>
+    <string name="scanner_action_pause">Pause</string>
+    <string name="scanner_key_playing">Playing</string>
+    <string name="scanner_coming_up_next">Coming up next</string>
+    <string name="scanner_full_lineup">Full lineup</string>
+
+    <!-- Top bar and overflow menu (ScannerRoute) -->
+    <string name="scanner_a11y_menu">Scanner menu</string>
+    <string name="scanner_a11y_enabled">Enabled</string>
+    <string name="scanner_menu_reorder_stations">Reorder stations…</string>
+    <string name="scanner_menu_import_link">Import station link…</string>
+    <string name="scanner_menu_import_file">Import .hushstation.json…</string>
+    <string name="scanner_show_playlists">Show playlists on Scanner</string>
+    <string name="scanner_menu_edit_playlist">Edit playlist settings…</string>
+    <string name="scanner_menu_dial_layout">Dial layout…</string>
+    <string name="scanner_menu_settings">Scanner settings</string>
+    <string name="scanner_menu_turn_off">Turn off Scanner</string>
+    <string name="scanner_import_file_error">Couldn\'t read that .hushstation.json file.</string>
+
+    <!-- Import station link dialog -->
+    <string name="scanner_import_link_title">Import station link</string>
+    <string name="scanner_import_link_label">Station link or JSON</string>
+    <string name="scanner_import_link_placeholder" translatable="false">https://hushpod.app/s#…</string>
+    <string name="scanner_import_link_error">Couldn\'t read that station link or JSON.</string>
+    <string name="scanner_import_link_preview">Preview</string>
+
+    <!-- Dial layout dialog and the three layouts (also the Settings chips) -->
+    <string name="scanner_dial_layout_title">Dial layout</string>
+    <string name="scanner_layout_thumb_arc" translatable="false">Thumb-Arc Flywheel</string>
+    <string name="scanner_layout_thumb_arc_description">Big corner dial with a radio display and preset bank</string>
+    <string name="scanner_layout_jog" translatable="false">Band &amp; Jog-Wheel</string>
+    <string name="scanner_layout_jog_description">Radio frequency band with a jog wheel</string>
+    <string name="scanner_layout_modern" translatable="false">Modern Dock</string>
+    <string name="scanner_layout_modern_description">Clean card with a row of station chips</string>
+
+    <!-- Reorder stations sheet -->
+    <string name="scanner_reorder_title">Reorder stations</string>
+    <string name="scanner_reorder_subtitle">Drag the handles to set the dial order</string>
+    <string name="scanner_reorder_drag">Drag to reorder %1$s</string>
+    <string name="scanner_reorder_channel">CH %1$d</string>
+    <string name="scanner_reorder_save">Save order</string>
+
+    <!-- First-run card (no stations yet) -->
+    <string name="scanner_starter_title">Turn your shows into personal radio stations</string>
+    <string name="scanner_starter_body">Pick a starter to set up a station, or build your own. Each station remembers where you left off and has its own audio settings.</string>
+    <string name="scanner_starter_custom">Build a custom station</string>
+
+    <!-- Tuner deck: radio display, preset bank and dock (the ALL CAPS text is display text by design) -->
+    <string name="scanner_readout_channel">CH %1$d/%2$d</string>
+    <string name="scanner_readout_playlist">PLAYLIST</string>
+    <string name="scanner_vfd_up_next">UP NEXT</string>
+    <string name="scanner_toggle_dial">DIAL</string>
+    <string name="scanner_toggle_jog">JOG</string>
+    <string name="scanner_dial_tune">TUNE</string>
+    <string name="scanner_preset_bank_title">PRESET BANK · DIRECT TUNE</string>
+    <string name="scanner_preset_new_station">NEW STATION</string>
+    <string name="scanner_a11y_hide_channel_list">Hide all channels</string>
+    <string name="scanner_dock_new">New</string>
+
+    <!-- On Air card -->
+    <string name="scanner_a11y_share_station">Share station</string>
+    <string name="scanner_card_nothing_queued">Nothing queued right now</string>
+    <string name="scanner_card_all_caught_up">All caught up on this channel</string>
+    <string name="scanner_badge_custom_filter">Custom filter</string>
+    <string name="scanner_badge_downloaded_only">Downloaded only</string>
+    <string name="scanner_age_yesterday">Yesterday</string>
+    <plurals name="scanner_age_days_ago">
+        <item quantity="one">%1$dd ago</item>
+        <item quantity="other">%1$dd ago</item>
+    </plurals>
+    <plurals name="scanner_age_weeks_ago">
+        <item quantity="one">%1$dw ago</item>
+        <item quantity="other">%1$dw ago</item>
+    </plurals>
+    <string name="scanner_audio_check_failed_detail">Audio check failed: %1$s</string>
+    <string name="scanner_check_downloading_first">Downloading, then checking the audio</string>
+    <string name="scanner_check_waiting_for_charger">Will check the audio when the phone is charging. Skip the episode to move on.</string>
+
+    <!-- Now Playing station switcher -->
+    <string name="scanner_popover_title">SWITCH STATION</string>
+    <string name="scanner_popover_switch_to_up_next_count">Switch to Up Next (%1$d)</string>
+    <string name="scanner_popover_go_to_up_next">CH 0 →</string>
+
+    <!-- Icon picker -->
+    <string name="scanner_icon_search">Search icons…</string>
+    <string name="scanner_icon_category_daily">Daily</string>
+    <string name="scanner_icon_category_mood">Mood</string>
+    <string name="scanner_icon_category_topics">Topics</string>
+    <string name="scanner_icon_category_drive">Drive</string>
+    <string name="scanner_icon_coffee">Coffee</string>
+    <string name="scanner_icon_heart">Heart</string>
+    <string name="scanner_icon_bolt">Bolt</string>
+    <string name="scanner_icon_book">Book</string>
+    <string name="scanner_icon_car">Car</string>
+    <string name="scanner_icon_headphones">Headphones</string>
+    <string name="scanner_icon_sun">Sun</string>
+    <string name="scanner_icon_moon">Moon</string>
+    <string name="scanner_icon_train">Train</string>
+    <string name="scanner_icon_mic">Mic</string>
+    <string name="scanner_icon_globe">Globe</string>
+    <string name="scanner_icon_flame">Flame</string>
+    <string name="scanner_icon_leaf">Leaf</string>
+    <string name="scanner_icon_workout">Workout</string>
+    <string name="scanner_icon_music">Music</string>
+    <string name="scanner_icon_work">Work</string>
+    <string name="scanner_icon_home">Home</string>
+    <string name="scanner_icon_sparkles">Sparkles</string>
+    <string name="scanner_icon_compass">Compass</string>
+    <string name="scanner_icon_clock">Clock</string>
+    <string name="scanner_icon_kids">Kids</string>
+    <string name="scanner_icon_film">Film</string>
+    <string name="scanner_icon_gamepad">Gamepad</string>
+    <string name="scanner_icon_cook">Cook</string>
+    <string name="scanner_icon_walk">Walk</string>
+
+    <!-- Settings → Scanner, and the Scanner row on the Settings home -->
+    <string name="scanner_settings_section_tab">Scanner tab &amp; Android Auto</string>
+    <string name="scanner_settings_enable">Enable Scanner</string>
+    <string name="scanner_settings_enable_description">Show the Scanner tab and station switcher</string>
+    <string name="scanner_settings_show_playlists_description">Include enabled playlists as dial channels</string>
+    <string name="scanner_settings_section_feel">Tuner feel</string>
+    <string name="scanner_settings_dial_layout_description">Choose how you tune between stations</string>
+    <string name="scanner_settings_sounds">Tuning sounds</string>
+    <string name="scanner_settings_sounds_description">Play subtle clicks and a lock chime when tuning</string>
+    <string name="scanner_settings_haptics">Haptic feedback</string>
+    <string name="scanner_settings_haptics_description">Vibrate on dial ticks and station lock</string>
+    <string name="scanner_settings_animations">Tuning animations</string>
+    <string name="scanner_settings_animations_description">Animate dial and card transitions</string>
+    <string name="scanner_settings_loop">Loop around dial ends</string>
+    <string name="scanner_settings_loop_description">Wrap from the last station back to the first</string>
+    <string name="scanner_settings_swipe_target">\"Play next\" swipe target</string>
+    <string name="scanner_settings_swipe_target_description">Where a \"Play next\" swipe sends an episode while a station is playing</string>
+    <string name="scanner_settings_swipe_ask">Ask each time</string>
+    <string name="scanner_settings_swipe_station">Active station</string>
+    <string name="scanner_settings_swipe_up_next_top">Up Next (top)</string>
+    <string name="scanner_settings_swipe_up_next_end">Up Next (end)</string>
+    <string name="scanner_settings_section_stations">Your stations (%1$d)</string>
+    <string name="scanner_settings_all_shows">All shows</string>
+    <plurals name="scanner_settings_show_count">
+        <item quantity="one">%1$d show</item>
+        <item quantity="other">%1$d shows</item>
+    </plurals>
+    <string name="scanner_settings_create">Create new station</string>
+    <string name="scanner_settings_create_description">Pick a starter template, link a Home folder, or build from scratch</string>
+    <string name="scanner_settings_summary_on">On · %1$s · %2$s</string>
+    <string name="scanner_settings_summary_no_stations">No stations yet</string>
+    <plurals name="scanner_settings_summary_stations">
+        <item quantity="one">%1$d station</item>
+        <item quantity="other">%1$d stations</item>
+    </plurals>
+    <string name="scanner_settings_summary_off">Off — tap to enable personal radio stations</string>
+
+    <!-- Turn off Scanner dialog and the "bottom bar is full" notice (Main) -->
+    <string name="scanner_turn_off_title">Turn off Scanner?</string>
+    <string name="scanner_turn_off_body">Scanner stations and playlists will stay saved, and you can turn Scanner back on anytime in Settings → Scanner.</string>
+    <string name="scanner_turn_off_confirm">Turn off</string>
+    <string name="scanner_tabs_full_title">Scanner stations are ready</string>
+    <string name="scanner_tabs_full_body">Your bottom bar already has 5 custom tabs, so we kept your layout untouched. You can add Scanner to your bottom bar anytime in Settings → Appearance → Navigation, or manage stations in Settings → Scanner.</string>
+    <string name="scanner_tabs_full_customize">Customize tabs</string>
+    <string name="scanner_tabs_full_got_it">Got it</string>
+
+    <!-- Play next / Add to playlist while a station or playlist is playing (swipe actions, queue button) -->
+    <string name="scanner_play_next">Play next</string>
+    <string name="scanner_play_last">Play last</string>
+    <string name="scanner_play_next_in_up_next">Play next in Up Next</string>
+    <string name="scanner_play_last_in_up_next">Play last in Up Next</string>
+    <string name="scanner_play_next_in_station">Play next in %1$s</string>
+    <string name="scanner_add_to_playlist">Add to %1$s</string>
+    <string name="scanner_swipe_remember_choice">Remember my choice for swipes</string>
+    <string name="scanner_will_play_next">Will play next</string>
+    <string name="scanner_will_play_next_in_up_next">Will play next in Up Next</string>
+    <string name="scanner_added_to_end_of_up_next">Added to the end of Up Next</string>
+    <string name="scanner_added_to_playlist">Added to %1$s</string>
+    <string name="scanner_already_in_playlist">Already in %1$s</string>
+
+    <!-- "Use default" audio summary in the station wizard and editor -->
+    <string name="scanner_policy_words_strict">Strict word muting</string>
+    <string name="scanner_policy_words_standard">Word muting</string>
+    <string name="scanner_policy_words_light">Light word muting</string>
+    <string name="scanner_policy_skip_explicit_religious">Skip explicit &amp; religious</string>
+    <string name="scanner_policy_skip_explicit">Skip explicit</string>
+    <string name="scanner_policy_skip_religious">Skip religious</string>
+    <string name="scanner_policy_skip_ads">Skip ads</string>
+    <string name="scanner_policy_currently_both">Currently: %1$s + %2$s</string>
+    <string name="scanner_policy_currently_only">Currently: %1$s only</string>
+    <string name="scanner_policy_currently_original">Currently: Original audio (no filtering)</string>
+    <plurals name="scanner_policy_customized_shows">
+        <item quantity="one">%1$s · %2$d show customized</item>
+        <item quantity="other">%1$s · %2$d shows customized</item>
+    </plurals>
+
+    <!-- When shows release episodes (station wizard and editor show lists and preview) -->
+    <string name="scanner_cadence_in_order">Plays in order</string>
+    <string name="scanner_cadence_weekdays">Weekdays</string>
+    <string name="scanner_cadence_daily">Daily</string>
+    <string name="scanner_cadence_weekly_on">Weekly · %1$s</string>
+    <string name="scanner_cadence_with_time">%1$s · ~%2$s</string>
+    <string name="scanner_cadence_two_days">%1$s &amp; %2$s</string>
+    <string name="scanner_cadence_three_days">%1$s, %2$s &amp; %3$s</string>
+    <string name="scanner_cadence_day_range" translatable="false">%1$s–%2$s</string>
+    <string name="scanner_cadence_times_per_week">%1$d× a week</string>
+    <string name="scanner_cadence_no_schedule">No regular schedule</string>
+    <string name="scanner_insight_daily">New daily episodes by ~%1$s</string>
+    <plurals name="scanner_insight_weekly_on_days">
+        <item quantity="one">%1$d weekly show (%2$s)</item>
+        <item quantity="other">%1$d weekly shows (%2$s)</item>
+    </plurals>
+    <plurals name="scanner_insight_weekly">
+        <item quantity="one">%1$d weekly show</item>
+        <item quantity="other">%1$d weekly shows</item>
+    </plurals>
+    <plurals name="scanner_insight_serial">
+        <item quantity="one">%1$d serial show</item>
+        <item quantity="other">%1$d serial shows</item>
+    </plurals>
+</resources>

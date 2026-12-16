@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Scanner screen, players' station controls (strings shared by the Scanner surfaces) -->
+    <string name="scanner_action_tune_in">Sintonizar</string>
+    <string name="scanner_station_created">Se creó %1$s</string>
+    <string name="scanner_station_imported">Se añadió %1$s</string>
+    <string name="scanner_action_undo">Deshacer</string>
+    <string name="scanner_undo_skipped_until_tomorrow">Omitido hasta mañana</string>
+    <string name="scanner_undo_skipped_until_time">Omitido hasta las %1$s</string>
+    <string name="scanner_undo_skipped_until_time_tomorrow">Omitido hasta mañana a las %1$s</string>
+    <string name="scanner_undo_skipped_new_around">Omitido · Nuevo episodio hacia las %1$s</string>
+    <string name="scanner_undo_skipped">Omitido</string>
+    <string name="scanner_status_checking_audio">En el aire · Comprobando el audio…</string>
+    <string name="scanner_status_waiting_for_wifi">En el aire · Esperando wifi…</string>
+    <string name="scanner_channel_up_next">A continuación</string>
+    <string name="scanner_previous_channel">Canal anterior</string>
+    <string name="scanner_next_channel">Canal siguiente</string>
+    <string name="scanner_rail_audio_check_failed">%1$s · Falló la comprobación del audio</string>
+    <string name="scanner_rail_checking_audio">%1$s · Comprobando el audio…</string>
+    <string name="scanner_rail_waiting_for_wifi">%1$s · Esperando wifi…</string>
+    <string name="scanner_turned_off">Scanner desactivado</string>
+    <string name="scanner_a11y_tuner">Dial de canales, %1$s</string>
+    <string name="scanner_a11y_channel_state">Canal %1$d de %2$d, %3$s</string>
+    <string name="scanner_a11y_playlist_state">Lista, %1$s</string>
+    <string name="scanner_a11y_new_episodes">Episodios nuevos</string>
+    <string name="scanner_a11y_channel_list">Mostrar todos los canales</string>
+    <string name="scanner_a11y_expanded">Expandido</string>
+    <string name="scanner_a11y_collapsed">Contraído</string>
+    <string name="scanner_action_go_to_show">Ir al podcast</string>
+    <string name="scanner_action_open_now_playing">Abrir el reproductor</string>
+    <string name="scanner_popover_up_next_sub">Episodios que elegiste</string>
+    <string name="scanner_popover_playlist_sub">Lista</string>
+    <string name="scanner_action_skip_episode">Omitir episodio</string>
+    <string name="scanner_a11y_skip_playlist_episode">Omitir %1$s</string>
+    <string name="scanner_status_check_failed">En pausa · Falló la comprobación del audio</string>
+    <string name="scanner_status_on_air_original">En el aire · Audio original</string>
+    <string name="scanner_status_paused_original">En pausa · Audio original</string>
+    <string name="scanner_status_on_air_clean">En el aire · Limpio y listo</string>
+    <string name="scanner_status_paused_clean">En pausa · Limpio y listo</string>
+    <string name="scanner_status_on_air_ads">En el aire · Anuncios omitidos</string>
+    <string name="scanner_status_paused_ads">En pausa · Anuncios omitidos</string>
+    <string name="scanner_status_on_air_ready">En el aire · Listo</string>
+    <string name="scanner_status_paused_ready">En pausa · Listo</string>
+    <plurals name="scanner_status_up_next_episodes">
+        <item quantity="one">A continuación · %1$d episodio</item>
+        <item quantity="many">A continuación · %1$d episodios</item>
+        <item quantity="other">A continuación · %1$d episodios</item>
+    </plurals>
+    <plurals name="scanner_status_playlist_episodes">
+        <item quantity="one">Lista · %1$d episodio</item>
+        <item quantity="many">Lista · %1$d episodios</item>
+        <item quantity="other">Lista · %1$d episodios</item>
+    </plurals>
+    <string name="scanner_action_retry">Reintentar</string>
+    <string name="scanner_queued_next_on">En cola como siguiente en %1$s</string>
+    <string name="scanner_action_play">Reproducir</string>
+    <string name="scanner_action_pause">Pausar</string>
+    <string name="scanner_key_playing">Reproduciendo</string>
+    <string name="scanner_coming_up_next">Lo que viene</string>
+    <string name="scanner_full_lineup">Programación completa</string>
+
+    <!-- Top bar and overflow menu (ScannerRoute) -->
+    <string name="scanner_a11y_menu">Menú de Scanner</string>
+    <string name="scanner_a11y_enabled">Activado</string>
+    <string name="scanner_menu_reorder_stations">Reordenar emisoras…</string>
+    <string name="scanner_menu_import_link">Importar enlace de emisora…</string>
+    <string name="scanner_menu_import_file">Importar .hushstation.json…</string>
+    <string name="scanner_show_playlists">Mostrar listas en Scanner</string>
+    <string name="scanner_menu_edit_playlist">Editar la configuración de la lista…</string>
+    <string name="scanner_menu_dial_layout">Diseño del dial…</string>
+    <string name="scanner_menu_settings">Configuración de Scanner</string>
+    <string name="scanner_menu_turn_off">Desactivar Scanner</string>
+    <string name="scanner_import_file_error">No se pudo leer ese archivo .hushstation.json.</string>
+
+    <!-- Import station link dialog -->
+    <string name="scanner_import_link_title">Importar enlace de emisora</string>
+    <string name="scanner_import_link_label">Enlace de emisora o JSON</string>
+    <string name="scanner_import_link_error">No se pudo leer ese enlace de emisora o JSON.</string>
+    <string name="scanner_import_link_preview">Vista previa</string>
+
+    <!-- Dial layout dialog and the three layouts (also the Settings chips) -->
+    <string name="scanner_dial_layout_title">Diseño del dial</string>
+    <string name="scanner_layout_thumb_arc_description">Dial grande en la esquina con pantalla de radio y memorias</string>
+    <string name="scanner_layout_jog_description">Banda de frecuencias de radio con rueda giratoria</string>
+    <string name="scanner_layout_modern_description">Tarjeta sencilla con una fila de emisoras</string>
+
+    <!-- Reorder stations sheet -->
+    <string name="scanner_reorder_title">Reordenar emisoras</string>
+    <string name="scanner_reorder_subtitle">Arrastra las asas para ordenar el dial</string>
+    <string name="scanner_reorder_drag">Arrastrar para mover %1$s</string>
+    <string name="scanner_reorder_channel">CH %1$d</string>
+    <string name="scanner_reorder_save">Guardar orden</string>
+
+    <!-- First-run card (no stations yet) -->
+    <string name="scanner_starter_title">Convierte tus podcasts en emisoras de radio personales</string>
+    <string name="scanner_starter_body">Elige una plantilla para crear una emisora o crea la tuya. Cada emisora recuerda dónde lo dejaste y tiene su propia configuración de audio.</string>
+    <string name="scanner_starter_custom">Crear una emisora personalizada</string>
+
+    <!-- Tuner deck: radio display, preset bank and dock (the ALL CAPS text is display text by design) -->
+    <string name="scanner_readout_channel">CH %1$d/%2$d</string>
+    <string name="scanner_readout_playlist">LISTA</string>
+    <string name="scanner_vfd_up_next">A CONTINUACIÓN</string>
+    <string name="scanner_toggle_dial">DIAL</string>
+    <string name="scanner_toggle_jog">RUEDA</string>
+    <string name="scanner_dial_tune">GIRAR</string>
+    <string name="scanner_preset_bank_title">MEMORIAS · SINTONÍA DIRECTA</string>
+    <string name="scanner_preset_new_station">NUEVA EMISORA</string>
+    <string name="scanner_a11y_hide_channel_list">Ocultar todos los canales</string>
+    <string name="scanner_dock_new">Nueva</string>
+
+    <!-- On Air card -->
+    <string name="scanner_a11y_share_station">Compartir emisora</string>
+    <string name="scanner_card_nothing_queued">No hay nada en cola ahora mismo</string>
+    <string name="scanner_card_all_caught_up">Estás al día en este canal</string>
+    <string name="scanner_badge_custom_filter">Filtro personalizado</string>
+    <string name="scanner_badge_downloaded_only">Solo descargados</string>
+    <string name="scanner_age_yesterday">Ayer</string>
+    <plurals name="scanner_age_days_ago">
+        <item quantity="one">hace %1$d día</item>
+        <item quantity="many">hace %1$d días</item>
+        <item quantity="other">hace %1$d días</item>
+    </plurals>
+    <plurals name="scanner_age_weeks_ago">
+        <item quantity="one">hace %1$d semana</item>
+        <item quantity="many">hace %1$d semanas</item>
+        <item quantity="other">hace %1$d semanas</item>
+    </plurals>
+    <string name="scanner_audio_check_failed_detail">Falló la comprobación del audio: %1$s</string>
+    <string name="scanner_check_downloading_first">Descargando; después se comprobará el audio</string>
+    <string name="scanner_check_waiting_for_charger">Se comprobará el audio cuando el teléfono esté cargando. Omite el episodio para continuar.</string>
+
+    <!-- Now Playing station switcher -->
+    <string name="scanner_popover_title">CAMBIAR DE EMISORA</string>
+    <string name="scanner_popover_switch_to_up_next_count">Cambiar a A continuación (%1$d)</string>
+    <string name="scanner_popover_go_to_up_next">CH 0 →</string>
+
+    <!-- Icon picker -->
+    <string name="scanner_icon_search">Buscar iconos…</string>
+    <string name="scanner_icon_category_daily">Día a día</string>
+    <string name="scanner_icon_category_mood">Ánimo</string>
+    <string name="scanner_icon_category_topics">Temas</string>
+    <string name="scanner_icon_category_drive">Al volante</string>
+    <string name="scanner_icon_coffee">Café</string>
+    <string name="scanner_icon_heart">Corazón</string>
+    <string name="scanner_icon_bolt">Rayo</string>
+    <string name="scanner_icon_book">Libro</string>
+    <string name="scanner_icon_car">Coche</string>
+    <string name="scanner_icon_headphones">Auriculares</string>
+    <string name="scanner_icon_sun">Sol</string>
+    <string name="scanner_icon_moon">Luna</string>
+    <string name="scanner_icon_train">Tren</string>
+    <string name="scanner_icon_mic">Micrófono</string>
+    <string name="scanner_icon_globe">Mundo</string>
+    <string name="scanner_icon_flame">Llama</string>
+    <string name="scanner_icon_leaf">Hoja</string>
+    <string name="scanner_icon_workout">Ejercicio</string>
+    <string name="scanner_icon_music">Música</string>
+    <string name="scanner_icon_work">Trabajo</string>
+    <string name="scanner_icon_home">Casa</string>
+    <string name="scanner_icon_sparkles">Destellos</string>
+    <string name="scanner_icon_compass">Brújula</string>
+    <string name="scanner_icon_clock">Reloj</string>
+    <string name="scanner_icon_kids">Niños</string>
+    <string name="scanner_icon_film">Cine</string>
+    <string name="scanner_icon_gamepad">Mando</string>
+    <string name="scanner_icon_cook">Cocina</string>
+    <string name="scanner_icon_walk">Paseo</string>
+
+    <!-- Settings → Scanner, and the Scanner row on the Settings home -->
+    <string name="scanner_settings_section_tab">Pestaña Scanner y Android Auto</string>
+    <string name="scanner_settings_enable">Activar Scanner</string>
+    <string name="scanner_settings_enable_description">Muestra la pestaña Scanner y el selector de emisoras</string>
+    <string name="scanner_settings_show_playlists_description">Incluye las listas activadas como canales del dial</string>
+    <string name="scanner_settings_section_feel">Sensación del dial</string>
+    <string name="scanner_settings_dial_layout_description">Elige cómo cambias de emisora</string>
+    <string name="scanner_settings_sounds">Sonidos del dial</string>
+    <string name="scanner_settings_sounds_description">Reproduce clics suaves y un tono al fijar una emisora</string>
+    <string name="scanner_settings_haptics">Respuesta háptica</string>
+    <string name="scanner_settings_haptics_description">Vibra con cada paso del dial y al fijar una emisora</string>
+    <string name="scanner_settings_animations">Animaciones del dial</string>
+    <string name="scanner_settings_animations_description">Anima el dial y los cambios de tarjeta</string>
+    <string name="scanner_settings_loop">Dar la vuelta al final del dial</string>
+    <string name="scanner_settings_loop_description">Pasa de la última emisora a la primera</string>
+    <string name="scanner_settings_swipe_target">Destino al deslizar para \"Reproducir siguiente\"</string>
+    <string name="scanner_settings_swipe_target_description">Adónde va un episodio al deslizar para \"Reproducir siguiente\" mientras suena una emisora</string>
+    <string name="scanner_settings_swipe_ask">Preguntar siempre</string>
+    <string name="scanner_settings_swipe_station">Emisora activa</string>
+    <string name="scanner_settings_swipe_up_next_top">A continuación (al principio)</string>
+    <string name="scanner_settings_swipe_up_next_end">A continuación (al final)</string>
+    <string name="scanner_settings_section_stations">Tus emisoras (%1$d)</string>
+    <string name="scanner_settings_all_shows">Todos los podcasts</string>
+    <plurals name="scanner_settings_show_count">
+        <item quantity="one">%1$d podcast</item>
+        <item quantity="many">%1$d podcasts</item>
+        <item quantity="other">%1$d podcasts</item>
+    </plurals>
+    <string name="scanner_settings_create">Crear emisora nueva</string>
+    <string name="scanner_settings_create_description">Elige una plantilla, vincula una carpeta de inicio o empieza desde cero</string>
+    <string name="scanner_settings_summary_on">Activado · %1$s · %2$s</string>
+    <string name="scanner_settings_summary_no_stations">Aún no hay emisoras</string>
+    <plurals name="scanner_settings_summary_stations">
+        <item quantity="one">%1$d emisora</item>
+        <item quantity="many">%1$d emisoras</item>
+        <item quantity="other">%1$d emisoras</item>
+    </plurals>
+    <string name="scanner_settings_summary_off">Desactivado: toca para activar emisoras de radio personales</string>
+
+    <!-- Turn off Scanner dialog and the "bottom bar is full" notice (Main) -->
+    <string name="scanner_turn_off_title">¿Desactivar Scanner?</string>
+    <string name="scanner_turn_off_body">Las emisoras y listas de Scanner se conservan, y puedes volver a activar Scanner cuando quieras en Configuración → Scanner.</string>
+    <string name="scanner_turn_off_confirm">Desactivar</string>
+    <string name="scanner_tabs_full_title">Las emisoras de Scanner están listas</string>
+    <string name="scanner_tabs_full_body">Tu barra inferior ya tiene 5 pestañas personalizadas, así que no hemos cambiado tu diseño. Puedes añadir Scanner a la barra inferior cuando quieras en Configuración → Apariencia → Navigation, o gestionar las emisoras en Configuración → Scanner.</string>
+    <string name="scanner_tabs_full_customize">Personalizar pestañas</string>
+    <string name="scanner_tabs_full_got_it">Entendido</string>
+
+    <!-- Play next / Add to playlist while a station or playlist is playing (swipe actions, queue button) -->
+    <string name="scanner_play_next">Reproducir siguiente</string>
+    <string name="scanner_play_last">Reproducir al final</string>
+    <string name="scanner_play_next_in_up_next">Primero en A continuación</string>
+    <string name="scanner_play_last_in_up_next">Al final de A continuación</string>
+    <string name="scanner_play_next_in_station">Reproducir siguiente en %1$s</string>
+    <string name="scanner_add_to_playlist">Añadir a %1$s</string>
+    <string name="scanner_swipe_remember_choice">Recordar mi elección al deslizar</string>
+    <string name="scanner_will_play_next">Se reproducirá a continuación</string>
+    <string name="scanner_will_play_next_in_up_next">Se reproducirá primero en A continuación</string>
+    <string name="scanner_added_to_end_of_up_next">Añadido al final de A continuación</string>
+    <string name="scanner_added_to_playlist">Añadido a %1$s</string>
+    <string name="scanner_already_in_playlist">Ya está en %1$s</string>
+
+    <!-- "Use default" audio summary in the station wizard and editor -->
+    <string name="scanner_policy_words_strict">Silencio estricto de palabras</string>
+    <string name="scanner_policy_words_standard">Silencio de palabras</string>
+    <string name="scanner_policy_words_light">Silencio leve de palabras</string>
+    <string name="scanner_policy_skip_explicit_religious">Omitir contenido explícito y religioso</string>
+    <string name="scanner_policy_skip_explicit">Omitir contenido explícito</string>
+    <string name="scanner_policy_skip_religious">Omitir contenido religioso</string>
+    <string name="scanner_policy_skip_ads">Omitir anuncios</string>
+    <string name="scanner_policy_currently_both">Ahora: %1$s + %2$s</string>
+    <string name="scanner_policy_currently_only">Ahora: solo %1$s</string>
+    <string name="scanner_policy_currently_original">Ahora: Audio original (sin filtros)</string>
+    <plurals name="scanner_policy_customized_shows">
+        <item quantity="one">%1$s · %2$d podcast personalizado</item>
+        <item quantity="many">%1$s · %2$d podcasts personalizados</item>
+        <item quantity="other">%1$s · %2$d podcasts personalizados</item>
+    </plurals>
+
+    <!-- When shows release episodes (station wizard and editor show lists and preview) -->
+    <string name="scanner_cadence_in_order">Se reproduce en orden</string>
+    <string name="scanner_cadence_weekdays">Entre semana</string>
+    <string name="scanner_cadence_daily">A diario</string>
+    <string name="scanner_cadence_weekly_on">Semanal · %1$s</string>
+    <string name="scanner_cadence_with_time">%1$s · ~%2$s</string>
+    <string name="scanner_cadence_two_days">%1$s y %2$s</string>
+    <string name="scanner_cadence_three_days">%1$s, %2$s y %3$s</string>
+    <string name="scanner_cadence_times_per_week">%1$d× por semana</string>
+    <string name="scanner_cadence_no_schedule">Sin horario fijo</string>
+    <string name="scanner_insight_daily">Episodios diarios nuevos hacia las ~%1$s</string>
+    <plurals name="scanner_insight_weekly_on_days">
+        <item quantity="one">%1$d podcast semanal (%2$s)</item>
+        <item quantity="many">%1$d podcasts semanales (%2$s)</item>
+        <item quantity="other">%1$d podcasts semanales (%2$s)</item>
+    </plurals>
+    <plurals name="scanner_insight_weekly">
+        <item quantity="one">%1$d podcast semanal</item>
+        <item quantity="many">%1$d podcasts semanales</item>
+        <item quantity="other">%1$d podcasts semanales</item>
+    </plurals>
+    <plurals name="scanner_insight_serial">
+        <item quantity="one">%1$d podcast de serie</item>
+        <item quantity="many">%1$d podcasts de serie</item>
+        <item quantity="other">%1$d podcasts de serie</item>
+    </plurals>
+</resources>

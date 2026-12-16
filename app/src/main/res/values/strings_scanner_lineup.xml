@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Full lineup sheet (station, playlist and Up Next tabs) and the shared lineup rows -->
+
+    <!-- Tabs and header -->
+    <string name="lineup_tab_station">This station (%1$s)</string>
+    <string name="lineup_tab_station_plain">This station</string>
+    <string name="lineup_tab_playlist">This playlist (%1$s)</string>
+    <string name="lineup_tab_playlist_plain">This playlist</string>
+    <string name="lineup_tab_up_next">Up Next (%1$d)</string>
+    <string name="lineup_up_next_name">Up Next</string>
+    <string name="lineup_header_playing_from">Playing from %1$s · %2$s</string>
+    <string name="lineup_header_playing_from_no_time">Playing from %1$s</string>
+    <string name="lineup_header_name_time">%1$s · %2$s</string>
+    <string name="lineup_station_downloaded_only">Downloaded episodes only</string>
+    <plurals name="lineup_playlist_status">
+        <item quantity="one">Playlist · %1$d episode</item>
+        <item quantity="other">Playlist · %1$d episodes</item>
+    </plurals>
+    <string name="lineup_up_next_saved_note">Saved for when you switch back to Up Next</string>
+    <string name="lineup_action_switch_to_up_next">Switch to Up Next</string>
+    <string name="lineup_action_edit_station">Edit station</string>
+    <string name="lineup_action_clear">Clear</string>
+    <string name="lineup_action_clear_up_next">Clear Up Next</string>
+    <string name="lineup_clear_dialog_title">Clear Up Next?</string>
+    <plurals name="lineup_clear_dialog_body">
+        <item quantity="one">Remove %1$d queued episode? The episode that\'s playing keeps playing.</item>
+        <item quantity="other">Remove all %1$d queued episodes? The episode that\'s playing keeps playing.</item>
+    </plurals>
+    <string name="lineup_action_cancel">Cancel</string>
+    <string name="lineup_loading">Loading lineup</string>
+
+    <!-- Sections -->
+    <string name="lineup_section_queued_next">QUEUED NEXT</string>
+    <string name="lineup_section_coming_up">COMING UP</string>
+    <string name="lineup_section_more_unplayed">Then more unplayed episodes</string>
+    <string name="lineup_section_skipped_today">Skipped today (%1$d)</string>
+    <string name="lineup_section_resets_tomorrow">Resets tomorrow</string>
+    <string name="lineup_section_resets_at">Resets at %1$s</string>
+    <string name="lineup_section_resets_at_tomorrow">Resets at %1$s tomorrow</string>
+
+    <!-- Row tags and chips -->
+    <string name="lineup_tag_on_air">ON AIR</string>
+    <string name="lineup_tag_in_progress">IN PROGRESS</string>
+    <string name="lineup_chip_new_today_just_now">New today · Just now</string>
+    <string name="lineup_chip_new_today_hours_ago">New today · %1$dh ago</string>
+    <string name="lineup_chip_new_around">New around %1$s · Skip to wait for it</string>
+    <string name="lineup_chip_waiting_for_wifi">Waiting for Wi-Fi to download</string>
+    <string name="lineup_chip_checking_before_play">Checking audio before it plays</string>
+    <string name="lineup_meta_next_in_series">Next in the series</string>
+    <string name="lineup_meta_older_episode">Older episode</string>
+
+    <!-- Listening time -->
+    <string name="lineup_time_minutes">%1$d min</string>
+    <string name="lineup_time_hours">%1$d hr</string>
+    <string name="lineup_time_hours_minutes">%1$d hr %2$d min</string>
+    <string name="lineup_time_left">%1$s left</string>
+    <string name="lineup_meta_join" translatable="false">%1$s · %2$s</string>
+
+    <!-- Row actions (long-press menu, TalkBack actions and the ✕ button) -->
+    <string name="lineup_action_skip_until_tomorrow">Skip until tomorrow</string>
+    <string name="lineup_action_skip_until_tomorrow_named">Skip %1$s until tomorrow</string>
+    <string name="lineup_action_skip_until_time">Skip until %1$s</string>
+    <string name="lineup_action_skip_until_time_tomorrow">Skip until %1$s tomorrow</string>
+    <string name="lineup_action_skip_until_time_named">Skip %1$s until %2$s</string>
+    <string name="lineup_action_skip_until_time_tomorrow_named">Skip %1$s until %2$s tomorrow</string>
+    <string name="lineup_action_skip_episode">Skip episode</string>
+    <string name="lineup_action_skip_episode_named">Skip %1$s</string>
+    <string name="lineup_action_remove_from_up_next">Remove from Up Next</string>
+    <string name="lineup_action_remove_from_up_next_named">Remove %1$s from Up Next</string>
+    <string name="lineup_action_remove_from_queue">Remove from Queued next</string>
+    <string name="lineup_action_remove_from_queue_named">Remove %1$s from Queued next</string>
+    <string name="lineup_action_restore">Restore</string>
+    <string name="lineup_action_restore_named">Restore %1$s</string>
+    <string name="lineup_action_episode_info">Episode info</string>
+    <string name="lineup_action_check_audio">Check audio</string>
+    <string name="lineup_action_more_options">More options</string>
+    <string name="lineup_action_move_up">Move up</string>
+    <string name="lineup_action_move_down">Move down</string>
+    <string name="lineup_action_play">Play</string>
+    <string name="lineup_action_pause">Pause</string>
+    <string name="lineup_action_play_episode">Play episode</string>
+    <string name="lineup_action_open_episode">Open episode</string>
+    <string name="lineup_swipe_remove">Remove</string>
+
+    <!-- Undo strip messages and skip results -->
+    <string name="lineup_undo_removed_from_up_next">Removed from Up Next</string>
+    <string name="lineup_undo_removed_from_queue">Removed from Queued next</string>
+    <string name="lineup_nothing_to_skip">Nothing to skip to</string>
+
+    <!-- HushCast status shield -->
+    <string name="lineup_shield_not_checked">Audio not checked</string>
+    <string name="lineup_shield_failed">Audio check failed</string>
+    <string name="lineup_shield_word_mute">Words checked</string>
+    <string name="lineup_shield_queued">Queued</string>
+    <string name="lineup_shield_checking">Processing</string>
+    <string name="lineup_shield_checking_percent">Processing, %1$d%%</string>
+    <string name="lineup_shield_ready">Hushed</string>
+    <string name="lineup_check_sent_to_worker">Sent to your HushPod worker</string>
+    <string name="lineup_check_started_on_device">Checking the audio on this phone</string>
+    <string name="lineup_check_waiting_for_charger">Will check the audio when the phone is charging</string>
+
+    <!-- Empty states -->
+    <string name="lineup_empty_station_title">All caught up for today</string>
+    <string name="lineup_empty_station_body">New episodes from %1$s will show up here.</string>
+    <string name="lineup_empty_keep_playing_title">No new episodes left today</string>
+    <string name="lineup_empty_keep_playing_body">%1$s will keep playing older episodes.</string>
+    <string name="lineup_empty_rollover_body">Next up: %1$s</string>
+    <string name="lineup_empty_up_next_title">Up Next is empty</string>
+    <string name="lineup_empty_up_next_body">Use \"Play next\" or \"Play last\" on any episode.</string>
+    <string name="lineup_empty_playlist_title">Nothing left to play</string>
+    <string name="lineup_empty_playlist_body">You\'ve played everything in %1$s.</string>
+
+    <!-- Up Next row used by the player queue (MediaItemListItem) -->
+    <string name="lineup_item_reorder">Reorder episode</string>
+    <string name="lineup_item_badge_hushed">Hushed</string>
+    <string name="lineup_item_badge_word_mute">Words checked</string>
+    <string name="lineup_item_badge_queued">Queued</string>
+    <string name="lineup_item_badge_processing">Processing</string>
+    <string name="lineup_item_queued_for_worker">Queued for your HushPod worker</string>
+    <string name="lineup_item_process">Process with HushPod</string>
+    <string name="lineup_item_remove">Remove</string>
+</resources>

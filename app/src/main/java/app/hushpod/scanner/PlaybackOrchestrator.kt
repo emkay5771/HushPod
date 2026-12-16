@@ -32,8 +32,24 @@ import app.hushpod.background.HushCastEngineBridge
 import app.hushpod.background.PlaybackStatePrefs
 import app.hushpod.manager.DownloadManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+
+/**
+ * One accent per channel, used by every surface (dial, dock, popover, Now Playing pill, mini-player rail,
+ * lineup sheet): Up Next is peach, a playlist without its own colour is sky.
+ */
+object ChannelAccent {
+    const val UP_NEXT = "#F7B98B"
+    const val PLAYLIST_DEFAULT = "#93C5FD"
+
+    fun hexFor(station: StationWithDetails?, playlist: ListModel?): String = when {
+        station != null -> station.station.accentColor
+        playlist != null -> playlist.accentColor ?: PLAYLIST_DEFAULT
+        else -> UP_NEXT
+    }
+}
 
 data class DialChannelDescriptor(
     val source: ActivePlaybackSource,
@@ -48,7 +64,12 @@ data class DialChannelDescriptor(
     /** Station lineup built together with the dial, so the Scanner can show any channel's card without another query. */
     val lineup: StationLineupResult? = null,
     /** First few unplayed items for Up Next / playlist channels (same purpose as [lineup]). */
-    val previewBundles: List<PodcastEpisodeBundle> = emptyList()
+    val previewBundles: List<PodcastEpisodeBundle> = emptyList(),
+    /** Newest content time (new drop, Up Next addition, playlist edit). The UI compares it with the channel's
+     *  last-tuned time for the unseen dot, so marking a channel seen never needs a lineup rebuild. */
+    val newestContentAt: Long = 0L,
+    /** A playlist that is playing but isn't shown on the Scanner: on the dial only while it plays. */
+    val isGuest: Boolean = false
 )
 
 data class ResolvedPlaybackPlaylist(
@@ -70,11 +91,17 @@ object PlaybackOrchestrator {
     const val COMMAND_TUNE_SOURCE = "app.hushpod.COMMAND_TUNE_SOURCE"
     const val COMMAND_TUNE_ADJACENT = "app.hushpod.COMMAND_TUNE_ADJACENT"
     const val COMMAND_STATION_DISMISS_CURRENT = "app.hushpod.COMMAND_STATION_DISMISS_CURRENT"
+    /** Skip the playing episode (station: until tomorrow; playlist: to the next item). Returns a [SkipResult]. */
+    const val COMMAND_SKIP_EPISODE = "app.hushpod.COMMAND_SKIP_EPISODE"
+    /** Undo a skip by its [SkipResult.tokenId] ([EXTRA_TOKEN_ID]). */
+    const val COMMAND_UNDO_SKIP = "app.hushpod.COMMAND_UNDO_SKIP"
+    const val EXTRA_TOKEN_ID = "token_id"
 
     const val EXTRA_SOURCE_RAW = "source_raw"
     const val EXTRA_AUTO_PLAY = "auto_play"
     const val EXTRA_DIRECTION = "direction"
     private const val PREVIEW_ROWS = 5
+    internal const val RECENT_HISTORY_PER_SHOW = 18
 
     internal suspend fun loadEpisodesByOriginBatched(
         db: AppDatabase,
@@ -108,6 +135,44 @@ object PlaybackOrchestrator {
             }
         }
         return episodesByOrigin
+    }
+
+    /**
+     * Each show's latest episodes in every play state, for [StationSelectionEngine.buildLineup]'s
+     * `historyByOrigin`: the show's schedule (news detection, "New around 8 AM") comes from what it released,
+     * not from the few episodes a listener who keeps up has left unplayed. 18 per show matches the wizard's
+     * [loadRecentEpisodesByOriginBatched], so its preview and the real lineup judge shows the same way.
+     */
+    internal suspend fun loadRecentHistoryByOrigin(
+        db: AppDatabase,
+        origins: Collection<String>,
+        perOriginLimit: Int = RECENT_HISTORY_PER_SHOW
+    ): Map<String, List<app.hushpod.api.db.model.PodcastEpisodeModel>> {
+        val clean = origins.filter { it.isNotBlank() }.distinct()
+        val out = HashMap<String, List<app.hushpod.api.db.model.PodcastEpisodeModel>>(clean.size)
+        for (origin in clean) {
+            out[origin] = db.podcastEpisodes().getRecentScheduleLight(origin, perOriginLimit)
+        }
+        return out
+    }
+
+    /**
+     * Loads up to [perOriginLimit] recent episodes per origin across ALL play states (played and unplayed)
+     * strictly for accurate cadence, weekday, and drop-time inference in Station Wizard/Editor.
+     */
+    internal suspend fun loadRecentEpisodesByOriginBatched(
+        db: AppDatabase,
+        origins: Collection<String>,
+        perOriginLimit: Int = 18
+    ): Map<String, List<PodcastEpisodeBundle>> {
+        val cleanOrigins = origins.filter { it.isNotBlank() }.distinct()
+        val out = HashMap<String, MutableList<PodcastEpisodeBundle>>(cleanOrigins.size)
+        for (chunk in cleanOrigins.chunked(250)) {
+            for (bundle in db.podcastEpisodes().getRecentByOriginsLight(chunk, perOriginLimit)) {
+                out.getOrPut(bundle.episode.origin) { ArrayList() }.add(bundle)
+            }
+        }
+        return out
     }
 
     internal suspend fun computeReadinessMap(
@@ -181,7 +246,9 @@ object PlaybackOrchestrator {
     suspend fun resolvePlaylistBundles(
         db: AppDatabase,
         listId: Int,
-        specificStartEpisodeId: String? = null
+        specificStartEpisodeId: String? = null,
+        /** Already-loaded podcasts: the dial passes its copy instead of re-reading the table per playlist. */
+        knownPodcasts: List<app.hushpod.api.db.model.PodcastModel>? = null
     ): List<PodcastEpisodeBundle> = withContext(Dispatchers.IO) {
         val listItems = db.listItems().getAllSync(listId)
         if (listItems.isEmpty()) return@withContext emptyList()
@@ -203,8 +270,10 @@ object PlaybackOrchestrator {
         } else {
             emptyMap()
         }
+        val historyByOrigin = if (showOrigins.isNotEmpty()) loadRecentHistoryByOrigin(db, showOrigins) else emptyMap()
         val podcastsByOrigin = if (showOrigins.isNotEmpty()) {
-            db.podcasts().allSync().filter { it.origin in showOrigins }.associateBy { it.origin }
+            (knownPodcasts?.takeIf { known -> showOrigins.all { o -> known.any { it.origin == o } } } ?: db.podcasts().allSync())
+                .filter { it.origin in showOrigins }.associateBy { it.origin }
         } else {
             emptyMap()
         }
@@ -225,7 +294,10 @@ object PlaybackOrchestrator {
                 val raw = episodesByOrigin[origin].orEmpty()
                     .filter { it.playState?.played != true && !ShowTypeClassifier.isTrailerOrPromo(it.episode) }
                 if (raw.isEmpty()) continue
-                val classified = ShowTypeClassifier.classify(pod, raw.map { it.episode }, nowMs)
+                val unplayedEps = raw.map { it.episode }
+                val seenIds = unplayedEps.mapTo(HashSet()) { it.id }
+                val scheduleEps = unplayedEps + historyByOrigin[origin].orEmpty().filter { seenIds.add(it.id) }
+                val classified = ShowTypeClassifier.classify(pod, scheduleEps, nowMs)
                 val nextBundle = when (classified.type) {
                     ResolvedShowType.SERIAL -> raw.sortedWith(
                         compareBy<PodcastEpisodeBundle> { it.episode.season == null }
@@ -263,28 +335,100 @@ object PlaybackOrchestrator {
      */
     suspend fun getOrderedDialSources(
         db: AppDatabase,
-        settingsRepository: SettingsRepository
+        settingsRepository: SettingsRepository,
+        activeSourceRaw: String? = null
     ): List<ActivePlaybackSource> = withContext(Dispatchers.IO) {
         val showPlaylists = settingsRepository.dataStore.data.first()[SettingsKeys.SCANNER_SHOW_PLAYLISTS] ?: true
         buildList {
             add(ActivePlaybackSource.UpNext)
             db.stations().getActiveStationsSync().forEach { add(ActivePlaybackSource.Station(it.station.id)) }
             if (showPlaylists) db.lists().getScannerListsSync().forEach { add(ActivePlaybackSource.Playlist(it.id)) }
+            // A playing playlist that isn't on the Scanner is stepped from its own slot, not from CH 0.
+            val active = activeSourceRaw?.let { PlaybackStatePrefs.parseSource(it) }
+            if (active is ActivePlaybackSource.Playlist && none { it.raw == active.raw } && db.lists().getSync(active.listId) != null) {
+                add(active)
+            }
         }
+    }
+
+    /**
+     * The Up Next episode you were partway through when you switched to a station or playlist. It lives only
+     * in last_playing (the saved queue holds what comes AFTER it). Null while Up Next itself is playing.
+     */
+    suspend fun savedUpNextInProgressId(context: Context, db: AppDatabase): String? = withContext(Dispatchers.IO) {
+        if (PlaybackStatePrefs.isUpNextActive(context)) return@withContext null
+        val id = PlaybackStatePrefs.loadLastPlayingEpisodeId(context)?.takeIf { it.isNotBlank() } ?: return@withContext null
+        val bundle = db.podcastEpisodes().getByIds(listOf(id)).firstOrNull() ?: return@withContext null
+        if (bundle.playState?.played == true) null else id
+    }
+
+    /**
+     * Only the Up Next slot of [getOrderedDialChannels]: a change to Up Next (add, remove, reorder, advance)
+     * rebuilds this one channel instead of every station's lineup.
+     */
+    suspend fun buildUpNextChannel(
+        db: AppDatabase,
+        settingsRepository: SettingsRepository,
+        context: Context? = null
+    ): DialChannelDescriptor = withContext(Dispatchers.IO) {
+        val prefs = settingsRepository.dataStore.data.first()
+        val upNextIds = if (context != null) savedUpNextIds(context, db) else db.playbackQueue().getQueueSync().map { it.episodeId }
+        upNextChannel(
+            db = db,
+            upNextIds = upNextIds,
+            upNextLastAddedAt = prefs[SettingsKeys.SCANNER_UP_NEXT_LAST_ADDED_AT] ?: 0L,
+            seenTimestamps = settingsRepository.scanner.channelSeenTimestamps.first()
+        )
+    }
+
+    private suspend fun upNextChannel(
+        db: AppDatabase,
+        upNextIds: List<String>,
+        upNextLastAddedAt: Long,
+        seenTimestamps: Map<String, Long>
+    ): DialChannelDescriptor {
+        val upNextSeenAt = seenTimestamps[ActivePlaybackSource.UpNext.raw] ?: 0L
+        val ids = upNextIds.take(PREVIEW_ROWS)
+        val byId = if (ids.isEmpty()) emptyMap() else db.podcastEpisodes().getByIds(ids).associateBy { it.episode.id }
+        return DialChannelDescriptor(
+            source = ActivePlaybackSource.UpNext,
+            title = "Up Next",
+            subtitle = "Manual queue",
+            iconId = "UpNext",
+            accentColor = ChannelAccent.UP_NEXT,
+            badgeCountText = upNextIds.size.toString(),
+            hasUnseen = upNextIds.isNotEmpty() && upNextLastAddedAt > upNextSeenAt,
+            newestContentAt = if (upNextIds.isNotEmpty()) upNextLastAddedAt else 0L,
+            previewBundles = ids.mapNotNull { byId[it] }
+        )
+    }
+
+    /** Up Next exactly as it will play when you switch back: the in-progress episode, then the saved queue. */
+    suspend fun savedUpNextIds(context: Context, db: AppDatabase): List<String> = withContext(Dispatchers.IO) {
+        (listOfNotNull(savedUpNextInProgressId(context, db)) + db.playbackQueue().getQueueSync().map { it.episodeId }).distinct()
     }
 
     suspend fun getOrderedDialChannels(
         db: AppDatabase,
-        settingsRepository: SettingsRepository
+        settingsRepository: SettingsRepository,
+        context: Context? = null,
+        activeSourceRaw: String? = null
     ): List<DialChannelDescriptor> = withContext(Dispatchers.IO) {
         val prefs = settingsRepository.dataStore.data.first()
         val showPlaylists = prefs[SettingsKeys.SCANNER_SHOW_PLAYLISTS] ?: true
         val upNextLastAddedAt = prefs[SettingsKeys.SCANNER_UP_NEXT_LAST_ADDED_AT] ?: 0L
         val seenTimestamps = settingsRepository.scanner.channelSeenTimestamps.first()
 
-        val upNextRows = db.playbackQueue().getQueueSync()
+        // While a station plays, Up Next includes the episode you were partway through.
+        val upNextIds = if (context != null) savedUpNextIds(context, db) else db.playbackQueue().getQueueSync().map { it.episodeId }
         val stations = db.stations().getActiveStationsSync()
-        val playlists = if (showPlaylists) db.lists().getScannerListsSync() else emptyList()
+        val shownPlaylists = if (showPlaylists) db.lists().getScannerListsSync() else emptyList()
+        // A playing playlist that isn't on the Scanner gets a temporary slot so every surface names it correctly.
+        val activeParsed = activeSourceRaw?.let { PlaybackStatePrefs.parseSource(it) }
+        val guestList = (activeParsed as? ActivePlaybackSource.Playlist)
+            ?.takeIf { a -> shownPlaylists.none { it.id == a.listId } }
+            ?.let { db.lists().getSync(it.listId) }
+        val playlists = shownPlaylists + listOfNotNull(guestList)
 
         val subscribedOrigins = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
         val podcasts = db.podcasts().allSync().filter { it.origin in subscribedOrigins }
@@ -297,35 +441,34 @@ object PlaybackOrchestrator {
             listOfNotNull(s.station.resumeEpisodeId) + s.detours.map { it.episodeId } + s.dismissals.map { it.episodeId }
         }
         val episodesByOrigin = loadEpisodesByOriginBatched(db, neededOrigins, extraIds)
+        val historyByOrigin = loadRecentHistoryByOrigin(db, neededOrigins)
         val globalSpeed = prefs[SettingsKeys.BEHAVIOR_PLAYER_PLAYBACK_SPEED] ?: 1f
+        val podcastSpeeds = HashMap<String, Float>(podcasts.size)
+        for (pod in podcasts) {
+            val speedKey = floatPreferencesKey("podcast_speed_${pod.origin.hashCode()}")
+            val ps = prefs[speedKey] ?: 0f
+            if (ps > 0f) podcastSpeeds[pod.origin] = ps
+        }
 
         val out = ArrayList<DialChannelDescriptor>(1 + stations.size + playlists.size)
 
         // Slot 0: Up Next
-        val upNextSeenAt = seenTimestamps[ActivePlaybackSource.UpNext.raw] ?: 0L
-        out += DialChannelDescriptor(
-            source = ActivePlaybackSource.UpNext,
-            title = "Up Next",
-            subtitle = "Manual queue",
-            iconId = "UpNext",
-            accentColor = "#F7B98B",
-            badgeCountText = upNextRows.size.toString(),
-            hasUnseen = upNextRows.isNotEmpty() && upNextLastAddedAt > upNextSeenAt,
-            previewBundles = run {
-                val ids = upNextRows.take(PREVIEW_ROWS).map { it.episodeId }
-                val byId = if (ids.isEmpty()) emptyMap() else db.podcastEpisodes().getByIds(ids).associateBy { it.episode.id }
-                ids.mapNotNull { byId[it] }
-            }
-        )
+        out += upNextChannel(db, upNextIds, upNextLastAddedAt, seenTimestamps)
 
         // Stations
         for (details in stations) {
+            ensureActive()
             val source = ActivePlaybackSource.Station(details.station.id)
             val lineup = StationSelectionEngine.buildLineup(
                 details = details,
                 subscribedPodcasts = podcasts,
                 episodesByOrigin = episodesByOrigin,
-                effectiveSpeedForPodcast = { details.station.speed ?: globalSpeed },
+                historyByOrigin = historyByOrigin,
+                effectiveSpeedForPodcast = { pod ->
+                    details.station.speed?.takeIf { it > 0f }
+                        ?: podcastSpeeds[pod.origin]?.takeIf { it > 0f }
+                        ?: globalSpeed
+                },
                 continuationLimit = 4
             )
             val seenAt = seenTimestamps[source.raw] ?: 0L
@@ -340,6 +483,7 @@ object PlaybackOrchestrator {
                 accentColor = details.station.accentColor,
                 badgeCountText = lineup.countBadgeText,
                 hasUnseen = newestPubDate > seenAt && lineup.primaryItems.isNotEmpty(),
+                newestContentAt = if (lineup.primaryItems.isNotEmpty()) newestPubDate else 0L,
                 stationDetails = details,
                 lineup = lineup
             )
@@ -347,19 +491,26 @@ object PlaybackOrchestrator {
 
         // Enabled Playlists
         for (list in playlists) {
+            ensureActive()
             val source = ActivePlaybackSource.Playlist(list.id)
-            val displayName = if (list.isSystemList && list.id == -2) "Favorites" else list.name
+            val displayName = if (list.isSystemList && list.id == -2) {
+                context?.getString(app.hushpod.R.string.system_lists_favorites_label) ?: list.name
+            } else {
+                list.name
+            }
             val seenAt = seenTimestamps[source.raw] ?: 0L
-            val resolvedItems = resolvePlaylistBundles(db, list.id)
+            val resolvedItems = resolvePlaylistBundles(db, list.id, knownPodcasts = podcasts)
             val newestPub = resolvedItems.maxOfOrNull { it.episode.pubDateMs } ?: 0L
             out += DialChannelDescriptor(
                 source = source,
                 title = displayName,
                 subtitle = "Playlist",
                 iconId = list.iconId ?: if (list.id == -2) "Heart" else "Playlist",
-                accentColor = list.accentColor ?: "#93C5FD",
+                accentColor = list.accentColor ?: ChannelAccent.PLAYLIST_DEFAULT,
                 badgeCountText = resolvedItems.size.toString(),
-                hasUnseen = resolvedItems.isNotEmpty() && maxOf(list.createdAt, newestPub) > seenAt && list.updatedAt > seenAt,
+                hasUnseen = resolvedItems.isNotEmpty() && maxOf(list.createdAt, list.updatedAt, newestPub) > seenAt,
+                newestContentAt = if (resolvedItems.isNotEmpty()) maxOf(list.createdAt, list.updatedAt, newestPub) else 0L,
+                isGuest = list === guestList,
                 playlist = list,
                 previewBundles = resolvedItems.asSequence().filter { it.playState?.played != true }.take(PREVIEW_ROWS).toList()
             )
@@ -505,6 +656,7 @@ object PlaybackOrchestrator {
                     extraEpisodeIds = extraIds,
                     downloadedOnly = details.station.downloadedOnly
                 )
+                val historyByOrigin = loadRecentHistoryByOrigin(db, neededOrigins)
 
                 val prefs = settingsRepository.dataStore.data.first()
                 val globalWordMuting = prefs[SettingsKeys.HUSHCAST_WORD_MUTING_ENABLED] ?: true
@@ -517,7 +669,7 @@ object PlaybackOrchestrator {
 
                 val podcastSpeeds = HashMap<String, Float>(podcasts.size)
                 for (pod in podcasts) {
-                    val speedKey = floatPreferencesKey("podcast_playback_speed_${pod.origin.hashCode()}")
+                    val speedKey = floatPreferencesKey("podcast_speed_${pod.origin.hashCode()}")
                     val speed = prefs[speedKey] ?: 0f
                     if (speed > 0f) podcastSpeeds[pod.origin] = speed
                 }
@@ -543,6 +695,7 @@ object PlaybackOrchestrator {
                     details = details,
                     subscribedPodcasts = podcasts,
                     episodesByOrigin = episodesByOrigin,
+                    historyByOrigin = historyByOrigin,
                     readinessByEpisodeId = preLineupReadinessMap,
                     effectiveSpeedForPodcast = { pod ->
                         details.station.speed?.takeIf { it > 0f }
@@ -720,11 +873,13 @@ object PlaybackOrchestrator {
             localFile.exists() && localFile.length() > 0L
         if (!isDownloaded) {
             runCatching {
+                // The listener asked for this station to play now, so this is not a background auto-download:
+                // it follows the user's own download network setting.
                 DownloadManager.downloadEpisode(
                     context = context,
                     db = db,
                     episodeId = bundle.episode.id,
-                    auto = true
+                    auto = false
                 )
             }
             return
@@ -749,7 +904,12 @@ object PlaybackOrchestrator {
     }
 
     /**
-     * Dismisses [episodeId] within [stationId] ONLY (does NOT mark played globally or affect other stations/Up Next).
+     * Skips [episodeId] within [stationId] ONLY (does NOT mark played globally or affect other stations/Up Next)
+     * until the station's next day start.
+     *
+     * The episode's detour ("Play next in station") and the station's resume pointer are left in place: the
+     * lineup already passes over skipped episodes, so Undo, "Restore" in Skipped today, and the next day start
+     * all bring the episode back exactly where it was.
      */
     suspend fun dismissEpisodeFromStation(
         db: AppDatabase,
@@ -757,20 +917,13 @@ object PlaybackOrchestrator {
         episodeId: String,
         nowMs: Long = System.currentTimeMillis()
     ) = withContext(Dispatchers.IO) {
-        db.withTransaction {
-            db.stations().upsertDismissal(
-                StationDismissalModel(
-                    stationId = stationId,
-                    episodeId = episodeId,
-                    dismissedAt = nowMs
-                )
+        db.stations().upsertDismissal(
+            StationDismissalModel(
+                stationId = stationId,
+                episodeId = episodeId,
+                dismissedAt = nowMs
             )
-            db.stations().removeDetourEpisode(stationId, episodeId)
-            val current = db.stations().getStationSync(stationId)?.station
-            if (current?.resumeEpisodeId == episodeId) {
-                db.stations().setResumeEpisodeId(stationId, null, nowMs)
-            }
-        }
+        )
     }
 
     /**
@@ -795,10 +948,11 @@ object PlaybackOrchestrator {
         db.withTransaction {
             db.playbackQueue().remove(episodeId)
             db.stations().onEpisodeCompletedGlobally(episodeId, nowMs)
-            db.lists().clearResumeForCompletedEpisode(episodeId, nowMs)
+            db.lists().clearResumeForCompletedEpisode(episodeId)
             db.listItems().removeCompletedEpisodeFromAutoRemoveLists(episodeId)
         }
         HushCastEngineBridge.clearEpisodeAudioOverrideIfMatches(episodeId)
+        LineupRefreshBus.invalidate()
     }
 
     private fun MediaItem.withResumeFromState(bundle: PodcastEpisodeBundle): MediaItem {

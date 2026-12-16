@@ -201,4 +201,187 @@ object AudioPolicyResolver {
             speedTier = speedTier
         )
     }
+
+    /** Formats playback speed cleanly using rounded hundredths so e.g. 1.15f never truncates to "1.14×". */
+    fun formatSpeed(speed: Float): String {
+        val safe = speed.takeIf { !it.isNaN() && it > 0f } ?: 1.0f
+        val hundredths = kotlin.math.round(safe * 100f).toInt()
+        val rounded = hundredths / 100f
+        val text = if (hundredths % 100 == 0) {
+            String.format(java.util.Locale.US, "%.1f", rounded)
+        } else if (hundredths % 10 == 0) {
+            String.format(java.util.Locale.US, "%.1f", rounded)
+        } else {
+            String.format(java.util.Locale.US, "%.2f", rounded)
+        }
+        return "${text}×"
+    }
+
+    /**
+     * What "Use default" resolves to given the user's current global HushPod settings and optional per-show
+     * customizations, as data. The UI words it in the listener's language; [describeDefaultAudioPolicy] is
+     * the English version.
+     */
+    fun summarizeDefaultAudioPolicy(
+        globalWordMuting: Boolean,
+        globalFilters: FilterSettings,
+        globalAdPolicy: AdPolicyMode,
+        customizedShowsCount: Int = 0
+    ): DefaultAudioPolicySummary {
+        val words = if (!globalWordMuting) {
+            null
+        } else {
+            when (globalFilters.profanity) {
+                ProfanityLevel.STRICT -> DefaultWordPolicy.STRICT
+                ProfanityLevel.STANDARD -> DefaultWordPolicy.STANDARD
+                ProfanityLevel.LIGHT -> DefaultWordPolicy.LIGHT
+                ProfanityLevel.OFF -> when {
+                    globalFilters.explicit && globalFilters.religious -> DefaultWordPolicy.SKIP_EXPLICIT_AND_RELIGIOUS
+                    globalFilters.explicit -> DefaultWordPolicy.SKIP_EXPLICIT
+                    globalFilters.religious -> DefaultWordPolicy.SKIP_RELIGIOUS
+                    else -> null
+                }
+            }
+        }
+        return DefaultAudioPolicySummary(
+            words = words,
+            skipsAds = globalAdPolicy == AdPolicyMode.AUTO_SKIP,
+            customizedShowsCount = customizedShowsCount.coerceAtLeast(0)
+        )
+    }
+
+    /**
+     * Human-readable explanation of what "Use default" resolves to given the user's current
+     * global HushPod settings and optional per-show customizations (English; the UI uses
+     * [summarizeDefaultAudioPolicy]).
+     */
+    fun describeDefaultAudioPolicy(
+        globalWordMuting: Boolean,
+        globalFilters: FilterSettings,
+        globalAdPolicy: AdPolicyMode,
+        customizedShowsCount: Int = 0
+    ): String {
+        val s = summarizeDefaultAudioPolicy(globalWordMuting, globalFilters, globalAdPolicy, customizedShowsCount)
+        val wordPart = when (s.words) {
+            DefaultWordPolicy.STRICT -> "Strict profanity"
+            DefaultWordPolicy.STANDARD -> "Word muting"
+            DefaultWordPolicy.LIGHT -> "Light profanity"
+            DefaultWordPolicy.SKIP_EXPLICIT_AND_RELIGIOUS -> "Skip explicit & religious"
+            DefaultWordPolicy.SKIP_EXPLICIT -> "Skip explicit"
+            DefaultWordPolicy.SKIP_RELIGIOUS -> "Skip religious"
+            null -> null
+        }
+        val adPart = if (s.skipsAds) "Skip ads" else null
+        val summary = when {
+            wordPart != null && adPart != null -> "Currently: $wordPart + $adPart"
+            wordPart != null -> "Currently: $wordPart only"
+            adPart != null -> "Currently: $adPart only"
+            else -> "Currently: Original audio (no filtering)"
+        }
+        return if (s.customizedShowsCount > 0) {
+            val noun = if (s.customizedShowsCount == 1) "show" else "shows"
+            "$summary · ${s.customizedShowsCount} $noun customized"
+        } else {
+            summary
+        }
+    }
+
+    /**
+     * Unified policy badges shared by the Scanner On Air card and the mini player's station rail, as data
+     * (the UI words them in the listener's language; [buildStationPolicyBadges] is the English version).
+     * Handles preset names, custom filter combinations, and explicit 1.0× speed locks when global speed != 1.0×.
+     */
+    fun stationPolicyBadges(
+        station: StationModel,
+        globalSpeed: Float = 1.0f,
+        includeProtectionPreset: Boolean = true,
+        includeHoldAndOffline: Boolean = true
+    ): List<StationPolicyBadge> = buildList {
+        if (includeProtectionPreset) {
+            val preset = when {
+                station.filterLevel == ProfanityLevel.STRICT.name &&
+                    station.filterExplicit == true &&
+                    station.filterReligious == true &&
+                    station.adPolicy == AdPolicyMode.AUTO_SKIP.name -> StationPolicyBadge.FamilyFriendly
+                station.filterLevel == ProfanityLevel.STANDARD.name &&
+                    station.filterExplicit == false &&
+                    station.filterReligious == false &&
+                    station.adPolicy == AdPolicyMode.AUTO_SKIP.name -> StationPolicyBadge.Balanced
+                station.filterLevel == ProfanityLevel.OFF.name &&
+                    station.filterExplicit == false &&
+                    station.filterReligious == false &&
+                    station.adPolicy == AdPolicyMode.AUTO_SKIP.name -> StationPolicyBadge.AdsOnly
+                station.filterLevel == ProfanityLevel.OFF.name &&
+                    station.filterExplicit == false &&
+                    station.filterReligious == false &&
+                    station.adPolicy == AdPolicyMode.OFF.name -> StationPolicyBadge.OriginalAudio
+                station.filterLevel != null ||
+                    station.filterExplicit != null ||
+                    station.filterReligious != null ||
+                    station.adPolicy != null -> StationPolicyBadge.CustomFilter
+                else -> null
+            }
+            if (preset != null) add(preset)
+        }
+        val stSpeed = station.speed?.takeIf { !it.isNaN() && it > 0f }
+        if (stSpeed != null) {
+            val differsFromNormal = kotlin.math.abs(stSpeed - 1.0f) > 0.01f
+            val differsFromGlobal = kotlin.math.abs(stSpeed - globalSpeed) > 0.01f
+            if (differsFromNormal || differsFromGlobal) {
+                add(StationPolicyBadge.Speed(stSpeed))
+            }
+        }
+        if (includeHoldAndOffline) {
+            if (station.holdUntilClean) add(StationPolicyBadge.WaitUntilChecked)
+            if (station.downloadedOnly) add(StationPolicyBadge.DownloadedOnly)
+        }
+    }
+
+    /** English badge words for [stationPolicyBadges] (logs and non-UI callers). */
+    fun buildStationPolicyBadges(
+        station: StationModel,
+        globalSpeed: Float = 1.0f,
+        includeProtectionPreset: Boolean = true,
+        includeHoldAndOffline: Boolean = true
+    ): List<String> = stationPolicyBadges(station, globalSpeed, includeProtectionPreset, includeHoldAndOffline).map {
+        when (it) {
+            StationPolicyBadge.FamilyFriendly -> "Family-friendly"
+            StationPolicyBadge.Balanced -> "Balanced"
+            StationPolicyBadge.AdsOnly -> "Ads only"
+            StationPolicyBadge.OriginalAudio -> "Original audio"
+            StationPolicyBadge.CustomFilter -> "Custom filter"
+            is StationPolicyBadge.Speed -> formatSpeed(it.speed)
+            StationPolicyBadge.WaitUntilChecked -> "Wait until checked"
+            StationPolicyBadge.DownloadedOnly -> "Offline only"
+        }
+    }
 }
+
+/** A station's audio badge (see [AudioPolicyResolver.stationPolicyBadges]). */
+sealed interface StationPolicyBadge {
+    data object FamilyFriendly : StationPolicyBadge
+    data object Balanced : StationPolicyBadge
+    data object AdsOnly : StationPolicyBadge
+    data object OriginalAudio : StationPolicyBadge
+    data object CustomFilter : StationPolicyBadge
+    data class Speed(val speed: Float) : StationPolicyBadge
+    data object WaitUntilChecked : StationPolicyBadge
+    data object DownloadedOnly : StationPolicyBadge
+}
+
+/** The word-filter half of [DefaultAudioPolicySummary]. */
+enum class DefaultWordPolicy {
+    STRICT,
+    STANDARD,
+    LIGHT,
+    SKIP_EXPLICIT_AND_RELIGIOUS,
+    SKIP_EXPLICIT,
+    SKIP_RELIGIOUS
+}
+
+/** What "Use default" plays like (see [AudioPolicyResolver.summarizeDefaultAudioPolicy]). */
+data class DefaultAudioPolicySummary(
+    val words: DefaultWordPolicy?,
+    val skipsAds: Boolean,
+    val customizedShowsCount: Int
+)

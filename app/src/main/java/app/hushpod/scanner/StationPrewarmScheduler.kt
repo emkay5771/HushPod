@@ -125,6 +125,9 @@ object StationPrewarmScheduler {
             }
         }
 
+        // Same schedule judgement as the Scanner's own lineup, so prewarm picks the episodes that will play.
+        val historyByOrigin = PlaybackOrchestrator.loadRecentHistoryByOrigin(db, neededOrigins)
+
         val autoMuteDao = AutoMuteDatabase.getInstance(appCtx).dao()
         // F4: only the candidate episodes' rows, not the whole status table.
         val statusesById = HashMap<String, app.hushpod.automute.storage.EpisodeAnalysisStatusEntity>()
@@ -152,6 +155,7 @@ object StationPrewarmScheduler {
                 details = details,
                 subscribedPodcasts = subscribedPodcasts,
                 episodesByOrigin = episodesByOrigin,
+                historyByOrigin = historyByOrigin,
                 continuationLimit = targetCount
             )
             val topCandidates = lineup.allPlayableItems.take(targetCount)

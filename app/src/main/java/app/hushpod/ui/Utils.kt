@@ -33,16 +33,45 @@ fun Context.findActivity(): ComponentActivity? = when(this) {
 }
 
 fun parsePubDate(pubDate: String): Long {
+    val trimmed = pubDate.trim()
+    if (trimmed.isEmpty()) return -1
+
+    val zoneAwareFormatters = listOf(
+        java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME,
+        java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME,
+        java.time.format.DateTimeFormatter.ISO_ZONED_DATE_TIME
+    )
+    for (formatter in zoneAwareFormatters) {
+        try {
+            return java.time.ZonedDateTime.parse(trimmed, formatter).toEpochSecond()
+        } catch (_: Exception) {
+        }
+    }
+
     try {
-        val dateFormatterRssPubDate: DateFormat =
-            SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z", Locale.ENGLISH)
+        return Instant.parse(trimmed).epochSecond
+    } catch (_: Exception) {
+    }
 
-        var pubDateInstant = dateFormatterRssPubDate.parse(pubDate)?.toInstant()
-        if(pubDateInstant == null) pubDateInstant = Instant.parse(pubDate)
-
-        return pubDateInstant.epochSecond
-    } catch(e: Exception) {
-        e.printStackTrace()
+    val legacyPatterns = listOf(
+        "EEE, dd MMM yyyy HH:mm:ss Z",
+        "EEE, dd MMM yyyy HH:mm:ss zzz",
+        "EEE, d MMM yyyy HH:mm:ss Z",
+        "EEE, d MMM yyyy HH:mm:ss zzz",
+        "EEE, d MMM yyyy HH:mm Z",
+        "EEE, d MMM yyyy HH:mm zzz",
+        "dd MMM yyyy HH:mm:ss Z",
+        "dd MMM yyyy HH:mm:ss zzz",
+        "yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+        "yyyy-MM-dd HH:mm:ss Z"
+    )
+    for (pattern in legacyPatterns) {
+        try {
+            val sdf = SimpleDateFormat(pattern, Locale.ENGLISH).apply { isLenient = true }
+            val parsed = sdf.parse(trimmed)
+            if (parsed != null) return parsed.toInstant().epochSecond
+        } catch (_: Exception) {
+        }
     }
 
     return -1

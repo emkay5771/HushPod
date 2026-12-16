@@ -49,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -178,7 +179,7 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         )
     }
 
-    fun tuneAdjacentChannel(direction: Int, autoPlay: Boolean = isPlaying) {
+    fun tuneAdjacentChannel(direction: Int, autoPlay: Boolean = playWhenReady) {
         mediaController?.sendCustomCommand(
             SessionCommand(
                 app.hushpod.scanner.PlaybackOrchestrator.COMMAND_TUNE_ADJACENT,
@@ -194,6 +195,33 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
     fun dismissCurrentStationEpisode() {
         mediaController?.sendCustomCommand(
             SessionCommand(app.hushpod.scanner.PlaybackOrchestrator.COMMAND_STATION_DISMISS_CURRENT, Bundle.EMPTY),
+            Bundle.EMPTY
+        )
+    }
+
+    /**
+     * Skip episode: one behaviour for the Scanner, Now Playing and the lineup sheet. Station: skipped until
+     * tomorrow; playlist: on to the next item. Returns what "Skipped… · Undo" needs, or null if nothing was skipped.
+     */
+    suspend fun skipEpisode(): app.hushpod.scanner.SkipResult? {
+        val controller = mediaController ?: return null
+        val result = runCatching {
+            controller.sendCustomCommand(
+                SessionCommand(app.hushpod.scanner.PlaybackOrchestrator.COMMAND_SKIP_EPISODE, Bundle.EMPTY),
+                Bundle.EMPTY
+            ).await()
+        }.getOrNull() ?: return null
+        if (result.resultCode != androidx.media3.session.SessionResult.RESULT_SUCCESS) return null
+        return app.hushpod.scanner.SkipResult.fromBundle(result.extras)
+    }
+
+    /** Puts a skipped episode back on air at its position, with play/pause as it was before the skip. */
+    fun undoSkip(tokenId: String) {
+        mediaController?.sendCustomCommand(
+            SessionCommand(
+                app.hushpod.scanner.PlaybackOrchestrator.COMMAND_UNDO_SKIP,
+                Bundle().apply { putString(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_TOKEN_ID, tokenId) }
+            ),
             Bundle.EMPTY
         )
     }
@@ -234,8 +262,11 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 }
                 val upNextSrc = app.hushpod.background.PlaybackStatePrefs.SOURCE_UP_NEXT
                 val upNextItems = withContext(Dispatchers.IO) {
-                    val savedIds = db.playbackQueue().getQueueSync()
-                        .map { it.episodeId }
+                    // The Up Next episode that was playing when you left Up Next lives only in last_playing;
+                    // keep it right after the new lead instead of dropping it from Up Next for good.
+                    val inProgressId = app.hushpod.scanner.PlaybackOrchestrator.savedUpNextInProgressId(context, db)
+                    val savedIds = (listOfNotNull(inProgressId) + db.playbackQueue().getQueueSync().map { it.episodeId })
+                        .distinct()
                         .filter { it != bundle.episode.id }
                     if (savedIds.isEmpty()) emptyList() else {
                         val byId = db.podcastEpisodes().getByIds(savedIds).associateBy { it.episode.id }
@@ -662,16 +693,27 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
                 val currentIdx = controller.currentMediaItemIndex
                 if (index == currentIdx) {
-                    if (controller.mediaItemCount <= 1) {
+                    if (index + 1 >= controller.mediaItemCount) {
+                        // Nothing after it: never seek back into an already-finished episode. A station or
+                        // playlist rebuilds (the played episode is no longer in its lineup); Up Next just stops.
+                        val wasPlaying = controller.playWhenReady
                         controller.stop()
                         controller.clearMediaItems()
+                        val ctx = appContext
+                        if (ctx != null) {
+                            val active = app.hushpod.background.PlaybackStatePrefs.loadActiveSource(ctx)
+                            if (active != app.hushpod.background.PlaybackStatePrefs.SOURCE_UP_NEXT) {
+                                viewModelScope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        app.hushpod.scanner.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, episodeId)
+                                    }
+                                    tuneSource(active, autoPlay = wasPlaying)
+                                }
+                            }
+                        }
                         break
                     } else {
-                        if (index + 1 < controller.mediaItemCount) {
-                            controller.seekToNextMediaItem()
-                        } else {
-                            controller.seekToPreviousMediaItem()
-                        }
+                        // Removing the current item moves the player on to the next one by itself.
                         controller.removeMediaItem(index)
                     }
                 } else {
@@ -840,15 +882,22 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val progressState = remember { mutableFloatStateOf(0f) }
         val lifecycleOwner = LocalLifecycleOwner.current
 
-        LaunchedEffect(lifecycleOwner, lastProgressUpdate, isPlaying, currentPosition, currentDuration, speed) {
-            val dur = currentDuration.coerceAtLeast(1L).toFloat()
+        // Keyed on what changes the ticker itself (play state, duration, speed). The last known position is
+        // read inside the loop, so player events (a volume fade alone fires ~40) no longer restart every ticker.
+        val playing = isPlaying
+        val durNow = currentDuration
+        val speedNow = speed
+        // While paused a seek must still move the bar, so the position is a key only then.
+        val pausedPos = if (!playing) currentPosition else -1L
+        LaunchedEffect(lifecycleOwner, playing, durNow, speedNow, pausedPos) {
+            val dur = durNow.coerceAtLeast(1L).toFloat()
             progressState.value = (currentPosition.toFloat() / dur).coerceIn(0f, 1f)
-            if (!isPlaying) return@LaunchedEffect
+            if (!playing) return@LaunchedEffect
 
             lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     val difference = (System.currentTimeMillis() - lastProgressUpdate).coerceAtLeast(0L)
-                    val realCurrentPosition = currentPosition + (difference * speed)
+                    val realCurrentPosition = currentPosition + (difference * speedNow)
                     progressState.value = (realCurrentPosition.toFloat() / dur).coerceIn(0f, 1f)
                     delay(100)
                 }
@@ -863,15 +912,20 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val posState = remember { mutableLongStateOf(currentPosition) }
         val lifecycleOwner = LocalLifecycleOwner.current
 
-        LaunchedEffect(lifecycleOwner, lastProgressUpdate, isPlaying, currentPosition, currentDuration, speed) {
-            val dur = currentDuration.coerceAtLeast(1L)
+        // See getProgressState.
+        val playing = isPlaying
+        val durNow = currentDuration
+        val speedNow = speed
+        val pausedPos = if (!playing) currentPosition else -1L
+        LaunchedEffect(lifecycleOwner, playing, durNow, speedNow, intervalMs, pausedPos) {
+            val dur = durNow.coerceAtLeast(1L)
             posState.longValue = currentPosition.coerceIn(0L, dur)
-            if (!isPlaying) return@LaunchedEffect
+            if (!playing) return@LaunchedEffect
 
             lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     val difference = (System.currentTimeMillis() - lastProgressUpdate).coerceAtLeast(0L)
-                    val realCurrentPosition = (currentPosition + (difference * speed).toLong()).coerceIn(0L, dur)
+                    val realCurrentPosition = (currentPosition + (difference * speedNow).toLong()).coerceIn(0L, dur)
                     posState.longValue = realCurrentPosition
                     delay(intervalMs)
                 }
@@ -963,21 +1017,25 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun syncQueue(persist: Boolean = hasRestoredQueue, debouncePersist: Boolean = false) {
         val controller = mediaController ?: return
-        queue.clear()
-        queueIndex.clear()
-        queueItems.clear()
-
+        // Build the new snapshot first and write each state list only when it changed. Clearing and refilling
+        // on every player callback (2-3 per auto-advance) invalidated every reader even when nothing moved.
+        val newIds = ArrayList<String>()
+        val newIdx = ArrayList<Int>()
+        val newItems = ArrayList<MediaItem>()
         repeat(controller.mediaItemCount) { index ->
             if (controller.currentMediaItemIndex >= index) return@repeat
 
             val mediaItem = controller.getMediaItemAt(index)
             mediaItem.mediaMetadata.extras?.getString(MediaMetadataExtra.EPISODE_ID.name)
                 ?.let { episodeId ->
-                    queue.add(episodeId)
-                    queueIndex.add(index)
-                    queueItems.add(mediaItem)
+                    newIds.add(episodeId)
+                    newIdx.add(index)
+                    newItems.add(mediaItem)
                 }
         }
+        if (queue.toList() != newIds) { queue.clear(); queue.addAll(newIds) }
+        if (queueIndex.toList() != newIdx) { queueIndex.clear(); queueIndex.addAll(newIdx) }
+        if (queueItems.toList() != newItems) { queueItems.clear(); queueItems.addAll(newItems) }
 
         val ctx = appContext
         val allUpNextOrUntagged = (0 until controller.mediaItemCount).all { i ->
