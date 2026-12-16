@@ -519,71 +519,17 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         syncQueue(persist = true)
     }
 
+    /** Up Next: your download and Clean Audio settings for an episode you play or queue ([PlaybackAutoPrepare]). */
     private fun autoDownloadIfEnabled(
         context: Context,
         bundle: PodcastEpisodeBundle
     ) {
         val appCtx = context.applicationContext
-        val isDownloaded = bundle.download?.state == PodcastEpisodeDownloadState.DOWNLOADED.value
-
         viewModelScope.launch(Dispatchers.IO) {
             val repo = SettingsRepository(appCtx)
             val protectionActive = repo.hushCast.wordMutingEnabled.first() ||
                 repo.hushCast.adPolicyMode.first() != app.hushpod.automute.dsp.AdPolicyMode.OFF
-            val queueAutoDl = repo.behavior.autoDownloadQueue.first()
-            val hushAutoDl = repo.hushCast.autoDownloadUpNext.first() && protectionActive
-
-            if (!isDownloaded && (queueAutoDl || hushAutoDl)) {
-                DownloadManager.downloadEpisode(
-                    context = appCtx,
-                    db = db,
-                    episodeId = bundle.episode.id,
-                    auto = true
-                )
-                return@launch
-            }
-
-            if (!protectionActive) return@launch
-            val autoMethod = app.hushpod.automute.engine.HushCastPrefs.getAutoDownloadMethod(appCtx)
-            if (autoMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.SKIP_ANALYSIS) return@launch
-
-            val autoMuteDao = app.hushpod.automute.storage.AutoMuteDatabase.getInstance(appCtx).dao()
-            val existingStatus = autoMuteDao.getStatus(bundle.episode.id)
-            val existingBadge = existingStatus?.badge
-            if (existingBadge == app.hushpod.automute.dsp.ReadinessBadge.READY.name ||
-                existingBadge == app.hushpod.automute.dsp.ReadinessBadge.ANALYZING.name ||
-                // The user cancelled this one recently (F1): playing it doesn't restart analysis.
-                app.hushpod.automute.worker.EpisodeAnalysisWorker.isHeldByUserCancel(existingStatus)
-            ) {
-                return@launch
-            }
-
-            val localPath = if (isDownloaded) {
-                bundle.episode.craftDownloadFile(appCtx).takeIf { it.exists() }?.absolutePath
-            } else {
-                null
-            }
-            val desktopEnabled = app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(appCtx)
-            if (localPath != null) {
-                val feedTranscript = app.hushpod.api.download.FeedTranscriptFetcher
-                    .fetchBestForAnalysis(bundle.episode)
-                app.hushpod.automute.worker.EpisodeAnalysisWorker.enqueueAnalyzeNow(
-                    context = appCtx,
-                    episodeId = bundle.episode.id,
-                    audioPath = localPath,
-                    actionMode = repo.hushCast.muteActionMode.first(),
-                    episodeTitle = bundle.episode.title,
-                    feedTranscriptRaw = feedTranscript?.raw,
-                    feedTranscriptMime = feedTranscript?.mime ?: bundle.episode.transcriptType
-                )
-            } else if (desktopEnabled) {
-                DownloadManager.downloadEpisode(
-                    context = appCtx,
-                    db = db,
-                    episodeId = bundle.episode.id,
-                    auto = true
-                )
-            }
+            app.hushpod.manager.PlaybackAutoPrepare.prepare(appCtx, db, bundle, protectionActive)
         }
     }
 

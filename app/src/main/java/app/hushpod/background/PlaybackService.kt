@@ -754,6 +754,40 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
+    private var prepareChannelJob: Job? = null
+
+    /**
+     * A station or playlist gives the episode it starts, and the one after it, the same download and Clean Audio
+     * treatment Up Next gives an episode you play or queue ([app.hushpod.manager.PlaybackAutoPrepare]), judged by
+     * the station's own Clean Audio level: Up Next's episodes get it when you queue them, a station's never are.
+     * The next one too, so it's ready when this one ends. Stations set to Wait until checked are left to their
+     * hold, which downloads right away on your own network settings.
+     */
+    private fun prepareChannelEpisodes(episodeId: String, origin: String) {
+        val source = PlaybackStatePrefs.loadParsedActiveSource(this)
+        if (source !is ActivePlaybackSource.Station && source !is ActivePlaybackSource.Playlist) return
+        val player = mediaSession?.player ?: return
+        val next = player.nextMediaItemIndex.takeIf { it != androidx.media3.common.C.INDEX_UNSET }
+            ?.let { player.getMediaItemAt(it) }
+            ?.let { item -> item.getEpisodeId()?.let { id -> id to item.getOrigin() } }
+        prepareChannelJob?.cancel()
+        prepareChannelJob = scope.launch(Dispatchers.IO) {
+            if (source is ActivePlaybackSource.Station &&
+                db.stations().getStationSync(source.stationId)?.station?.holdUntilClean == true
+            ) {
+                return@launch
+            }
+            for ((id, epOrigin) in listOfNotNull(episodeId to origin, next)) {
+                runCatching {
+                    val bundle = db.podcastEpisodes().getSyncNullable(id) ?: return@runCatching
+                    val policy = resolveCurrentAudioPolicy(id, epOrigin ?: bundle.episode.origin)
+                    val protectionActive = policy.wordMutingEnabled || policy.adPolicy != AdPolicyMode.OFF
+                    app.hushpod.manager.PlaybackAutoPrepare.prepare(this@PlaybackService, db, bundle, protectionActive)
+                }.onFailure { android.util.Log.w("HushCastTune", "Couldn't prepare $id for the channel", it) }
+            }
+        }
+    }
+
     private fun loadHushCastForEpisode(episodeId: String, origin: String) {
         HushCastEngineBridge.clearEpisodeAudioOverrideIfDifferentEpisode(episodeId)
         HushCastEngineBridge.currentEpisodeId = episodeId
@@ -1795,6 +1829,7 @@ class PlaybackService : MediaLibraryService() {
 
         if (lastStartedEpisodeId == episodeId) return
         lastStartedEpisodeId = episodeId
+        prepareChannelEpisodes(episodeId, origin)
 
         val player = mediaSession?.player
         scope.launch(Dispatchers.IO) {

@@ -14,6 +14,7 @@ Station setup is now four full-screen steps with a picture of your station at th
 - **Mark played & play next** on the On Air row, with Undo.
 - Undo appears where the episode was, not at the top of the list.
 - The Up Next sheet opens at full size from Now Playing.
+- **Stations and playlists get episodes ready like Up Next**: the episode a station or playlist plays, and the one after it, are downloaded and checked using the same settings as Up Next (Auto-download queued episodes, Clean Audio), at the station's own Clean Audio level. A station set to Original audio isn't checked, and an episode whose download went missing is downloaded again.
 
 ## Android Auto
 - **Skip episode** with Undo, and Up Next, Stations and Playlists in their own sections, with an Up Next artwork tile.
