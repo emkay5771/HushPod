@@ -14,6 +14,8 @@ Station setup is now four full-screen steps with a picture of your station at th
 - **Mark played & play next** on the On Air row, with Undo.
 - Undo appears where the episode was, not at the top of the list.
 - The Up Next sheet opens at full size from Now Playing.
+- **My order takes turns properly**: a station in My order plays one episode per show, then moves on to the next show. Before, a show near the top could play its next-older episode right after the one on air, and keep coming back before the other shows got a turn. A show that plays in story order now gets one chapter a day here too; its next chapter waits in the backlog.
+- **Release dates in the lineup**: every lineup, Coming up and Up Next row now says when the episode came out ("2d ago", "3w ago"), unless it already shows the "New today" chip. Older backlog rows show their date instead of "Older episode".
 - **Stations and playlists get episodes ready like Up Next**: the episode a station or playlist plays, and the one after it, are downloaded and checked using the same settings as Up Next (Auto-download queued episodes, Clean Audio), at the station's own Clean Audio level. A station set to Original audio isn't checked, and an episode whose download went missing is downloaded again.
 
 ## Android Auto

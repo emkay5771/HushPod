@@ -4356,7 +4356,7 @@ private fun ComingUpNextPreviewCard(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 freshLabel = if (!row.freshBadge.isNullOrBlank()) freshChipLabel(ep.pubDateMs) else null,
                                 waitLabel = row.expectedNewAt?.let(skipTexts::waitChip),
-                                meta = lineupRowMeta(row.bundle, row.adjustedRemainingSec, null),
+                                meta = lineupRowMeta(row.bundle, row.adjustedRemainingSec, null, withReleaseAge = row.freshBadge.isNullOrBlank()),
                                 action = if (isStation) {
                                     LineupRowAction(
                                         label = skipLabel,

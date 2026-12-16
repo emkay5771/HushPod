@@ -48,7 +48,6 @@
     <string name="lineup_chip_waiting_for_wifi">Waiting for Wi-Fi to download</string>
     <string name="lineup_chip_checking_before_play">Checking audio before it plays</string>
     <string name="lineup_meta_next_in_series">Next in the series</string>
-    <string name="lineup_meta_older_episode">Older episode</string>
 
     <!-- Listening time -->
     <string name="lineup_time_minutes">%1$d min</string>

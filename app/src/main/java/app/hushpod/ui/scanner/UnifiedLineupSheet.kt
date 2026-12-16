@@ -826,11 +826,9 @@ fun UnifiedLineupSheet(
                                             isDetour -> stringResource(R.string.lineup_action_remove_from_queue_named, title)
                                             else -> skipTexts.skipAction(skipReturn, title)
                                         }
-                                        val reason = if (isContinuation) {
-                                            stringResource(
-                                                if (item.showType == ResolvedShowType.SERIAL) R.string.lineup_meta_next_in_series
-                                                else R.string.lineup_meta_older_episode
-                                            )
+                                        // Backlog rows say "Next in series"; an older episode's release date says the rest.
+                                        val reason = if (isContinuation && item.showType == ResolvedShowType.SERIAL) {
+                                            stringResource(R.string.lineup_meta_next_in_series)
                                         } else {
                                             null
                                         }
@@ -864,7 +862,12 @@ fun UnifiedLineupSheet(
                                                     isOnAir && waitingEpisodeId == epId -> onAirWaitLabel(waitingForWifi)
                                                     else -> item.expectedNewAt?.let(skipTexts::waitChip)
                                                 },
-                                                meta = lineupRowMeta(bundle, item.adjustedRemainingSec.takeIf { it > 0 }, reason),
+                                                meta = lineupRowMeta(
+                                                    bundle,
+                                                    item.adjustedRemainingSec.takeIf { it > 0 },
+                                                    reason,
+                                                    withReleaseAge = item.freshBadge == null
+                                                ),
                                                 action = LineupRowAction(
                                                     label = actionLabel,
                                                     contentDescription = actionDescription,
@@ -1618,11 +1621,21 @@ private fun headerTitle(playing: Boolean, name: String, totalSec: Int?): HeaderT
     return HeaderTitle(full, withoutTime, time)
 }
 
-/** "{reason} · 45 min · 38 min left": duration, then what's left when it differs (speed, progress, skipped ads). */
+/**
+ * A row's second line: "{reason} · 2d ago · 1 hr 3 min · 34 min left": the release age, the duration, then
+ * what's left when it differs (speed, progress, skipped ads). The age is left out ([withReleaseAge] false)
+ * where the row already shows the "New today" chip.
+ */
 @Composable
-internal fun lineupRowMeta(bundle: PodcastEpisodeBundle, adjustedRemainingSec: Int?, prefix: String?): String? {
+internal fun lineupRowMeta(
+    bundle: PodcastEpisodeBundle,
+    adjustedRemainingSec: Int?,
+    prefix: String?,
+    withReleaseAge: Boolean = true
+): String? {
+    val released = if (withReleaseAge) releaseAgeLabel(bundle.episode.pubDateMs).takeIf { it.isNotBlank() } else null
     val duration = bundle.episode.duration
-    val main = if (duration > 0) {
+    val length = if (duration > 0) {
         val durationText = formatListeningTime(duration)
         val remaining = adjustedRemainingSec ?: remainingSec(bundle)
         if (remaining in 1 until duration) {
@@ -1637,10 +1650,11 @@ internal fun lineupRowMeta(bundle: PodcastEpisodeBundle, adjustedRemainingSec: I
     } else {
         null
     }
-    return when {
-        prefix != null && main != null -> stringResource(R.string.lineup_meta_join, prefix, main)
-        else -> prefix ?: main
-    }
+    val parts = listOfNotNull(prefix, released, length)
+    if (parts.isEmpty()) return null
+    var out = parts.first()
+    for (part in parts.drop(1)) out = stringResource(R.string.lineup_meta_join, out, part)
+    return out
 }
 
 /** The On Air row's "Mark played & play next" ("Mark played" when nothing comes after it). */

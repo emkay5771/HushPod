@@ -608,7 +608,8 @@ fun LineupRow(
                         text = meta,
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         color = cs.onSurfaceVariant,
-                        maxLines = 1,
+                        // Release age, length and time left can outgrow one line on long episodes: wrap, never cut.
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

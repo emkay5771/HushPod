@@ -43,7 +43,6 @@
     <string name="lineup_chip_waiting_for_wifi">İndirmek için Wi-Fi bekleniyor</string>
     <string name="lineup_chip_checking_before_play">Çalmadan önce ses kontrol ediliyor</string>
     <string name="lineup_meta_next_in_series">Serinin sonraki bölümü</string>
-    <string name="lineup_meta_older_episode">Eski bölüm</string>
 
     <string name="lineup_time_minutes">%1$d dk</string>
     <string name="lineup_time_hours">%1$d sa</string>

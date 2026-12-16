@@ -169,13 +169,15 @@ class ScannerDomainAndPortabilityTest {
             zoneId = utc
         )
 
-        // 1. Station resume anchor ("s-1") comes first, followed by detour ("s-detour"),
-        //    and since "n-latest" was dismissed today (and NEWS only plays latest), serial continues to "s-2"!
+        // 1. Station resume anchor ("s-1") comes first, followed by detour ("s-detour").
+        //    "n-latest" was dismissed today (and NEWS only plays latest), and the on-air "s-1" is the serial's
+        //    one chapter for today, so "s-2" waits in the backlog instead of playing right after it.
         assertEquals(LineupEntryKind.RESUME, lineup.primaryItems[0].kind)
         assertEquals("s-1", lineup.primaryItems[0].bundle.episode.id)
         assertEquals(LineupEntryKind.DETOUR, lineup.primaryItems[1].kind)
         assertEquals("s-detour", lineup.primaryItems[1].bundle.episode.id)
-        assertEquals("s-2", lineup.primaryItems[2].bundle.episode.id)
+        assertEquals(2, lineup.primaryItems.size)
+        assertEquals("s-2", lineup.continuationItems.first().bundle.episode.id)
         assertEquals(1, lineup.dismissedToday.size)
         assertEquals("n-latest", lineup.dismissedToday.first().bundle.episode.id)
 
@@ -438,5 +440,57 @@ class ScannerDomainAndPortabilityTest {
         assertEquals(listOf("a-today", "b-today", "talk-old", "talk-new"), lineupIds(newsAPlayed = false))
         // Once today's episode is heard, that show waits for the next one instead of falling back.
         assertEquals(listOf("b-today", "talk-old", "talk-new"), lineupIds(newsAPlayed = true))
+    }
+
+    @Test
+    fun `My order gives each show one turn, carrying on after the on-air show`() {
+        val ben = "https://feeds.example.com/ben"
+        val verge = "https://feeds.example.com/verge"
+        val wave = "https://feeds.example.com/wave"
+        val pods = listOf(ben, verge, wave).map { testPodcast(it, it.substringAfterLast('/'), showTypeOverride = PodcastShowTypeOverride.EPISODIC.dbValue) }
+        val station = StationModel(
+            id = "st-news",
+            name = "News",
+            scope = StationScope.SELECTED_SHOWS.dbValue,
+            mode = StationMode.MY_ORDER.dbValue,
+            recencyFilter = StationRecencyFilter.ANYTIME.dbValue,
+            fallback = StationFallback.RETURN_TO_UP_NEXT.dbValue
+        )
+        fun lineupIds(resume: String?, benLatestPlayed: Boolean): List<String> {
+            val details = StationWithDetails(
+                station = station.copy(resumeEpisodeId = resume),
+                shows = listOf(ben, verge, wave).mapIndexed { i, o -> StationShowModel(stationId = station.id, origin = o, priorityRank = i) },
+                dismissals = emptyList(),
+                detours = emptyList()
+            )
+            // Unplayed episodes only, as the app passes them; ben-2567 was heard earlier.
+            val benEps = listOfNotNull(
+                testBundle(ben, "$ben:2568", "Ep. 2568", fixedNow - 2 * hourMs, durationSec = 3600, stateSec = 700)
+                    .takeIf { !benLatestPlayed },
+                testBundle(ben, "$ben:2566", "Ep. 2566", fixedNow - 2 * dayMs, durationSec = 3600, stateSec = 1700),
+                testBundle(ben, "$ben:2565", "Ep. 2565", fixedNow - 3 * dayMs, durationSec = 3600)
+            )
+            val lineup = StationSelectionEngine.buildLineup(
+                details = details,
+                subscribedPodcasts = pods,
+                episodesByOrigin = mapOf(
+                    ben to benEps,
+                    verge to listOf(testBundle(verge, "$verge:1", "Talk to your computer", fixedNow - 13 * hourMs, durationSec = 4000)),
+                    wave to listOf(testBundle(wave, "$wave:1", "Phones", fixedNow - 20 * hourMs, durationSec = 4000))
+                ),
+                nowMs = fixedNow,
+                zoneId = utc
+            )
+            return lineup.primaryItems.map { it.bundle.episode.id.substringAfterLast('/') }
+        }
+
+        // Nothing started yet: one episode per show, in order.
+        assertEquals(listOf("ben:2568", "verge:1", "wave:1"), lineupIds(resume = null, benLatestPlayed = false))
+        // Ben's latest on air: the others come next and Ben's next one waits for the next round.
+        assertEquals(listOf("ben:2568", "verge:1", "wave:1", "ben:2566"), lineupIds(resume = "$ben:2568", benLatestPlayed = false))
+        // Ben's latest finished and The Vergecast started: it carries on from there, not back to Ben.
+        assertEquals(listOf("verge:1", "wave:1", "ben:2566"), lineupIds(resume = "$verge:1", benLatestPlayed = true))
+        // A finished episode whose pointer wasn't replaced yet still moves the turn on.
+        assertEquals(listOf("verge:1", "wave:1", "ben:2566"), lineupIds(resume = "$ben:2568", benLatestPlayed = true))
     }
 }

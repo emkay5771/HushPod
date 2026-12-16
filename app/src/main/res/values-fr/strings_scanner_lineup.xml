@@ -45,7 +45,6 @@
     <string name="lineup_chip_waiting_for_wifi">En attente du Wi-Fi pour télécharger</string>
     <string name="lineup_chip_checking_before_play">Vérification de l\'audio avant la lecture</string>
     <string name="lineup_meta_next_in_series">Suite de la série</string>
-    <string name="lineup_meta_older_episode">Épisode plus ancien</string>
 
     <string name="lineup_time_minutes">%1$d min</string>
     <string name="lineup_time_hours">%1$d h</string>

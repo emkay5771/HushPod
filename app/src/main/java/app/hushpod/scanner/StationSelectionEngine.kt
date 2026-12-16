@@ -345,6 +345,16 @@ object StationSelectionEngine {
             }
         }
 
+        // The show whose turn it is: the one the station last started (on air now, or just ended and not yet
+        // replaced). My order carries on from the show after it, so one show never takes two turns in a row.
+        // Ids are "<origin>:<key>"; a finished episode isn't in the unplayed lists, so fall back to the prefix.
+        val resumeOnAir = primaryItems.any { it.kind == LineupEntryKind.RESUME }
+        val turnOrigin: String? = resumeId?.let { id ->
+            allEpisodesById[id]?.episode?.origin
+                ?: historyByOrigin.entries.firstOrNull { (_, eps) -> eps.any { it.id == id } }?.key
+                ?: stationShows.map { it.origin }.filter { id.startsWith("$it:") }.maxByOrNull { it.length }
+        }
+
         // 2. Explicit Station Detours ("Play next in [Station]") — bypass show scope/recency/duration filters unless played/dismissed
         for (detour in details.orderedDetours) {
             if (detour.episodeId in usedEpisodeIds || detour.episodeId in dismissedIds) continue
@@ -424,10 +434,12 @@ object StationSelectionEngine {
                     val playedOneToday = rawBundles.any {
                         it.playState?.played == true && it.playState.lastUpdate >= dayStartCutoffMs
                     }
+                    // The on-air episode is this show's one for today, like one already played today.
+                    val onAirToday = resumeOnAir && turnOrigin == show.origin
                     val fresh = when {
                         station.modeEnum == StationMode.CATCH_UP -> eligibleAll
                         pacing == SerializedPacing.CONTINUOUS -> eligibleAll
-                        playedOneToday -> emptyList()
+                        playedOneToday || onAirToday -> emptyList()
                         else -> eligibleAll.take(1)
                     }
                     val freshIds = fresh.mapTo(HashSet()) { it.episode.id }
@@ -473,14 +485,22 @@ object StationSelectionEngine {
             }
         }
 
+        // My order walks the shows starting after the one whose turn it is; that show comes last, so its next
+        // episode waits for the next round instead of playing right after this one.
+        fun <T> rotatedAfterTurn(list: List<T>, origin: (T) -> String): List<T> {
+            val idx = turnOrigin?.let { o -> list.indexOfFirst { origin(it) == o } } ?: -1
+            return if (idx < 0) list else list.drop(idx + 1) + list.take(idx + 1)
+        }
+
         // 3. Mode ordering of fresh candidates
         val modeOrderedFresh: List<StationLineupItem> = when (station.modeEnum) {
             StationMode.MY_ORDER -> {
                 // Walk shows in user priority order round-by-round (if a show has multiple fresh candidates, e.g. CONTINUOUS serial or TODAY filter)
                 val out = ArrayList<StationLineupItem>()
-                val maxDepth = perShowList.maxOfOrNull { it.freshCandidates.size } ?: 0
+                val walk = rotatedAfterTurn(perShowList) { it.show.origin }
+                val maxDepth = walk.maxOfOrNull { it.freshCandidates.size } ?: 0
                 for (round in 0 until maxDepth) {
-                    for (entry in perShowList) {
+                    for (entry in walk) {
                         if (entry.show.serializedPacingEnum == SerializedPacing.CONTINUOUS &&
                             entry.classified.type == ResolvedShowType.SERIAL
                         ) {
@@ -574,7 +594,9 @@ object StationSelectionEngine {
         val continuationItems = ArrayList<StationLineupItem>()
         var hasMoreContinuationBeyondPage = false
         if (effectiveFallback == StationFallback.KEEP_PLAYING && continuationLimit > 0) {
-            val nonNews = perShowList.filter { it.classified.type != ResolvedShowType.NEWS && it.continuationCandidates.isNotEmpty() }
+            val nonNews = rotatedAfterTurn(
+                perShowList.filter { it.classified.type != ResolvedShowType.NEWS && it.continuationCandidates.isNotEmpty() }
+            ) { it.show.origin }
             when (station.modeEnum) {
                 StationMode.MY_ORDER -> {
                     val maxDepth = nonNews.maxOfOrNull { it.continuationCandidates.size } ?: 0
