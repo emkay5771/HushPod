@@ -97,7 +97,6 @@ object StationPrewarmScheduler {
         }
         val activeTargets = stations.filter { st ->
             (st.station.keepOfflineCount ?: 0) > 0 &&
-                !st.station.downloadedOnly &&
                 (onlyForOrigin.isNullOrBlank() ||
                     st.station.scopeEnum == StationScope.ALL_SHOWS ||
                     st.shows.any { it.origin == onlyForOrigin })
@@ -151,8 +150,15 @@ object StationPrewarmScheduler {
 
         for (details in activeTargets) {
             val targetCount = (details.station.keepOfflineCount ?: 0).coerceIn(1, 20)
+            // With "Downloaded episodes only" the lineup holds only what's already saved, so pick what to
+            // fetch as if it were off: that is how such a station refills itself.
+            val pickFrom = if (details.station.downloadedOnly) {
+                details.copy(station = details.station.copy(downloadedOnly = false))
+            } else {
+                details
+            }
             val lineup = StationSelectionEngine.buildLineup(
-                details = details,
+                details = pickFrom,
                 subscribedPodcasts = subscribedPodcasts,
                 episodesByOrigin = episodesByOrigin,
                 historyByOrigin = historyByOrigin,

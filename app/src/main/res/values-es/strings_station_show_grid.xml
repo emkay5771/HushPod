@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_editor_clear_selection">Borrar</string>
+    <string name="station_editor_clear_selection_description">Quitar los podcasts seleccionados</string>
+    <string name="station_editor_clear_search">Borrar búsqueda</string>
+</resources>

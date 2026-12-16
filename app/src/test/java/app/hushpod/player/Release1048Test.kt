@@ -65,6 +65,13 @@ class Release1048Test {
     }
 
     @Test
+    fun `episode subtitles inside a podcast carry the date after the number`() {
+        assertEquals("EP. 12 · 3 days ago · 31m left", CarText.episodeSubtitle(s, null, 12, 2520, 660, false, dateLabel = "3 days ago"))
+        assertEquals("yesterday · 42m", CarText.episodeSubtitle(s, null, null, 2520, 0, false, dateLabel = "yesterday"))
+        assertEquals("EP. 12 · 42m", CarText.episodeSubtitle(s, null, 12, 2520, 0, false, dateLabel = ""))
+    }
+
+    @Test
     fun `progress status and percentage`() {
         val notPlayed = CarText.completion(played = false, positionSec = 0, durationSec = 100)
         assertEquals(MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_NOT_PLAYED, notPlayed.status)

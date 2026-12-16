@@ -33,7 +33,7 @@
 - **Tactile radio dials & instant channels**: Turn your subscriptions and folders into personal radio stations like **Morning Commute**, **Quick Listens**, or **Family Carpool**. Choose between **Thumb-Arc Flywheel**, **Band & Jog-Wheel**, and **Modern** layouts with mechanical detent ticks, warm station-lock haptics, and independent resume positions per station.
 - **Smart show classification & 4 play styles**: Automatically handles daily news (latest episode only), serialized shows (oldest unplayed in order), and evergreen shows (newest unplayed), with **My order**, **Newest first**, **Shortest first**, and **Catch up** play styles plus duration and recency filters.
 - **Per-station Clean Audio profiles**: Give each station its own filter level (**Family-friendly**, **Balanced**, **Ads only**, or **Original audio**), speed override, and optional **Wait until checked** protection—switching stations applies filter levels in memory immediately without re-processing.
-- **Android Auto Stations & open sharing**: Tune stations from a dedicated **Stations** tab (or by voice) in Android Auto, and share any station via a zero-tracking `https://hushpod.app/s#...` link, `.hushstation.json`, or OPML 2.0.
+- **Android Auto Stations & open sharing**: Tune stations from a dedicated **Stations** tab (or by voice) in Android Auto, skip an episode with Undo from the car, and share any station via a zero-tracking `https://hushpod.app/s#...` link, `.hushstation.json`, or OPML 2.0.
 
 ### 🎧 A Fast, Tactile Podcast Player
 - **Pocket Casts-style controls**: Compact floating miniplayer with queue count and blocked-content markers, plus a full-screen player with **Player**, **Transcript**, **Chapters**, and **Notes** tabs.
@@ -88,7 +88,7 @@ Under the hood, HushPod runs a staged pipeline so even mid-range phones stay wit
 
 ### Android App
 1. Go to the [**Releases**](https://github.com/emkay5771/HushPod/releases) page on GitHub.
-2. Download the latest `HushPod-*.apk` on your Android phone (`arm64-v8a`, **Android 14+ / API 34+**).
+2. Download the latest `HushPod-*.apk` on your Android phone (`arm64-v8a`, **Android 14+ / API 34+**). New versions often come out first as a **Pre-release**; the newest stable one is marked **Latest**. What changed in each version is in [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 3. Open the downloaded file and allow **Install unknown apps** if prompted.
 4. Open **HushPod → Settings → HushPod** to download the on-device AI models or pair your Desktop/Cloud Companion Worker.
 
@@ -98,6 +98,8 @@ Android Auto only shows media apps installed from the Play Store, unless you all
 2. Scroll to **Version** and tap it 10 times, then confirm to turn on **developer mode**.
 3. Open the **⋮** menu → **Developer settings** and turn on **Unknown sources**.
 4. Reconnect to your car. HushPod appears in the car's app launcher.
+
+To reorder the car's tabs or hide played episodes in a podcast's episode list, open **HushPod → Settings → Android Auto** on your phone.
 
 ### Desktop / Cloud Companion Worker (Optional)
 See [`desktop-worker/README.md`](desktop-worker/README.md) for macOS Apple Silicon Metal setup, cache CLI flags, and Modal serverless GPU deployment.
@@ -124,6 +126,13 @@ Requires **JDK 17+** and **Android SDK 37** (`platforms;android-37.0`, `build-to
    ./gradlew :core:automute-engine:testDebugUnitTest :app:testFossDebugUnitTest :app:assembleFossDebug
    ```
    The APK will be generated at `app/build/outputs/apk/foss/debug/app-foss-debug.apk` (or use `:app:assemblePlayDebug` for the Google Play flavor).
+
+### Releases
+Pushing a `vX.Y.Z` tag builds the APK and publishes a GitHub release with the notes from the top section of [`RELEASE_NOTES.md`](RELEASE_NOTES.md); `versionName` in `app/build.gradle.kts` must match the tag. `hushpod.releaseChannel` in `gradle.properties` decides what kind of release it is:
+- `production`: a normal GitHub release, plus a **draft** on Google Play (alpha track) for review in the Play Console.
+- `prerelease`: a GitHub **Pre-release** only; nothing is sent to Google Play.
+
+A tag with a suffix (`v1.3.0-beta.1`) is always a prerelease. The Play Store build can also be run by hand from the Actions tab with a chosen track.
 
 ---
 

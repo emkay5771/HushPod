@@ -27,24 +27,26 @@ import java.io.FileOutputStream
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Generates and caches 256x256 2x2 station artwork mosaic PNGs in `cacheDir/station_mosaics/`
+ * Generates and caches 512x512 full-bleed 2x2 station artwork mosaic PNGs in `cacheDir/station_mosaics/`
  * and returns a `content://<applicationId>.fileprovider/station_mosaics/...` URI readable by Android Auto.
  */
 object StationMosaicProvider {
 
-    private const val SIZE_PX = 256
-    private const val GAP_PX = 6f
-    private const val CORNER_PX = 24f
+    private const val SIZE_PX = 512
+    private const val TILE_FETCH_PX = 256
+    private const val GAP_PX = 10f
+    private const val CACHE_VERSION = "v2"
     private const val MAX_CACHE_FILES = 30
     private const val TILE_TIMEOUT_MS = 2_000L
 
     private val signatureLocks = ConcurrentHashMap<String, Mutex>()
 
+    /** Lets the car read the items' artwork: station mosaics and web artwork ([CarArtworkProvider]). */
     fun grantReadPermission(context: Context, callingPackage: String?, items: List<androidx.media3.common.MediaItem>) {
-        val fileProviderAuthority = "${context.packageName}.fileprovider"
+        val authorities = setOf("${context.packageName}.fileprovider", CarArtworkProvider.authority(context))
         for (item in items) {
             val uri = item.mediaMetadata.artworkUri ?: continue
-            if (uri.scheme == "content" && uri.authority == fileProviderAuthority) {
+            if (uri.scheme == "content" && uri.authority in authorities) {
                 grantReadPermission(context, uri, callingPackage)
             }
         }
@@ -70,7 +72,7 @@ object StationMosaicProvider {
         artworkUrls: List<String>
     ): Uri? = runCatching {
         val cleanUrls = artworkUrls.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(4)
-        val cacheSignature = "$stationKey|$accentColorHex|${cleanUrls.joinToString("|")}".sha256().take(24)
+        val cacheSignature = "$CACHE_VERSION|$stationKey|$accentColorHex|${cleanUrls.joinToString("|")}".sha256().take(24)
         val dir = File(context.cacheDir, "station_mosaics").apply { mkdirs() }
         val targetFile = File(dir, "mosaic_$cacheSignature.png")
         val lock = signatureLocks.computeIfAbsent(cacheSignature) { Mutex() }
@@ -123,7 +125,7 @@ object StationMosaicProvider {
                     withTimeoutOrNull(TILE_TIMEOUT_MS) {
                         val req = ImageRequest.Builder(context)
                             .data(url)
-                            .size(128)
+                            .size(TILE_FETCH_PX)
                             .allowHardware(false)
                             .build()
                         val res = runCatching { loader.execute(req) }.getOrNull()
@@ -141,16 +143,8 @@ object StationMosaicProvider {
     ): Bitmap {
         val out = Bitmap.createBitmap(SIZE_PX, SIZE_PX, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = containerArgb
-            style = Paint.Style.FILL
-        }
-        canvas.drawRoundRect(
-            RectF(0f, 0f, SIZE_PX.toFloat(), SIZE_PX.toFloat()),
-            CORNER_PX,
-            CORNER_PX,
-            bgPaint
-        )
+        // Draw full-bleed so Android Auto's own tile mask handles outer corner rounding cleanly.
+        canvas.drawColor(containerArgb)
 
         val cell = (SIZE_PX - GAP_PX * 3f) / 2f
         val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)

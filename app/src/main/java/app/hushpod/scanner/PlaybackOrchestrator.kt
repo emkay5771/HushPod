@@ -31,6 +31,7 @@ import app.hushpod.background.ActivePlaybackSource
 import app.hushpod.background.HushCastEngineBridge
 import app.hushpod.background.PlaybackStatePrefs
 import app.hushpod.manager.DownloadManager
+import app.hushpod.ui.scanner.labelRes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
@@ -95,6 +96,8 @@ object PlaybackOrchestrator {
     const val COMMAND_SKIP_EPISODE = "app.hushpod.COMMAND_SKIP_EPISODE"
     /** Undo a skip by its [SkipResult.tokenId] ([EXTRA_TOKEN_ID]). */
     const val COMMAND_UNDO_SKIP = "app.hushpod.COMMAND_UNDO_SKIP"
+    /** Mark the playing episode played and go on to the next one. Returns a [SkipResult]; undo with [COMMAND_UNDO_SKIP]. */
+    const val COMMAND_MARK_PLAYED_AND_NEXT = "app.hushpod.COMMAND_MARK_PLAYED_AND_NEXT"
     const val EXTRA_TOKEN_ID = "token_id"
 
     const val EXTRA_SOURCE_RAW = "source_raw"
@@ -377,23 +380,26 @@ object PlaybackOrchestrator {
             db = db,
             upNextIds = upNextIds,
             upNextLastAddedAt = prefs[SettingsKeys.SCANNER_UP_NEXT_LAST_ADDED_AT] ?: 0L,
-            seenTimestamps = settingsRepository.scanner.channelSeenTimestamps.first()
+            seenTimestamps = settingsRepository.scanner.channelSeenTimestamps.first(),
+            context = context
         )
     }
 
+    /** [context] translates the title and subtitle (the car shows them); without it they stay English. */
     private suspend fun upNextChannel(
         db: AppDatabase,
         upNextIds: List<String>,
         upNextLastAddedAt: Long,
-        seenTimestamps: Map<String, Long>
+        seenTimestamps: Map<String, Long>,
+        context: Context? = null
     ): DialChannelDescriptor {
         val upNextSeenAt = seenTimestamps[ActivePlaybackSource.UpNext.raw] ?: 0L
         val ids = upNextIds.take(PREVIEW_ROWS)
         val byId = if (ids.isEmpty()) emptyMap() else db.podcastEpisodes().getByIds(ids).associateBy { it.episode.id }
         return DialChannelDescriptor(
             source = ActivePlaybackSource.UpNext,
-            title = "Up Next",
-            subtitle = "Manual queue",
+            title = context?.getString(app.hushpod.R.string.scanner_channel_up_next) ?: "Up Next",
+            subtitle = context?.getString(app.hushpod.R.string.scanner_popover_up_next_sub) ?: "Manual queue",
             iconId = "UpNext",
             accentColor = ChannelAccent.UP_NEXT,
             badgeCountText = upNextIds.size.toString(),
@@ -453,7 +459,7 @@ object PlaybackOrchestrator {
         val out = ArrayList<DialChannelDescriptor>(1 + stations.size + playlists.size)
 
         // Slot 0: Up Next
-        out += upNextChannel(db, upNextIds, upNextLastAddedAt, seenTimestamps)
+        out += upNextChannel(db, upNextIds, upNextLastAddedAt, seenTimestamps, context)
 
         // Stations
         for (details in stations) {
@@ -478,7 +484,7 @@ object PlaybackOrchestrator {
             out += DialChannelDescriptor(
                 source = source,
                 title = details.station.name,
-                subtitle = details.station.modeEnum.label,
+                subtitle = context?.getString(details.station.modeEnum.labelRes()) ?: details.station.modeEnum.label,
                 iconId = details.station.iconId,
                 accentColor = details.station.accentColor,
                 badgeCountText = lineup.countBadgeText,
@@ -504,7 +510,7 @@ object PlaybackOrchestrator {
             out += DialChannelDescriptor(
                 source = source,
                 title = displayName,
-                subtitle = "Playlist",
+                subtitle = context?.getString(app.hushpod.R.string.scanner_popover_playlist_sub) ?: "Playlist",
                 iconId = list.iconId ?: if (list.id == -2) "Heart" else "Playlist",
                 accentColor = list.accentColor ?: ChannelAccent.PLAYLIST_DEFAULT,
                 badgeCountText = resolvedItems.size.toString(),

@@ -338,4 +338,13 @@
     <string name="car_error_file_missing">Der Download dieser Episode fehlt. Lade sie erneut auf dein Handy herunter, wenn es sicher ist.</string>
     <string name="car_error_generic">Diese Episode kann gerade nicht abgespielt werden. Sieh in HushPod auf deinem Handy nach, wenn es sicher ist.</string>
     <string name="car_tab_stations">Sender</string>
+    <string name="car_station_on_air">Auf Sendung · %1$s</string>
+    <plurals name="car_station_episodes">
+        <item quantity="one">%1$d Episode</item>
+        <item quantity="other">%1$d Episoden</item>
+    </plurals>
+    <string name="car_station_episodes_unlimited">∞ Episoden</string>
+    <string name="car_duration_hours_minutes">%1$d Std %2$d Min</string>
+    <string name="car_duration_hours">%1$d Std</string>
+    <string name="car_duration_minutes">%1$d Min</string>
 </resources>

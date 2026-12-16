@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Wizard's closing summary (StationWizardAndEditor.kt, StationChoicesSummary). -->
+<resources>
+    <string name="station_editor_summary_title">İstasyonunuz</string>
+    <string name="station_editor_summary_change">Değiştir</string>
+</resources>

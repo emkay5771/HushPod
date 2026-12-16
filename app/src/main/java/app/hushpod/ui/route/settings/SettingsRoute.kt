@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.Balance
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Construction
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
@@ -266,6 +267,22 @@ fun SettingsRoute(
                         count = pos.count,
                         onClick = {
                             onPane(SettingsPlaybackKey())
+                        }
+                    )
+                }
+                row { pos ->
+                    SettingsListItem(
+                        icon = {
+                            Icon(
+                                Icons.Rounded.DirectionsCar,
+                                stringResource(R.string.settings_car_title)
+                            )
+                        },
+                        label = stringResource(R.string.settings_car_title),
+                        index = pos.index,
+                        count = pos.count,
+                        onClick = {
+                            onPane(app.hushpod.ui.route.settings.pane.SettingsAndroidAutoKey())
                         }
                     )
                 }

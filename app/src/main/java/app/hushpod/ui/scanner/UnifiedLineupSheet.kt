@@ -27,11 +27,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ClearAll
@@ -127,6 +129,7 @@ import app.hushpod.ui.vm.MediaPlayerViewModel
 import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -147,12 +150,24 @@ private class LineupUndo(
     val icon: ImageVector,
     /** A row hidden on the spot by the change, shown again on Undo. */
     val hiddenEpisodeId: String?,
+    /**
+     * Where the strip shows: in the changed row's place, i.e. right above the row that followed it
+     * ([anchorBefore]) or, when it was the last one, right below the row before it ([anchorAfter]).
+     * Neither shown (another tab, or the list changed): at the top of the list.
+     */
+    val anchorBefore: String?,
+    val anchorAfter: String?,
     val undo: suspend () -> Unit,
     /** SystemClock.elapsedRealtime when the strip expires. */
     val deadlineElapsedMs: Long
 )
 
 private enum class UpNextHeadKind { ON_AIR, IN_PROGRESS }
+
+/** The sheet's lists, for [LineupUndo] anchors: what each one showed, in order, when it last composed. */
+private const val TAB_CHANNEL_STATION = 0
+private const val TAB_UP_NEXT = 1
+private const val TAB_CHANNEL_PLAYLIST = 2
 
 /** Up Next's first row: what Up Next is playing, or (while a station/playlist plays) the episode you were partway through. */
 private data class UpNextHead(val bundle: PodcastEpisodeBundle, val kind: UpNextHeadKind)
@@ -203,8 +218,10 @@ fun UnifiedLineupSheet(
     val waitingEpisodeId by HushCastEngineBridge.waitingForFilteringEpisodeId.collectAsState()
     val waitingForWifi by HushCastEngineBridge.waitingForWifiFlow.collectAsState()
 
-    val allStations by remember(db) { db.stations().observeActiveStations() }
-        .collectAsState(initial = listOfNotNull(seedStation))
+    // Null until the stations first load (unless the Scanner passed the station in).
+    val allStationsOrNull by remember(db) { db.stations().observeActiveStations() }
+        .collectAsState(initial = seedStation?.let { listOf(it) })
+    val allStations = allStationsOrNull.orEmpty()
 
     // The playlist the sheet was opened on (the Scanner passes the dial's playlist), else the playing one, even
     // when it isn't shown on the Scanner.
@@ -215,8 +232,10 @@ fun UnifiedLineupSheet(
         activeSource is ActivePlaybackSource.Playlist -> activeSource.listId
         else -> null
     }
+    var playlistLoadedId by remember { mutableStateOf(seedPlaylist?.id) }
     val targetPlaylist: ListModel? by remember(db, targetPlaylistId) {
-        if (targetPlaylistId == null) flowOf(null) else db.lists().get(targetPlaylistId)
+        if (targetPlaylistId == null) flowOf(null)
+        else db.lists().get(targetPlaylistId).onEach { playlistLoadedId = targetPlaylistId }
     }.collectAsState(initial = seedPlaylist?.takeIf { it.id == targetPlaylistId })
 
     val targetStationDetails: StationWithDetails? = remember(focusedStationId, targetPlaylistId, activeSource, allStations) {
@@ -228,13 +247,22 @@ fun UnifiedLineupSheet(
             else -> null
         }
     }
-    val hasChannelTab = targetStationDetails != null || targetPlaylist != null
     val channelFocusedOrPlaying = !focusedStationId.isNullOrBlank() || focusedPlaylistId != null ||
         activeSource is ActivePlaybackSource.Station || activeSource is ActivePlaybackSource.Playlist
+    // A station or playlist is coming but hasn't loaded yet (opened from Now Playing): keep its tab and room
+    // instead of showing Up Next for a moment and then switching.
+    val stationExpected = targetPlaylistId == null &&
+        (!focusedStationId.isNullOrBlank() || activeSource is ActivePlaybackSource.Station)
+    val resolvingChannel = targetStationDetails == null && targetPlaylist == null && (
+        (stationExpected && allStationsOrNull == null) ||
+            (targetPlaylistId != null && playlistLoadedId != targetPlaylistId)
+        )
+    val hasChannelTab = targetStationDetails != null || targetPlaylist != null
+    val showsChannelTab = hasChannelTab || resolvingChannel
 
     // "This station/playlist" (0) when focused on or playing one; otherwise "Up Next" (1).
-    var selectedTab by remember(hasChannelTab, channelFocusedOrPlaying) {
-        mutableIntStateOf(if (hasChannelTab && channelFocusedOrPlaying) 0 else 1)
+    var selectedTab by remember(showsChannelTab, channelFocusedOrPlaying) {
+        mutableIntStateOf(if (showsChannelTab && channelFocusedOrPlaying) 0 else 1)
     }
 
     var stationLineup by remember {
@@ -284,6 +312,7 @@ fun UnifiedLineupSheet(
     val msgRemovedFromUpNext = stringResource(R.string.lineup_undo_removed_from_up_next)
     val msgRemovedFromQueue = stringResource(R.string.lineup_undo_removed_from_queue)
     val msgNothingToSkip = stringResource(R.string.lineup_nothing_to_skip)
+    val msgMarkedPlayed = stringResource(R.string.lineup_undo_marked_played)
     val upNextName = stringResource(R.string.lineup_up_next_name)
     val favoritesName = stringResource(R.string.system_lists_favorites_label)
     val playlistName = targetPlaylist?.let {
@@ -385,17 +414,31 @@ fun UnifiedLineupSheet(
         if (playerVm.isPlaying) playerVm.pause() else playerVm.play()
     }
 
+    // Row ids each list showed when it last composed, so an Undo strip can take the changed row's place.
+    val shownRowIds = remember { arrayOfNulls<List<String>>(3) }
+    // The rows around [episodeId] in [tab], read before the change hides or removes it.
+    fun neighborsOf(tab: Int, episodeId: String?): Pair<String?, String?> {
+        val ids = shownRowIds[tab] ?: return null to null
+        val i = if (episodeId == null) -1 else ids.indexOf(episodeId)
+        if (i < 0) return null to null
+        return ids.getOrNull(i + 1) to ids.getOrNull(i - 1)
+    }
+
     fun offerUndo(
         message: String,
         detail: String?,
         accent: Color,
         hiddenEpisodeId: String?,
         icon: ImageVector = Icons.Rounded.SkipNext,
+        anchor: Pair<String?, String?> = null to null,
         undo: suspend () -> Unit
     ) {
         undoSeq++
         pendingUndo = LineupUndo(
-            undoSeq, message, detail, accent, icon, hiddenEpisodeId, undo,
+            undoSeq, message, detail, accent, icon, hiddenEpisodeId,
+            anchorBefore = anchor.first,
+            anchorAfter = anchor.second,
+            undo = undo,
             deadlineElapsedMs = android.os.SystemClock.elapsedRealtime() + undoTimeoutMs
         )
     }
@@ -407,7 +450,9 @@ fun UnifiedLineupSheet(
 
     // Skip episode for the row that's on air: one service call; Undo puts it back where it was.
     // [expectedNewAt]: the row's "New around 8 AM" time, so the strip says the new episode is coming.
-    val skipOnAir: (accent: Color, hideStationRow: String?, expectedNewAt: LocalTime?) -> Unit = { accent, hideId, expectedNewAt ->
+    val skipOnAir: (accent: Color, hideStationRow: String?, expectedNewAt: LocalTime?, tab: Int, rowId: String?) -> Unit =
+        { accent, hideId, expectedNewAt, tab, rowId ->
+        val anchor = neighborsOf(tab, rowId)
         hideId?.let { if (it !in locallySkipped) locallySkipped.add(it) }
         scope.launch {
             val result = playerVm.skipEpisode()
@@ -424,7 +469,31 @@ fun UnifiedLineupSheet(
                 },
                 detail = result.title,
                 accent = accent,
-                hiddenEpisodeId = hideId
+                hiddenEpisodeId = hideId,
+                anchor = anchor
+            ) { playerVm.undoSkip(result.tokenId) }
+        }
+    }
+
+    // Mark played & play next, from the On Air row. [hideStationRow]: the station row to hide until the lineup
+    // catches up (a playlist keeps its rows). Undo puts it back unplayed at the same spot.
+    val markPlayedOnAir: (accent: Color, hideStationRow: String?, tab: Int, rowId: String) -> Unit =
+        { accent, hideId, tab, rowId ->
+        val anchor = neighborsOf(tab, rowId)
+        hideId?.let { if (it !in locallySkipped) locallySkipped.add(it) }
+        scope.launch {
+            val result = playerVm.markPlayedAndNext()
+            if (result == null) {
+                hideId?.let { locallySkipped.remove(it) }
+                return@launch
+            }
+            offerUndo(
+                message = msgMarkedPlayed,
+                detail = result.title,
+                accent = accent,
+                hiddenEpisodeId = hideId,
+                icon = Icons.Rounded.Done,
+                anchor = anchor
             ) { playerVm.undoSkip(result.tokenId) }
         }
     }
@@ -440,8 +509,9 @@ fun UnifiedLineupSheet(
         val isOnAir = live is ActivePlaybackSource.Station && live.stationId == stationId &&
             playerVm.metadataEpisodeId == epId
         if (isOnAir) {
-            skipOnAir(accent, epId, item.expectedNewAt)
+            skipOnAir(accent, epId, item.expectedNewAt, TAB_CHANNEL_STATION, epId)
         } else {
+            val anchor = neighborsOf(TAB_CHANNEL_STATION, epId)
             if (epId !in locallySkipped) locallySkipped.add(epId)
             scope.launch {
                 if (isDetour) {
@@ -450,14 +520,14 @@ fun UnifiedLineupSheet(
                         db.stations().removeDetourEpisode(stationId, epId)
                         ids
                     }
-                    offerUndo(msgRemovedFromQueue, bundle.episode.title, accent, epId, Icons.Rounded.PlaylistRemove) {
+                    offerUndo(msgRemovedFromQueue, bundle.episode.title, accent, epId, Icons.Rounded.PlaylistRemove, anchor) {
                         withContext(Dispatchers.IO) { db.stations().replaceDetours(stationId, detoursBefore) }
                     }
                 } else {
                     PlaybackOrchestrator.dismissEpisodeFromStation(db = db, stationId = stationId, episodeId = epId)
                     val message = item.expectedNewAt?.let(skipTexts::skippedForNewEpisode)
                         ?: skipTexts.skipped(skipReturnNow(st.station.dayStartHour))
-                    offerUndo(message, bundle.episode.title, accent, epId) {
+                    offerUndo(message, bundle.episode.title, accent, epId, anchor = anchor) {
                         PlaybackOrchestrator.restoreDismissedEpisode(db, stationId, epId)
                     }
                 }
@@ -527,6 +597,7 @@ fun UnifiedLineupSheet(
         val epId = bundle.episode.id
         val removedPos = localUpNext.indexOfFirst { it.episode.id == epId }
         if (removedPos >= 0) {
+            val anchor = neighborsOf(TAB_UP_NEXT, epId)
             val snapshotBefore = localUpNext.map { it.episode.id }
             localUpNext.removeAt(removedPos)
             upNextBundles = localUpNext.toList()
@@ -536,7 +607,7 @@ fun UnifiedLineupSheet(
             } else {
                 scope.launch { withContext(Dispatchers.IO) { db.playbackQueue().remove(epId) } }
             }
-            offerUndo(msgRemovedFromUpNext, bundle.episode.title, upNextPalette.accent, null, Icons.Rounded.PlaylistRemove) {
+            offerUndo(msgRemovedFromUpNext, bundle.episode.title, upNextPalette.accent, null, Icons.Rounded.PlaylistRemove, anchor) {
                 if (PlaybackStatePrefs.isUpNextActive(context)) {
                     // The MediaItem (a file check) is built only now, off the main thread.
                     val mediaItem = withContext(Dispatchers.IO) {
@@ -577,12 +648,22 @@ fun UnifiedLineupSheet(
             ) {
                 val listMaxHeight = (maxHeight * 0.78f).coerceAtLeast(240.dp)
                 val upNextCount = (if (upNextHead != null) 1 else 0) + localUpNext.size
+                // The lists load as the sheet opens. Their room is set from the first frame, so the sheet springs
+                // open at its real size instead of opening short and then jumping taller: with tabs, always the
+                // full height (no jumps between tabs either); Up Next alone, sized from the player's queue until
+                // its rows arrive.
+                val listModifier = if (showsChannelTab) {
+                    Modifier.height(listMaxHeight)
+                } else {
+                    val estimate = if (upNextLoaded) 0.dp else 120.dp + 80.dp * (playerVm.queueItems.size + 1)
+                    Modifier.heightIn(min = estimate.coerceAtMost(listMaxHeight), max = listMaxHeight)
+                }
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (hasChannelTab) {
+                    if (showsChannelTab) {
                         val channelCount: String? = if (targetStationDetails != null) {
                             stationLineup?.takeIf { it.station.id == targetStationDetails.station.id }?.countBadgeText
                         } else {
@@ -591,7 +672,8 @@ fun UnifiedLineupSheet(
                         val channelTabText = when {
                             targetStationDetails != null && channelCount != null ->
                                 stringResource(R.string.lineup_tab_station, channelCount)
-                            targetStationDetails != null -> stringResource(R.string.lineup_tab_station_plain)
+                            targetStationDetails != null || (resolvingChannel && stationExpected) ->
+                                stringResource(R.string.lineup_tab_station_plain)
                             channelCount != null -> stringResource(R.string.lineup_tab_playlist, channelCount)
                             else -> stringResource(R.string.lineup_tab_playlist_plain)
                         }
@@ -617,11 +699,11 @@ fun UnifiedLineupSheet(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = listMaxHeight)
+                            .then(listModifier)
                     ) {
                         val playlist = targetPlaylist
                         val undo = pendingUndo
-                        // The one Undo pattern, as a strip at the top of the list.
+                        // The one Undo pattern: a strip in the changed row's place (see LineupUndo), else at the top.
                         fun LazyListScope.undoStrip() {
                             if (undo == null) return
                             item(key = "UNDO_${undo.id}", contentType = "undo") {
@@ -646,12 +728,48 @@ fun UnifiedLineupSheet(
                             }
                         }
 
+                        // (row id, strip above it) for a list showing [rowIds]; null: the strip goes on top.
+                        fun undoAnchorIn(rowIds: List<String>): Pair<String, Boolean>? {
+                            val u = undo ?: return null
+                            u.anchorBefore?.takeIf { it in rowIds }?.let { return it to true }
+                            u.anchorAfter?.takeIf { it in rowIds }?.let { return it to false }
+                            return null
+                        }
+                        // Rows, with the Undo strip spliced in at [anchor] when it's one of them. Indexes passed to
+                        // [row] stay the rows' own.
+                        fun <T> LazyListScope.rowsWithUndo(
+                            rows: List<T>,
+                            idOf: (T) -> String,
+                            keyOf: (T) -> Any,
+                            anchor: Pair<String, Boolean>?,
+                            row: @Composable LazyItemScope.(Int, T) -> Unit
+                        ) {
+                            val at = anchor?.let { (id, above) ->
+                                rows.indexOfFirst { idOf(it) == id }.takeIf { it >= 0 }?.let { if (above) it else it + 1 }
+                            }
+                            if (at == null) {
+                                itemsIndexed(rows, key = { _, r -> keyOf(r) }, contentType = { _, _ -> "row" }) { i, r -> row(i, r) }
+                                return
+                            }
+                            itemsIndexed(rows.subList(0, at), key = { _, r -> keyOf(r) }, contentType = { _, _ -> "row" }) { i, r -> row(i, r) }
+                            undoStrip()
+                            itemsIndexed(rows.subList(at, rows.size), key = { _, r -> keyOf(r) }, contentType = { _, _ -> "row" }) { i, r ->
+                                row(at + i, r)
+                            }
+                        }
+
                         AnimatedContent(
-                            targetState = if (hasChannelTab) selectedTab else 1,
+                            targetState = when {
+                                resolvingChannel -> if (selectedTab == 0) -1 else 1
+                                hasChannelTab -> selectedTab
+                                else -> 1
+                            },
                             transitionSpec = AppMotion.contentSwap(),
                             label = "lineupTabSwitch"
                         ) { activeTab ->
                             when {
+                                activeTab == -1 -> Box(Modifier.fillMaxWidth().padding(16.dp)) { LineupLoadingRow() }
+
                                 activeTab == 0 && targetStationDetails != null -> {
                                     val st = targetStationDetails
                                     val pal = stationPalette
@@ -753,6 +871,13 @@ fun UnifiedLineupSheet(
                                                     icon = if (isDetour) Icons.Rounded.PlaylistRemove else Icons.Rounded.SkipNext,
                                                     onClick = { skipStationRow(st, item, item.kind == LineupEntryKind.DETOUR, pal.accent) }
                                                 ),
+                                                secondaryAction = if (isOnAir) {
+                                                    markPlayedAction(title, true) {
+                                                        markPlayedOnAir(pal.accent, epId, TAB_CHANNEL_STATION, epId)
+                                                    }
+                                                } else {
+                                                    null
+                                                },
                                                 onClick = if (isOnAir) togglePlayPause else { { playStationEpisode(st, bundle) } },
                                                 onClickLabel = rowClickLabel(isOnAir, playerVm.isPlaying, tapUpNextToPlay),
                                                 onOpenInfo = { openEpisodeDetails(bundle.episode.origin, epId) }
@@ -804,7 +929,11 @@ fun UnifiedLineupSheet(
                                                 }
                                             )
                                         }
-                                        undoStrip()
+                                        val stationRowIds = primary.map { it.bundle.episode.id } +
+                                            continuation.map { it.bundle.episode.id }
+                                        shownRowIds[TAB_CHANNEL_STATION] = stationRowIds
+                                        val stationAnchor = undoAnchorIn(stationRowIds)
+                                        if (stationAnchor == null) undoStrip()
 
                                         if (lineup == null) {
                                             item(key = "ST_LOADING", contentType = "loading") { LineupLoadingRow() }
@@ -858,10 +987,11 @@ fun UnifiedLineupSheet(
                                                         LineupSectionHeader(text = header, color = pal.accentText, caps = true)
                                                     }
                                                 }
-                                                itemsIndexed(
-                                                    items = items,
-                                                    key = { _, it -> "p_${it.bundle.episode.id}" },
-                                                    contentType = { _, _ -> "row" }
+                                                rowsWithUndo(
+                                                    rows = items,
+                                                    idOf = { it.bundle.episode.id },
+                                                    keyOf = { "p_${it.bundle.episode.id}" },
+                                                    anchor = stationAnchor
                                                 ) { idx, item ->
                                                     StationEpisodeRow(
                                                         item = item,
@@ -884,10 +1014,11 @@ fun UnifiedLineupSheet(
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                 }
-                                                itemsIndexed(
-                                                    items = continuation,
-                                                    key = { _, it -> "c_${it.bundle.episode.id}" },
-                                                    contentType = { _, _ -> "row" }
+                                                rowsWithUndo(
+                                                    rows = continuation,
+                                                    idOf = { it.bundle.episode.id },
+                                                    keyOf = { "c_${it.bundle.episode.id}" },
+                                                    anchor = stationAnchor
                                                 ) { idx, item ->
                                                     StationEpisodeRow(
                                                         item = item,
@@ -987,7 +1118,10 @@ fun UnifiedLineupSheet(
                                                 }
                                             )
                                         }
-                                        undoStrip()
+                                        val playlistRowIds = bundles.map { it.episode.id }
+                                        shownRowIds[TAB_CHANNEL_PLAYLIST] = playlistRowIds
+                                        val playlistAnchor = undoAnchorIn(playlistRowIds)
+                                        if (playlistAnchor == null) undoStrip()
 
                                         if (load == null) {
                                             item(key = "PL_LOADING", contentType = "loading") { LineupLoadingRow() }
@@ -999,10 +1133,11 @@ fun UnifiedLineupSheet(
                                                 )
                                             }
                                         } else {
-                                            itemsIndexed(
-                                                items = bundles,
-                                                key = { _, b -> "pl_${b.episode.id}" },
-                                                contentType = { _, _ -> "row" }
+                                            rowsWithUndo(
+                                                rows = bundles,
+                                                idOf = { it.episode.id },
+                                                keyOf = { "pl_${it.episode.id}" },
+                                                anchor = playlistAnchor
                                             ) { idx, bundle ->
                                                 val epId = bundle.episode.id
                                                 val isOnAir = onAirId == epId
@@ -1028,8 +1163,15 @@ fun UnifiedLineupSheet(
                                                                 bundle.episode.title
                                                             ),
                                                             icon = Icons.Rounded.SkipNext,
-                                                            onClick = { skipOnAir(pal.accent, null, null) }
+                                                            onClick = { skipOnAir(pal.accent, null, null, TAB_CHANNEL_PLAYLIST, epId) }
                                                         )
+                                                    } else {
+                                                        null
+                                                    },
+                                                    secondaryAction = if (isOnAir) {
+                                                        markPlayedAction(bundle.episode.title, true) {
+                                                            markPlayedOnAir(pal.accent, null, TAB_CHANNEL_PLAYLIST, epId)
+                                                        }
                                                     } else {
                                                         null
                                                     },
@@ -1111,7 +1253,12 @@ fun UnifiedLineupSheet(
                                                 }
                                             )
                                         }
-                                        undoStrip()
+                                        val upNextRowIds = listOfNotNull(head?.bundle?.episode?.id) + localUpNext.map { it.episode.id }
+                                        shownRowIds[TAB_UP_NEXT] = upNextRowIds
+                                        // Never above the first row: nothing was removed before it.
+                                        val upNextAnchor = undoAnchorIn(upNextRowIds)
+                                            ?.takeUnless { it.second && it.first == upNextRowIds.firstOrNull() }
+                                        if (upNextAnchor == null) undoStrip()
 
                                         if (!upNextLoaded && localUpNext.isEmpty()) {
                                             item(key = "UN_LOADING", contentType = "loading") { LineupLoadingRow() }
@@ -1152,16 +1299,26 @@ fun UnifiedLineupSheet(
                                                             null
                                                         },
                                                         meta = lineupRowMeta(bundle, null, null),
+                                                        action = if (isOnAir) {
+                                                            markPlayedAction(bundle.episode.title, localUpNext.isNotEmpty()) {
+                                                                markPlayedOnAir(pal.accent, null, TAB_UP_NEXT, bundle.episode.id)
+                                                            }
+                                                        } else {
+                                                            null
+                                                        },
                                                         onClick = if (isOnAir) togglePlayPause else { { playUpNextEpisode(bundle) } },
                                                         onClickLabel = rowClickLabel(isOnAir, playerVm.isPlaying, tapUpNextToPlay),
                                                         onOpenInfo = { openEpisodeDetails(bundle.episode.origin, bundle.episode.id) }
                                                     )
                                                 }
+                                                // The first queued row was removed: its strip sits right under this one.
+                                                if (upNextAnchor?.first == head.bundle.episode.id) undoStrip()
                                             }
-                                            itemsIndexed(
-                                                items = localUpNext,
-                                                key = { _, b -> upNextKey(b) },
-                                                contentType = { _, _ -> "row" }
+                                            rowsWithUndo(
+                                                rows = localUpNext,
+                                                idOf = { it.episode.id },
+                                                keyOf = { upNextKey(it) },
+                                                anchor = upNextAnchor?.takeIf { it.first != head?.bundle?.episode?.id }
                                             ) { queueIdx, bundle ->
                                                 val itemKey = upNextKey(bundle)
                                                 ReorderableItem(
@@ -1485,6 +1642,18 @@ internal fun lineupRowMeta(bundle: PodcastEpisodeBundle, adjustedRemainingSec: I
         else -> prefix ?: main
     }
 }
+
+/** The On Air row's "Mark played & play next" ("Mark played" when nothing comes after it). */
+@Composable
+private fun markPlayedAction(title: String, playsNext: Boolean, onClick: () -> Unit) = LineupRowAction(
+    label = stringResource(if (playsNext) R.string.lineup_action_mark_played_next else R.string.lineup_action_mark_played),
+    contentDescription = stringResource(
+        if (playsNext) R.string.lineup_action_mark_played_next_named else R.string.lineup_action_mark_played_named,
+        title
+    ),
+    icon = Icons.Rounded.Done,
+    onClick = onClick
+)
 
 @Composable
 private fun onAirTag(accent: Color, isPlaying: Boolean, motionEnabled: Boolean) = LineupRowTag(

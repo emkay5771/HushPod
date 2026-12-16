@@ -340,4 +340,13 @@
     <string name="car_error_generic">Can\'t play this episode right now. Check HushPod on your phone when it\'s safe.</string>
     <string name="route_scanner" translatable="false">Scanner</string>
     <string name="car_tab_stations">Stations</string>
+    <string name="car_station_on_air">On air · %1$s</string>
+    <plurals name="car_station_episodes">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <string name="car_station_episodes_unlimited">∞ episodes</string>
+    <string name="car_duration_hours_minutes">%1$dh %2$dm</string>
+    <string name="car_duration_hours">%1$dh</string>
+    <string name="car_duration_minutes">%1$dm</string>
 </resources>

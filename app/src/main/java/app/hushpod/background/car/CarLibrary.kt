@@ -1,5 +1,6 @@
 package app.hushpod.background.car
 
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 
 import androidx.media3.common.MediaItem
@@ -9,6 +10,9 @@ import app.hushpod.api.db.AppDatabase
 import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.api.db.model.PodcastEpisodeDownloadState
 import app.hushpod.api.db.model.PodcastModel
+import app.hushpod.background.ActivePlaybackSource
+import app.hushpod.background.PlaybackStatePrefs
+import app.hushpod.scanner.PlaybackOrchestrator
 
 /**
  * The car's browse tree, search and voice lookups. Call from a background thread.
@@ -26,23 +30,48 @@ class CarLibrary(
 
     companion object {
         const val MAX_PODCASTS = 100
-        const val MAX_PODCAST_EPISODES = 200
+        /** Rows in a podcast's list. The car loads every row (and its artwork) before showing the list. */
+        const val MAX_PODCAST_EPISODES = 50
+        /** Episodes a voice request picks from ("play Serial" can mean an old episode of a serial show). */
+        const val MAX_VOICE_EPISODES = 200
         const val MAX_DOWNLOADS = 100
         const val MAX_SEARCH_PODCASTS = 10
         const val MAX_SEARCH_EPISODES = 30
+        private const val MAX_OPENED_CHANNEL_LISTS = 16
     }
 
     /** The host's tab limit, from its root request. */
     @Volatile
     var rootLimit: Int = 4
 
+    /** Station and playlist lists the car has opened (newest last), so they can be refreshed when playback moves on. */
+    private val openedChannelLists = LinkedHashSet<String>()
+
+    fun openedChannelLists(): List<String> = synchronized(openedChannelLists) { openedChannelLists.toList() }
+
+    private fun rememberChannelList(mediaId: String) = synchronized(openedChannelLists) {
+        openedChannelLists.remove(mediaId)
+        openedChannelLists.add(mediaId)
+        while (openedChannelLists.size > MAX_OPENED_CHANNEL_LISTS) openedChannelLists.remove(openedChannelLists.first())
+    }
+
     private suspend fun isScannerEnabled(): Boolean {
         val ctx = context ?: return false
         return app.hushpod.SettingsRepository(ctx).scanner.scannerEnabled.firstOrNull() ?: true
     }
 
+    private suspend fun carTabOrder(): List<String> {
+        val ctx = context ?: return app.hushpod.CarTabKeys.DEFAULT
+        return app.hushpod.SettingsRepository(ctx).car.tabOrder.firstOrNull() ?: app.hushpod.CarTabKeys.DEFAULT
+    }
+
+    private suspend fun hidePlayedInPodcasts(): Boolean {
+        val ctx = context ?: return false
+        return app.hushpod.SettingsRepository(ctx).car.hidePlayedInPodcasts.firstOrNull() ?: false
+    }
+
     suspend fun children(parentId: String): List<MediaItem> = when (parentId) {
-        CarIds.ROOT -> items.tabs(rootLimit, scannerEnabled = isScannerEnabled())
+        CarIds.ROOT -> items.tabs(rootLimit, scannerEnabled = isScannerEnabled(), order = carTabOrder())
         CarIds.TAB_STATIONS -> stationsTab()
         CarIds.TAB_UP_NEXT -> upNext()
         CarIds.TAB_NEW -> newTab()
@@ -50,23 +79,28 @@ class CarLibrary(
         CarIds.TAB_DOWNLOADS -> downloads()
         CarIds.LEGACY_CONTINUE -> episodeRows(continuing(), mixed = true)
         CarIds.CHANNEL_UP_NEXT -> upNext()
-        else -> when {
-            parentId.startsWith(CarIds.STATION_PREFIX) ->
-                channelEpisodes(app.hushpod.background.ActivePlaybackSource.Station(parentId.removePrefix(CarIds.STATION_PREFIX)))
-            parentId.startsWith(CarIds.LIST_PREFIX) -> {
-                val listId = parentId.removePrefix(CarIds.LIST_PREFIX).toIntOrNull()
-                if (listId != null) channelEpisodes(app.hushpod.background.ActivePlaybackSource.Playlist(listId)) else emptyList()
+        else -> {
+            val channel = CarIds.channelSource(parentId)
+            when {
+                channel != null -> {
+                    rememberChannelList(parentId)
+                    channelEpisodes(channel)
+                }
+                parentId.startsWith(CarIds.PODCAST_PREFIX) ->
+                    podcastEpisodes(parentId.removePrefix(CarIds.PODCAST_PREFIX))
+                else -> emptyList()
             }
-            parentId.startsWith(CarIds.PODCAST_PREFIX) ->
-                podcastEpisodes(parentId.removePrefix(CarIds.PODCAST_PREFIX))
-            else -> emptyList()
         }
     }
 
-    private suspend fun channelEpisodes(source: app.hushpod.background.ActivePlaybackSource): List<MediaItem> {
+    /**
+     * A station's or playlist's episodes in play order. Each row's id names the channel too, so tapping it
+     * plays that episode within the channel instead of leaving it.
+     */
+    private suspend fun channelEpisodes(source: ActivePlaybackSource): List<MediaItem> {
         val ctx = context ?: return emptyList()
         val settingsRepo = app.hushpod.SettingsRepository(ctx)
-        val playlist = app.hushpod.scanner.PlaybackOrchestrator.buildPlaylistForSource(ctx, db, settingsRepo, source)
+        val playlist = PlaybackOrchestrator.buildPlaylistForSource(ctx, db, settingsRepo, source)
             ?: return emptyList()
         val epIds = playlist.mediaItems.mapNotNull {
             it.mediaMetadata.extras?.getString(app.hushpod.api.db.model.MediaMetadataExtra.EPISODE_ID.name)
@@ -74,46 +108,51 @@ class CarLibrary(
         if (epIds.isEmpty()) return emptyList()
         val byId = db.podcastEpisodes().getByIds(epIds).associateBy { it.episode.id }
         val ordered = epIds.mapNotNull { byId[it] }
-        return episodeRows(ordered, mixed = true)
+        // A station with nothing left can hand over to another station or to Up Next: its rows then play there.
+        val playsIn = playlist.source
+        return episodeRows(ordered.map { CarSections.Row(it, null) }, mixed = true) { id ->
+            if (playsIn is ActivePlaybackSource.UpNext) CarIds.episode(id)
+            else CarIds.channelEpisode(CarIds.channel(playsIn), id)
+        }
     }
 
     /** One item by id, for the car's "get item" requests. */
-    suspend fun item(mediaId: String): MediaItem? = when {
-        mediaId == CarIds.ROOT -> items.root()
-        mediaId.startsWith("tab:") -> items.tabs(scannerEnabled = isScannerEnabled()).firstOrNull { it.mediaId == mediaId }
-        mediaId == CarIds.CHANNEL_UP_NEXT ||
-            mediaId.startsWith(CarIds.STATION_PREFIX) ||
-            mediaId.startsWith(CarIds.LIST_PREFIX) -> singleStationChannelItem(mediaId)
-        mediaId.startsWith(CarIds.PODCAST_PREFIX) ->
-            db.podcasts().getSync(mediaId.removePrefix(CarIds.PODCAST_PREFIX))?.let { items.podcast(it) }
-        mediaId.startsWith(CarIds.EPISODE_PREFIX) ->
-            db.podcastEpisodes().getSyncNullable(mediaId.removePrefix(CarIds.EPISODE_PREFIX))
-                ?.let { episodeRows(listOf(it), mixed = true).firstOrNull() }
-        else -> null
+    suspend fun item(mediaId: String): MediaItem? {
+        CarIds.parseEpisode(mediaId)?.let { ref ->
+            val bundle = db.podcastEpisodes().getSyncNullable(ref.episodeId) ?: return null
+            return episodeRows(listOf(CarSections.Row(bundle, null)), mixed = true) { mediaId }.firstOrNull()
+        }
+        return when {
+            mediaId == CarIds.ROOT -> items.root()
+            mediaId.startsWith("tab:") -> items.tabs(scannerEnabled = isScannerEnabled(), order = carTabOrder()).firstOrNull { it.mediaId == mediaId }
+            mediaId == CarIds.CHANNEL_UP_NEXT || CarIds.isChannelList(mediaId) -> singleStationChannelItem(mediaId)
+            mediaId.startsWith(CarIds.PODCAST_PREFIX) ->
+                db.podcasts().getSync(mediaId.removePrefix(CarIds.PODCAST_PREFIX))?.let { items.podcast(it) }
+            else -> null
+        }
     }
 
     private suspend fun singleStationChannelItem(mediaId: String): MediaItem? {
         val ctx = context ?: return null
         val settingsRepo = app.hushpod.SettingsRepository(ctx)
-        val channels = app.hushpod.scanner.PlaybackOrchestrator.getOrderedDialChannels(db, settingsRepo)
+        val activeRaw = PlaybackStatePrefs.loadActiveSource(ctx)
+        val channels = PlaybackOrchestrator.getOrderedDialChannels(db, settingsRepo, ctx, activeRaw)
         val targetSourceRaw = when {
-            mediaId == CarIds.CHANNEL_UP_NEXT -> app.hushpod.background.ActivePlaybackSource.UpNext.raw
-            mediaId.startsWith(CarIds.STATION_PREFIX) -> mediaId
-            mediaId.startsWith(CarIds.LIST_PREFIX) -> mediaId
-            else -> return null
+            mediaId == CarIds.CHANNEL_UP_NEXT -> ActivePlaybackSource.UpNext.raw
+            else -> CarIds.channelSource(mediaId)?.raw ?: return null
         }
         val ch = channels.firstOrNull { it.source.raw == targetSourceRaw } ?: return null
         val podcastsByOrigin = db.podcasts().allSync().associateBy { it.origin }
-        val activeRaw = app.hushpod.background.PlaybackStatePrefs.loadActiveSource(ctx)
         return buildStationChannelMediaItem(ctx, ch, podcastsByOrigin, activeRaw)
     }
 
     private suspend fun stationsTab(): List<MediaItem> {
         val ctx = context ?: return upNext()
         val settingsRepo = app.hushpod.SettingsRepository(ctx)
-        val channels = app.hushpod.scanner.PlaybackOrchestrator.getOrderedDialChannels(db, settingsRepo)
+        val activeRaw = PlaybackStatePrefs.loadActiveSource(ctx)
+        // With the active source, a playing playlist that isn't on the Scanner still gets its tile.
+        val channels = PlaybackOrchestrator.getOrderedDialChannels(db, settingsRepo, ctx, activeRaw)
         val podcastsByOrigin = db.podcasts().allSync().associateBy { it.origin }
-        val activeRaw = app.hushpod.background.PlaybackStatePrefs.loadActiveSource(ctx)
 
         return channels.map { ch ->
             buildStationChannelMediaItem(ctx, ch, podcastsByOrigin, activeRaw)
@@ -127,19 +166,34 @@ class CarLibrary(
         activeRaw: String
     ): MediaItem {
         val isOnAir = ch.source.raw == activeRaw
-        val sub = buildString {
-            if (isOnAir) append("On air · ")
-            append(ch.subtitle)
-            if (ch.badgeCountText != "0") append(" · ${ch.badgeCountText} ep")
+        val count = when (ch.badgeCountText) {
+            "", "0" -> null
+            "∞" -> items.string(R.string.car_station_episodes_unlimited)
+            else -> ch.badgeCountText.toIntOrNull()?.let { items.quantityString(R.plurals.car_station_episodes, it, it) }
         }
+        val details = listOfNotNull(ch.subtitle.takeIf { it.isNotBlank() }, count).joinToString(items.strings.separator)
+        val sub = if (isOnAir) items.string(R.string.car_station_on_air, details) else details
+        // Sections follow the dial: Up Next on its own at the top, then "Stations", then "Playlists".
         return when (val src = ch.source) {
             is app.hushpod.background.ActivePlaybackSource.UpNext -> {
+                // Like the stations: a mosaic of the shows queued up, or the Up Next glyph when it's empty.
+                // On air, the preview leaves out the playing episode, so its show leads the mosaic.
+                val playing = if (isOnAir) currentEpisodeId()?.let { db.podcastEpisodes().getSyncNullable(it) } else null
+                val artUrls = (listOfNotNull(playing) + ch.previewBundles)
+                    .mapNotNull { b -> podcastsByOrigin[b.episode.origin]?.imageUrl ?: b.episode.imageUrl }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                val mosaicUri = if (artUrls.isEmpty()) null else StationMosaicProvider.getOrCreateMosaicUri(
+                    context = ctx,
+                    stationKey = "up_next",
+                    accentColorHex = ch.accentColor,
+                    artworkUrls = artUrls
+                )
                 items.stationChannel(
                     mediaId = CarIds.CHANNEL_UP_NEXT,
                     title = ch.title,
                     subtitle = sub,
-                    artworkUri = items.resourceUri(R.drawable.ic_car_up_next),
-                    groupTitle = items.string(R.string.car_tab_stations)
+                    artworkUri = mosaicUri ?: items.resourceUri(R.drawable.ic_car_up_next)
                 )
             }
             is app.hushpod.background.ActivePlaybackSource.Station -> {
@@ -175,7 +229,7 @@ class CarLibrary(
                     title = ch.title,
                     subtitle = sub,
                     artworkUri = mosaicUri,
-                    groupTitle = items.string(R.string.car_tab_stations)
+                    groupTitle = items.string(R.string.car_section_playlists)
                 )
             }
         }
@@ -186,20 +240,44 @@ class CarLibrary(
         val ctx = context ?: return null
         if (!isScannerEnabled()) return null
         val settingsRepo = app.hushpod.SettingsRepository(ctx)
-        val channels = app.hushpod.scanner.PlaybackOrchestrator.getOrderedDialChannels(db, settingsRepo)
+        val channels = PlaybackOrchestrator.getOrderedDialChannels(
+            db, settingsRepo, ctx, PlaybackStatePrefs.loadActiveSource(ctx)
+        )
         val cleaned = query.replace(Regex("""\b(?:station|radio|playlist|channel)\b""", RegexOption.IGNORE_CASE), " ").trim()
         return CarVoice.matchPodcast(cleaned.ifBlank { query }, channels.map { it.source to it.title })
     }
 
+    /**
+     * Up Next as its tile plays it. While a station or playlist plays, the player's episode isn't Up Next's,
+     * so the list starts with the Up Next episode you left partway through. After a cold start (Up Next,
+     * nothing loaded) it starts with the episode Play would resume, not the next one in the queue.
+     */
     private suspend fun upNext(): List<MediaItem> {
-        val currentId = currentEpisodeId()
-        val queuedIds = db.playbackQueue().getQueueSync().map { it.episodeId }
-        val allIds = (listOfNotNull(currentId) + queuedIds).distinct()
+        val ctx = context
+        val upNextActive = ctx == null || PlaybackStatePrefs.isUpNextActive(ctx)
+        val playerEpisodeId = currentEpisodeId()
+        val lastUpNextEpisodeId = when {
+            ctx == null -> null
+            !upNextActive -> PlaybackOrchestrator.savedUpNextInProgressId(ctx, db)
+            // The saved queue holds only what comes after the current episode; the player has none yet.
+            playerEpisodeId == null -> db.podcastHistory().getLast().first()?.episode?.id
+                ?.let { db.podcastEpisodes().getSyncNullable(it) }
+                ?.takeIf { it.playState?.played != true }
+                ?.episode?.id
+            else -> null
+        }
+        val pick = CarSections.upNextPick(
+            upNextActive = upNextActive,
+            playerEpisodeId = playerEpisodeId,
+            queuedIds = db.playbackQueue().getQueueSync().map { it.episodeId },
+            lastUpNextEpisodeId = lastUpNextEpisodeId
+        )
+        val allIds = (listOfNotNull(pick.nowPlayingId) + pick.queuedIds).distinct()
         if (allIds.isEmpty()) return emptyList()
         val byId = db.podcastEpisodes().getByIds(allIds).associateBy { it.episode.id }
         val rows = CarSections.upNext(
-            current = currentId?.let { byId[it] },
-            queued = queuedIds.mapNotNull { byId[it] },
+            current = pick.nowPlayingId?.let { byId[it] },
+            queued = pick.queuedIds.mapNotNull { byId[it] },
             id = { it.episode.id },
             nowPlayingTitle = items.string(R.string.car_section_now_playing),
             upNextTitle = items.string(R.string.route_up_next)
@@ -224,7 +302,7 @@ class CarLibrary(
 
     private suspend fun podcasts(): List<MediaItem> =
         db.podcastSubscriptions().getByNewEpisodes(limit = MAX_PODCASTS, offset = 0)
-            .map { items.podcast(it.podcast) }
+            .map { items.podcast(it.podcast, newCount = it.subscription.newEpisodes) }
 
     private suspend fun downloads(): List<MediaItem> = episodeRows(
         db.podcastEpisodes().getDownloadedForCar(PodcastEpisodeDownloadState.DOWNLOADED.value, MAX_DOWNLOADS),
@@ -233,16 +311,23 @@ class CarLibrary(
 
     private suspend fun podcastEpisodes(origin: String): List<MediaItem> {
         val podcast = db.podcasts().getSync(origin)
+        val dao = db.podcastEpisodes()
+        // "Hide played episodes" (phone Settings > Android Auto); a show with nothing unplayed lists everything.
+        val hidePlayed = hidePlayedInPodcasts()
         return if (podcast != null && podcast.isSerial()) {
+            val episodes = (if (hidePlayed) dao.getUnplayedForCarSerial(origin, MAX_PODCAST_EPISODES) else emptyList())
+                .ifEmpty { dao.getForCarSerial(origin, MAX_PODCAST_EPISODES) }
             val rows = CarSections.serial(
-                episodes = db.podcastEpisodes().getForCarSerial(origin, MAX_PODCAST_EPISODES),
+                episodes = episodes,
                 season = { it.episode.season },
                 seasonTitle = { items.string(R.string.car_section_season, it) },
                 otherTitle = items.string(R.string.car_section_other)
             )
             episodeRows(rows, mixed = false)
         } else {
-            episodeRows(db.podcastEpisodes().get(origin = origin, limit = MAX_PODCAST_EPISODES, offset = 0), mixed = false)
+            val episodes = (if (hidePlayed) dao.getUnplayedForCar(origin, MAX_PODCAST_EPISODES) else emptyList())
+                .ifEmpty { dao.get(origin = origin, limit = MAX_PODCAST_EPISODES, offset = 0) }
+            episodeRows(episodes, mixed = false)
         }
     }
 
@@ -276,35 +361,55 @@ class CarLibrary(
         val subs = db.podcastSubscriptions().getByNewEpisodes(limit = 500, offset = 0).map { it.podcast }
         val origin = CarVoice.matchPodcast(query, subs.map { it.origin to it.fetchTitle() })
         if (origin != null) {
-            val podcast = subs.first { it.origin == origin }
-            val episodes = db.podcastEpisodes().get(origin = origin, limit = MAX_PODCAST_EPISODES, offset = 0)
-            val serialOrder = if (podcast.isSerial()) {
-                db.podcastEpisodes().getForCarSerial(origin, MAX_PODCAST_EPISODES).map { it.episode.id }
-            } else emptyList()
-            val id = CarVoice.pickEpisode(
-                episodes.map {
-                    CarVoice.Candidate(
-                        id = it.episode.id,
-                        pubDate = it.episode.pubDate,
-                        positionSec = it.playState?.state ?: 0,
-                        played = it.playState?.played == true,
-                        lastUpdate = it.playState?.lastUpdate ?: 0L
-                    )
-                },
-                serialOrder
-            )
-            if (id != null) return episodes.first { it.episode.id == id }
+            pickPodcastEpisode(subs.first { it.origin == origin })?.let { return it }
         }
         val q = query.trim()
         if (q.length < 2) return null
         return db.podcastEpisodes().searchForCar(q, 1).firstOrNull()
     }
 
+    /**
+     * The episode a podcast plays when it's played as a whole (its tile's play button, or "play <podcast>"): the
+     * one in progress, else the next unplayed (in series order for serial shows). Null when there's nothing left.
+     */
+    suspend fun pickPodcastEpisode(podcast: PodcastModel): PodcastEpisodeBundle? {
+        val origin = podcast.origin
+        val episodes = db.podcastEpisodes().get(origin = origin, limit = MAX_VOICE_EPISODES, offset = 0)
+        val serialOrder = if (podcast.isSerial()) {
+            db.podcastEpisodes().getForCarSerial(origin, MAX_VOICE_EPISODES).map { it.episode.id }
+        } else emptyList()
+        val id = CarVoice.pickEpisode(
+            episodes.map {
+                CarVoice.Candidate(
+                    id = it.episode.id,
+                    pubDate = it.episode.pubDate,
+                    positionSec = it.playState?.state ?: 0,
+                    played = it.playState?.played == true,
+                    lastUpdate = it.playState?.lastUpdate ?: 0L
+                )
+            },
+            serialOrder
+        ) ?: return null
+        return episodes.firstOrNull { it.episode.id == id }
+    }
+
+    /** [pickPodcastEpisode] for a podcast tile's id ("podcast:<origin>"); null for any other id. */
+    suspend fun pickPodcastEpisode(mediaId: String): PodcastEpisodeBundle? {
+        if (!mediaId.startsWith(CarIds.PODCAST_PREFIX)) return null
+        val podcast = db.podcasts().getSync(mediaId.removePrefix(CarIds.PODCAST_PREFIX)) ?: return null
+        return pickPodcastEpisode(podcast)
+    }
+
     private suspend fun episodeRows(list: List<PodcastEpisodeBundle>, mixed: Boolean): List<MediaItem> =
         episodeRows(list.map { CarSections.Row(it, null) }, mixed)
 
+    /** @param mediaId each row's media id from its episode id (plain "episode:<id>" unless a channel scopes it). */
     @JvmName("episodeRowsGrouped")
-    private suspend fun episodeRows(rows: List<CarSections.Row<PodcastEpisodeBundle>>, mixed: Boolean): List<MediaItem> {
+    private suspend fun episodeRows(
+        rows: List<CarSections.Row<PodcastEpisodeBundle>>,
+        mixed: Boolean,
+        mediaId: (String) -> String = CarIds::episode
+    ): List<MediaItem> {
         if (rows.isEmpty()) return emptyList()
         val queued = db.playbackQueue().getQueueSync().mapTo(HashSet()) { it.episodeId }
         val current = currentEpisodeId()
@@ -327,7 +432,8 @@ class CarLibrary(
                         played = b.playState?.played == true
                     )
                 ),
-                groupTitle = row.group
+                groupTitle = row.group,
+                mediaId = mediaId(id)
             )
         }
     }

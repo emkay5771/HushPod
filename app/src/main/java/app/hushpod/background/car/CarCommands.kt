@@ -10,14 +10,15 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.R
 import app.hushpod.background.HushCastEngineBridge
 import app.hushpod.ui.dialog.bottomsheet.media.formatAdDisplayLabel
 
 /**
- * Android Auto's Now Playing extras: Skip sponsor / Undo, Next chapter, the live subtitle, and
- * plain-language errors.
+ * Android Auto's Now Playing extras: Skip sponsor / Undo, Skip episode / Undo, Next chapter, the live
+ * subtitle, and plain-language errors.
  *
  * Android Auto shows the platform session's buttons, which the phone's notification shares, so all
  * of this is on only while the phone is connected to a car ("car mode"). Main thread only.
@@ -32,9 +33,18 @@ class CarCommands(
     private val onButtonsChanged: () -> Unit,
     private val jumpToNextChapter: () -> Boolean,
     /** Asks the car to reload its lists (Up Next, New, Downloads). */
-    private val onListsChanged: () -> Unit
+    private val onListsChanged: () -> Unit,
+    /** Whether the playing episode can be skipped: a station's, or a playlist's with one after it. */
+    private val canSkipEpisode: () -> Boolean = { false },
+    /** Skips the playing episode (PlaybackService.skipCurrentEpisode), which calls [onEpisodeSkipped]. */
+    private val skipEpisode: () -> Unit = {},
+    /** Undoes a skip by its token (PlaybackService.undoSkip). */
+    private val undoEpisodeSkip: (String) -> Unit = {}
 ) {
     private var carConnected = false
+    private var skipAvailable = false
+    /** The last episode skip, offered as "Undo episode skip" for [EPISODE_UNDO_MS]. */
+    private var episodeUndoToken: String? = null
     private val handler = Handler(Looper.getMainLooper())
 
     val isCarMode: Boolean get() = carConnected
@@ -53,7 +63,8 @@ class CarCommands(
             scheduleTick()
         } else {
             handler.removeCallbacks(tick)
-            handler.removeCallbacks(clearNotice)
+            handler.removeCallbacks(expireEpisodeUndo)
+            episodeUndoToken = null
             state = CarNowPlaying.NONE
             sessionPlayer.subtitle = null
             clearError()
@@ -80,10 +91,13 @@ class CarCommands(
         if (!isCarMode) return
         val next = compute()
         sessionPlayer.subtitle = next.subtitle
+        val skippable = canSkipEpisode()
         val changed = (next.skipAdToMs != null) != (state.skipAdToMs != null) ||
             next.showUndo != state.showUndo ||
-            next.hasNextChapter != state.hasNextChapter
+            next.hasNextChapter != state.hasNextChapter ||
+            skippable != skipAvailable
         state = next
+        skipAvailable = skippable
         if (changed || forceButtons) onButtonsChanged()
     }
 
@@ -143,12 +157,43 @@ class CarCommands(
 
     private val reloadLists = Runnable { onListsChanged() }
 
+    // ---- episode skips ----
+
+    /**
+     * An episode was skipped (this button, the steering wheel's Next, Assistant or the phone): offer Undo for a
+     * while. Any thread.
+     */
+    fun onEpisodeSkipped(tokenId: String) {
+        handler.post {
+            if (!isCarMode) return@post
+            episodeUndoToken = tokenId
+            handler.removeCallbacks(expireEpisodeUndo)
+            handler.postDelayed(expireEpisodeUndo, EPISODE_UNDO_MS)
+            refresh(forceButtons = true)
+        }
+    }
+
+    /** A skip was undone (here or on the phone): its Undo goes. Any thread. */
+    fun onEpisodeSkipUndone(tokenId: String) {
+        handler.post {
+            if (episodeUndoToken != tokenId) return@post
+            episodeUndoToken = null
+            handler.removeCallbacks(expireEpisodeUndo)
+            refresh(forceButtons = true)
+        }
+    }
+
+    private val expireEpisodeUndo = Runnable {
+        episodeUndoToken = null
+        refresh(forceButtons = true)
+    }
+
     // ---- buttons ----
 
     /** The car's extra buttons, in priority order, before Speed. Empty outside car mode. */
     fun buttons(): List<CommandButton> {
         if (!isCarMode) return emptyList()
-        val list = ArrayList<CommandButton>(2)
+        val list = ArrayList<CommandButton>(3)
         if (state.showUndo) {
             list += CommandButton.Builder(CommandButton.ICON_UNDEFINED)
                 .setCustomIconResId(R.drawable.ic_car_undo)
@@ -164,8 +209,26 @@ class CarCommands(
                 .setSlots(CommandButton.SLOT_OVERFLOW)
                 .build()
         }
-        if (state.hasNextChapter) {
+        if (episodeUndoToken != null) {
+            list += CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+                .setCustomIconResId(R.drawable.ic_car_undo)
+                .setSessionCommand(SessionCommand(CarActions.UNDO_SKIP_EPISODE, Bundle.EMPTY))
+                .setDisplayName(context.getString(R.string.car_action_undo_skip_episode))
+                .setSlots(CommandButton.SLOT_OVERFLOW)
+                .build()
+        } else if (skipAvailable) {
+            // The touchscreen's forward slot seeks, so this is the only way to skip an episode by touch.
             list += CommandButton.Builder(CommandButton.ICON_NEXT)
+                .setCustomIconResId(R.drawable.ic_car_skip_episode)
+                .setSessionCommand(SessionCommand(CarActions.SKIP_EPISODE, Bundle.EMPTY))
+                .setDisplayName(context.getString(R.string.car_action_skip_episode))
+                .setSlots(CommandButton.SLOT_OVERFLOW)
+                .build()
+        }
+        if (state.hasNextChapter) {
+            // Its own icon: Media3's Next (⏭) is Skip episode's.
+            list += CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+                .setCustomIconResId(R.drawable.ic_car_next_chapter)
                 .setSessionCommand(SessionCommand(CarActions.NEXT_CHAPTER, Bundle.EMPTY))
                 .setDisplayName(context.getString(R.string.car_action_next_chapter))
                 .setSlots(CommandButton.SLOT_OVERFLOW)
@@ -195,6 +258,14 @@ class CarCommands(
                 }
             }
             CarActions.NEXT_CHAPTER -> jumpToNextChapter()
+            CarActions.SKIP_EPISODE -> if (skipAvailable) skipEpisode()
+            CarActions.UNDO_SKIP_EPISODE -> episodeUndoToken?.let { token ->
+                // Back to Skip episode now: onEpisodeSkipUndone won't find this token any more.
+                episodeUndoToken = null
+                handler.removeCallbacks(expireEpisodeUndo)
+                undoEpisodeSkip(token)
+                refresh(forceButtons = true)
+            }
             else -> return false
         }
         refresh()
@@ -220,21 +291,23 @@ class CarCommands(
         showError(PlaybackException(text, null, error.errorCode))
     }
 
-    /** A voice request found nothing. Shown for a few seconds; playback is untouched. */
-    fun showNotFound(query: String) {
-        if (!isCarMode) return
-        showError(
-            PlaybackException(
-                context.getString(R.string.car_error_not_found, query),
-                null,
-                PlaybackException.ERROR_CODE_UNSPECIFIED
-            )
-        )
-        handler.removeCallbacks(clearNotice)
-        handler.postDelayed(clearNotice, NOTICE_MS)
+    /** A voice request found nothing. A passing message; playback is untouched. */
+    fun showNotFound(query: String, controller: MediaSession.ControllerInfo? = null) {
+        if (controller == null && !isCarMode) return
+        showNotice(context.getString(R.string.car_error_not_found, query), SessionError.ERROR_UNKNOWN, controller)
     }
 
-    private val clearNotice = Runnable { clearError() }
+    /**
+     * A passing message for [controller] (the one that asked), or for the car through the platform session
+     * when null. It's a non-fatal error: the car shows it briefly and the player's state is untouched, unlike
+     * [showError], which puts the session in an error state until cleared.
+     */
+    fun showNotice(text: String, code: Int, controller: MediaSession.ControllerInfo? = null) {
+        val s = session() ?: return
+        val target = controller ?: s.mediaNotificationControllerInfo
+        val error = SessionError(code, text)
+        if (target != null) s.sendError(target, error) else s.sendError(error)
+    }
 
     private fun showError(e: PlaybackException) {
         val s = session() ?: return
@@ -258,7 +331,8 @@ class CarCommands(
 
     companion object {
         private const val TICK_MS = 1000L
-        private const val NOTICE_MS = 6000L
         private const val LISTS_DELAY_MS = 1500L
+        /** How long "Undo episode skip" stays: long enough to reach at a glance, short enough not to linger. */
+        private const val EPISODE_UNDO_MS = 10_000L
     }
 }

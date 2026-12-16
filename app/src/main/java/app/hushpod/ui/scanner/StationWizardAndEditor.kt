@@ -6,6 +6,7 @@
 
 package app.hushpod.ui.scanner
 
+import app.hushpod.ui.theme.expressiveMenuShape
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -45,6 +46,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -59,6 +64,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.AllInclusive
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.FamilyRestroom
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.FormatListNumbered
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.StopCircle
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
@@ -68,6 +90,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Folder
@@ -121,9 +144,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -137,8 +162,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
@@ -174,6 +201,7 @@ import app.hushpod.scanner.HushStationSharePayload
 import app.hushpod.scanner.PlaybackOrchestrator
 import app.hushpod.scanner.ResolvedShowType
 import app.hushpod.scanner.ScannerPalette
+import app.hushpod.scanner.TonalStationPalette
 import app.hushpod.scanner.ShowCadence
 import app.hushpod.scanner.StarterStationTemplate
 import app.hushpod.scanner.ShowTypeClassifier
@@ -212,15 +240,6 @@ private fun stationSpeedLabel(speed: Float?, globalSpeed: Float? = null): String
     return AudioPolicyResolver.formatSpeed(speed)
 }
 
-@Composable
-private fun stationSpeedChipLabel(speed: Float?, globalSpeed: Float): String {
-    return if (speed == null || speed <= 0f) {
-        stringResource(R.string.station_editor_speed_default_value, AudioPolicyResolver.formatSpeed(globalSpeed))
-    } else {
-        AudioPolicyResolver.formatSpeed(speed)
-    }
-}
-
 /** "Midnight", or the hour in the phone's own clock format ("4:00 AM" / "04:00"). */
 @Composable
 private fun dayStartHourLabel(hour: Int): String {
@@ -239,6 +258,23 @@ private val DAY_START_HOURS = listOf(0, 4, 17, 21)
 
 /** Debounce for the lineup preview: a drag swaps the order many times a second; build once it settles. */
 private const val PREVIEW_DEBOUNCE_MS = 150L
+
+private const val WIZARD_STEPS = 4
+
+/** The Wizard's side margins. */
+private val WIZARD_SIDE_PADDING = 20.dp
+
+/** Lays this out [by] wider on each side, past its parent's side margins, so it runs to the screen edges. */
+private fun Modifier.bleedHorizontally(by: Dp): Modifier = layout { measurable, constraints ->
+    val extra = (by * 2).roundToPx()
+    val wide = if (constraints.hasBoundedWidth) {
+        constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra)
+    } else {
+        constraints
+    }
+    val placeable = measurable.measure(wide)
+    layout((placeable.width - extra).coerceAtLeast(0), placeable.height) { placeable.place(-extra / 2, 0) }
+}
 
 private enum class AudioPresetChoice(@StringRes val labelRes: Int, @StringRes val summaryRes: Int) {
     DEFAULT(R.string.station_editor_preset_default, R.string.station_editor_preset_default_summary),
@@ -294,7 +330,8 @@ internal fun starterTemplateTileRes(templateId: String): Int? =
 @StringRes
 private fun wizardStepNameRes(step: Int): Int = when (step) {
     1 -> R.string.station_editor_step_shows
-    2 -> R.string.station_editor_step_play_style
+    2 -> R.string.station_editor_step_play_order
+    3 -> R.string.station_editor_step_episodes_and_sound
     else -> R.string.station_editor_step_name_and_look
 }
 
@@ -372,17 +409,9 @@ private fun computeDisplayedOrigins(
 }
 
 @Composable
-private fun nextEpisodeCue(
-    item: StationLineupItem?,
-    mode: StationMode,
-    showType: ResolvedShowType?
-): String {
+private fun nextEpisodeCue(item: StationLineupItem?): String {
     if (item == null) {
-        return if (mode == StationMode.CATCH_UP && showType == ResolvedShowType.NEWS) {
-            stringResource(R.string.station_editor_cue_skipped_in_catch_up)
-        } else {
-            stringResource(R.string.station_editor_cue_caught_up)
-        }
+        return stringResource(R.string.station_editor_cue_caught_up)
     }
     val age = releaseAgeLabel(item.bundle.episode.pubDateMs)
     val dur = listeningTimeShort(item.adjustedRemainingSec)
@@ -458,6 +487,7 @@ private fun DayStartControl(
                 Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
             }
             DropdownMenu(
+                shape = expressiveMenuShape,
                 expanded = menuOpen,
                 onDismissRequest = { menuOpen = false }
             ) {
@@ -679,11 +709,13 @@ private fun StationSwitchRow(
 }
 
 /**
- * 3-Step Progressive Disclosure New Station Wizard:
- * Step 1: Starter Template, From Folder, or Scratch
- * Step 2: Select & Order Shows + Playback Mode
- * Step 3: Name, Icon, Color & Live Lineup Preview
- * "All settings" shows every section on one scrolling page (same content, same Create buttons).
+ * New Station Wizard, one question per step:
+ * Step 1: Shows (a quick starter, a folder, or picked shows)
+ * Step 2: Play order (play style, show order, what plays when the fresh episodes run out)
+ * Step 3: Episodes & sound (length, age, offline; Clean Audio, "Wait until checked", speed)
+ * Step 4: Name & look
+ * The lineup preview is pinned above the buttons once shows are picked. "All settings" shows every
+ * section on one scrolling page in the Editor's order (same content, same Create buttons).
  *
  * [initialTemplateId]: a [StationSelectionEngine.STARTER_TEMPLATES] id applied once the shows load, exactly
  * as if it were tapped on step 1; the user reviews the picked shows and creates it through the normal flow.
@@ -745,7 +777,9 @@ fun NewStationWizardSheet(
     var recencyFilter by remember { mutableStateOf(StationRecencyFilter.ANYTIME) }
     // A new station's day starts at midnight ("Today" = since midnight); 4 AM etc. are opt-in.
     var dayStartHour by remember { mutableIntStateOf(0) }
-    var fallback by remember { mutableStateOf(StationFallback.STOP) }
+    // Like the starters: once the fresh episodes run out, older unplayed ones follow.
+    var fallback by remember { mutableStateOf(StationFallback.KEEP_PLAYING) }
+    var rolloverStationId by remember { mutableStateOf<String?>(null) }
     var filterLevel by remember { mutableStateOf<String?>(null) }
     var filterExplicit by remember { mutableStateOf<Boolean?>(null) }
     var filterReligious by remember { mutableStateOf<Boolean?>(null) }
@@ -757,9 +791,12 @@ fun NewStationWizardSheet(
     var sourceFolderId by remember { mutableStateOf(initialFolder?.id) }
 
     var showSearchQuery by remember { mutableStateOf("") }
+    // What "Clear" removed, so the same button can offer Undo until the selection changes again.
+    var clearedSelection by remember { mutableStateOf<ClearedShowSelection?>(null) }
     var showFolderFilterId by remember { mutableStateOf<String?>(null) }
-    var refineExpanded by remember { mutableStateOf(false) }
-    var speedMenuOpen by remember { mutableStateOf(false) }
+    // "Another station" picks from these.
+    val otherStations by remember(db) { db.stations().observeActiveStations() }
+        .collectAsState(initial = emptyList())
 
     val selectedOrigins = remember {
         mutableStateListOf<String>().apply {
@@ -800,7 +837,7 @@ fun NewStationWizardSheet(
         recencyFilter = recencyFilter,
         dayStartHour = dayStartHour,
         fallback = fallback,
-        rolloverStationId = null,
+        rolloverStationId = rolloverStationId,
         downloadedOnly = downloadedOnly,
         keepOfflineCount = keepOfflineCount,
         filterLevel = filterLevel,
@@ -820,13 +857,50 @@ fun NewStationWizardSheet(
     // A starter tapped (or passed in) while the shows' episodes still load; its tile shows a spinner.
     var loadingTemplateId by remember { mutableStateOf<String?>(null) }
     var templateJob by remember { mutableStateOf<Job?>(null) }
+    // What the Wizard held before a starter filled it: tapping the selected starter again puts it back.
+    var beforeStarter by remember { mutableStateOf<StationDraftSnapshot?>(null) }
+    fun restoreWizardDraft(d: StationDraftSnapshot) {
+        clearedSelection = null
+        name = d.name
+        iconId = d.iconId
+        accentHex = d.accentHex
+        stationScope = d.scope
+        mode = d.mode
+        durationFilter = d.durationFilter
+        recencyFilter = d.recencyFilter
+        dayStartHour = d.dayStartHour
+        fallback = d.fallback
+        rolloverStationId = d.rolloverStationId
+        downloadedOnly = d.downloadedOnly
+        keepOfflineCount = d.keepOfflineCount
+        filterLevel = d.filterLevel
+        filterExplicit = d.filterExplicit
+        filterReligious = d.filterReligious
+        adPolicy = d.adPolicy
+        speed = d.speed
+        holdUntilClean = d.holdUntilClean
+        sourceFolderId = d.sourceFolderId
+        selectedOrigins.clear()
+        selectedOrigins.addAll(d.shows.map { it.origin })
+    }
+    val clearTemplate: () -> Unit = {
+        templateJob?.cancel()
+        loadingTemplateId = null
+        selectedTemplateId = null
+        wizardOrderUndo = null
+        beforeStarter?.let { restoreWizardDraft(it) }
+        beforeStarter = null
+    }
     // Same as tapping a quick starter on step 1. The starters pick shows by their recent episodes
     // (release days, lengths, morning drops), but the episode maps only hold the picked shows, so
     // every show's recent episodes are loaded first, off the main thread.
     val applyTemplate: (StarterStationTemplate, Boolean) -> Unit = { tpl, asBaseline ->
         templateJob?.cancel()
         loadingTemplateId = null
+        // Switching starters keeps what was there before the first one.
+        if (selectedTemplateId == null) beforeStarter = currentWizardDraft()
         selectedTemplateId = tpl.id
+        clearedSelection = null
         templateJob = scope.launch {
             try {
                 val pods = podcasts
@@ -855,6 +929,7 @@ fun NewStationWizardSheet(
                 recencyFilter = built.recencyFilterEnum
                 dayStartHour = built.dayStartHour
                 fallback = built.fallbackEnum
+                rolloverStationId = null
                 downloadedOnly = built.downloadedOnly
                 keepOfflineCount = built.keepOfflineCount
                 filterLevel = built.filterLevel
@@ -890,6 +965,11 @@ fun NewStationWizardSheet(
     LaunchedEffect(stationScope) {
         if (stationScope == StationScope.ALL_SHOWS && mode == StationMode.MY_ORDER) {
             mode = StationMode.NEWEST_FIRST
+        }
+    }
+    LaunchedEffect(recencyFilter) {
+        if (recencyFilter != StationRecencyFilter.ANYTIME && fallback == StationFallback.KEEP_PLAYING) {
+            fallback = StationFallback.STOP
         }
     }
 
@@ -1117,26 +1197,49 @@ fun NewStationWizardSheet(
         downloadedOnly = false
     }
     val canCreate = stationScope == StationScope.ALL_SHOWS || selectedOrigins.isNotEmpty()
+    val rolloverOk = fallback != StationFallback.ROLLOVER_STATION ||
+        otherStations.any { it.station.id == rolloverStationId }
+    val wizardDefaultSummary = if (wizardPreset == AudioPresetChoice.DEFAULT) {
+        remember(globalWordMuting, globalFilters, globalAdPolicy, customizedShowsCount) {
+            AudioPolicyResolver.summarizeDefaultAudioPolicy(
+                globalWordMuting = globalWordMuting,
+                globalFilters = globalFilters,
+                globalAdPolicy = globalAdPolicy,
+                customizedShowsCount = customizedShowsCount
+            )
+        }.displayText()
+    } else {
+        ""
+    }
+    val applyWizardPreset: (AudioPresetChoice) -> Unit = { preset ->
+        audioPresetValues(preset)?.let { v ->
+            filterLevel = v.filterLevel
+            filterExplicit = v.filterExplicit
+            filterReligious = v.filterReligious
+            adPolicy = v.adPolicy
+            v.holdUntilClean?.let { holdUntilClean = it }
+        }
+    }
 
     // ---- Step content as list sections: the steps and the "All settings" page reuse the same items ----
 
-    val showsSection: LazyListScope.(Boolean) -> Unit = { includePreview ->
+    // asPage: a Wizard step (its question as the heading); otherwise a section of the "All settings" page.
+    val showsSection: LazyListScope.(Boolean) -> Unit = { asPage ->
         item(key = "step1_head") {
             // Bottom/top padding keep the old 12dp gap around the 8dp-spaced grid.
             Column(
                 modifier = Modifier.padding(bottom = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(R.string.station_editor_wizard_step1_title),
-                        style = MaterialTheme.typography.titleLargeEmphasized
+                if (asPage) {
+                    WizardStepHeader(
+                        step = 1,
+                        accent = palette.accentText,
+                        title = stringResource(R.string.station_editor_wizard_step1_title),
+                        subtitle = stringResource(R.string.station_editor_wizard_step1_subtitle)
                     )
-                    Text(
-                        text = stringResource(R.string.station_editor_wizard_step1_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                } else {
+                    StationSectionTitle(stringResource(R.string.station_editor_shows))
                 }
 
                 Text(
@@ -1144,13 +1247,20 @@ fun NewStationWizardSheet(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Runs to the screen edges, so the next starter peeks in and shows that the row scrolls (within the
+                // side margins, two starters could end exactly at the edge and hide the other three).
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = WIZARD_SIDE_PADDING),
+                    modifier = Modifier.bleedHorizontally(WIZARD_SIDE_PADDING)
+                ) {
                     items(StationSelectionEngine.STARTER_TEMPLATES, key = { it.id }) { tpl ->
                         val tplPal = ScannerPalette.deriveForTheme(tpl.accentColor)
                         val isSelected = selectedTemplateId == tpl.id
                         ToggleButton(
                             checked = isSelected,
-                            onCheckedChange = { applyTemplate(tpl, false) },
+                            // Tapping the selected starter again clears it.
+                            onCheckedChange = { if (isSelected) clearTemplate() else applyTemplate(tpl, false) },
                             colors = ToggleButtonDefaults.colors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -1204,6 +1314,26 @@ fun NewStationWizardSheet(
                         label = { Text(stringResource(R.string.station_editor_scope_all_shows, podcasts.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         modifier = Modifier.minimumInteractiveComponentSize()
                     )
+                    if (stationScope == StationScope.SELECTED_SHOWS) {
+                        ClearSelectionButton(
+                            selectedCount = selectedOrigins.size,
+                            undoAvailable = clearedSelection != null && selectedOrigins.isEmpty(),
+                            onClear = {
+                                clearedSelection = ClearedShowSelection(selectedOrigins.toList(), selectedTemplateId, sourceFolderId)
+                                selectedTemplateId = null
+                                sourceFolderId = null
+                                selectedOrigins.clear()
+                            },
+                            onUndo = {
+                                clearedSelection?.let { c ->
+                                    selectedOrigins.addAll(c.origins)
+                                    selectedTemplateId = c.templateId
+                                    sourceFolderId = c.folderId
+                                }
+                                clearedSelection = null
+                            }
+                        )
+                    }
                 }
 
                 if (gridState.folders.isNotEmpty()) {
@@ -1241,6 +1371,7 @@ fun NewStationWizardSheet(
                                 onClick = {
                                     selectedTemplateId = null
                                     sourceFolderId = null
+                                    clearedSelection = null
                                     activeFolder.origins.forEach { orig ->
                                         if (orig !in selectedOrigins) selectedOrigins.add(orig)
                                     }
@@ -1263,6 +1394,7 @@ fun NewStationWizardSheet(
                                     accentHex = ScannerPalette.PRESETS[
                                         activeFolder.colorIndex.mod(ScannerPalette.PRESETS.size)
                                     ].accentHex
+                                    clearedSelection = null
                                     selectedOrigins.clear()
                                     selectedOrigins.addAll(activeFolder.origins)
                                 },
@@ -1285,6 +1417,7 @@ fun NewStationWizardSheet(
                         value = showSearchQuery,
                         onValueChange = { showSearchQuery = it },
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        trailingIcon = clearSearchIcon(showSearchQuery) { showSearchQuery = "" },
                         placeholder = { Text(stringResource(R.string.station_editor_search_shows)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -1305,7 +1438,6 @@ fun NewStationWizardSheet(
                             color = if (checked) palette.container else MaterialTheme.colorScheme.surfaceContainer,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 96.dp)
                                 .border(
                                     width = if (checked) 1.5.dp else 1.dp,
                                     color = if (checked) palette.accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
@@ -1315,24 +1447,26 @@ fun NewStationWizardSheet(
                                 .clickable {
                                     selectedTemplateId = null
                                     sourceFolderId = null
+                                    clearedSelection = null
                                     if (checked) selectedOrigins.remove(pod.origin)
                                     else selectedOrigins.add(pod.origin)
                                 }
                         ) {
                             Column(
-                                modifier = Modifier.padding(8.dp),
+                                modifier = Modifier.padding(6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Box {
+                                Box(Modifier.fillMaxWidth()) {
                                     ShimmerAsyncImage(
                                         modifier = Modifier
-                                            .size(56.dp)
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f)
                                             .clip(RoundedCornerShape(10.dp)),
                                         model = pod.imageUrl,
                                         contentDescription = null,
                                         contentScale = ContentScale.Crop,
-                                        targetSizePx = 128
+                                        targetSizePx = 320
                                     )
                                     if (checked) {
                                         Icon(
@@ -1341,14 +1475,17 @@ fun NewStationWizardSheet(
                                             tint = palette.accentTextOn(MaterialTheme.colorScheme.surface),
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
-                                                .size(20.dp)
+                                                .padding(4.dp)
+                                                .size(24.dp)
                                                 .background(MaterialTheme.colorScheme.surface, CircleShape)
                                         )
                                     }
                                 }
                                 Text(
                                     text = pod.fetchTitle(),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    textAlign = TextAlign.Center,
+                                    minLines = 2,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1362,62 +1499,29 @@ fun NewStationWizardSheet(
             }
         }
 
-        if (includePreview) {
-            item(key = "step1_preview") {
-                Column(modifier = Modifier.padding(top = 4.dp)) {
-                    LiveLineupPreviewCard(
-                        title = previewTitle,
-                        countText = previewCountLabel,
-                        durationText = previewDurationLabel,
-                        items = previewLineup?.primaryItems.orEmpty().take(5),
-                        accentColor = palette.accentText,
-                        containerColor = palette.container,
-                        collapsible = true,
-                        initialExpanded = false,
-                        onResetFilters = if (previewFiltersActive) resetPreviewFilters else null
-                    )
-                    Spacer(Modifier.height(4.dp))
-                }
-            }
-        }
     }
 
-    val playAndSoundSection: LazyListScope.(ReorderableLazyListState, Boolean) -> Unit = { reorderState, includePreview ->
+    val playOrderSection: LazyListScope.(ReorderableLazyListState, Boolean) -> Unit = { reorderState, asPage ->
         item(key = "step2_header") {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(R.string.station_editor_wizard_step2_title),
-                    style = MaterialTheme.typography.titleLargeEmphasized
+            if (asPage) {
+                WizardStepHeader(
+                    step = 2,
+                    accent = palette.accentText,
+                    title = stringResource(R.string.station_editor_wizard_play_order_title),
+                    subtitle = stringResource(R.string.station_editor_wizard_play_order_subtitle)
                 )
-                Text(
-                    text = stringResource(R.string.station_editor_wizard_step2_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            } else {
+                StationSectionTitle(stringResource(R.string.station_editor_step_play_order))
             }
         }
 
         item(key = "step2_play_style") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.station_editor_play_style), style = MaterialTheme.typography.labelLarge)
-                StationPlayStyleGrid(
-                    selected = mode,
-                    allShowsScope = stationScope == StationScope.ALL_SHOWS,
-                    accentColor = palette.accent,
-                    accentOnColor = palette.accentOn,
-                    onSelect = { mode = it; wizardOrderUndo = null }
-                )
-                val modeDescription = stringResource(mode.descriptionRes())
-                Text(
-                    text = if (stationScope == StationScope.ALL_SHOWS) {
-                        stringResource(R.string.station_editor_mode_description_all_shows, modeDescription)
-                    } else {
-                        modeDescription
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            PlayStyleSection(
+                mode = mode,
+                allShowsScope = stationScope == StationScope.ALL_SHOWS,
+                palette = palette,
+                onSelect = { mode = it; wizardOrderUndo = null }
+            )
         }
 
         if (stationScope == StationScope.SELECTED_SHOWS && displayedOrigins.isNotEmpty()) {
@@ -1446,7 +1550,7 @@ fun NewStationWizardSheet(
                     recentEpisodesByOrigin[origin] ?: episodesByOrigin[origin]
                 )
                 val cadenceLabel = cadence.displayLabel()
-                val nextCue = nextEpisodeCue(nextItemByOrigin[origin], mode, showType)
+                val nextCue = nextEpisodeCue(nextItemByOrigin[origin])
                 val title = pod.fetchTitle()
                 val moveUpLabel = stringResource(R.string.station_editor_move_up, title)
                 val moveDownLabel = stringResource(R.string.station_editor_move_down, title)
@@ -1500,12 +1604,12 @@ fun NewStationWizardSheet(
                             }
                             ShimmerAsyncImage(
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(8.dp)),
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(10.dp)),
                                 model = pod.imageUrl,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
-                                targetSizePx = 96
+                                targetSizePx = 160
                             )
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
@@ -1552,380 +1656,74 @@ fun NewStationWizardSheet(
             }
         }
 
-        item(key = "step2_audio_filter") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(stringResource(R.string.station_editor_clean_audio_and_speed), style = MaterialTheme.typography.labelLarge)
-                    Box {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(CircleShape)
-                                .clickable { speedMenuOpen = true }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.station_editor_speed_chip, stationSpeedChipLabel(speed, globalSpeed)),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(Modifier.width(2.dp))
-                                Icon(
-                                    Icons.Rounded.ArrowDropDown,
-                                    contentDescription = stringResource(R.string.station_editor_station_speed),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        DropdownMenu(
-                            expanded = speedMenuOpen,
-                            onDismissRequest = { speedMenuOpen = false }
-                        ) {
-                            SPEED_PRESETS.forEach { sp ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stationSpeedLabel(sp, globalSpeed),
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
-                                        )
-                                    },
-                                    onClick = {
-                                        speed = sp
-                                        speedMenuOpen = false
-                                    },
-                                    leadingIcon = {
-                                        if (speed == sp) Icon(Icons.Rounded.Check, contentDescription = null)
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
+        item(key = "step2_runs_out") {
+            RunsOutSection(
+                fallback = fallback,
+                recencyFilter = recencyFilter,
+                rolloverStationId = rolloverStationId,
+                otherStations = otherStations,
+                onFallback = { fallback = it },
+                onRolloverStation = { rolloverStationId = it }
+            )
+        }
+    }
 
-                val applyPreset: (AudioPresetChoice) -> Unit = { preset ->
-                    when (preset) {
-                        AudioPresetChoice.DEFAULT -> {
-                            filterLevel = null; filterExplicit = null; filterReligious = null; adPolicy = null
-                        }
-                        AudioPresetChoice.FAMILY -> {
-                            filterLevel = ProfanityLevel.STRICT.name
-                            filterExplicit = true
-                            filterReligious = true
-                            adPolicy = AdPolicyMode.AUTO_SKIP.name
-                            holdUntilClean = true
-                        }
-                        AudioPresetChoice.BALANCED -> {
-                            filterLevel = ProfanityLevel.STANDARD.name
-                            filterExplicit = false
-                            filterReligious = false
-                            adPolicy = AdPolicyMode.AUTO_SKIP.name
-                        }
-                        AudioPresetChoice.ADS_ONLY -> {
-                            filterLevel = ProfanityLevel.OFF.name
-                            filterExplicit = false
-                            filterReligious = false
-                            adPolicy = AdPolicyMode.AUTO_SKIP.name
-                        }
-                        AudioPresetChoice.ORIGINAL -> {
-                            filterLevel = ProfanityLevel.OFF.name
-                            filterExplicit = false
-                            filterReligious = false
-                            adPolicy = AdPolicyMode.OFF.name
-                        }
-                        AudioPresetChoice.CUSTOM -> Unit
-                    }
+    val episodesAndSoundSection: LazyListScope.(Boolean) -> Unit = { asPage ->
+        item(key = "step3_header") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (asPage) {
+                    WizardStepHeader(
+                        step = 3,
+                        accent = palette.accentText,
+                        title = stringResource(R.string.station_editor_wizard_episodes_title),
+                        subtitle = stringResource(R.string.station_editor_wizard_episodes_subtitle)
+                    )
                 }
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        AudioPresetChoice.DEFAULT to AudioPresetChoice.FAMILY,
-                        AudioPresetChoice.BALANCED to AudioPresetChoice.ADS_ONLY
-                    ).forEach { (left, right) ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf(left, right).forEach { preset ->
-                                val selected = wizardPreset == preset
-                                ToggleButton(
-                                    checked = selected,
-                                    onCheckedChange = { applyPreset(preset) },
-                                    colors = ToggleButtonDefaults.colors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        contentColor = MaterialTheme.colorScheme.onSurface,
-                                        checkedContainerColor = palette.accent,
-                                        checkedContentColor = palette.accentOn
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .semantics { role = Role.RadioButton }
-                                ) {
-                                    Text(
-                                        text = stringResource(preset.labelRes),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    val origSelected = wizardPreset == AudioPresetChoice.ORIGINAL
-                    ToggleButton(
-                        checked = origSelected,
-                        onCheckedChange = { applyPreset(AudioPresetChoice.ORIGINAL) },
-                        colors = ToggleButtonDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            checkedContainerColor = palette.accent,
-                            checkedContentColor = palette.accentOn
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .semantics { role = Role.RadioButton }
-                    ) {
-                        Text(
-                            text = stringResource(AudioPresetChoice.ORIGINAL.labelRes),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                }
-
-                val defaultSummaryText = if (wizardPreset == AudioPresetChoice.DEFAULT) {
-                    val audioPart = remember(globalWordMuting, globalFilters, globalAdPolicy, customizedShowsCount) {
-                        AudioPolicyResolver.summarizeDefaultAudioPolicy(
-                            globalWordMuting = globalWordMuting,
-                            globalFilters = globalFilters,
-                            globalAdPolicy = globalAdPolicy,
-                            customizedShowsCount = customizedShowsCount
-                        )
-                    }.displayText()
-                    if (speed == null && customSpeedShowsCount > 0) {
-                        pluralStringResource(
-                            R.plurals.station_editor_default_summary_custom_speed,
-                            customSpeedShowsCount,
-                            audioPart,
-                            customSpeedShowsCount
-                        )
-                    } else {
-                        audioPart
-                    }
-                } else {
-                    stringResource(wizardPreset.summaryRes)
-                }
-                Text(
-                    text = defaultSummaryText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                StationSectionTitle(stringResource(R.string.station_editor_section_episodes), divider = !asPage)
             }
         }
-
-        item(key = "step2_refine_drawer") {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { refineExpanded = !refineExpanded }
-                            .padding(vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                stringResource(R.string.station_editor_refine_episodes),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = palette.accentText
-                            )
-                            Text(
-                                stringResource(R.string.station_editor_optional),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        val activePills = buildList {
-                            if (durationFilter != StationDurationFilter.ANY) add(stringResource(durationFilter.labelRes()))
-                            if (recencyFilter != StationRecencyFilter.ANYTIME) add(stringResource(recencyFilter.labelRes()))
-                            if (downloadedOnly) add(stringResource(R.string.station_editor_pill_downloaded))
-                            if (holdUntilClean) add(stringResource(R.string.station_editor_pill_checked))
-                        }
-                        if (!refineExpanded && activePills.isNotEmpty()) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                activePills.take(2).forEach { pill ->
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = palette.container
-                                    ) {
-                                        Text(
-                                            text = pill,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = palette.accentText,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        Icon(
-                            imageVector = if (refineExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = stringResource(
-                                if (refineExpanded) R.string.station_editor_hide_episode_filters
-                                else R.string.station_editor_show_episode_filters
-                            )
-                        )
-                    }
-                    AnimatedVisibility(
-                        visible = refineExpanded,
-                        enter = AppMotion.expandVerticallyIn(),
-                        exit = AppMotion.shrinkVerticallyOut()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(bottom = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(stringResource(R.string.station_editor_episode_length), style = MaterialTheme.typography.labelMedium)
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                StationDurationFilter.entries.forEach { df ->
-                                    FilterChip(
-                                        selected = durationFilter == df,
-                                        onClick = { durationFilter = df },
-                                        label = { Text(stringResource(df.labelRes())) },
-                                        modifier = Modifier.minimumInteractiveComponentSize()
-                                    )
-                                }
-                            }
-                            Text(stringResource(R.string.station_editor_only_episodes_from), style = MaterialTheme.typography.labelMedium)
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                StationRecencyFilter.entries.forEach { rf ->
-                                    FilterChip(
-                                        selected = recencyFilter == rf,
-                                        onClick = { recencyFilter = rf },
-                                        label = { Text(stringResource(rf.labelRes())) },
-                                        modifier = Modifier.minimumInteractiveComponentSize()
-                                    )
-                                }
-                            }
-                            if (recencyFilter == StationRecencyFilter.TODAY || dayStartHour != 0) {
-                                DayStartControl(
-                                    hour = dayStartHour,
-                                    onSelect = { dayStartHour = it },
-                                    labelStyle = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            StationSwitchRow(
-                                title = stringResource(R.string.station_editor_downloaded_episodes_only),
-                                description = stringResource(R.string.station_editor_downloaded_episodes_only_description),
-                                checked = downloadedOnly,
-                                onCheckedChange = { downloadedOnly = it },
-                                titleStyle = MaterialTheme.typography.bodySmall,
-                                descriptionStyle = MaterialTheme.typography.labelSmall
-                            )
-                            StationSwitchRow(
-                                title = stringResource(R.string.station_editor_keep_ready_offline),
-                                description = stringResource(R.string.station_editor_keep_ready_offline_description),
-                                checked = (keepOfflineCount ?: 0) > 0,
-                                onCheckedChange = { enabled -> keepOfflineCount = if (enabled) 5 else null },
-                                titleStyle = MaterialTheme.typography.bodySmall,
-                                descriptionStyle = MaterialTheme.typography.labelSmall
-                            )
-                            if ((keepOfflineCount ?: 0) > 0) {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        stringResource(R.string.station_editor_keep_ready_count_label),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.align(Alignment.CenterVertically)
-                                    )
-                                    listOf(3, 5, 10).forEach { cnt ->
-                                        FilterChip(
-                                            selected = keepOfflineCount == cnt,
-                                            onClick = { keepOfflineCount = cnt },
-                                            label = { Text(stringResource(R.string.station_editor_keep_ready_next_count, cnt)) },
-                                            modifier = Modifier.minimumInteractiveComponentSize()
-                                        )
-                                    }
-                                }
-                            }
-                            StationSwitchRow(
-                                title = stringResource(R.string.station_editor_wait_until_checked),
-                                description = stringResource(R.string.station_editor_wait_until_checked_description),
-                                checked = holdUntilClean,
-                                onCheckedChange = { holdUntilClean = it },
-                                titleStyle = MaterialTheme.typography.bodySmall,
-                                descriptionStyle = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    }
-                }
-            }
+        item(key = "step3_episodes") {
+            EpisodesSection(
+                durationFilter = durationFilter,
+                recencyFilter = recencyFilter,
+                dayStartHour = dayStartHour,
+                downloadedOnly = downloadedOnly,
+                keepOfflineCount = keepOfflineCount,
+                onDurationFilter = { durationFilter = it },
+                onRecencyFilter = { recencyFilter = it },
+                onDayStartHour = { dayStartHour = it },
+                onDownloadedOnly = { downloadedOnly = it },
+                onKeepOfflineCount = { keepOfflineCount = it }
+            )
         }
-
-        if (includePreview) {
-            item(key = "step2_preview") {
-                LiveLineupPreviewCard(
-                    title = previewTitle,
-                    countText = previewCountLabel,
-                    durationText = previewDurationLabel,
-                    items = previewLineup?.primaryItems.orEmpty().take(5),
-                    accentColor = palette.accentText,
-                    containerColor = palette.container,
-                    collapsible = true,
-                    initialExpanded = false,
-                    onResetFilters = if (previewFiltersActive) resetPreviewFilters else null
+        item(key = "step3_sound") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                StationSectionTitle(stringResource(R.string.station_editor_clean_audio_and_speed))
+                SoundSection(
+                    preset = wizardPreset,
+                    defaultSummary = wizardDefaultSummary,
+                    holdUntilClean = holdUntilClean,
+                    speed = speed,
+                    globalSpeed = globalSpeed,
+                    customSpeedShowsCount = customSpeedShowsCount,
+                    palette = palette,
+                    onPreset = applyWizardPreset,
+                    onHoldUntilClean = { holdUntilClean = it },
+                    onSpeed = { speed = it }
                 )
             }
         }
     }
 
-    val nameAndLookSection: LazyListScope.() -> Unit = {
-        item(key = "step3_identity") {
+    val nameAndLookSection: LazyListScope.(Boolean) -> Unit = { asPage ->
+        item(key = "step4_identity") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(R.string.station_editor_wizard_step3_title),
-                        style = MaterialTheme.typography.titleLargeEmphasized
-                    )
-                    Text(
-                        text = stringResource(R.string.station_editor_wizard_step3_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                if (asPage) {
+                    WizardStepHeader(
+                        step = 4,
+                        accent = palette.accentText,
+                        title = stringResource(R.string.station_editor_wizard_step3_title),
+                        subtitle = stringResource(R.string.station_editor_wizard_step3_subtitle)
                     )
                 }
                 Row(
@@ -2050,18 +1848,75 @@ fun NewStationWizardSheet(
             }
         }
 
-        item(key = "step3_preview") {
-            LiveLineupPreviewCard(
-                title = previewTitle,
-                countText = previewCountLabel,
-                durationText = previewDurationLabel,
-                items = previewLineup?.primaryItems.orEmpty().take(5),
-                accentColor = palette.accentText,
-                containerColor = palette.container,
-                collapsible = false,
-                initialExpanded = true,
-                onResetFilters = if (previewFiltersActive) resetPreviewFilters else null
-            )
+        // The last step ends with a summary of the earlier choices; each line goes back to its step.
+        if (asPage) {
+            item(key = "step4_summary") {
+                val showsValue = if (stationScope == StationScope.ALL_SHOWS) {
+                    stringResource(R.string.station_editor_scope_all_shows, podcasts.size)
+                } else {
+                    val count = pluralStringResource(R.plurals.scanner_settings_show_count, selectedOrigins.size, selectedOrigins.size)
+                    val names = selectedOrigins.mapNotNull { podsByOrigin[it]?.fetchTitle() }
+                    if (names.isEmpty()) count else count + " · " + names.joinToString(", ")
+                }
+                val rolloverName = if (fallback == StationFallback.ROLLOVER_STATION) {
+                    otherStations.firstOrNull { it.station.id == rolloverStationId }?.station?.name
+                } else {
+                    null
+                }
+                val runsOutValue = listOfNotNull(stringResource(fallback.labelRes()), rolloverName).joinToString(" · ")
+                val episodesValue = listOfNotNull(
+                    stringResource(recencyFilter.labelRes()),
+                    stringResource(durationFilter.labelRes()),
+                    if (downloadedOnly) stringResource(R.string.station_editor_downloaded_episodes_only) else null
+                ).joinToString(" · ")
+                val showArtwork = if (stationScope == StationScope.ALL_SHOWS) {
+                    podcasts.map { it.imageUrl }
+                } else {
+                    selectedOrigins.mapNotNull { podsByOrigin[it]?.imageUrl }
+                }
+                // What plays first, then next: the preview's opening episodes, by their shows' artwork.
+                val playsFirst = previewLineup
+                    ?.let { it.primaryItems + it.continuationItems }
+                    .orEmpty()
+                    .take(SUMMARY_SEQUENCE_ITEMS)
+                    .map { it.podcast.imageUrl }
+                StationChoicesSummary(
+                    name = name.ifBlank { stringResource(R.string.station_editor_wizard_title) },
+                    iconId = iconId,
+                    showArtwork = showArtwork,
+                    showsValue = showsValue,
+                    lines = listOf(
+                        StationChoiceLine(
+                            label = stringResource(R.string.station_editor_step_play_order),
+                            value = stringResource(mode.labelRes()),
+                            step = 2,
+                            icon = mode.summaryIcon(),
+                            sequence = playsFirst
+                        ),
+                        StationChoiceLine(
+                            label = stringResource(R.string.station_editor_when_fresh_episodes_finish),
+                            value = runsOutValue,
+                            step = 2,
+                            icon = fallback.summaryIcon()
+                        ),
+                        StationChoiceLine(
+                            label = stringResource(R.string.station_editor_section_episodes),
+                            value = episodesValue,
+                            step = 3,
+                            icon = if (downloadedOnly) Icons.Rounded.DownloadDone else Icons.Rounded.FilterList
+                        ),
+                        StationChoiceLine(
+                            label = stringResource(R.string.station_editor_clean_audio_and_speed),
+                            value = stringResource(wizardPreset.labelRes),
+                            step = 3,
+                            icon = wizardPreset.summaryIcon(),
+                            tag = stationSpeedLabel(speed, globalSpeed)
+                        )
+                    ),
+                    palette = palette,
+                    onOpenStep = { step = it }
+                )
+            }
         }
     }
 
@@ -2070,9 +1925,14 @@ fun NewStationWizardSheet(
     val discardGuard = remember { DiscardGuard() }
     val sheetState = rememberDiscardGuardedSheetState(wizardDirty, discardGuard)
 
+    // Full height (up to just under the status bar, keeping the sheet's rounded top), for room to see the shows'
+    // artwork: closes with ✕, Cancel or back, not a swipe.
     ModalBottomSheet(
         sheetState = sheetState,
-        onDismissRequest = onDismiss
+        onDismissRequest = onDismiss,
+        sheetGesturesEnabled = false,
+        dragHandle = null,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         // Inside the sheet: it is its own window with its own back dispatcher, so a handler placed
         // outside never sees the gesture and back closed the whole Wizard. Steps back instead (and leaves
@@ -2092,14 +1952,15 @@ fun NewStationWizardSheet(
                     .navigationBarsPadding()
                     .imePadding()
             ) {
-                // Never taller than the space actually left (the keyboard shrinks maxHeight).
-                val maxSheetHeight = (maxHeight * 0.88f).coerceAtLeast(minOf(360.dp, maxHeight))
-                val minSheetHeight = (maxHeight * 0.72f).coerceIn(minOf(320.dp, maxSheetHeight), maxSheetHeight)
+                // The space actually left (the keyboard shrinks it), less the status bar and a sliver of the
+                // screen behind, so the sheet's rounded top shows.
+                val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                val maxSheetHeight = (maxHeight - statusBarTop - 12.dp).coerceAtLeast(minOf(320.dp, maxHeight))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = minSheetHeight, max = maxSheetHeight)
-                        .padding(horizontal = 20.dp),
+                        .height(maxSheetHeight)
+                        .padding(start = WIZARD_SIDE_PADDING, end = WIZARD_SIDE_PADDING, top = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // Header: title, step counter and the "All settings" shortcut, then the clickable
@@ -2109,22 +1970,28 @@ fun NewStationWizardSheet(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(Modifier.weight(1f)) {
+                            // Full screen has no scrim to tap: ✕ closes, asking first if anything was entered.
+                            IconButton(
+                                onClick = { if (wizardDirty) discardGuard.prompting = true else onDismiss() },
+                                modifier = Modifier.offset(x = (-12).dp)
+                            ) {
+                                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.station_editor_cancel))
+                            }
+                            Column(Modifier.weight(1f).offset(x = (-8).dp)) {
                                 Text(
                                     text = stringResource(R.string.station_editor_wizard_title),
                                     style = MaterialTheme.typography.titleMediumEmphasized,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Text(
-                                    text = if (allSettings) {
-                                        stringResource(R.string.station_editor_all_settings_subtitle)
-                                    } else {
-                                        stringResource(R.string.station_editor_step_counter, step, 3)
-                                    },
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                // Each step names itself above its question instead.
+                                if (allSettings) {
+                                    Text(
+                                        text = stringResource(R.string.station_editor_all_settings_subtitle),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                             TextButton(
                                 onClick = { allSettings = !allSettings },
@@ -2147,7 +2014,7 @@ fun NewStationWizardSheet(
                                     .selectableGroup(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                listOf(1, 2, 3).forEach { idx ->
+                                (1..WIZARD_STEPS).forEach { idx ->
                                     val segColor by animateColorAsState(
                                         targetValue = when {
                                             idx < step -> palette.accent.copy(alpha = 0.6f)
@@ -2161,7 +2028,7 @@ fun NewStationWizardSheet(
                                     val stepDescription = stringResource(
                                         R.string.station_editor_step_a11y,
                                         idx,
-                                        3,
+                                        WIZARD_STEPS,
                                         stringResource(wizardStepNameRes(idx))
                                     )
                                     // 48dp-tall touch target around the 6dp bar.
@@ -2197,8 +2064,8 @@ fun NewStationWizardSheet(
                             .fillMaxWidth()
                     ) {
                         if (allSettings) {
-                            // Every section on one page: shows, play style & filters & speed & refine,
-                            // name/icon/color, then the preview.
+                            // Every section on one page, in the Editor's order: name & look, shows, play order,
+                            // episodes, sound.
                             LazyColumn(
                                 state = allSettingsListState,
                                 modifier = Modifier
@@ -2207,9 +2074,10 @@ fun NewStationWizardSheet(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                                 contentPadding = PaddingValues(bottom = 8.dp)
                             ) {
+                                nameAndLookSection(false)
                                 showsSection(false)
-                                playAndSoundSection(allSettingsReorderState, false)
-                                nameAndLookSection()
+                                playOrderSection(allSettingsReorderState, false)
+                                episodesAndSoundSection(false)
                             }
                         } else {
                             // M3E Shared-axis step transition backed by MaterialTheme.motionScheme
@@ -2248,7 +2116,15 @@ fun NewStationWizardSheet(
                                         verticalArrangement = Arrangement.spacedBy(10.dp),
                                         contentPadding = PaddingValues(bottom = 8.dp)
                                     ) {
-                                        playAndSoundSection(step2ReorderState, true)
+                                        playOrderSection(step2ReorderState, true)
+                                    }
+
+                                    3 -> LazyColumn(
+                                        modifier = Modifier.fillMaxSize(),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                        contentPadding = PaddingValues(bottom = 8.dp)
+                                    ) {
+                                        episodesAndSoundSection(true)
                                     }
 
                                     else -> LazyColumn(
@@ -2256,14 +2132,39 @@ fun NewStationWizardSheet(
                                         verticalArrangement = Arrangement.spacedBy(12.dp),
                                         contentPadding = PaddingValues(bottom = 4.dp)
                                     ) {
-                                        nameAndLookSection()
+                                        nameAndLookSection(true)
                                     }
                                 }
                             }
                         }
                     }
 
-                    // Sticky bottom navigation bar: strictly anchored across all 3 steps
+                    // The lineup preview, pinned above the buttons on every step once shows are picked and
+                    // there is a lineup (or filters emptied it: the card then offers to reset them). Hidden
+                    // while the keyboard is up, so the name field keeps its room.
+                    val lineupNow = previewLineup
+                    AnimatedVisibility(
+                        visible = canCreate && lineupNow != null &&
+                            (lineupNow.primaryItems.isNotEmpty() || previewFiltersActive) &&
+                            !WindowInsets.isImeVisible,
+                        enter = AppMotion.expandVerticallyIn(),
+                        exit = AppMotion.shrinkVerticallyOut()
+                    ) {
+                        LiveLineupPreviewCard(
+                            title = previewTitle,
+                            countText = previewCountLabel,
+                            durationText = previewDurationLabel,
+                            items = lineupNow?.primaryItems.orEmpty().take(5),
+                            accentColor = palette.accentText,
+                            containerColor = palette.container,
+                            collapsible = true,
+                            initialExpanded = false,
+                            onResetFilters = if (previewFiltersActive) resetPreviewFilters else null,
+                            bodyMaxHeight = minOf(168.dp, maxSheetHeight * 0.28f)
+                        )
+                    }
+
+                    // Sticky bottom navigation bar: anchored across all the steps
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     val defaultStationName = stringResource(R.string.station_editor_default_station_name)
                     val createStation: (Boolean) -> Unit = { autoPlay ->
@@ -2284,6 +2185,7 @@ fun NewStationWizardSheet(
                                     recencyFilter = recencyFilter.dbValue,
                                     dayStartHour = dayStartHour,
                                     fallback = fallback.dbValue,
+                                    rolloverStationId = if (fallback == StationFallback.ROLLOVER_STATION) rolloverStationId else null,
                                     downloadedOnly = downloadedOnly,
                                     keepOfflineCount = keepOfflineCount,
                                     filterLevel = filterLevel,
@@ -2326,7 +2228,7 @@ fun NewStationWizardSheet(
                             )
                         }
                     }
-                    if (!allSettings && step < 3) {
+                    if (!allSettings && step < WIZARD_STEPS) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2353,7 +2255,7 @@ fun NewStationWizardSheet(
                             back = backOrCancelButton,
                             create = {
                                 OutlinedButton(
-                                    enabled = !saving && canCreate,
+                                    enabled = !saving && canCreate && rolloverOk,
                                     onClick = { createStation(false) },
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
@@ -2368,7 +2270,7 @@ fun NewStationWizardSheet(
                             },
                             createAndPlay = {
                                 Button(
-                                    enabled = !saving && canCreate,
+                                    enabled = !saving && canCreate && rolloverOk,
                                     onClick = { createStation(true) },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = palette.accent,
@@ -2725,7 +2627,6 @@ fun StationEditorSheet(
         }
     }
 
-    var speedMenuOpen by remember { mutableStateOf(false) }
     var channelSlotMenuOpen by remember { mutableStateOf(false) }
     // The station's own slot is read from allStations on every pass: some callers hand in a list that
     // starts empty and fills a moment later, and a slot remembered from that empty list would be 0.
@@ -2747,6 +2648,7 @@ fun StationEditorSheet(
     }
     // Cadence label + show type per show, computed once per show (never per reorder).
     val cadenceCache = remember { ShowCadenceCache() }
+    val otherStations = remember(allStations, initial.id) { allStations.filter { it.station.id != initial.id } }
 
     val editorListState = rememberLazyListState()
     // Any manual reorder: unlink the folder (the station now has its own order) and remember what a
@@ -2920,6 +2822,7 @@ fun StationEditorSheet(
                                         }
                                     }
                                     DropdownMenu(
+                                        shape = expressiveMenuShape,
                                         expanded = channelSlotMenuOpen,
                                         onDismissRequest = { channelSlotMenuOpen = false }
                                     ) {
@@ -3106,8 +3009,7 @@ fun StationEditorSheet(
 
                         item(key = "ed_shows_header") {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                HorizontalDivider()
-                                Text(stringResource(R.string.station_editor_shows), style = MaterialTheme.typography.titleMediumEmphasized)
+                                StationSectionTitle(stringResource(R.string.station_editor_shows))
                                 if (sourceFolderId != null) {
                                     val linkedName = gridState.folders.firstOrNull { it.id == sourceFolderId }?.name
                                         ?: stringResource(R.string.station_editor_home_folder)
@@ -3163,6 +3065,20 @@ fun StationEditorSheet(
                                         Spacer(Modifier.width(6.dp))
                                         Text(stringResource(R.string.station_editor_choose_shows))
                                     }
+                                }
+                            }
+                        }
+
+                        item(key = "ed_play_order") {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                StationSectionTitle(stringResource(R.string.station_editor_step_play_order))
+                                PlayStyleSection(
+                                    mode = mode,
+                                    allShowsScope = stationScope == StationScope.ALL_SHOWS,
+                                    palette = palette,
+                                    onSelect = { mode = it; editorOrderUndo = null }
+                                )
+                                if (stationScope == StationScope.SELECTED_SHOWS) {
                                     if (displayedShows.isNotEmpty()) {
                                         ShowOrderHeader(
                                             mode = mode,
@@ -3194,7 +3110,7 @@ fun StationEditorSheet(
                                 )
                                 val cadenceLabel = cadence.displayLabel()
                                 val isSerial = resolvedType == ResolvedShowType.SERIAL
-                                val nextCue = nextEpisodeCue(nextItemByOrigin[pod.origin], mode, resolvedType)
+                                val nextCue = nextEpisodeCue(nextItemByOrigin[pod.origin])
                                 val showTitle = pod.fetchTitle()
                                 val moveUpLabel = stringResource(R.string.station_editor_move_up, showTitle)
                                 val moveDownLabel = stringResource(R.string.station_editor_move_down, showTitle)
@@ -3247,12 +3163,12 @@ fun StationEditorSheet(
                                                 }
                                                 ShimmerAsyncImage(
                                                     modifier = Modifier
-                                                        .size(36.dp)
-                                                        .clip(RoundedCornerShape(8.dp)),
+                                                        .size(52.dp)
+                                                        .clip(RoundedCornerShape(10.dp)),
                                                     model = pod.imageUrl,
                                                     contentDescription = null,
                                                     contentScale = ContentScale.Crop,
-                                                    targetSizePx = 96
+                                                    targetSizePx = 160
                                                 )
                                                 Spacer(Modifier.width(10.dp))
                                                 Column(Modifier.weight(1f)) {
@@ -3320,180 +3236,38 @@ fun StationEditorSheet(
                             }
                         }
 
-                        item(key = "ed_play_and_filters") {
+                        item(key = "ed_runs_out") {
+                            RunsOutSection(
+                                fallback = fallback,
+                                recencyFilter = recencyFilter,
+                                rolloverStationId = rolloverStationId,
+                                otherStations = otherStations,
+                                onFallback = { fallback = it },
+                                onRolloverStation = { rolloverStationId = it }
+                            )
+                        }
+
+                        item(key = "ed_episodes") {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                HorizontalDivider()
-                                Text(stringResource(R.string.station_editor_play_order_and_filters), style = MaterialTheme.typography.titleMediumEmphasized)
-                                StationPlayStyleGrid(
-                                    selected = mode,
-                                    allShowsScope = stationScope == StationScope.ALL_SHOWS,
-                                    accentColor = palette.accent,
-                                    accentOnColor = palette.accentOn,
-                                    onSelect = { mode = it; editorOrderUndo = null }
+                                StationSectionTitle(stringResource(R.string.station_editor_section_episodes))
+                                EpisodesSection(
+                                    durationFilter = durationFilter,
+                                    recencyFilter = recencyFilter,
+                                    dayStartHour = dayStartHour,
+                                    downloadedOnly = downloadedOnly,
+                                    keepOfflineCount = keepOfflineCount,
+                                    onDurationFilter = { durationFilter = it },
+                                    onRecencyFilter = { recencyFilter = it },
+                                    onDayStartHour = { dayStartHour = it },
+                                    onDownloadedOnly = { downloadedOnly = it },
+                                    onKeepOfflineCount = { keepOfflineCount = it }
                                 )
-                                Text(stringResource(mode.descriptionRes()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                                Text(stringResource(R.string.station_editor_episode_length), style = MaterialTheme.typography.labelLarge)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    StationDurationFilter.entries.forEach { df ->
-                                        FilterChip(
-                                            selected = durationFilter == df,
-                                            onClick = { durationFilter = df },
-                                            label = { Text(stringResource(df.labelRes())) },
-                                            modifier = Modifier.minimumInteractiveComponentSize()
-                                        )
-                                    }
-                                }
-
-                                Text(stringResource(R.string.station_editor_only_episodes_from), style = MaterialTheme.typography.labelLarge)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    StationRecencyFilter.entries.forEach { rf ->
-                                        FilterChip(
-                                            selected = recencyFilter == rf,
-                                            onClick = { recencyFilter = rf },
-                                            label = { Text(stringResource(rf.labelRes())) },
-                                            modifier = Modifier.minimumInteractiveComponentSize()
-                                        )
-                                    }
-                                }
-
-                                // Shown for Today, and whenever the day doesn't start at midnight: "Skipped until
-                                // tomorrow" also resets at this hour.
-                                if (recencyFilter == StationRecencyFilter.TODAY || dayStartHour != 0) {
-                                    DayStartControl(hour = dayStartHour, onSelect = { dayStartHour = it })
-                                }
-
-                                StationSwitchRow(
-                                    title = stringResource(R.string.station_editor_downloaded_episodes_only),
-                                    description = stringResource(R.string.station_editor_downloaded_episodes_only_description),
-                                    checked = downloadedOnly,
-                                    onCheckedChange = { downloadedOnly = it }
-                                )
-
-                                if (!downloadedOnly) {
-                                    Text(stringResource(R.string.station_editor_keep_ready_offline_wifi), style = MaterialTheme.typography.labelLarge)
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        listOf(null, 3, 5, 10).forEach { cnt ->
-                                            FilterChip(
-                                                selected = keepOfflineCount == cnt,
-                                                onClick = { keepOfflineCount = cnt },
-                                                label = {
-                                                    Text(
-                                                        if (cnt == null) stringResource(R.string.station_editor_off)
-                                                        else stringResource(R.string.station_editor_keep_ready_next_count, cnt)
-                                                    )
-                                                },
-                                                modifier = Modifier.minimumInteractiveComponentSize()
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Text(stringResource(R.string.station_editor_when_fresh_episodes_finish), style = MaterialTheme.typography.labelLarge)
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    StationFallback.entries.forEach { fb ->
-                                        val enabled = !(fb == StationFallback.KEEP_PLAYING && recencyFilter != StationRecencyFilter.ANYTIME)
-                                        FilterChip(
-                                            selected = fallback == fb,
-                                            enabled = enabled,
-                                            onClick = { fallback = fb },
-                                            label = { Text(stringResource(fb.labelRes())) },
-                                            modifier = Modifier.minimumInteractiveComponentSize()
-                                        )
-                                    }
-                                }
-                                if (fallback == StationFallback.ROLLOVER_STATION) {
-                                    val otherStations = allStations.filter { it.station.id != initial.id }
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        otherStations.forEach { st ->
-                                            FilterChip(
-                                                selected = rolloverStationId == st.station.id,
-                                                onClick = { rolloverStationId = st.station.id },
-                                                label = { Text(st.station.name) },
-                                                modifier = Modifier.minimumInteractiveComponentSize()
-                                            )
-                                        }
-                                    }
-                                }
                             }
                         }
 
-                        item(key = "ed_clean_audio") {
+                        item(key = "ed_sound") {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                HorizontalDivider()
-                                Text(stringResource(R.string.station_editor_clean_audio_and_speed), style = MaterialTheme.typography.titleMediumEmphasized)
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    listOf(
-                                        AudioPresetChoice.DEFAULT,
-                                        AudioPresetChoice.FAMILY,
-                                        AudioPresetChoice.BALANCED,
-                                        AudioPresetChoice.ADS_ONLY,
-                                        AudioPresetChoice.ORIGINAL
-                                    ).forEach { preset ->
-                                        val selected = audioPreset == preset
-                                        ToggleButton(
-                                            checked = selected,
-                                            onCheckedChange = {
-                                                when (preset) {
-                                                    AudioPresetChoice.DEFAULT -> {
-                                                        filterLevel = null; filterExplicit = null; filterReligious = null; adPolicy = null
-                                                    }
-                                                    AudioPresetChoice.FAMILY -> {
-                                                        filterLevel = ProfanityLevel.STRICT.name
-                                                        filterExplicit = true
-                                                        filterReligious = true
-                                                        adPolicy = AdPolicyMode.AUTO_SKIP.name
-                                                        holdUntilClean = true
-                                                    }
-                                                    AudioPresetChoice.BALANCED -> {
-                                                        filterLevel = ProfanityLevel.STANDARD.name
-                                                        filterExplicit = false
-                                                        filterReligious = false
-                                                        adPolicy = AdPolicyMode.AUTO_SKIP.name
-                                                    }
-                                                    AudioPresetChoice.ADS_ONLY -> {
-                                                        filterLevel = ProfanityLevel.OFF.name
-                                                        filterExplicit = false
-                                                        filterReligious = false
-                                                        adPolicy = AdPolicyMode.AUTO_SKIP.name
-                                                    }
-                                                    AudioPresetChoice.ORIGINAL -> {
-                                                        filterLevel = ProfanityLevel.OFF.name
-                                                        filterExplicit = false
-                                                        filterReligious = false
-                                                        adPolicy = AdPolicyMode.OFF.name
-                                                    }
-                                                    AudioPresetChoice.CUSTOM -> Unit
-                                                }
-                                            },
-                                            colors = ToggleButtonDefaults.colors(
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                                checkedContainerColor = palette.accent,
-                                                checkedContentColor = palette.accentOn
-                                            ),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .semantics { role = Role.RadioButton }
-                                        ) {
-                                            Text(stringResource(preset.labelRes), style = MaterialTheme.typography.labelLarge)
-                                        }
-                                    }
-                                }
-
+                                StationSectionTitle(stringResource(R.string.station_editor_clean_audio_and_speed))
                                 val defaultSummary = if (audioPreset == AudioPresetChoice.DEFAULT) {
                                     remember(globalWordMuting, globalFilters, globalAdPolicy, customizedShowsCount) {
                                         AudioPolicyResolver.summarizeDefaultAudioPolicy(
@@ -3504,76 +3278,28 @@ fun StationEditorSheet(
                                         )
                                     }.displayText()
                                 } else {
-                                    stringResource(audioPreset.summaryRes)
+                                    ""
                                 }
-                                Text(
-                                    text = defaultSummary,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-
-                                StationSwitchRow(
-                                    title = stringResource(R.string.station_editor_wait_until_checked),
-                                    description = stringResource(R.string.station_editor_wait_until_checked_description),
-                                    checked = holdUntilClean,
-                                    onCheckedChange = { holdUntilClean = it }
-                                )
-
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(stringResource(R.string.station_editor_playback_speed), style = MaterialTheme.typography.labelLarge)
-                                        Box {
-                                            OutlinedButton(
-                                                onClick = { speedMenuOpen = true },
-                                                modifier = Modifier.heightIn(min = 48.dp)
-                                            ) {
-                                                Text(
-                                                    stationSpeedLabel(speed, globalSpeed),
-                                                    color = palette.accentText,
-                                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
-                                                )
-                                                Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
-                                            }
-                                            DropdownMenu(
-                                                expanded = speedMenuOpen,
-                                                onDismissRequest = { speedMenuOpen = false }
-                                            ) {
-                                                SPEED_PRESETS.forEach { sp ->
-                                                    DropdownMenuItem(
-                                                        text = {
-                                                            Text(
-                                                                stationSpeedLabel(sp, globalSpeed),
-                                                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
-                                                            )
-                                                        },
-                                                        onClick = {
-                                                            speed = sp
-                                                            speedMenuOpen = false
-                                                        },
-                                                        leadingIcon = {
-                                                            if (speed == sp) Icon(Icons.Rounded.Check, contentDescription = null)
-                                                        }
-                                                    )
-                                                }
-                                            }
+                                SoundSection(
+                                    preset = audioPreset,
+                                    defaultSummary = defaultSummary,
+                                    holdUntilClean = holdUntilClean,
+                                    speed = speed,
+                                    globalSpeed = globalSpeed,
+                                    customSpeedShowsCount = customSpeedShowsCount,
+                                    palette = palette,
+                                    onPreset = { preset ->
+                                        audioPresetValues(preset)?.let { v ->
+                                            filterLevel = v.filterLevel
+                                            filterExplicit = v.filterExplicit
+                                            filterReligious = v.filterReligious
+                                            adPolicy = v.adPolicy
+                                            v.holdUntilClean?.let { holdUntilClean = it }
                                         }
-                                    }
-                                    if (speed == null && customSpeedShowsCount > 0) {
-                                        Text(
-                                            text = pluralStringResource(
-                                                R.plurals.station_editor_custom_speed_shows,
-                                                customSpeedShowsCount,
-                                                customSpeedShowsCount
-                                            ),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
+                                    },
+                                    onHoldUntilClean = { holdUntilClean = it },
+                                    onSpeed = { speed = it }
+                                )
                             }
                         }
                     }
@@ -3787,6 +3513,374 @@ private fun StationPlayStyleGrid(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** What a Clean Audio preset sets; null for Custom (it keeps whatever was set by hand). */
+private data class AudioPresetValues(
+    val filterLevel: String?,
+    val filterExplicit: Boolean?,
+    val filterReligious: Boolean?,
+    val adPolicy: String?,
+    // Family also waits for the check; the others leave "Wait until checked" as it is.
+    val holdUntilClean: Boolean?
+)
+
+private fun audioPresetValues(preset: AudioPresetChoice): AudioPresetValues? = when (preset) {
+    AudioPresetChoice.DEFAULT -> AudioPresetValues(null, null, null, null, null)
+    AudioPresetChoice.FAMILY -> AudioPresetValues(
+        ProfanityLevel.STRICT.name, true, true, AdPolicyMode.AUTO_SKIP.name, holdUntilClean = true
+    )
+    AudioPresetChoice.BALANCED -> AudioPresetValues(
+        ProfanityLevel.STANDARD.name, false, false, AdPolicyMode.AUTO_SKIP.name, null
+    )
+    AudioPresetChoice.ADS_ONLY -> AudioPresetValues(
+        ProfanityLevel.OFF.name, false, false, AdPolicyMode.AUTO_SKIP.name, null
+    )
+    AudioPresetChoice.ORIGINAL -> AudioPresetValues(
+        ProfanityLevel.OFF.name, false, false, AdPolicyMode.OFF.name, null
+    )
+    AudioPresetChoice.CUSTOM -> null
+}
+
+/** A section heading on the one-page layouts (the Editor and the Wizard's "All settings"). */
+@Composable
+private fun StationSectionTitle(text: String, divider: Boolean = true) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (divider) HorizontalDivider()
+        Text(text, style = MaterialTheme.typography.titleMediumEmphasized)
+    }
+}
+
+/**
+ * A step's heading in the Wizard: the page's name ("Step 1 of 4 · Shows"), what the step asks, and a line on how
+ * to answer it.
+ */
+@Composable
+private fun WizardStepHeader(step: Int, accent: Color, title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = stringResource(R.string.station_editor_step_counter, step, WIZARD_STEPS) + " · " +
+                stringResource(wizardStepNameRes(step)),
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+            color = accent,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Text(text = title, style = MaterialTheme.typography.titleLargeEmphasized)
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** Play style and its description. */
+@Composable
+private fun PlayStyleSection(
+    mode: StationMode,
+    allShowsScope: Boolean,
+    palette: TonalStationPalette,
+    onSelect: (StationMode) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.station_editor_play_style), style = MaterialTheme.typography.labelLarge)
+        StationPlayStyleGrid(
+            selected = mode,
+            allShowsScope = allShowsScope,
+            accentColor = palette.accent,
+            accentOnColor = palette.accentOn,
+            onSelect = onSelect
+        )
+        val modeDescription = stringResource(mode.descriptionRes())
+        Text(
+            text = if (allShowsScope) {
+                stringResource(R.string.station_editor_mode_description_all_shows, modeDescription)
+            } else {
+                modeDescription
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** "When fresh episodes finish": what plays once the station's new episodes run out. */
+@Composable
+private fun RunsOutSection(
+    fallback: StationFallback,
+    recencyFilter: StationRecencyFilter,
+    rolloverStationId: String?,
+    otherStations: List<StationWithDetails>,
+    onFallback: (StationFallback) -> Unit,
+    onRolloverStation: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.station_editor_when_fresh_episodes_finish), style = MaterialTheme.typography.labelLarge)
+        // "Keep playing" plays older episodes, which a recency limit rules out.
+        val keepPlayingBlocked = recencyFilter != StationRecencyFilter.ANYTIME
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            StationFallback.entries.forEach { fb ->
+                val enabled = when (fb) {
+                    StationFallback.KEEP_PLAYING -> !keepPlayingBlocked
+                    StationFallback.ROLLOVER_STATION -> otherStations.isNotEmpty() || fallback == fb
+                    else -> true
+                }
+                FilterChip(
+                    selected = fallback == fb,
+                    enabled = enabled,
+                    onClick = { onFallback(fb) },
+                    label = { Text(stringResource(fb.labelRes())) },
+                    modifier = Modifier.minimumInteractiveComponentSize()
+                )
+            }
+        }
+        Text(
+            text = stringResource(
+                when (fallback) {
+                    StationFallback.KEEP_PLAYING -> R.string.station_editor_fallback_keep_playing_description
+                    StationFallback.ROLLOVER_STATION -> R.string.station_editor_fallback_another_station_description
+                    StationFallback.RETURN_TO_UP_NEXT -> R.string.station_editor_fallback_up_next_description
+                    StationFallback.STOP -> R.string.station_editor_fallback_stop_description
+                }
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (keepPlayingBlocked) {
+            Text(
+                text = stringResource(R.string.station_editor_fallback_keep_playing_needs_anytime),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (fallback == StationFallback.ROLLOVER_STATION) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                otherStations.forEach { st ->
+                    FilterChip(
+                        selected = rolloverStationId == st.station.id,
+                        onClick = { onRolloverStation(st.station.id) },
+                        label = { Text(st.station.name) },
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Which episodes play: length, age (and when the day starts), and the offline options. */
+@Composable
+private fun EpisodesSection(
+    durationFilter: StationDurationFilter,
+    recencyFilter: StationRecencyFilter,
+    dayStartHour: Int,
+    downloadedOnly: Boolean,
+    keepOfflineCount: Int?,
+    onDurationFilter: (StationDurationFilter) -> Unit,
+    onRecencyFilter: (StationRecencyFilter) -> Unit,
+    onDayStartHour: (Int) -> Unit,
+    onDownloadedOnly: (Boolean) -> Unit,
+    onKeepOfflineCount: (Int?) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.station_editor_episode_length), style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            StationDurationFilter.entries.forEach { df ->
+                FilterChip(
+                    selected = durationFilter == df,
+                    onClick = { onDurationFilter(df) },
+                    label = { Text(stringResource(df.labelRes())) },
+                    modifier = Modifier.minimumInteractiveComponentSize()
+                )
+            }
+        }
+
+        Text(stringResource(R.string.station_editor_only_episodes_from), style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            StationRecencyFilter.entries.forEach { rf ->
+                FilterChip(
+                    selected = recencyFilter == rf,
+                    onClick = { onRecencyFilter(rf) },
+                    label = { Text(stringResource(rf.labelRes())) },
+                    modifier = Modifier.minimumInteractiveComponentSize()
+                )
+            }
+        }
+
+        // Shown for Today, and whenever the day doesn't start at midnight: "Skipped until tomorrow" also
+        // resets at this hour.
+        if (recencyFilter == StationRecencyFilter.TODAY || dayStartHour != 0) {
+            DayStartControl(hour = dayStartHour, onSelect = onDayStartHour)
+        }
+
+        StationSwitchRow(
+            title = stringResource(R.string.station_editor_downloaded_episodes_only),
+            description = stringResource(R.string.station_editor_downloaded_episodes_only_description),
+            checked = downloadedOnly,
+            onCheckedChange = onDownloadedOnly
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.station_editor_keep_ready_offline_wifi), style = MaterialTheme.typography.labelLarge)
+            Text(
+                stringResource(R.string.station_editor_keep_ready_offline_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf(null, 3, 5, 10).forEach { cnt ->
+                FilterChip(
+                    selected = keepOfflineCount == cnt || (cnt == null && (keepOfflineCount ?: 0) <= 0),
+                    onClick = { onKeepOfflineCount(cnt) },
+                    label = {
+                        Text(
+                            if (cnt == null) stringResource(R.string.station_editor_off)
+                            else stringResource(R.string.station_editor_keep_ready_next_count, cnt)
+                        )
+                    },
+                    modifier = Modifier.minimumInteractiveComponentSize()
+                )
+            }
+        }
+    }
+}
+
+/** Clean Audio preset, "Wait until checked" and the station's speed. */
+@Composable
+private fun SoundSection(
+    preset: AudioPresetChoice,
+    defaultSummary: String,
+    holdUntilClean: Boolean,
+    speed: Float?,
+    globalSpeed: Float,
+    customSpeedShowsCount: Int,
+    palette: TonalStationPalette,
+    onPreset: (AudioPresetChoice) -> Unit,
+    onHoldUntilClean: (Boolean) -> Unit,
+    onSpeed: (Float?) -> Unit
+) {
+    var speedMenuOpen by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            @Composable
+            fun PresetButton(choice: AudioPresetChoice, modifier: Modifier) {
+                ToggleButton(
+                    checked = preset == choice,
+                    // A radio choice: tapping the selected preset keeps it.
+                    onCheckedChange = { onPreset(choice) },
+                    colors = ToggleButtonDefaults.colors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        checkedContainerColor = palette.accent,
+                        checkedContentColor = palette.accentOn
+                    ),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = modifier
+                        .heightIn(min = 48.dp)
+                        .semantics { role = Role.RadioButton }
+                ) {
+                    Text(
+                        text = stringResource(choice.labelRes),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            listOf(
+                AudioPresetChoice.DEFAULT to AudioPresetChoice.FAMILY,
+                AudioPresetChoice.BALANCED to AudioPresetChoice.ADS_ONLY
+            ).forEach { (left, right) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PresetButton(left, Modifier.weight(1f))
+                    PresetButton(right, Modifier.weight(1f))
+                }
+            }
+            PresetButton(AudioPresetChoice.ORIGINAL, Modifier.fillMaxWidth())
+            Text(
+                text = if (preset == AudioPresetChoice.DEFAULT) defaultSummary else stringResource(preset.summaryRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        StationSwitchRow(
+            title = stringResource(R.string.station_editor_wait_until_checked),
+            description = stringResource(R.string.station_editor_wait_until_checked_description),
+            checked = holdUntilClean,
+            onCheckedChange = onHoldUntilClean
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(stringResource(R.string.station_editor_playback_speed), style = MaterialTheme.typography.labelLarge)
+                Box {
+                    OutlinedButton(
+                        onClick = { speedMenuOpen = true },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(
+                            stationSpeedLabel(speed, globalSpeed),
+                            color = palette.accentText,
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
+                        )
+                        Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                    }
+                    DropdownMenu(
+                        shape = expressiveMenuShape,
+                        expanded = speedMenuOpen,
+                        onDismissRequest = { speedMenuOpen = false }
+                    ) {
+                        SPEED_PRESETS.forEach { sp ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stationSpeedLabel(sp, globalSpeed),
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+                                    )
+                                },
+                                onClick = {
+                                    onSpeed(sp)
+                                    speedMenuOpen = false
+                                },
+                                leadingIcon = {
+                                    if (speed == sp) Icon(Icons.Rounded.Check, contentDescription = null)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            if (speed == null && customSpeedShowsCount > 0) {
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.station_editor_custom_speed_shows,
+                        customSpeedShowsCount,
+                        customSpeedShowsCount
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -4025,6 +4119,7 @@ private fun StationShowPickerDialog(
     onDismiss: () -> Unit
 ) {
     val selected = remember { mutableStateListOf<String>().apply { addAll(currentlySelectedOrigins) } }
+    var clearedSelection by remember { mutableStateOf<ClearedShowSelection?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var filterFolderId by remember { mutableStateOf<String?>(null) }
     var linkedFolderId by remember { mutableStateOf<String?>(null) }
@@ -4067,7 +4162,24 @@ private fun StationShowPickerDialog(
                     ) {
                         Text(
                             stringResource(R.string.station_editor_choose_shows_count, selected.size),
-                            style = MaterialTheme.typography.titleLargeEmphasized
+                            style = MaterialTheme.typography.titleLargeEmphasized,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ClearSelectionButton(
+                            selectedCount = selected.size,
+                            undoAvailable = clearedSelection != null && selected.isEmpty(),
+                            onClear = {
+                                clearedSelection = ClearedShowSelection(selected.toList(), null, linkedFolderId)
+                                linkedFolderId = null
+                                selected.clear()
+                            },
+                            onUndo = {
+                                clearedSelection?.let { c ->
+                                    selected.addAll(c.origins)
+                                    linkedFolderId = c.folderId
+                                }
+                                clearedSelection = null
+                            }
                         )
                         Button(
                             onClick = { onApplyOrigins(selected.toList(), linkedFolderId) },
@@ -4080,6 +4192,7 @@ private fun StationShowPickerDialog(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        trailingIcon = clearSearchIcon(searchQuery) { searchQuery = "" },
                         placeholder = { Text(stringResource(R.string.station_editor_search_shows)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -4115,6 +4228,7 @@ private fun StationShowPickerDialog(
                                         onClick = {
                                             folder.origins.forEach { orig -> if (orig !in selected) selected.add(orig) }
                                             linkedFolderId = null
+                                            clearedSelection = null
                                         },
                                         modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
@@ -4132,6 +4246,7 @@ private fun StationShowPickerDialog(
                                             selected.clear()
                                             selected.addAll(folder.origins)
                                             linkedFolderId = folder.id
+                                            clearedSelection = null
                                         },
                                         modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
@@ -4160,27 +4275,28 @@ private fun StationShowPickerDialog(
                                         color = if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 96.dp)
                                             .clip(RoundedCornerShape(14.dp))
                                             .clickable {
                                                 linkedFolderId = null
+                                                clearedSelection = null
                                                 if (checked) selected.remove(pod.origin) else selected.add(pod.origin)
                                             }
                                     ) {
                                         Column(
-                                            modifier = Modifier.padding(8.dp),
+                                            modifier = Modifier.padding(6.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Box {
+                                            Box(Modifier.fillMaxWidth()) {
                                                 ShimmerAsyncImage(
                                                     modifier = Modifier
-                                                        .size(56.dp)
+                                                        .fillMaxWidth()
+                                                        .aspectRatio(1f)
                                                         .clip(RoundedCornerShape(10.dp)),
                                                     model = pod.imageUrl,
                                                     contentDescription = null,
                                                     contentScale = ContentScale.Crop,
-                                                    targetSizePx = 128
+                                                    targetSizePx = 320
                                                 )
                                                 if (checked) {
                                                     Icon(
@@ -4189,14 +4305,17 @@ private fun StationShowPickerDialog(
                                                         tint = MaterialTheme.colorScheme.primary,
                                                         modifier = Modifier
                                                             .align(Alignment.TopEnd)
-                                                            .size(20.dp)
+                                                            .padding(4.dp)
+                                                            .size(24.dp)
                                                             .background(MaterialTheme.colorScheme.surface, CircleShape)
                                                     )
                                                 }
                                             }
                                             Text(
                                                 text = pod.fetchTitle(),
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                textAlign = TextAlign.Center,
+                                                minLines = 2,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -4768,6 +4887,282 @@ fun StationImportSheet(
                                 }
                                 Text(stringResource(R.string.station_editor_add_station))
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A show selection that "Clear" removed, kept so the button can offer Undo. */
+private data class ClearedShowSelection(val origins: List<String>, val templateId: String?, val folderId: String?)
+
+/**
+ * "Clear" for the show grid's selection. Right after clearing it turns into "Undo" until another show is
+ * picked; with nothing selected and nothing to undo it isn't shown.
+ */
+@Composable
+private fun ClearSelectionButton(
+    selectedCount: Int,
+    undoAvailable: Boolean,
+    onClear: () -> Unit,
+    onUndo: () -> Unit
+) {
+    when {
+        undoAvailable -> TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) {
+            Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.common_action_undo))
+        }
+        selectedCount > 0 -> {
+            val description = stringResource(R.string.station_editor_clear_selection_description)
+            TextButton(
+                onClick = onClear,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = description }
+            ) {
+                Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.station_editor_clear_selection))
+            }
+        }
+    }
+}
+
+/** A trailing ✕ for a search field, shown while it has text. */
+private fun clearSearchIcon(query: String, onClear: () -> Unit): (@Composable () -> Unit)? =
+    if (query.isEmpty()) null else {
+        {
+            IconButton(onClick = onClear) {
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.station_editor_clear_search))
+            }
+        }
+    }
+
+/** How many of the lineup's first episodes the summary's Play order line pictures. */
+private const val SUMMARY_SEQUENCE_ITEMS = 4
+
+/** One line of the Wizard's closing summary: a choice, its picture, and the step that sets it. */
+private data class StationChoiceLine(
+    val label: String,
+    val value: String,
+    val step: Int,
+    val icon: ImageVector,
+    /** Artwork in play order (the Play order line): what plays first, then next. */
+    val sequence: List<String> = emptyList(),
+    /** A short tag after the value (the station's speed). */
+    val tag: String? = null
+)
+
+private fun StationMode.summaryIcon(): ImageVector = when (this) {
+    StationMode.MY_ORDER -> Icons.Rounded.FormatListNumbered
+    StationMode.NEWEST_FIRST -> Icons.Rounded.NewReleases
+    StationMode.SHORTEST_FIRST -> Icons.Rounded.Timer
+    StationMode.CATCH_UP -> Icons.Rounded.History
+}
+
+private fun StationFallback.summaryIcon(): ImageVector = when (this) {
+    StationFallback.KEEP_PLAYING -> Icons.Rounded.AllInclusive
+    StationFallback.ROLLOVER_STATION -> Icons.Rounded.Radio
+    StationFallback.RETURN_TO_UP_NEXT -> Icons.AutoMirrored.Rounded.PlaylistPlay
+    StationFallback.STOP -> Icons.Rounded.StopCircle
+}
+
+private fun AudioPresetChoice.summaryIcon(): ImageVector = when (this) {
+    AudioPresetChoice.FAMILY -> Icons.Rounded.FamilyRestroom
+    AudioPresetChoice.BALANCED -> Icons.Rounded.Shield
+    AudioPresetChoice.ADS_ONLY -> Icons.Rounded.FastForward
+    AudioPresetChoice.ORIGINAL -> Icons.Rounded.GraphicEq
+    AudioPresetChoice.DEFAULT, AudioPresetChoice.CUSTOM -> Icons.Rounded.Tune
+}
+
+/**
+ * "Your station": the earlier choices at a glance at the end of the Wizard. The station itself on top (its shows'
+ * artwork, icon and name), then one line per choice with its picture. Tapping a part opens its step.
+ */
+@Composable
+private fun StationChoicesSummary(
+    name: String,
+    iconId: String,
+    showArtwork: List<String>,
+    showsValue: String,
+    lines: List<StationChoiceLine>,
+    palette: TonalStationPalette,
+    onOpenStep: (Int) -> Unit
+) {
+    val changeLabel = stringResource(R.string.station_editor_summary_change)
+    Column(
+        modifier = Modifier.padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(stringResource(R.string.station_editor_summary_title), style = MaterialTheme.typography.labelLarge)
+
+        // The station, as its shows make it up.
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = palette.container,
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, palette.accent.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(20.dp))
+                .clickable(onClickLabel = changeLabel, role = Role.Button) { onOpenStep(1) }
+        ) {
+            Row(
+                modifier = Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                StationArtworkMosaic(showArtwork, iconId, palette, Modifier.size(88.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(
+                            imageVector = ScannerIcons.resolve(iconId),
+                            contentDescription = null,
+                            tint = palette.accentText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = name,
+                            style = MaterialTheme.typography.titleMediumEmphasized,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = showsValue,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(Icons.Rounded.Edit, contentDescription = null, tint = palette.accentText, modifier = Modifier.size(18.dp))
+            }
+        }
+
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column {
+                lines.forEachIndexed { i, line ->
+                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClickLabel = changeLabel, role = Role.Button) { onOpenStep(line.step) }
+                            .heightIn(min = 64.dp)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(palette.container),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(line.icon, contentDescription = null, tint = palette.accentText, modifier = Modifier.size(24.dp))
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                line.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    line.value,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                line.tag?.let { tag ->
+                                    Text(
+                                        text = tag,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                        color = palette.accentText,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(palette.container)
+                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            if (line.sequence.isNotEmpty()) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(top = 2.dp)
+                                ) {
+                                    line.sequence.forEachIndexed { idx, art ->
+                                        if (idx > 0) {
+                                            Icon(
+                                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                        ShimmerAsyncImage(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(RoundedCornerShape(8.dp)),
+                                            model = art,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            targetSizePx = 96
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Icon(Icons.Rounded.Edit, contentDescription = null, tint = palette.accentText, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A station's picture from its shows: one show's artwork, a 2×2 mosaic of four, or the station icon with none. */
+@Composable
+private fun StationArtworkMosaic(artwork: List<String>, iconId: String, palette: TonalStationPalette, modifier: Modifier) {
+    val arts = artwork.filter { it.isNotBlank() }.distinct()
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(palette.accent.copy(alpha = 0.25f)),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            arts.isEmpty() -> Icon(
+                ScannerIcons.resolve(iconId),
+                contentDescription = null,
+                tint = palette.accentText,
+                modifier = Modifier.size(36.dp)
+            )
+            arts.size < 4 -> ShimmerAsyncImage(
+                modifier = Modifier.fillMaxSize(),
+                model = arts.first(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                targetSizePx = 256
+            )
+            else -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                arts.take(4).chunked(2).forEach { pair ->
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        pair.forEach { art ->
+                            ShimmerAsyncImage(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxSize(),
+                                model = art,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                targetSizePx = 128
+                            )
                         }
                     }
                 }

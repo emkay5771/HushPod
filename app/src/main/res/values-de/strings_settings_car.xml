@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_car_tabs_header">Tabs</string>
+    <string name="settings_car_tabs_description">Die Reihenfolge der Tabs im Auto. Hat das Auto weniger Platz, fallen zuerst Downloads, dann Neu weg.</string>
+    <string name="settings_car_move_up">%1$s nach oben</string>
+    <string name="settings_car_move_down">%1$s nach unten</string>
+    <string name="settings_car_hide_played">Gespielte Episoden ausblenden</string>
+    <string name="settings_car_hide_played_description">In der Episodenliste eines Podcasts. Sind alle Episoden gespielt, werden trotzdem alle angezeigt.</string>
+</resources>

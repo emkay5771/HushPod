@@ -593,8 +593,13 @@ fun MediaPlayerBottomSheet(
             }
             PlayerToolbarAction.MARK_PLAYED -> {
                 if (episodeId.isNotBlank()) {
-                    scope.launch { appDb.podcastEpisodePlayStates().savePlayed(episodeId, true) }
-                    vm.removeEpisodeFromPlaybackAndQueue(episodeId)
+                    scope.launch {
+                        // Same path as the lineup sheet: saved as played before the next episode is picked.
+                        if (vm.markPlayedAndNext() == null) {
+                            appDb.podcastEpisodePlayStates().upsertPlayed(episodeId, true)
+                            vm.removeEpisodeFromPlaybackAndQueue(episodeId)
+                        }
+                    }
                 }
             }
         }

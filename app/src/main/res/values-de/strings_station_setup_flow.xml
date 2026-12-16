@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Station Wizard steps and Editor sections (ui/scanner/StationWizardAndEditor.kt). Keep keys in sync across locales. -->
+<resources>
+    <string name="station_editor_step_play_order">Reihenfolge</string>
+    <string name="station_editor_step_episodes_and_sound">Episoden und Klang</string>
+    <string name="station_editor_wizard_play_order_title">Wie soll er spielen?</string>
+    <string name="station_editor_wizard_play_order_subtitle">Wähle eine Reihenfolge und was läuft, wenn die neuen Episoden zu Ende sind.</string>
+    <string name="station_editor_wizard_episodes_title">Welche Episoden, und wie sollen sie klingen?</string>
+    <string name="station_editor_wizard_episodes_subtitle">Alles hier ist optional. Du kannst es jederzeit ändern.</string>
+    <string name="station_editor_section_episodes">Episoden</string>
+    <string name="station_editor_fallback_keep_playing_description">Danach laufen ältere, noch nicht gehörte Episoden dieser Podcasts.</string>
+    <string name="station_editor_fallback_another_station_description">Danach wechselt er zum ausgewählten Sender.</string>
+    <string name="station_editor_fallback_up_next_description">Danach laufen deine nächsten Titel.</string>
+    <string name="station_editor_fallback_stop_description">Danach endet die Wiedergabe.</string>
+    <string name="station_editor_fallback_keep_playing_needs_anytime">„Weiter abspielen“ geht nur, wenn „Nur Episoden von“ auf „Jederzeit“ steht.</string>
+</resources>

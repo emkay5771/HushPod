@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings > Android Auto -->
+    <string name="settings_car_title" translatable="false">Android Auto</string>
+    <string name="settings_car_tabs_header">Tabs</string>
+    <string name="settings_car_tabs_description">The order of the tabs in the car. A car with room for fewer tabs leaves out Downloads first, then New.</string>
+    <string name="settings_car_move_up">Move %1$s up</string>
+    <string name="settings_car_move_down">Move %1$s down</string>
+    <string name="settings_car_hide_played">Hide played episodes</string>
+    <string name="settings_car_hide_played_description">In a podcast’s episode list. A podcast whose episodes are all played still shows them all.</string>
+</resources>

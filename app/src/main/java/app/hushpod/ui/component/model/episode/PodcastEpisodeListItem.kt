@@ -1,5 +1,6 @@
 package app.hushpod.ui.component.model.episode
 
+import app.hushpod.ui.theme.expressiveMenuShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -216,6 +217,7 @@ fun PodcastEpisodeListItem(
 
     Box(modifier = modifier.fillMaxWidth()) {
         androidx.compose.material3.DropdownMenu(
+            shape = expressiveMenuShape,
             expanded = showContextMenu,
             onDismissRequest = { showContextMenu = false }
         ) {

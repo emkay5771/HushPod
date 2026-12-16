@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lineup_action_mark_played_next">Marcar como escuchado y reproducir el siguiente</string>
+    <string name="lineup_action_mark_played_next_named">Marcar %1$s como escuchado y reproducir el siguiente</string>
+    <string name="lineup_action_mark_played">Marcar como escuchado</string>
+    <string name="lineup_action_mark_played_named">Marcar %1$s como escuchado</string>
+    <string name="lineup_undo_marked_played">Marcado como escuchado</string>
+</resources>

@@ -25,7 +25,6 @@
     <string name="station_editor_cue_caught_up">In pari</string>
     <string name="station_editor_cue_next">Prossimo: %1$s</string>
     <string name="station_editor_cue_next_ready">Prossimo episodio pronto</string>
-    <string name="station_editor_cue_skipped_in_catch_up">Saltato in Recupera</string>
     <string name="station_editor_custom_color">Colore personalizzato</string>
     <string name="station_editor_custom_color_button">Personalizzato</string>
     <string name="station_editor_custom_color_title">Colore personalizzato della stazione</string>
@@ -57,7 +56,6 @@
     <string name="station_editor_folder_linked">Collegata a “%1$s”</string>
     <string name="station_editor_folder_use_and_link">Usa e collega la cartella</string>
     <string name="station_editor_hex_label">Colore esadecimale (#RRGGBB)</string>
-    <string name="station_editor_hide_episode_filters">Nascondi i filtri degli episodi</string>
     <string name="station_editor_hide_preview">Nascondi anteprima</string>
     <string name="station_editor_home_folder">Cartella della home</string>
     <string name="station_editor_icon">Icona</string>
@@ -66,9 +64,7 @@
     <string name="station_editor_import_subtitle">Stazione Scanner condivisa · %1$s</string>
     <string name="station_editor_import_will_subscribe">Verrà sottoscritto e aggiunto</string>
     <string name="station_editor_imported_station_name">Stazione importata</string>
-    <string name="station_editor_keep_ready_count_label">Tieni pronti:</string>
     <string name="station_editor_keep_ready_next_count">Prossimi %1$d</string>
-    <string name="station_editor_keep_ready_offline">Tieni pronto offline</string>
     <string name="station_editor_keep_ready_offline_description">Scarica e verifica i prossimi episodi con il Wi-Fi</string>
     <string name="station_editor_keep_ready_offline_wifi">Tieni pronto offline con il Wi-Fi</string>
     <string name="station_editor_length_20_to_45">20–45 minuti</string>
@@ -78,7 +74,7 @@
     <string name="station_editor_link_copied">Link della stazione copiato</string>
     <string name="station_editor_link_folder">Collega la cartella</string>
     <string name="station_editor_mode_catch_up">Recupera</string>
-    <string name="station_editor_mode_catch_up_description">Recupera gli arretrati dal più vecchio al più recente</string>
+    <string name="station_editor_mode_catch_up_description">Prima le notizie di oggi, poi gli arretrati dal più vecchio al più recente</string>
     <string name="station_editor_mode_description_all_shows">%1$s (Il mio ordine funziona solo con i podcast selezionati)</string>
     <string name="station_editor_mode_my_order">Il mio ordine</string>
     <string name="station_editor_mode_my_order_description">Segue l’ordine dei tuoi podcast dall’alto in basso</string>
@@ -92,16 +88,12 @@
     <string name="station_editor_next">Avanti</string>
     <string name="station_editor_off">Disattivato</string>
     <string name="station_editor_only_episodes_from">Solo episodi di</string>
-    <string name="station_editor_optional">(facoltativo)</string>
     <string name="station_editor_order_back_to">Torna a %1$s</string>
     <string name="station_editor_order_my_order">Ordine dei podcast · trascina per riordinare</string>
     <string name="station_editor_order_sorted">Ordine dei podcast · %1$s (trascina per passare a Il mio ordine)</string>
     <string name="station_editor_order_switched_to_my_order">Passato a Il mio ordine</string>
     <string name="station_editor_pacing_all_in_order">Tutti in ordine</string>
     <string name="station_editor_pacing_one_per_day">Un episodio al giorno</string>
-    <string name="station_editor_pill_checked">Verificati</string>
-    <string name="station_editor_pill_downloaded">Scaricati</string>
-    <string name="station_editor_play_order_and_filters">Ordine e filtri</string>
     <string name="station_editor_play_style">Stile di riproduzione</string>
     <string name="station_editor_playback_speed">Velocità di riproduzione</string>
     <string name="station_editor_preset_ads_only">Solo pubblicità</string>
@@ -127,7 +119,6 @@
     <string name="station_editor_recency_past_month">Ultimo mese</string>
     <string name="station_editor_recency_past_week">Ultima settimana</string>
     <string name="station_editor_recency_today">Oggi</string>
-    <string name="station_editor_refine_episodes">Affina gli episodi</string>
     <string name="station_editor_remove_show">Rimuovi %1$s</string>
     <string name="station_editor_reorder_show">Riordina %1$s</string>
     <string name="station_editor_reset_filters">Reimposta i filtri</string>
@@ -142,21 +133,16 @@
     <string name="station_editor_share_subject">%1$s · una stazione Scanner su HushPod</string>
     <string name="station_editor_share_text">Sintonizzati sulla mia stazione “%1$s” su HushPod:\n%2$s</string>
     <string name="station_editor_share_title">Condividi “%1$s”</string>
-    <string name="station_editor_show_episode_filters">Mostra i filtri degli episodi</string>
     <string name="station_editor_show_preview">Mostra anteprima</string>
     <string name="station_editor_shows">Podcast</string>
-    <string name="station_editor_speed_chip">Velocità: %1$s</string>
-    <string name="station_editor_speed_default_value">Predefinita (%1$s)</string>
     <string name="station_editor_speed_use_default">Usa predefinita</string>
     <string name="station_editor_speed_use_default_value">Usa predefinita (%1$s)</string>
     <string name="station_editor_station_name">Nome della stazione</string>
     <string name="station_editor_station_name_placeholder">Per esempio, Pendolarismo</string>
-    <string name="station_editor_station_speed">Velocità della stazione</string>
     <string name="station_editor_step_a11y">Passaggio %1$d di %2$d: %3$s</string>
     <string name="station_editor_step_by_step">Passo dopo passo</string>
     <string name="station_editor_step_counter">Passaggio %1$d di %2$d</string>
     <string name="station_editor_step_name_and_look">Nome e aspetto</string>
-    <string name="station_editor_step_play_style">Riproduzione e suono</string>
     <string name="station_editor_step_shows">Podcast</string>
     <string name="station_editor_synced_from_folder">Sincronizzata in un solo verso da “%1$s”</string>
     <string name="station_editor_template_afternoon_commute">Rientro pomeridiano</string>
@@ -171,8 +157,6 @@
     <string name="station_editor_when_fresh_episodes_finish">Quando finiscono gli episodi nuovi</string>
     <string name="station_editor_wizard_step1_subtitle">Parti da un modello rapido o scegli i podcast qui sotto.</string>
     <string name="station_editor_wizard_step1_title">Cosa deve riprodurre questa stazione?</string>
-    <string name="station_editor_wizard_step2_subtitle">Scegli uno stile di riproduzione e come suona. Puoi cambiarli quando vuoi.</string>
-    <string name="station_editor_wizard_step2_title">Come deve suonare e riprodurre?</string>
     <string name="station_editor_wizard_step3_subtitle">Dai un nome alla stazione, scegli un aspetto e controlla cosa c’è in programma.</string>
     <string name="station_editor_wizard_step3_title">Rendila tua</string>
     <string name="station_editor_wizard_title">Nuova stazione</string>
@@ -190,11 +174,6 @@
         <item quantity="one">%1$d podcast ha una velocità propria</item>
         <item quantity="many">%1$d podcast hanno una velocità propria</item>
         <item quantity="other">%1$d podcast hanno una velocità propria</item>
-    </plurals>
-    <plurals name="station_editor_default_summary_custom_speed">
-        <item quantity="one">%1$s · %2$d podcast ha una velocità propria</item>
-        <item quantity="many">%1$s · %2$d podcast hanno una velocità propria</item>
-        <item quantity="other">%1$s · %2$d podcast hanno una velocità propria</item>
     </plurals>
     <plurals name="station_editor_delete_rollover_dependants">
         <item quantity="one">%1$s passa a questa stazione alla fine. Si fermerà invece alla fine.</item>

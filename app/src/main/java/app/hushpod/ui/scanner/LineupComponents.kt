@@ -2,6 +2,7 @@
 
 package app.hushpod.ui.scanner
 
+import app.hushpod.ui.theme.expressiveMenuShape
 import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -495,6 +496,8 @@ fun LineupRow(
     meta: String? = null,
     dimmed: Boolean = false,
     action: LineupRowAction? = null,
+    /** A second button, under [action] (the On Air row's "Mark played & play next"). */
+    secondaryAction: LineupRowAction? = null,
     extraMenuItems: List<LineupMenuItem> = emptyList(),
     onClickLabel: String? = null,
     longPressOpensMenu: Boolean = true,
@@ -519,6 +522,7 @@ fun LineupRow(
     val moreLabel = stringResource(R.string.lineup_action_more_options)
     val a11yActions = buildList {
         action?.let { a -> add(CustomAccessibilityAction(a.label) { a.onClick(); true }) }
+        secondaryAction?.let { a -> add(CustomAccessibilityAction(a.label) { a.onClick(); true }) }
         extraMenuItems.forEach { item -> add(CustomAccessibilityAction(item.label) { item.onClick(); true }) }
         add(CustomAccessibilityAction(infoLabel) { onOpenInfo(); true })
         if (status.canCheck) add(CustomAccessibilityAction(checkLabel) { startCheck(); true })
@@ -610,29 +614,14 @@ fun LineupRow(
                 }
             }
             StatusShield(status = status, onCheck = startCheck)
-            when {
-                action == null -> Spacer(Modifier.size(48.dp))
-                action.showAsText -> TextButton(
-                    onClick = action.onClick,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .semantics { contentDescription = action.contentDescription }
-                ) {
-                    Text(action.label, maxLines = 1)
-                }
-                else -> IconButton(
-                    onClick = action.onClick,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = action.icon,
-                        contentDescription = action.contentDescription,
-                        tint = cs.onSurfaceVariant
-                    )
-                }
+            // Two buttons stack, so the title keeps its width on narrow phones.
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                RowActionButton(action)
+                secondaryAction?.let { RowActionButton(it) }
             }
         }
         DropdownMenu(
+            shape = expressiveMenuShape,
             expanded = menuOpen,
             onDismissRequest = { setMenu(false) },
             offset = DpOffset(x = 64.dp, y = 0.dp)
@@ -671,7 +660,7 @@ fun LineupRow(
                     }
                 )
             }
-            action?.let { a ->
+            listOfNotNull(action, secondaryAction).forEach { a ->
                 DropdownMenuItem(
                     text = { Text(a.label) },
                     leadingIcon = if (a.showAsText) {
@@ -690,6 +679,31 @@ fun LineupRow(
 }
 
 private val GREYSCALE = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+
+@Composable
+private fun RowActionButton(action: LineupRowAction?) {
+    when {
+        action == null -> Spacer(Modifier.size(48.dp))
+        action.showAsText -> TextButton(
+            onClick = action.onClick,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .semantics { contentDescription = action.contentDescription }
+        ) {
+            Text(action.label, maxLines = 1)
+        }
+        else -> IconButton(
+            onClick = action.onClick,
+            modifier = Modifier.size(48.dp)
+        ) {
+            Icon(
+                imageVector = action.icon,
+                contentDescription = action.contentDescription,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
 
 @Composable
 private fun RowTagPill(tag: LineupRowTag) {

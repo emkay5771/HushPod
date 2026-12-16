@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Station Wizard steps and Editor sections (ui/scanner/StationWizardAndEditor.kt). Keep keys in sync across locales. -->
+<resources>
+    <string name="station_editor_step_play_order">Ordre de lecture</string>
+    <string name="station_editor_step_episodes_and_sound">Épisodes et son</string>
+    <string name="station_editor_wizard_play_order_title">Comment doit-elle jouer ?</string>
+    <string name="station_editor_wizard_play_order_subtitle">Choisissez un ordre, puis ce qui joue quand les nouveaux épisodes sont terminés.</string>
+    <string name="station_editor_wizard_episodes_title">Quels épisodes, et avec quel son ?</string>
+    <string name="station_editor_wizard_episodes_subtitle">Tout est facultatif. Vous pouvez le modifier à tout moment.</string>
+    <string name="station_editor_section_episodes">Épisodes</string>
+    <string name="station_editor_fallback_keep_playing_description">Ensuite, lit les anciens épisodes non écoutés de ces podcasts.</string>
+    <string name="station_editor_fallback_another_station_description">Ensuite, passe à la station choisie.</string>
+    <string name="station_editor_fallback_up_next_description">Ensuite, lit votre À suivre.</string>
+    <string name="station_editor_fallback_stop_description">Ensuite, la lecture s’arrête.</string>
+    <string name="station_editor_fallback_keep_playing_needs_anytime">« Continuer la lecture » nécessite « Uniquement les épisodes de » sur N’importe quand.</string>
+</resources>

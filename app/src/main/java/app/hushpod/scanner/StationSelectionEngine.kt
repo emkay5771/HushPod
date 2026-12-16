@@ -542,7 +542,13 @@ object StationSelectionEngine {
             }
 
             StationMode.CATCH_UP -> {
-                // Chronological oldest-first across EPISODIC + SERIAL shows (NEWS never enters CATCH_UP backlog)
+                // Today's news first, in show order: each news show's latest episode, with the same rules as the
+                // other play styles (latest only, never an older one, gone once stale). Sorted in by date it would
+                // land behind the whole backlog and only play once stale.
+                val news = perShowList
+                    .filter { it.classified.type == ResolvedShowType.NEWS }
+                    .flatMap { entry -> entry.freshCandidates.map { Triple(it, entry.podcast, entry.classified.type) } }
+                // Then the backlog of EPISODIC + SERIAL shows, oldest first.
                 val flat = ArrayList<Triple<PodcastEpisodeBundle, PodcastModel, ResolvedShowType>>()
                 for (entry in perShowList) {
                     if (entry.classified.type == ResolvedShowType.NEWS) continue
@@ -555,7 +561,7 @@ object StationSelectionEngine {
                         .thenBy { it.first.episode.season ?: Int.MAX_VALUE }
                         .thenBy { it.first.episode.episodeNumber ?: Int.MAX_VALUE }
                 )
-                val ordered = preserveShowStoryAndArcOrder(sorted, serialOrder = true)
+                val ordered = news + preserveShowStoryAndArcOrder(sorted, serialOrder = true)
                 ordered.mapNotNull { (b, pod, type) ->
                     if (usedEpisodeIds.add(b.episode.id)) makeItem(b, pod, LineupEntryKind.FRESH, type) else null
                 }

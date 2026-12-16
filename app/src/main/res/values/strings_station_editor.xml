@@ -25,7 +25,6 @@
     <string name="station_editor_cue_caught_up">Caught up</string>
     <string name="station_editor_cue_next">Next: %1$s</string>
     <string name="station_editor_cue_next_ready">Next episode ready</string>
-    <string name="station_editor_cue_skipped_in_catch_up">Skipped in Catch up</string>
     <string name="station_editor_custom_color">Custom color</string>
     <string name="station_editor_custom_color_button">Custom</string>
     <string name="station_editor_custom_color_title">Custom station color</string>
@@ -57,7 +56,6 @@
     <string name="station_editor_folder_linked">Linked to “%1$s”</string>
     <string name="station_editor_folder_use_and_link">Use and link folder</string>
     <string name="station_editor_hex_label">Hex color (#RRGGBB)</string>
-    <string name="station_editor_hide_episode_filters">Hide episode filters</string>
     <string name="station_editor_hide_preview">Hide preview</string>
     <string name="station_editor_home_folder">Home folder</string>
     <string name="station_editor_icon">Icon</string>
@@ -66,9 +64,7 @@
     <string name="station_editor_import_subtitle">Shared Scanner station · %1$s</string>
     <string name="station_editor_import_will_subscribe">Will subscribe and add</string>
     <string name="station_editor_imported_station_name">Imported station</string>
-    <string name="station_editor_keep_ready_count_label">Keep ready:</string>
     <string name="station_editor_keep_ready_next_count">Next %1$d</string>
-    <string name="station_editor_keep_ready_offline">Keep ready offline</string>
     <string name="station_editor_keep_ready_offline_description">Downloads and checks the next episodes on Wi-Fi</string>
     <string name="station_editor_keep_ready_offline_wifi">Keep ready offline on Wi-Fi</string>
     <string name="station_editor_length_20_to_45">20–45 minutes</string>
@@ -78,7 +74,7 @@
     <string name="station_editor_link_copied">Station link copied</string>
     <string name="station_editor_link_folder">Link folder</string>
     <string name="station_editor_mode_catch_up">Catch up</string>
-    <string name="station_editor_mode_catch_up_description">Works through your backlog from oldest to newest</string>
+    <string name="station_editor_mode_catch_up_description">Today’s news first, then your backlog from oldest to newest</string>
     <string name="station_editor_mode_description_all_shows">%1$s (My order works only with Selected shows)</string>
     <string name="station_editor_mode_my_order">My order</string>
     <string name="station_editor_mode_my_order_description">Follows your show order from top to bottom</string>
@@ -92,16 +88,12 @@
     <string name="station_editor_next">Next</string>
     <string name="station_editor_off">Off</string>
     <string name="station_editor_only_episodes_from">Only episodes from</string>
-    <string name="station_editor_optional">(optional)</string>
     <string name="station_editor_order_back_to">Back to %1$s</string>
     <string name="station_editor_order_my_order">Show order · drag to reorder</string>
     <string name="station_editor_order_sorted">Show order · %1$s (drag to switch to My order)</string>
     <string name="station_editor_order_switched_to_my_order">Switched to My order</string>
     <string name="station_editor_pacing_all_in_order">All in order</string>
     <string name="station_editor_pacing_one_per_day">One episode a day</string>
-    <string name="station_editor_pill_checked">Checked</string>
-    <string name="station_editor_pill_downloaded">Downloaded</string>
-    <string name="station_editor_play_order_and_filters">Play order &amp; filters</string>
     <string name="station_editor_play_style">Play style</string>
     <string name="station_editor_playback_speed">Playback speed</string>
     <string name="station_editor_preset_ads_only">Ads only</string>
@@ -127,7 +119,6 @@
     <string name="station_editor_recency_past_month">Past month</string>
     <string name="station_editor_recency_past_week">Past week</string>
     <string name="station_editor_recency_today">Today</string>
-    <string name="station_editor_refine_episodes">Refine episodes</string>
     <string name="station_editor_remove_show">Remove %1$s</string>
     <string name="station_editor_reorder_show">Reorder %1$s</string>
     <string name="station_editor_reset_filters">Reset filters</string>
@@ -142,21 +133,16 @@
     <string name="station_editor_share_subject">%1$s · a Scanner station on HushPod</string>
     <string name="station_editor_share_text">Tune in to my “%1$s” station on HushPod:\n%2$s</string>
     <string name="station_editor_share_title">Share “%1$s”</string>
-    <string name="station_editor_show_episode_filters">Show episode filters</string>
     <string name="station_editor_show_preview">Show preview</string>
     <string name="station_editor_shows">Shows</string>
-    <string name="station_editor_speed_chip">Speed: %1$s</string>
-    <string name="station_editor_speed_default_value">Default (%1$s)</string>
     <string name="station_editor_speed_use_default">Use default</string>
     <string name="station_editor_speed_use_default_value">Use default (%1$s)</string>
     <string name="station_editor_station_name">Station name</string>
     <string name="station_editor_station_name_placeholder">For example, Morning Commute</string>
-    <string name="station_editor_station_speed">Station speed</string>
     <string name="station_editor_step_a11y">Step %1$d of %2$d: %3$s</string>
     <string name="station_editor_step_by_step">Step by step</string>
     <string name="station_editor_step_counter">Step %1$d of %2$d</string>
     <string name="station_editor_step_name_and_look">Name and look</string>
-    <string name="station_editor_step_play_style">Play style and sound</string>
     <string name="station_editor_step_shows">Shows</string>
     <string name="station_editor_synced_from_folder">Synced one way from “%1$s”</string>
     <string name="station_editor_template_afternoon_commute">Afternoon Commute</string>
@@ -171,8 +157,6 @@
     <string name="station_editor_when_fresh_episodes_finish">When fresh episodes finish</string>
     <string name="station_editor_wizard_step1_subtitle">Start from a quick starter or choose shows below.</string>
     <string name="station_editor_wizard_step1_title">What should this station play?</string>
-    <string name="station_editor_wizard_step2_subtitle">Choose a play style and how it sounds. You can change these anytime.</string>
-    <string name="station_editor_wizard_step2_title">How should it play and sound?</string>
     <string name="station_editor_wizard_step3_subtitle">Name your station, choose a look, and check what’s lined up.</string>
     <string name="station_editor_wizard_step3_title">Make it yours</string>
     <string name="station_editor_wizard_title">New station</string>
@@ -187,10 +171,6 @@
     <plurals name="station_editor_custom_speed_shows">
         <item quantity="one">%1$d show has its own speed</item>
         <item quantity="other">%1$d shows have their own speed</item>
-    </plurals>
-    <plurals name="station_editor_default_summary_custom_speed">
-        <item quantity="one">%1$s · %2$d show has its own speed</item>
-        <item quantity="other">%1$s · %2$d shows have their own speed</item>
     </plurals>
     <plurals name="station_editor_delete_rollover_dependants">
         <item quantity="one">%1$s rolls over to this station. It will stop at the end instead.</item>

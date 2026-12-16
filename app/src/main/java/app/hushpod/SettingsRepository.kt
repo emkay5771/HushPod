@@ -247,6 +247,8 @@ object SettingsKeys {
     val APPEARANCE_SUBSCRIPTIONS_BADGE_MODE = stringPreferencesKey("appearance_subscriptions_badge_mode")
     val APPEARANCE_SHOW_GRID_TITLES = booleanPreferencesKey("appearance_show_grid_titles")
     val APPEARANCE_BOTTOM_BAR_ITEMS = stringPreferencesKey("appearance_bottom_bar_items")
+    val CAR_TAB_ORDER = stringPreferencesKey("car_tab_order")
+    val CAR_HIDE_PLAYED_IN_PODCASTS = booleanPreferencesKey("car_hide_played_in_podcasts")
     val APPEARANCE_STARTUP_DESTINATION = stringPreferencesKey("appearance_startup_destination")
     val APPEARANCE_PODCAST_GRID_STATE = stringPreferencesKey("appearance_podcast_grid_state")
     val APPEARANCE_EPISODES_DEFAULT_ORDER = stringPreferencesKey("appearance_episodes_default_order")
@@ -377,6 +379,7 @@ class SettingsRepository(val context: Context) {
     val behavior = Behavior()
     val hushCast = HushPod()
     val scanner = Scanner()
+    val car = Car()
     val sync = Sync()
     val privacy = Privacy()
     val debug = Debug()
@@ -1416,6 +1419,27 @@ class SettingsRepository(val context: Context) {
         }
     }
 
+    /** Android Auto. */
+    inner class Car {
+        /** The car's tabs by key ([CarTabKeys]), first to last; the default order when never set. */
+        val tabOrder: Flow<List<String>> = dataStore.data
+            .map { preferences ->
+                CarTabKeys.parse(preferences[SettingsKeys.CAR_TAB_ORDER].orEmpty())
+            }
+
+        suspend fun setTabOrder(order: List<String>) = dataStore.edit { preferences ->
+            preferences[SettingsKeys.CAR_TAB_ORDER] = CarTabKeys.parse(order.joinToString(",")).joinToString(",")
+        }
+
+        /** A podcast's episode list in the car leaves out played episodes (all of them when every one is played). */
+        val hidePlayedInPodcasts: Flow<Boolean> = dataStore.data
+            .map { preferences -> preferences[SettingsKeys.CAR_HIDE_PLAYED_IN_PODCASTS] ?: false }
+
+        suspend fun setHidePlayedInPodcasts(hide: Boolean) = dataStore.edit { preferences ->
+            preferences[SettingsKeys.CAR_HIDE_PLAYED_IN_PODCASTS] = hide
+        }
+    }
+
     inner class Scanner {
         private val seenJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
@@ -1597,3 +1621,18 @@ internal fun resolveOobeCompleted(
     oobeCompleted: Boolean?,
     legacySetupCompleted: Boolean?
 ): Boolean = oobeCompleted ?: legacySetupCompleted ?: false
+
+/** Keys for the car's tabs. [PRIMARY] is Stations, or Up Next when stations are off. */
+object CarTabKeys {
+    const val PRIMARY = "primary"
+    const val NEW = "new"
+    const val PODCASTS = "podcasts"
+    const val DOWNLOADS = "downloads"
+    val DEFAULT = listOf(PRIMARY, NEW, PODCASTS, DOWNLOADS)
+
+    /** The saved order: known keys once each, any missing ones added at the end in default order. */
+    fun parse(raw: String): List<String> {
+        val saved = raw.split(",").map { it.trim() }.filter { it in DEFAULT }.distinct()
+        return saved + DEFAULT.filter { it !in saved }
+    }
+}

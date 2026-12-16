@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_editor_clear_selection">Clear</string>
+    <string name="station_editor_clear_selection_description">Clear selected shows</string>
+    <string name="station_editor_clear_search">Clear search</string>
+</resources>

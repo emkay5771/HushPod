@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Station Wizard steps and Editor sections (ui/scanner/StationWizardAndEditor.kt). Keep keys in sync across locales. -->
+<resources>
+    <string name="station_editor_step_play_order">Play order</string>
+    <string name="station_editor_step_episodes_and_sound">Episodes and sound</string>
+    <string name="station_editor_wizard_play_order_title">How should it play?</string>
+    <string name="station_editor_wizard_play_order_subtitle">Pick an order, and what plays once the fresh episodes run out.</string>
+    <string name="station_editor_wizard_episodes_title">Which episodes, and how should they sound?</string>
+    <string name="station_editor_wizard_episodes_subtitle">Everything here is optional. You can change it anytime.</string>
+    <string name="station_editor_section_episodes">Episodes</string>
+    <string name="station_editor_fallback_keep_playing_description">Then plays older unplayed episodes from these shows.</string>
+    <string name="station_editor_fallback_another_station_description">Then switches to the station you pick.</string>
+    <string name="station_editor_fallback_up_next_description">Then plays your Up Next.</string>
+    <string name="station_editor_fallback_stop_description">Then playback stops.</string>
+    <string name="station_editor_fallback_keep_playing_needs_anytime">“Keep playing” needs “Only episodes from” set to Anytime.</string>
+</resources>

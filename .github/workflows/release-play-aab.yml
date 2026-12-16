@@ -31,7 +31,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A pushed tag only reaches Google Play when it's a production build (hushpod.releaseChannel=production in
+  # gradle.properties and no suffix on the tag); prereleases are on GitHub only. A manual run always builds.
+  release-channel:
+    runs-on: ubuntu-latest
+    outputs:
+      channel: ${{ steps.channel.outputs.channel }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read the release channel
+        id: channel
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            CHANNEL=manual
+          else
+            CHANNEL="$(./scripts/release-channel.sh "${GITHUB_REF_NAME}")"
+          fi
+          echo "channel=${CHANNEL}" >> "$GITHUB_OUTPUT"
+          if [ "$CHANNEL" = "prerelease" ]; then
+            echo "::notice::${GITHUB_REF_NAME} is a prerelease: no Play Store build or draft. Set hushpod.releaseChannel=production in gradle.properties for a store release."
+          fi
+
   build-play-aab:
+    needs: release-channel
+    if: needs.release-channel.outputs.channel != 'prerelease'
     runs-on: ubuntu-latest
 
     steps:

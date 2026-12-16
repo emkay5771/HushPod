@@ -1,5 +1,6 @@
 package app.hushpod.ui.route.settings.pane
 
+import app.hushpod.ui.theme.expressiveMenuShape
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Process
@@ -2048,7 +2049,7 @@ private fun SoundRow(
                         IconButton(enabled = enabled, onClick = { menuOpen = true }) {
                             Icon(Icons.Rounded.MoreVert, contentDescription = "More options for $name")
                         }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenu(shape = expressiveMenuShape, expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             if (onRename != null) {
                                 DropdownMenuItem(
                                     text = { Text("Rename") },

@@ -46,7 +46,13 @@ internal data class SkipUndoToken(
     val isPlaylist: Boolean,
     val mediaItem: MediaItem,
     val positionMs: Long,
-    val wasPlaying: Boolean
+    val wasPlaying: Boolean,
+    /** Marked played rather than skipped: Undo also makes it unplayed again. */
+    val markedPlayed: Boolean = false,
+    /** Where it sat in Up Next before "Mark played" took it out, to put it back on Undo. */
+    val upNextIndex: Int? = null,
+    /** (playlist id, position) of the auto-remove playlists "Mark played" took it out of. */
+    val autoRemoveSpots: List<Pair<Int, Int>> = emptyList()
 )
 
 /** What the UI gets back from a skip: enough to show "Skipped until tomorrow · Undo" and to undo it. */

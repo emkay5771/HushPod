@@ -1,5 +1,6 @@
 package app.hushpod.ui.route.downloads
 
+import app.hushpod.ui.theme.expressiveMenuShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -172,6 +173,7 @@ fun DownloadsRoute(
                                 )
                             }
                             androidx.compose.material3.DropdownMenu(
+                                shape = expressiveMenuShape,
                                 expanded = showOverflowMenu,
                                 onDismissRequest = { showOverflowMenu = false }
                             ) {

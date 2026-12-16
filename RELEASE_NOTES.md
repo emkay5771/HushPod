@@ -1,3 +1,29 @@
+# HushPod v1.2.1
+
+Station setup is now four full-screen steps with a picture of your station at the end, Catch up starts with today's news, and Android Auto gets Skip episode with Undo, sectioned Stations, new-episode counts and its own settings page.
+
+## Station setup & editor
+- **Station setup in 4 steps**: Shows → Play order → Episodes & sound → Name & look, with the lineup preview pinned above the buttons. The editor uses the same order, name first.
+- **Station setup fills the screen**, names each step, shows bigger show artwork, and ends with a picture of your station and its choices.
+- **When fresh episodes finish** is now part of setup (Keep playing, another station, Up Next or Stop).
+- Clear your show picks in one tap (with Undo), clear the search with ✕, and tap a selected starter again to clear it.
+- **Keep ready offline** now also works for stations set to downloaded episodes only.
+
+## Lineup & playback
+- **Catch up** now starts with today's news, then works through your backlog from oldest to newest.
+- **Mark played & play next** on the On Air row, with Undo.
+- Undo appears where the episode was, not at the top of the list.
+- The Up Next sheet opens at full size from Now Playing.
+
+## Android Auto
+- **Skip episode** with Undo, and Up Next, Stations and Playlists in their own sections, with an Up Next artwork tile.
+- Podcast tiles show how many episodes are new, and a podcast's episode list shows when each came out.
+- **Settings → Android Auto**: reorder the car's tabs, and hide played episodes in a podcast's episode list.
+- Up Next starts with the episode you were partway through, also right after the app restarts, and tapping the station that's on air carries on where it is.
+- Episodes inside a station play within it, the car's Up Next matches the phone, and the car shows messages instead of error screens, translated text, and artwork and speed icons that follow Android Auto's rules. Resume never restarts a finished episode.
+
+---
+
 # HushPod v1.2.0
 
 Scanner turns your podcasts into personal radio stations. Turn a tactile dial between stations like Morning Commute or Family Carpool, each with its own play style, clean-audio level and resume point, and skip an episode until tomorrow with one tap. This release also brings a full lineup with undo, Android Auto stations, station sharing, Scanner translations in German, Spanish, French, Italian and Turkish, and a download about 40% smaller.

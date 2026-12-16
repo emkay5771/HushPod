@@ -325,6 +325,32 @@ interface PodcastEpisodeDao {
 
     // ---- Android Auto lists (capped, no paging) ----
 
+    /** Car: a podcast's unplayed episodes, newest first. */
+    @Transaction
+    @Query(
+        """
+        SELECT e.* FROM podcastEpisode e
+        LEFT JOIN podcastEpisodePlayState ps ON ps.episodeId = e.id
+        WHERE e.origin = :origin AND COALESCE(ps.played, 0) = 0
+        ORDER BY e.pubDate DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getUnplayedForCar(origin: String, limit: Int): List<PodcastEpisodeBundle>
+
+    /** Car: a serial show's unplayed episodes, season by season (no season last), oldest first. */
+    @Transaction
+    @Query(
+        """
+        SELECT e.* FROM podcastEpisode e
+        LEFT JOIN podcastEpisodePlayState ps ON ps.episodeId = e.id
+        WHERE e.origin = :origin AND COALESCE(ps.played, 0) = 0
+        ORDER BY CASE WHEN e.season IS NULL THEN 1 ELSE 0 END ASC, e.season ASC, e.pubDate ASC
+        LIMIT :limit
+        """
+    )
+    suspend fun getUnplayedForCarSerial(origin: String, limit: Int): List<PodcastEpisodeBundle>
+
     /** Car: a serial show from its start, season by season (no season last), oldest first. */
     @Transaction
     @Query(

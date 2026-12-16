@@ -1,5 +1,6 @@
 package app.hushpod.ui.component.model.episode
 
+import app.hushpod.ui.theme.expressiveMenuShape
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
@@ -106,6 +107,7 @@ fun PodcastEpisodeQueueButton(
             }
 
             DropdownMenu(
+                shape = expressiveMenuShape,
                 expanded = showMenu,
                 onDismissRequest = { showMenu = false }
             ) {

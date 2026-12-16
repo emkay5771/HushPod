@@ -1,5 +1,6 @@
 package app.hushpod.ui.route.list
 
+import app.hushpod.ui.theme.expressiveMenuShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -172,6 +173,7 @@ fun ListRoute(
                             Icon(Icons.Rounded.MoreVert, contentDescription = "More actions")
                         }
                         DropdownMenu(
+                            shape = expressiveMenuShape,
                             expanded = showOverflowMenu,
                             onDismissRequest = { showOverflowMenu = false }
                         ) {

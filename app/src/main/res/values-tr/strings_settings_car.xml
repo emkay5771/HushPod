@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_car_tabs_header">Sekmeler</string>
+    <string name="settings_car_tabs_description">Arabadaki sekmelerin sırası. Arabada daha az yer varsa önce İndirilenler, sonra Yeni kaldırılır.</string>
+    <string name="settings_car_move_up">%1$s yukarı taşı</string>
+    <string name="settings_car_move_down">%1$s aşağı taşı</string>
+    <string name="settings_car_hide_played">Dinlenen bölümleri gizle</string>
+    <string name="settings_car_hide_played_description">Bir podcast’in bölüm listesinde. Tüm bölümler dinlendiyse hepsi gösterilir.</string>
+</resources>

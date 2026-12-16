@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_editor_clear_selection">Abwählen</string>
+    <string name="station_editor_clear_selection_description">Ausgewählte Podcasts abwählen</string>
+    <string name="station_editor_clear_search">Suche löschen</string>
+</resources>

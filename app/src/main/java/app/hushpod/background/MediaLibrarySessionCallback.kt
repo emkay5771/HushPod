@@ -22,6 +22,7 @@ import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.background.car.CarActions
 import app.hushpod.background.car.CarIds
 import app.hushpod.background.car.CarKeys
+import app.hushpod.background.car.CarResume
 import app.hushpod.background.car.CarSections
 import app.hushpod.manager.DownloadManager
 import app.hushpod.utils.getEpisodeId
@@ -66,6 +67,7 @@ class MediaLibrarySessionCallback(
             .add(SessionCommand(app.hushpod.scanner.PlaybackOrchestrator.COMMAND_STATION_DISMISS_CURRENT, Bundle.EMPTY))
             .add(SessionCommand(app.hushpod.scanner.PlaybackOrchestrator.COMMAND_SKIP_EPISODE, Bundle.EMPTY))
             .add(SessionCommand(app.hushpod.scanner.PlaybackOrchestrator.COMMAND_UNDO_SKIP, Bundle.EMPTY))
+            .add(SessionCommand(app.hushpod.scanner.PlaybackOrchestrator.COMMAND_MARK_PLAYED_AND_NEXT, Bundle.EMPTY))
             .apply {
                 (CarActions.ROW + CarActions.NOW_PLAYING).forEach { add(SessionCommand(it, Bundle.EMPTY)) }
             }
@@ -203,6 +205,14 @@ class MediaLibrarySessionCallback(
                 }
             }
 
+            app.hushpod.scanner.PlaybackOrchestrator.COMMAND_MARK_PLAYED_AND_NEXT -> {
+                return scope.future {
+                    val result = service.markCurrentPlayedAndNext()
+                    if (result != null) SessionResult(SessionResult.RESULT_SUCCESS, result.toBundle())
+                    else SessionResult(SessionError.ERROR_INVALID_STATE)
+                }
+            }
+
             app.hushpod.scanner.PlaybackOrchestrator.COMMAND_UNDO_SKIP -> {
                 val tokenId = customCommand.customExtras.getString(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_TOKEN_ID)
                     ?: args.getString(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_TOKEN_ID)
@@ -233,9 +243,8 @@ class MediaLibrarySessionCallback(
         action: String,
         args: Bundle
     ): ListenableFuture<SessionResult> = scope.future {
-        val episodeId = args.getString(MediaConstants.EXTRA_KEY_MEDIA_ID)
-            ?.takeIf { it.startsWith(CarIds.EPISODE_PREFIX) }
-            ?.removePrefix(CarIds.EPISODE_PREFIX)
+        // Rows inside a station or playlist carry the channel in their id ("station:<id>/episode:<id>").
+        val episodeId = args.getString(MediaConstants.EXTRA_KEY_MEDIA_ID)?.let { CarIds.episodeIdOf(it) }
         val bundle = episodeId?.let { withContext(Dispatchers.IO) { service.db.podcastEpisodes().getSyncNullable(it) } }
             ?: return@future SessionResult(SessionError.ERROR_BAD_VALUE)
 
@@ -270,12 +279,19 @@ class MediaLibrarySessionCallback(
         )
     }
 
-    /** Asks the car to reload the lists an episode change can show up in. Main thread. */
+    /**
+     * Asks the car to reload the lists an episode change can show up in: the tabs, the Up Next channel, the
+     * playing station or playlist and any the car has open. Main thread.
+     */
     fun notifyCarListsChanged(session: MediaSession, origin: String? = null) {
         val library = session as? MediaLibrarySession ?: return
-        val parents = mutableListOf(
-            CarIds.TAB_STATIONS, CarIds.TAB_UP_NEXT, CarIds.TAB_NEW, CarIds.TAB_DOWNLOADS, CarIds.LEGACY_CONTINUE
+        val parents = linkedSetOf(
+            CarIds.TAB_STATIONS, CarIds.TAB_UP_NEXT, CarIds.TAB_NEW, CarIds.TAB_DOWNLOADS, CarIds.LEGACY_CONTINUE,
+            CarIds.CHANNEL_UP_NEXT
         )
+        val active = PlaybackStatePrefs.loadParsedActiveSource(service)
+        if (active !is ActivePlaybackSource.UpNext) parents += CarIds.channel(active)
+        parents += service.carLibrary.openedChannelLists()
         if (origin != null) parents += CarIds.podcast(origin)
         for (id in parents) library.notifyChildrenChanged(id, 1, null)
     }
@@ -324,25 +340,24 @@ class MediaLibrarySessionCallback(
 
     override fun onPlaybackResumption(
         mediaSession: MediaSession,
-        controller: MediaSession.ControllerInfo
+        controller: MediaSession.ControllerInfo,
+        isForPlayback: Boolean
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
         return scope.future(Dispatchers.IO) {
-            resumptionItems() ?: throw UnsupportedOperationException("No episode to resume")
+            val items = if (isForPlayback) resumptionItems() else resumptionPreview()
+            items ?: throw UnsupportedOperationException("No episode to resume")
         }
     }
 
-    /** Resumes active station/playlist when tuned, else last played episode + Up Next. */
+    /**
+     * What Play resumes: the active station or playlist (tuned the same way as from the phone), else Up Next
+     * from the last episode played, unless it was finished.
+     */
     private suspend fun resumptionItems(): MediaSession.MediaItemsWithStartPosition? {
         val activeSource = PlaybackStatePrefs.loadParsedActiveSource(service)
         if (activeSource !is ActivePlaybackSource.UpNext) {
-            val resolved = app.hushpod.scanner.PlaybackOrchestrator.buildPlaylistForSource(
-                context = service,
-                db = service.db,
-                settingsRepository = app.hushpod.SettingsRepository(service),
-                targetSource = activeSource
-            )
-            if (resolved != null && resolved.mediaItems.isNotEmpty()) {
-                PlaybackStatePrefs.saveActiveSource(service, resolved.source.raw)
+            val resolved = withContext(Dispatchers.Main) { service.tuneForRequest(activeSource) }
+            if (resolved != null) {
                 return MediaSession.MediaItemsWithStartPosition(
                     resolved.mediaItems,
                     resolved.startIndex,
@@ -350,29 +365,56 @@ class MediaLibrarySessionCallback(
                 )
             }
         }
-        val queued = service.db.playbackQueue().getQueueSync()
-        val lastHistory = service.db.podcastHistory().getLast().first()
-        val lastId = lastHistory?.episode?.id ?: queued.firstOrNull()?.episodeId
-
-        val items = mutableListOf<MediaItem>()
-        var startPositionMs = 0L
-
-        if (lastId != null) {
-            val bundle = service.db.podcastEpisodes().getSyncNullable(lastId)
-            if (bundle != null) {
-                startPositionMs = ((bundle.playState?.state ?: 0) * 1000L).coerceAtLeast(0L)
-                items.add(bundle.createMediaItem(service))
-            }
+        val upNext = upNextResumption(limit = Int.MAX_VALUE) ?: return null
+        if (activeSource !is ActivePlaybackSource.UpNext) {
+            PlaybackStatePrefs.saveActiveSource(service, PlaybackStatePrefs.SOURCE_UP_NEXT)
         }
+        return upNext
+    }
 
-        for (q in queued) {
-            if (q.episodeId == lastId) continue
-            val bundle = service.db.podcastEpisodes().getSyncNullable(q.episodeId) ?: continue
-            items.add(bundle.createMediaItem(service))
+    /**
+     * The episode a resume would start with, for the system's media controls (Media3 asks before anything
+     * plays). Cheap and without side effects: no lineup is built and nothing is saved.
+     */
+    private suspend fun resumptionPreview(): MediaSession.MediaItemsWithStartPosition? {
+        val activeRaw = PlaybackStatePrefs.loadActiveSource(service)
+        val resumeId = when (val source = PlaybackStatePrefs.parseSource(activeRaw)) {
+            is ActivePlaybackSource.Station -> service.db.stations().getStationSync(source.stationId)?.station?.resumeEpisodeId
+            is ActivePlaybackSource.Playlist -> service.db.lists().getSync(source.listId)?.resumeEpisodeId
+            is ActivePlaybackSource.UpNext -> null
         }
+        val resume = resumeId?.takeIf { it.isNotBlank() }
+            ?.let { service.db.podcastEpisodes().getSyncNullable(it) }
+            ?.takeIf { it.playState?.played != true }
+        if (resume != null) {
+            return MediaSession.MediaItemsWithStartPosition(
+                listOf(resume.createMediaItem(service, activeSource = activeRaw)),
+                0,
+                CarResume.startPositionMs(resume.playState?.state, played = false)
+            )
+        }
+        return upNextResumption(limit = 1)
+    }
 
-        if (items.isEmpty()) return null
-        return MediaSession.MediaItemsWithStartPosition(items, 0, startPositionMs)
+    /** Up Next from the last episode played (skipped when finished), then the saved queue; [limit] items at most. */
+    private suspend fun upNextResumption(limit: Int): MediaSession.MediaItemsWithStartPosition? {
+        val queuedIds = service.db.playbackQueue().getQueueSync().map { it.episodeId }
+        val lastId = service.db.podcastHistory().getLast().first()?.episode?.id
+        val lastBundle = lastId?.let { service.db.podcastEpisodes().getSyncNullable(it) }
+        val order = CarResume.upNextOrder(
+            lastBundle?.let { CarResume.LastPlayed(it.episode.id, it.playState?.played == true) },
+            queuedIds
+        ).take(limit)
+        if (order.isEmpty()) return null
+        val byId = order.chunked(250).flatMap { service.db.podcastEpisodes().getByIds(it) }.associateBy { it.episode.id }
+        val bundles = order.mapNotNull { byId[it] }
+        val first = bundles.firstOrNull() ?: return null
+        val upNextSrc = PlaybackStatePrefs.SOURCE_UP_NEXT
+        return MediaSession.MediaItemsWithStartPosition(
+            bundles.map { it.createMediaItem(service, activeSource = upNextSrc) },
+            0,
+            CarResume.startPositionMs(first.playState?.state, first.playState?.played == true)
+        )
     }
 
     // ---- browse tree (Android Auto and other media browsers) ----
@@ -468,7 +510,9 @@ class MediaLibrarySessionCallback(
         return scope.future(Dispatchers.IO) {
             val results = lastSearch?.takeIf { it.first == query }?.second
                 ?: service.carLibrary.search(query)
-            LibraryResult.ofItemList(ImmutableList.copyOf(CarSections.page(results, page, pageSize)), params)
+            val pageItems = CarSections.page(results, page, pageSize)
+            app.hushpod.background.car.StationMosaicProvider.grantReadPermission(service, browser.packageName, pageItems)
+            LibraryResult.ofItemList(ImmutableList.copyOf(pageItems), params)
         }
     }
 
@@ -492,42 +536,34 @@ class MediaLibrarySessionCallback(
                 val query = mediaItems.single().requestMetadata.searchQuery.orEmpty()
                 val matchedChannel = service.carLibrary.resolveVoiceChannel(query)
                 if (matchedChannel != null) {
-                    val tuned = tuneCarChannel(mediaSession, matchedChannel)
-                    if (tuned != null) return@future tuned.mediaItems
+                    return@future tuneCarChannel(mediaSession, controller, matchedChannel).mediaItems
                 }
-                val bundle = resolveVoiceOrNotify(query) ?: throw NoSuchElementException(query)
+                val bundle = resolveVoiceOrNotify(query, controller) ?: throw NoSuchElementException(query)
                 return@future listOf(bundle.createMediaItem(service))
             }
             val single = mediaItems.singleOrNull()
             if (single != null && single.localConfiguration == null) {
-                when {
-                    single.mediaId == CarIds.CHANNEL_UP_NEXT -> {
-                        val tuned = tuneCarChannel(mediaSession, ActivePlaybackSource.UpNext)
-                        if (tuned != null) return@future tuned.mediaItems
-                    }
-                    single.mediaId.startsWith(CarIds.STATION_PREFIX) -> {
-                        val stId = single.mediaId.removePrefix(CarIds.STATION_PREFIX)
-                        val tuned = tuneCarChannel(mediaSession, ActivePlaybackSource.Station(stId))
-                        if (tuned != null) return@future tuned.mediaItems
-                    }
-                    single.mediaId.startsWith(CarIds.LIST_PREFIX) -> {
-                        val listId = single.mediaId.removePrefix(CarIds.LIST_PREFIX).toIntOrNull()
-                        if (listId != null) {
-                            val tuned = tuneCarChannel(mediaSession, ActivePlaybackSource.Playlist(listId))
-                            if (tuned != null) return@future tuned.mediaItems
-                        }
-                    }
+                // A station or playlist tile tunes to it. (An episode row inside one is added as the episode.)
+                channelOf(single.mediaId)?.let { channel ->
+                    return@future tuneCarChannel(mediaSession, controller, channel).mediaItems
+                }
+                if (single.mediaId.startsWith(CarIds.PODCAST_PREFIX)) {
+                    val bundle = service.carLibrary.pickPodcastEpisode(single.mediaId)
+                        ?: nothingToPlay(mediaSession, controller, "Nothing left in ${single.mediaId}")
+                    return@future listOf(bundle.createMediaItem(service))
                 }
             }
             mediaItems.mapNotNull { item ->
                 if (item.localConfiguration != null) return@mapNotNull item
-                if (!item.mediaId.startsWith(CarIds.EPISODE_PREFIX)) return@mapNotNull item
-
-                val episodeId = item.mediaId.removePrefix(CarIds.EPISODE_PREFIX)
+                val episodeId = CarIds.episodeIdOf(item.mediaId) ?: return@mapNotNull item
                 service.db.podcastEpisodes().getNullable(episodeId).first()?.createMediaItem(service)
             }
         }
     }
+
+    /** The channel a station, playlist or Up Next tile tunes to; null for anything else. */
+    private fun channelOf(mediaId: String): ActivePlaybackSource? =
+        if (mediaId == CarIds.CHANNEL_UP_NEXT) ActivePlaybackSource.UpNext else CarIds.channelSource(mediaId)
 
     override fun onSetMediaItems(
         mediaSession: MediaSession,
@@ -540,48 +576,41 @@ class MediaLibrarySessionCallback(
             if (isVoiceRequest(mediaItems)) {
                 val query = mediaItems.single().requestMetadata.searchQuery.orEmpty()
                 if (query.isBlank()) {
-                    return@future resumptionItems() ?: throw NoSuchElementException("Nothing to resume")
+                    return@future resumptionItems() ?: nothingToPlay(mediaSession, controller, "Nothing to resume")
                 }
                 val matchedChannel = service.carLibrary.resolveVoiceChannel(query)
                 if (matchedChannel != null) {
-                    return@future tuneCarChannel(mediaSession, matchedChannel)
-                        ?: throw NoSuchElementException(query)
+                    return@future tuneCarChannel(mediaSession, controller, matchedChannel)
                 }
-                val bundle = resolveVoiceOrNotify(query) ?: throw NoSuchElementException(query)
+                val bundle = resolveVoiceOrNotify(query, controller) ?: throw NoSuchElementException(query)
                 return@future playKeepingQueue(mediaSession, bundle)
             }
 
             val single = mediaItems.singleOrNull()
             if (single != null && single.localConfiguration == null) {
+                val episode = CarIds.parseEpisode(single.mediaId)
+                val channel = channelOf(single.mediaId)
+                    ?: episode?.channelId?.let { CarIds.channelSource(it) }
                 when {
-                    single.mediaId == CarIds.CHANNEL_UP_NEXT -> {
-                        return@future tuneCarChannel(mediaSession, ActivePlaybackSource.UpNext)
-                            ?: throw NoSuchElementException("Up Next is empty")
-                    }
-                    single.mediaId.startsWith(CarIds.STATION_PREFIX) -> {
-                        val stId = single.mediaId.removePrefix(CarIds.STATION_PREFIX)
-                        return@future tuneCarChannel(mediaSession, ActivePlaybackSource.Station(stId))
-                            ?: throw NoSuchElementException("Station has no playable episodes")
-                    }
-                    single.mediaId.startsWith(CarIds.LIST_PREFIX) -> {
-                        val listId = single.mediaId.removePrefix(CarIds.LIST_PREFIX).toIntOrNull()
-                        if (listId != null) {
-                            return@future tuneCarChannel(mediaSession, ActivePlaybackSource.Playlist(listId))
-                                ?: throw NoSuchElementException("Playlist is empty")
-                        }
-                    }
-                    single.mediaId.startsWith(CarIds.EPISODE_PREFIX) -> {
-                        val bundle = service.db.podcastEpisodes().getSyncNullable(single.mediaId.removePrefix(CarIds.EPISODE_PREFIX))
+                    // A tile tunes to its channel; an episode row inside a station or playlist plays that
+                    // episode there, keeping the channel's order after it.
+                    channel != null -> return@future tuneCarChannel(mediaSession, controller, channel, episode?.episodeId)
+                    episode != null -> {
+                        val bundle = service.db.podcastEpisodes().getSyncNullable(episode.episodeId)
                         if (bundle != null) return@future playKeepingQueue(mediaSession, bundle)
+                    }
+                    // A podcast tile played whole: its episode in progress, else the next unplayed.
+                    single.mediaId.startsWith(CarIds.PODCAST_PREFIX) -> {
+                        val bundle = service.carLibrary.pickPodcastEpisode(single.mediaId)
+                            ?: nothingToPlay(mediaSession, controller, "Nothing left in ${single.mediaId}")
+                        return@future playKeepingQueue(mediaSession, bundle)
                     }
                 }
             }
 
             val resolved = mediaItems.mapNotNull { item ->
                 if (item.localConfiguration != null) return@mapNotNull item
-                if (!item.mediaId.startsWith(CarIds.EPISODE_PREFIX)) return@mapNotNull item
-
-                val episodeId = item.mediaId.removePrefix(CarIds.EPISODE_PREFIX)
+                val episodeId = CarIds.episodeIdOf(item.mediaId) ?: return@mapNotNull item
                 service.db.podcastEpisodes().getNullable(episodeId).first()?.createMediaItem(service)
             }
             MediaSession.MediaItemsWithStartPosition(
@@ -592,35 +621,34 @@ class MediaLibrarySessionCallback(
         }
     }
 
+    /**
+     * Tunes to [target] for a car request, the way the phone tunes ([PlaybackService.tuneForRequest]), starting
+     * with [specificEpisodeId] when given. With nothing to play, the car gets a passing "All caught up" message
+     * and the request fails, so what was playing carries on.
+     */
     private suspend fun tuneCarChannel(
         session: MediaSession,
-        target: ActivePlaybackSource
-    ): MediaSession.MediaItemsWithStartPosition? {
-        val snap = withContext(Dispatchers.Main) {
+        controller: MediaSession.ControllerInfo?,
+        target: ActivePlaybackSource,
+        specificEpisodeId: String? = null
+    ): MediaSession.MediaItemsWithStartPosition {
+        val (playing, tuned) = withContext(Dispatchers.Main) {
             val p = session.player
-            Triple(p.currentMediaItem?.getEpisodeId(), p.currentPosition, p.duration to p.playbackState)
+            val playing = p.currentMediaItem?.getEpisodeId() to p.currentPosition
+            playing to service.tuneForRequest(target, specificEpisodeId)
         }
-        val outgoing = PlaybackStatePrefs.loadParsedActiveSource(service)
-        app.hushpod.scanner.PlaybackOrchestrator.saveOutgoingPlayerState(
-            context = service,
-            db = service.db,
-            outgoingSource = outgoing,
-            currentEpisodeId = snap.first,
-            currentPositionMs = snap.second,
-            durationMs = snap.third.first,
-            playbackState = snap.third.second
-        )
-        val settingsRepo = app.hushpod.SettingsRepository(service)
-        val resolved = app.hushpod.scanner.PlaybackOrchestrator.buildPlaylistForSource(
-            context = service,
-            db = service.db,
-            settingsRepository = settingsRepo,
-            targetSource = target
-        ) ?: return null
-        if (resolved.mediaItems.isEmpty()) return null
-        PlaybackStatePrefs.saveActiveSource(service, resolved.source.raw)
-        settingsRepo.scanner.markChannelSeen(resolved.source.raw)
-        withContext(Dispatchers.Main) { notifyCarListsChanged(session) }
+        val resolved = tuned ?: nothingToPlay(session, controller, "Nothing to play on ${target.raw}")
+        val first = resolved.mediaItems.getOrNull(resolved.startIndex)
+        val firstId = first?.getEpisodeId()
+        if (first != null && firstId != null && playing.first == firstId &&
+            (specificEpisodeId == null || specificEpisodeId == firstId)
+        ) {
+            // The car tapped what's already playing (the episode, or the station on air with it): carry on
+            // from here, not from the last save, which can be a minute behind.
+            val items = resolved.mediaItems.toMutableList()
+            items[resolved.startIndex] = first.withResumeAt(playing.second)
+            return MediaSession.MediaItemsWithStartPosition(items, resolved.startIndex, playing.second)
+        }
         return MediaSession.MediaItemsWithStartPosition(
             resolved.mediaItems,
             resolved.startIndex,
@@ -628,19 +656,39 @@ class MediaLibrarySessionCallback(
         )
     }
 
+    /**
+     * Tells the car there's nothing to play (a passing message, not an error state) and fails the request.
+     * [controller] is the one that asked; null sends it to the car through the platform session.
+     */
+    private suspend fun nothingToPlay(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo?,
+        reason: String
+    ): Nothing {
+        Log.i("HushCastCar", reason)
+        withContext(Dispatchers.Main) {
+            val error = SessionError(SessionError.ERROR_SESSION_END_OF_PLAYLIST, service.getString(R.string.scanner_card_all_caught_up))
+            val target = controller ?: session.mediaNotificationControllerInfo
+            if (target != null) session.sendError(target, error) else session.sendError(error)
+        }
+        throw NoSuchElementException(reason)
+    }
+
     /** Debug builds: the voice path without Assistant (CarDebugReceiver). */
     suspend fun voiceItems(session: MediaSession, query: String): MediaSession.MediaItemsWithStartPosition? =
         withContext(Dispatchers.IO) {
-            if (query.isBlank()) resumptionItems()
-            else service.carLibrary.resolveVoiceChannel(query)?.let { tuneCarChannel(session, it) }
-                ?: resolveVoiceOrNotify(query)?.let { playKeepingQueue(session, it) }
+            runCatching {
+                if (query.isBlank()) resumptionItems()
+                else service.carLibrary.resolveVoiceChannel(query)?.let { tuneCarChannel(session, null, it) }
+                    ?: resolveVoiceOrNotify(query, null)?.let { playKeepingQueue(session, it) }
+            }.getOrNull()
         }
 
-    private suspend fun resolveVoiceOrNotify(query: String): PodcastEpisodeBundle? {
+    private suspend fun resolveVoiceOrNotify(query: String, controller: MediaSession.ControllerInfo?): PodcastEpisodeBundle? {
         val bundle = service.carLibrary.resolveVoice(query)
         if (bundle == null) {
             Log.i("HushCastCar", "Voice: nothing matches \"$query\"")
-            withContext(Dispatchers.Main) { service.carCommands?.showNotFound(query) }
+            withContext(Dispatchers.Main) { service.carCommands?.showNotFound(query, controller) }
         }
         return bundle
     }

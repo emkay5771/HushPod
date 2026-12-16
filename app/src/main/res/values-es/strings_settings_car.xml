@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_car_tabs_header">Pestañas</string>
+    <string name="settings_car_tabs_description">El orden de las pestañas en el coche. Si el coche tiene sitio para menos, primero se quita Descargas y luego Nuevo.</string>
+    <string name="settings_car_move_up">Subir %1$s</string>
+    <string name="settings_car_move_down">Bajar %1$s</string>
+    <string name="settings_car_hide_played">Ocultar episodios escuchados</string>
+    <string name="settings_car_hide_played_description">En la lista de episodios de un podcast. Si todos están escuchados, se muestran todos.</string>
+</resources>

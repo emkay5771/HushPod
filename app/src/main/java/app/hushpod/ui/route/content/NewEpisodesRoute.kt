@@ -1,5 +1,6 @@
 package app.hushpod.ui.route.content
 
+import app.hushpod.ui.theme.expressiveMenuShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -144,6 +145,7 @@ fun NewEpisodesRoute(
                                 )
                             }
                             androidx.compose.material3.DropdownMenu(
+                                shape = expressiveMenuShape,
                                 expanded = showOverflowMenu,
                                 onDismissRequest = { showOverflowMenu = false }
                             ) {

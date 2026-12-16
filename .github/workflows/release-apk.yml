@@ -12,6 +12,7 @@ on:
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - '.github/workflows/release-apk.yml'
+      - 'scripts/release-channel.sh'
     tags:
       - 'v*'
   pull_request:
@@ -154,8 +155,13 @@ jobs:
           2. Follow the setup wizard (or open **Settings → HushPod**) to download the on-device AI models over Wi-Fi.
           EOF
           fi
-          PRERELEASE_FLAG=""
-          if [[ "${GITHUB_REF_NAME}" == *-* || "${GITHUB_REF_NAME}" == "v1.2.0" ]]; then
+          # Production or prerelease: hushpod.releaseChannel in gradle.properties, and any tag with a suffix
+          # is a prerelease (scripts/release-channel.sh).
+          CHANNEL="$(./scripts/release-channel.sh "${GITHUB_REF_NAME}")"
+          echo "Release channel for ${GITHUB_REF_NAME}: ${CHANNEL}"
+          if [ "$CHANNEL" = "production" ]; then
+            PRERELEASE_FLAG="--prerelease=false"
+          else
             PRERELEASE_FLAG="--prerelease"
           fi
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then

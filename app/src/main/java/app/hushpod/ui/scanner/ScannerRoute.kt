@@ -6,6 +6,7 @@
 
 package app.hushpod.ui.scanner
 
+import app.hushpod.ui.theme.expressiveMenuShape
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -658,6 +659,7 @@ fun ScannerRoute(
                             Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.scanner_a11y_menu))
                         }
                         DropdownMenu(
+                            shape = expressiveMenuShape,
                             expanded = showOverflowMenu,
                             onDismissRequest = { showOverflowMenu = false }
                         ) {
@@ -3855,7 +3857,7 @@ private fun OnAirEditorialCard(
                         targetSizePx = 168
                     )
                     // Anchored to the art: a popup in the Row itself took a spacing slot and nudged the art.
-                    DropdownMenu(expanded = showCardMenu, onDismissRequest = { showCardMenu = false }) {
+                    DropdownMenu(shape = expressiveMenuShape,expanded = showCardMenu, onDismissRequest = { showCardMenu = false }) {
                         DropdownMenuItem(
                             text = { Text(goToShowLabel) },
                             leadingIcon = { Icon(Icons.Rounded.Podcasts, contentDescription = null) },

@@ -323,4 +323,14 @@
     <string name="car_error_file_missing">Le téléchargement de cet épisode est introuvable. Téléchargez-le à nouveau sur votre téléphone quand c\'est sans danger.</string>
     <string name="car_error_generic">Impossible de lire cet épisode pour le moment. Consultez HushPod sur votre téléphone quand c\'est sans danger.</string>
     <string name="car_tab_stations">Stations</string>
+    <string name="car_station_on_air">À l’antenne · %1$s</string>
+    <plurals name="car_station_episodes">
+        <item quantity="one">%1$d épisode</item>
+        <item quantity="many">%1$d épisodes</item>
+        <item quantity="other">%1$d épisodes</item>
+    </plurals>
+    <string name="car_station_episodes_unlimited">∞ épisodes</string>
+    <string name="car_duration_hours_minutes">%1$dh %2$dmin</string>
+    <string name="car_duration_hours">%1$dh</string>
+    <string name="car_duration_minutes">%1$dmin</string>
 </resources>

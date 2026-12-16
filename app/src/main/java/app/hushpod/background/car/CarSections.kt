@@ -49,6 +49,27 @@ object CarSections {
         }
     }
 
+    /** What the Up Next list shows: [nowPlayingId] under "Now playing" (if any), then [queuedIds]. */
+    data class UpNextPick(val nowPlayingId: String?, val queuedIds: List<String>)
+
+    /**
+     * The Up Next list as the Up Next tile would play it. While Up Next plays, its loaded episode is
+     * "Now playing", followed by the saved queue. While a station or playlist plays (or nothing is loaded),
+     * the player's episode isn't Up Next's: the list starts with the Up Next episode that was in progress
+     * ([lastUpNextEpisodeId], null when finished or unknown), then the saved queue.
+     */
+    fun upNextPick(
+        upNextActive: Boolean,
+        playerEpisodeId: String?,
+        queuedIds: List<String>,
+        lastUpNextEpisodeId: String?
+    ): UpNextPick =
+        if (upNextActive && playerEpisodeId != null) {
+            UpNextPick(playerEpisodeId, queuedIds)
+        } else {
+            UpNextPick(null, (listOfNotNull(lastUpNextEpisodeId) + queuedIds).distinct())
+        }
+
     /**
      * A serial show, already in season order: "Season 1", "Season 2", then "Other episodes" for
      * those without a season. A show with no seasons at all gets no headings.
@@ -64,6 +85,16 @@ object CarSections {
             val s = season(e)
             Row(e, if (s != null) seasonTitle(s) else otherTitle)
         }
+    }
+
+    /**
+     * [tabs] in [order] (keys from [key]); tabs whose key isn't in [order] keep their place after them.
+     * Cutting to the host's limit ([tabsWithin]) still drops Downloads, then New, wherever they sit.
+     */
+    fun <T> orderTabs(tabs: List<T>, order: List<String>, key: (T) -> String): List<T> {
+        val byKey = tabs.associateBy(key)
+        val ordered = order.distinct().mapNotNull { byKey[it] }
+        return ordered + tabs.filter { it !in ordered }
     }
 
     /**
@@ -89,6 +120,24 @@ object CarSections {
         val to = minOf(list.size.toLong(), from + pageSize).toInt()
         return list.subList(from.toInt(), to)
     }
+}
+
+/** Playback resumption: the car's or the system's Play with nothing loaded, and "Hey Google, play HushPod". */
+object CarResume {
+
+    /** The last episode played (from the listening history). */
+    data class LastPlayed(val id: String, val played: Boolean)
+
+    /**
+     * The Up Next order a resume plays: the last episode played unless it was finished, then the saved
+     * queue without repeating it. Empty when there is nothing to resume.
+     */
+    fun upNextOrder(lastPlayed: LastPlayed?, queuedIds: List<String>): List<String> =
+        (listOfNotNull(lastPlayed?.takeUnless { it.played }?.id) + queuedIds).distinct()
+
+    /** Where the first episode starts: its saved place, or the beginning when it was finished. */
+    fun startPositionMs(savedPositionSec: Int?, played: Boolean): Long =
+        if (played) 0L else ((savedPositionSec ?: 0) * 1000L).coerceAtLeast(0L)
 }
 
 /** Voice requests ("Hey Google, play Serial on HushCast"). */

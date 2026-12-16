@@ -1,5 +1,6 @@
 package app.hushpod.ui.dialog.bottomsheet.media
 
+import app.hushpod.ui.theme.expressiveMenuShape
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -510,6 +511,7 @@ fun PlayerHushCastSheet(
                             Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
                         }
                         androidx.compose.material3.DropdownMenu(
+                            shape = expressiveMenuShape,
                             expanded = epMenuOpen,
                             onDismissRequest = { epMenuOpen = false }
                         ) {
@@ -603,6 +605,7 @@ fun PlayerHushCastSheet(
                             Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
                         }
                         androidx.compose.material3.DropdownMenu(
+                            shape = expressiveMenuShape,
                             expanded = epAdMenuOpen,
                             onDismissRequest = { epAdMenuOpen = false }
                         ) {
@@ -650,6 +653,7 @@ fun PlayerHushCastSheet(
                             Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
                         }
                         androidx.compose.material3.DropdownMenu(
+                            shape = expressiveMenuShape,
                             expanded = epSpeedMenuOpen,
                             onDismissRequest = { epSpeedMenuOpen = false }
                         ) {
@@ -784,6 +788,7 @@ fun PlayerHushCastSheet(
                             )
                         }
                         androidx.compose.material3.DropdownMenu(
+                            shape = expressiveMenuShape,
                             expanded = menuOpen,
                             onDismissRequest = { menuOpen = false }
                         ) {

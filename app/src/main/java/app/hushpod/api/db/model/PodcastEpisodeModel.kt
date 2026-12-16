@@ -13,6 +13,8 @@ import androidx.room.ForeignKey
 import androidx.room.ForeignKey.Companion.CASCADE
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import app.hushpod.background.car.CarIds
+import app.hushpod.background.car.CarKeys
 import app.hushpod.manager.DownloadManager
 import app.hushpod.utils.sha256
 import java.io.File
@@ -127,6 +129,8 @@ data class PodcastEpisodeModel(
                         Bundle().apply {
                             putString(MediaMetadataExtra.ORIGIN.name, origin)
                             putString(MediaMetadataExtra.EPISODE_ID.name, id)
+                            // Android Auto: tapping the podcast's name on Now Playing opens its episodes.
+                            putString(CarKeys.SUBTITLE_LINK_MEDIA_ID, CarIds.podcast(origin))
                             putString(MediaMetadataExtra.AUDIO_URL.name, audioUrl)
                             putInt(MediaMetadataExtra.IMAGE_SEED_COLOR.name, imageSeedColor)
                             putBoolean(MediaMetadataExtra.IS_DOWNLOAD.name, isDownload)

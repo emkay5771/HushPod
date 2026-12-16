@@ -5,15 +5,17 @@ import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import androidx.annotation.DrawableRes
-import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaConstants
+import app.hushpod.CarTabKeys
 import app.hushpod.R
+import app.hushpod.ui.formatPubDate
 import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.api.db.model.PodcastEpisodeDownloadState
 import app.hushpod.api.db.model.PodcastModel
+import app.hushpod.background.ActivePlaybackSource
 
 /** Media ids of the car's browse tree. */
 object CarIds {
@@ -34,10 +36,70 @@ object CarIds {
     const val PODCAST_PREFIX = "podcast:"
     const val EPISODE_PREFIX = "episode:"
 
+    /** Joins a station or playlist id and an episode id in the rows of that station's or playlist's list. */
+    const val CHANNEL_EPISODE_SEPARATOR = "/episode:"
+
     fun station(id: String) = STATION_PREFIX + id
     fun playlist(id: Int) = "$LIST_PREFIX$id"
     fun podcast(origin: String) = PODCAST_PREFIX + origin
     fun episode(id: String) = EPISODE_PREFIX + id
+
+    /**
+     * An episode row inside a station's or playlist's list, "station:<id>/episode:<id>" or
+     * "list:<id>/episode:<id>", so tapping it plays the episode within that station or playlist.
+     * [channelId] is the list's own id ([station] or [playlist]).
+     */
+    fun channelEpisode(channelId: String, episodeId: String) = channelId + CHANNEL_EPISODE_SEPARATOR + episodeId
+
+    /** An episode media id, taken apart. [channelId] is set for a row inside a station or playlist. */
+    data class EpisodeRef(val episodeId: String, val channelId: String?)
+
+    /** The episode [mediaId] names ("episode:<id>" or a [channelEpisode] row), or null when it names something else. */
+    fun parseEpisode(mediaId: String): EpisodeRef? {
+        if (mediaId.startsWith(EPISODE_PREFIX)) {
+            val id = mediaId.removePrefix(EPISODE_PREFIX)
+            return if (id.isEmpty()) null else EpisodeRef(id, null)
+        }
+        val isStation = mediaId.startsWith(STATION_PREFIX)
+        if (!isStation && !mediaId.startsWith(LIST_PREFIX)) return null
+        // Station ids are UUIDs and list ids numbers, so the first separator ends the channel id.
+        val sep = mediaId.indexOf(CHANNEL_EPISODE_SEPARATOR)
+        if (sep < 0) return null
+        val channelId = mediaId.substring(0, sep)
+        val episodeId = mediaId.substring(sep + CHANNEL_EPISODE_SEPARATOR.length)
+        if (episodeId.isEmpty()) return null
+        val validChannel = if (isStation) {
+            channelId.length > STATION_PREFIX.length
+        } else {
+            channelId.removePrefix(LIST_PREFIX).toIntOrNull() != null
+        }
+        return if (validChannel) EpisodeRef(episodeId, channelId) else null
+    }
+
+    /** The episode id in [mediaId] ("episode:<id>" or a [channelEpisode] row), or null. */
+    fun episodeIdOf(mediaId: String): String? = parseEpisode(mediaId)?.episodeId
+
+    /** A station's or playlist's own list ("station:<id>", "list:<id>"), not one of its episode rows. */
+    fun isChannelList(mediaId: String): Boolean = channelSource(mediaId) != null
+
+    /** The station or playlist whose list [mediaId] is ("station:<id>", "list:<id>"); null for anything else. */
+    fun channelSource(mediaId: String): ActivePlaybackSource? {
+        if (parseEpisode(mediaId) != null) return null
+        return when {
+            mediaId.startsWith(STATION_PREFIX) ->
+                mediaId.removePrefix(STATION_PREFIX).takeIf { it.isNotBlank() }?.let { ActivePlaybackSource.Station(it) }
+            mediaId.startsWith(LIST_PREFIX) ->
+                mediaId.removePrefix(LIST_PREFIX).toIntOrNull()?.let { ActivePlaybackSource.Playlist(it) }
+            else -> null
+        }
+    }
+
+    /** The car list of [source]: the Up Next channel, or "station:<id>" / "list:<id>". */
+    fun channel(source: ActivePlaybackSource): String = when (source) {
+        is ActivePlaybackSource.UpNext -> CHANNEL_UP_NEXT
+        is ActivePlaybackSource.Station -> station(source.stationId)
+        is ActivePlaybackSource.Playlist -> playlist(source.listId)
+    }
 }
 
 /** Custom session commands the car uses: row actions in lists and buttons on Now Playing. */
@@ -49,9 +111,11 @@ object CarActions {
     const val SKIP_AD = "app.hushcast.car.SKIP_AD"
     const val UNDO_SKIP = "app.hushcast.car.UNDO_SKIP"
     const val NEXT_CHAPTER = "app.hushcast.car.NEXT_CHAPTER"
+    const val SKIP_EPISODE = "app.hushcast.car.SKIP_EPISODE"
+    const val UNDO_SKIP_EPISODE = "app.hushcast.car.UNDO_SKIP_EPISODE"
 
     val ROW = listOf(ADD_UP_NEXT, DOWNLOAD, MARK_PLAYED)
-    val NOW_PLAYING = listOf(SKIP_AD, UNDO_SKIP, NEXT_CHAPTER)
+    val NOW_PLAYING = listOf(SKIP_AD, UNDO_SKIP, NEXT_CHAPTER, SKIP_EPISODE, UNDO_SKIP_EPISODE)
 }
 
 /** Extras keys Media3 has no constant for. */
@@ -61,6 +125,12 @@ object CarKeys {
 
     /** Browse action result: ask the car to reload the row (its actions changed). */
     const val ACTION_RESULT_REFRESH_ITEM = "androidx.media.utils.extras.KEY_CUSTOM_BROWSER_ACTION_RESULT_REFRESH_ITEM"
+
+    /**
+     * Metadata extra of the playing item: the media id the subtitle opens when tapped (the podcast's
+     * episodes). Same value as androidx.car.app.mediaextensions.MetadataExtras.KEY_SUBTITLE_LINK_MEDIA_ID.
+     */
+    const val SUBTITLE_LINK_MEDIA_ID = "androidx.car.app.mediaextensions.KEY_SUBTITLE_LINK_MEDIA_ID"
 }
 
 /** What an episode row knows about itself, to pick its actions. */
@@ -91,12 +161,21 @@ class CarMediaItems(private val context: Context) {
         timeLeft = context.getString(R.string.car_time_left),
         played = context.getString(R.string.car_played),
         adUntil = context.getString(R.string.car_ad_until),
-        adSkipped = context.getString(R.string.car_ad_skipped)
+        adSkipped = context.getString(R.string.car_ad_skipped),
+        durationHoursMinutes = context.getString(R.string.car_duration_hours_minutes),
+        durationHours = context.getString(R.string.car_duration_hours),
+        durationMinutes = context.getString(R.string.car_duration_minutes)
     )
 
     fun string(id: Int): String = context.getString(id)
 
     fun string(id: Int, vararg args: Any): String = context.getString(id, *args)
+
+    fun quantityString(id: Int, quantity: Int, vararg args: Any): String =
+        context.resources.getQuantityString(id, quantity, *args)
+
+    /** Web artwork as a content:// URI the car can load ([CarArtworkProvider]); null when there is none. */
+    private fun artworkUri(url: String?): Uri? = CarArtworkProvider.uriFor(context, url)
 
     /** android.resource://<package>/drawable/<name>, which the car loads itself. */
     fun resourceUri(@DrawableRes id: Int): Uri = Uri.Builder()
@@ -111,15 +190,23 @@ class CarMediaItems(private val context: Context) {
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setIsPlayable(false)
-                .setIsBrowsable(false)
+                .setIsBrowsable(true)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
                 .build()
         )
         .build()
 
     /** The tabs, in order, within the host's [limit]: Downloads goes first, then New. */
-    fun tabs(limit: Int = 4, scannerEnabled: Boolean = false): List<MediaItem> =
-        CarSections.tabsWithin(allTabs(scannerEnabled), limit) { it.mediaId }
+    fun tabs(limit: Int = 4, scannerEnabled: Boolean = false, order: List<String> = CarTabKeys.DEFAULT): List<MediaItem> =
+        CarSections.tabsWithin(CarSections.orderTabs(allTabs(scannerEnabled), order) { tabKey(it.mediaId) }, limit) { it.mediaId }
+
+    private fun tabKey(mediaId: String): String = when (mediaId) {
+        CarIds.TAB_STATIONS, CarIds.TAB_UP_NEXT -> CarTabKeys.PRIMARY
+        CarIds.TAB_NEW -> CarTabKeys.NEW
+        CarIds.TAB_PODCASTS -> CarTabKeys.PODCASTS
+        CarIds.TAB_DOWNLOADS -> CarTabKeys.DOWNLOADS
+        else -> mediaId
+    }
 
     private fun allTabs(scannerEnabled: Boolean): List<MediaItem> = listOf(
         if (scannerEnabled) {
@@ -185,15 +272,22 @@ class CarMediaItems(private val context: Context) {
         )
         .build()
 
-    /** A podcast tile; its episodes open as a list. */
-    fun podcast(p: PodcastModel, groupTitle: String? = null): MediaItem = MediaItem.Builder()
+    /**
+     * A podcast tile; its episodes open as a list. Browse-only: Android Auto plays a tile that is also
+     * playable when tapped, so its list could never be opened. [newCount] (the phone's new episodes)
+     * replaces the author on the tile when there are any.
+     */
+    fun podcast(p: PodcastModel, groupTitle: String? = null, newCount: Int = 0): MediaItem = MediaItem.Builder()
         .setMediaId(CarIds.podcast(p.origin))
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(p.fetchTitle())
-                .setSubtitle(p.author.takeIf { it.isNotBlank() })
-                .setArtist(p.author.takeIf { it.isNotBlank() })
-                .apply { if (p.imageUrl.isNotBlank()) setArtworkUri(p.imageUrl.toUri()) }
+                .setSubtitle(
+                    if (newCount > 0) quantityString(R.plurals.car_podcast_new_episodes, newCount, newCount)
+                    else p.author.takeIf { it.isNotBlank() }
+                )
+                // No artist: Auto shows it in place of the subtitle on a tile, which hid the new count.
+                .apply { artworkUri(p.imageUrl)?.let { setArtworkUri(it) } }
                 .setIsBrowsable(true)
                 .setIsPlayable(false)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST)
@@ -208,8 +302,9 @@ class CarMediaItems(private val context: Context) {
         .build()
 
     /**
-     * An episode row. It has no URI: tapping it sends "episode:<id>", which the session resolves
-     * (with the saved position) in onSetMediaItems.
+     * An episode row. It has no URI: tapping it sends [mediaId] ("episode:<id>", or a
+     * [CarIds.channelEpisode] row inside a station or playlist), which the session resolves (with the
+     * saved position) in onSetMediaItems.
      * @param podcastName set in lists that mix podcasts (the podcast's display name), so the
      *   subtitle leads with it; null inside a podcast.
      */
@@ -217,7 +312,8 @@ class CarMediaItems(private val context: Context) {
         b: PodcastEpisodeBundle,
         podcastName: String?,
         actions: List<String>,
-        groupTitle: String? = null
+        groupTitle: String? = null,
+        mediaId: String = CarIds.episode(b.episode.id)
     ): MediaItem {
         val e = b.episode
         val positionSec = b.playState?.state ?: 0
@@ -240,7 +336,7 @@ class CarMediaItems(private val context: Context) {
         }
 
         return MediaItem.Builder()
-            .setMediaId(CarIds.episode(e.id))
+            .setMediaId(mediaId)
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(e.title)
@@ -252,11 +348,13 @@ class CarMediaItems(private val context: Context) {
                             episodeNumber = e.episodeNumber,
                             durationSec = e.duration,
                             positionSec = positionSec,
-                            played = played
+                            played = played,
+                            // Inside one podcast the date tells episodes apart; mixed lists lead with the podcast.
+                            dateLabel = if (podcastName == null && e.pubDate > 0L) formatPubDate(context, e.pubDate) else null
                         )
                     )
                     .setArtist(podcastName ?: e.podcastTitle)
-                    .apply { e.imageUrl?.takeIf { it.isNotBlank() }?.let { setArtworkUri(it.toUri()) } }
+                    .apply { artworkUri(e.imageUrl)?.let { setArtworkUri(it) } }
                     .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
                     .setIsBrowsable(false)
                     .setIsPlayable(true)

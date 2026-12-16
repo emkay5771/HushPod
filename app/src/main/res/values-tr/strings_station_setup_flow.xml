@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Station Wizard steps and Editor sections (ui/scanner/StationWizardAndEditor.kt). Keep keys in sync across locales. -->
+<resources>
+    <string name="station_editor_step_play_order">Çalma sırası</string>
+    <string name="station_editor_step_episodes_and_sound">Bölümler ve ses</string>
+    <string name="station_editor_wizard_play_order_title">Nasıl çalsın?</string>
+    <string name="station_editor_wizard_play_order_subtitle">Bir sıra seçin ve yeni bölümler bitince ne çalacağını belirleyin.</string>
+    <string name="station_editor_wizard_episodes_title">Hangi bölümler, nasıl duyulsun?</string>
+    <string name="station_editor_wizard_episodes_subtitle">Buradakilerin hepsi isteğe bağlı. İstediğiniz zaman değiştirebilirsiniz.</string>
+    <string name="station_editor_section_episodes">Bölümler</string>
+    <string name="station_editor_fallback_keep_playing_description">Ardından bu podcast’lerin dinlenmemiş eski bölümlerini çalar.</string>
+    <string name="station_editor_fallback_another_station_description">Ardından seçtiğiniz istasyona geçer.</string>
+    <string name="station_editor_fallback_up_next_description">Ardından Sıradaki listenizi çalar.</string>
+    <string name="station_editor_fallback_stop_description">Ardından çalma durur.</string>
+    <string name="station_editor_fallback_keep_playing_needs_anytime">“Çalmaya devam et” için “Yalnızca şu zamandan bölümler” Her zaman olmalıdır.</string>
+</resources>

@@ -215,6 +215,22 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         return app.hushpod.scanner.SkipResult.fromBundle(result.extras)
     }
 
+    /**
+     * Mark played & play next: the playing episode is marked played and the next one starts (Up Next or
+     * playlist: the next item; station: its next lineup episode). Undo with [undoSkip]. Null if nothing was playing.
+     */
+    suspend fun markPlayedAndNext(): app.hushpod.scanner.SkipResult? {
+        val controller = mediaController ?: return null
+        val result = runCatching {
+            controller.sendCustomCommand(
+                SessionCommand(app.hushpod.scanner.PlaybackOrchestrator.COMMAND_MARK_PLAYED_AND_NEXT, Bundle.EMPTY),
+                Bundle.EMPTY
+            ).await()
+        }.getOrNull() ?: return null
+        if (result.resultCode != androidx.media3.session.SessionResult.RESULT_SUCCESS) return null
+        return app.hushpod.scanner.SkipResult.fromBundle(result.extras)
+    }
+
     /** Puts a skipped episode back on air at its position, with play/pause as it was before the skip. */
     fun undoSkip(tokenId: String) {
         mediaController?.sendCustomCommand(

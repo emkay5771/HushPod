@@ -25,7 +25,6 @@
     <string name="station_editor_cue_caught_up">Hepsi dinlendi</string>
     <string name="station_editor_cue_next">Sıradaki: %1$s</string>
     <string name="station_editor_cue_next_ready">Sonraki bölüm hazır</string>
-    <string name="station_editor_cue_skipped_in_catch_up">Yetiş’te atlanır</string>
     <string name="station_editor_custom_color">Özel renk</string>
     <string name="station_editor_custom_color_button">Özel</string>
     <string name="station_editor_custom_color_title">Özel istasyon rengi</string>
@@ -57,7 +56,6 @@
     <string name="station_editor_folder_linked">“%1$s” ile bağlantılı</string>
     <string name="station_editor_folder_use_and_link">Klasörü kullan ve bağla</string>
     <string name="station_editor_hex_label">Onaltılık renk (#RRGGBB)</string>
-    <string name="station_editor_hide_episode_filters">Bölüm filtrelerini gizle</string>
     <string name="station_editor_hide_preview">Önizlemeyi gizle</string>
     <string name="station_editor_home_folder">Ana sayfa klasörü</string>
     <string name="station_editor_icon">Simge</string>
@@ -66,9 +64,7 @@
     <string name="station_editor_import_subtitle">Paylaşılan Scanner istasyonu · %1$s</string>
     <string name="station_editor_import_will_subscribe">Abone olunup eklenecek</string>
     <string name="station_editor_imported_station_name">İçe aktarılan istasyon</string>
-    <string name="station_editor_keep_ready_count_label">Hazır tut:</string>
     <string name="station_editor_keep_ready_next_count">Sonraki %1$d</string>
-    <string name="station_editor_keep_ready_offline">Çevrimdışı hazır tut</string>
     <string name="station_editor_keep_ready_offline_description">Sonraki bölümleri Wi-Fi ile indirir ve kontrol eder</string>
     <string name="station_editor_keep_ready_offline_wifi">Wi-Fi ile çevrimdışı hazır tut</string>
     <string name="station_editor_length_20_to_45">20–45 dakika</string>
@@ -78,7 +74,7 @@
     <string name="station_editor_link_copied">İstasyon bağlantısı kopyalandı</string>
     <string name="station_editor_link_folder">Klasörü bağla</string>
     <string name="station_editor_mode_catch_up">Yetiş</string>
-    <string name="station_editor_mode_catch_up_description">Biriken bölümleri en eskiden en yeniye doğru çalar</string>
+    <string name="station_editor_mode_catch_up_description">Önce günün haberleri, sonra biriken bölümler en eskiden en yeniye</string>
     <string name="station_editor_mode_description_all_shows">%1$s (Benim sıram yalnızca seçili podcast’lerle çalışır)</string>
     <string name="station_editor_mode_my_order">Benim sıram</string>
     <string name="station_editor_mode_my_order_description">Podcast sıranızı yukarıdan aşağıya izler</string>
@@ -92,16 +88,12 @@
     <string name="station_editor_next">İleri</string>
     <string name="station_editor_off">Kapalı</string>
     <string name="station_editor_only_episodes_from">Yalnızca şu zamandan bölümler</string>
-    <string name="station_editor_optional">(isteğe bağlı)</string>
     <string name="station_editor_order_back_to">%1$s’e dön</string>
     <string name="station_editor_order_my_order">Podcast sırası · yeniden sıralamak için sürükleyin</string>
     <string name="station_editor_order_sorted">Podcast sırası · %1$s (Benim sıram’a geçmek için sürükleyin)</string>
     <string name="station_editor_order_switched_to_my_order">Benim sıram’a geçildi</string>
     <string name="station_editor_pacing_all_in_order">Tümü sırayla</string>
     <string name="station_editor_pacing_one_per_day">Günde bir bölüm</string>
-    <string name="station_editor_pill_checked">Kontrol edilen</string>
-    <string name="station_editor_pill_downloaded">İndirilen</string>
-    <string name="station_editor_play_order_and_filters">Sıra ve filtreler</string>
     <string name="station_editor_play_style">Çalma şekli</string>
     <string name="station_editor_playback_speed">Çalma hızı</string>
     <string name="station_editor_preset_ads_only">Yalnızca reklamlar</string>
@@ -127,7 +119,6 @@
     <string name="station_editor_recency_past_month">Geçen ay</string>
     <string name="station_editor_recency_past_week">Geçen hafta</string>
     <string name="station_editor_recency_today">Bugün</string>
-    <string name="station_editor_refine_episodes">Bölümleri daralt</string>
     <string name="station_editor_remove_show">%1$s kaldır</string>
     <string name="station_editor_reorder_show">%1$s yeniden sırala</string>
     <string name="station_editor_reset_filters">Filtreleri sıfırla</string>
@@ -142,21 +133,16 @@
     <string name="station_editor_share_subject">%1$s · HushPod’da bir Scanner istasyonu</string>
     <string name="station_editor_share_text">HushPod’daki “%1$s” istasyonumu dinleyin:\n%2$s</string>
     <string name="station_editor_share_title">“%1$s” paylaş</string>
-    <string name="station_editor_show_episode_filters">Bölüm filtrelerini göster</string>
     <string name="station_editor_show_preview">Önizlemeyi göster</string>
     <string name="station_editor_shows">Podcast’ler</string>
-    <string name="station_editor_speed_chip">Hız: %1$s</string>
-    <string name="station_editor_speed_default_value">Varsayılan (%1$s)</string>
     <string name="station_editor_speed_use_default">Varsayılanı kullan</string>
     <string name="station_editor_speed_use_default_value">Varsayılanı kullan (%1$s)</string>
     <string name="station_editor_station_name">İstasyon adı</string>
     <string name="station_editor_station_name_placeholder">Örneğin Sabah Yolculuğu</string>
-    <string name="station_editor_station_speed">İstasyon hızı</string>
     <string name="station_editor_step_a11y">Adım %1$d / %2$d: %3$s</string>
     <string name="station_editor_step_by_step">Adım adım</string>
     <string name="station_editor_step_counter">Adım %1$d / %2$d</string>
     <string name="station_editor_step_name_and_look">Ad ve görünüm</string>
-    <string name="station_editor_step_play_style">Çalma şekli ve ses</string>
     <string name="station_editor_step_shows">Podcast’ler</string>
     <string name="station_editor_synced_from_folder">“%1$s” klasöründen tek yönlü eşitlenir</string>
     <string name="station_editor_template_afternoon_commute">Öğleden Sonra Yolculuğu</string>
@@ -171,8 +157,6 @@
     <string name="station_editor_when_fresh_episodes_finish">Yeni bölümler bittiğinde</string>
     <string name="station_editor_wizard_step1_subtitle">Hızlı bir başlangıçla başlayın veya aşağıdan podcast seçin.</string>
     <string name="station_editor_wizard_step1_title">Bu istasyon ne çalsın?</string>
-    <string name="station_editor_wizard_step2_subtitle">Bir çalma şekli ve ses ayarı seçin. Bunları istediğiniz zaman değiştirebilirsiniz.</string>
-    <string name="station_editor_wizard_step2_title">Nasıl çalsın ve nasıl duyulsun?</string>
     <string name="station_editor_wizard_step3_subtitle">İstasyonunuza ad verin, görünümünü seçin ve sırada neler olduğuna bakın.</string>
     <string name="station_editor_wizard_step3_title">Kendinize göre ayarlayın</string>
     <string name="station_editor_wizard_title">Yeni istasyon</string>
@@ -187,10 +171,6 @@
     <plurals name="station_editor_custom_speed_shows">
         <item quantity="one">%1$d podcast’in kendi hızı var</item>
         <item quantity="other">%1$d podcast’in kendi hızı var</item>
-    </plurals>
-    <plurals name="station_editor_default_summary_custom_speed">
-        <item quantity="one">%1$s · %2$d podcast’in kendi hızı var</item>
-        <item quantity="other">%1$s · %2$d podcast’in kendi hızı var</item>
     </plurals>
     <plurals name="station_editor_delete_rollover_dependants">
         <item quantity="one">%1$s sonunda bu istasyona geçiyor. Bunun yerine sonunda duracak.</item>

@@ -1,5 +1,6 @@
 package app.hushpod.background.car
 
+import android.os.Bundle
 import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -35,11 +36,16 @@ class HushCastSessionPlayer(
         val state = super.getState()
         val text = subtitle ?: return state
         if (state.timeline.isEmpty) return state
+        val metadata = state.currentMetadata.buildUpon().setSubtitle(text)
+        // The podcast link belongs to the podcast's name, not to this line.
+        state.currentMetadata.extras?.takeIf { it.containsKey(CarKeys.SUBTITLE_LINK_MEDIA_ID) }?.let { extras ->
+            metadata.setExtras(Bundle(extras).apply { remove(CarKeys.SUBTITLE_LINK_MEDIA_ID) })
+        }
         return state.buildUpon()
             .setPlaylist(
                 state.timeline,
                 state.currentTracks,
-                state.currentMetadata.buildUpon().setSubtitle(text).build()
+                metadata.build()
             )
             .build()
     }

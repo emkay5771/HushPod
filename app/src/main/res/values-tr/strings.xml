@@ -323,4 +323,13 @@
     <string name="car_error_file_missing">Bu bölümün indirmesi eksik. Güvenli olduğunda telefonunuza yeniden indirin.</string>
     <string name="car_error_generic">Bu bölüm şu anda oynatılamıyor. Güvenli olduğunda telefonunuzda HushPod\'e bakın.</string>
     <string name="car_tab_stations">İstasyonlar</string>
+    <string name="car_station_on_air">Yayında · %1$s</string>
+    <plurals name="car_station_episodes">
+        <item quantity="one">%1$d bölüm</item>
+        <item quantity="other">%1$d bölüm</item>
+    </plurals>
+    <string name="car_station_episodes_unlimited">∞ bölüm</string>
+    <string name="car_duration_hours_minutes">%1$d sa %2$d dk</string>
+    <string name="car_duration_hours">%1$d sa</string>
+    <string name="car_duration_minutes">%1$d dk</string>
 </resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Station Wizard steps and Editor sections (ui/scanner/StationWizardAndEditor.kt). Keep keys in sync across locales. -->
+<resources>
+    <string name="station_editor_step_play_order">Ordine</string>
+    <string name="station_editor_step_episodes_and_sound">Episodi e suono</string>
+    <string name="station_editor_wizard_play_order_title">Come deve riprodurre?</string>
+    <string name="station_editor_wizard_play_order_subtitle">Scegli un ordine e cosa suona quando finiscono gli episodi nuovi.</string>
+    <string name="station_editor_wizard_episodes_title">Quali episodi e come devono suonare?</string>
+    <string name="station_editor_wizard_episodes_subtitle">È tutto facoltativo. Puoi cambiarlo quando vuoi.</string>
+    <string name="station_editor_section_episodes">Episodi</string>
+    <string name="station_editor_fallback_keep_playing_description">Poi riproduce episodi meno recenti non ascoltati di questi podcast.</string>
+    <string name="station_editor_fallback_another_station_description">Poi passa alla stazione che scegli.</string>
+    <string name="station_editor_fallback_up_next_description">Poi riproduce la tua In coda.</string>
+    <string name="station_editor_fallback_stop_description">Poi la riproduzione si ferma.</string>
+    <string name="station_editor_fallback_keep_playing_needs_anytime">«Continua a riprodurre» richiede «Solo episodi di» impostato su Sempre.</string>
+</resources>

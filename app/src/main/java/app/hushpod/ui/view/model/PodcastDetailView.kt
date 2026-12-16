@@ -1,5 +1,6 @@
 package app.hushpod.ui.view.model
 
+import app.hushpod.ui.theme.expressiveMenuShape
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -398,6 +399,7 @@ fun PodcastDetailView(
                                         onClick = { showOverflowMenu = true }
                                     )
                                     androidx.compose.material3.DropdownMenu(
+                                        shape = expressiveMenuShape,
                                         expanded = showOverflowMenu,
                                         onDismissRequest = { showOverflowMenu = false }
                                     ) {

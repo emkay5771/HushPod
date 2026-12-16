@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_car_tabs_header">Onglets</string>
+    <string name="settings_car_tabs_description">L’ordre des onglets dans la voiture. Si la voiture a moins de place, Téléchargements disparaît d’abord, puis Nouveau.</string>
+    <string name="settings_car_move_up">Monter %1$s</string>
+    <string name="settings_car_move_down">Descendre %1$s</string>
+    <string name="settings_car_hide_played">Masquer les épisodes écoutés</string>
+    <string name="settings_car_hide_played_description">Dans la liste des épisodes d’un podcast. Si tous sont écoutés, ils sont tous affichés.</string>
+</resources>

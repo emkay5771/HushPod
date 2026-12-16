@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_car_tabs_header">Schede</string>
+    <string name="settings_car_tabs_description">L’ordine delle schede in auto. Se l’auto ha spazio per meno schede, vengono tolti prima Download, poi Novità.</string>
+    <string name="settings_car_move_up">Sposta su %1$s</string>
+    <string name="settings_car_move_down">Sposta giù %1$s</string>
+    <string name="settings_car_hide_played">Nascondi episodi ascoltati</string>
+    <string name="settings_car_hide_played_description">Nell’elenco degli episodi di un podcast. Se sono tutti ascoltati, vengono mostrati tutti.</string>
+</resources>

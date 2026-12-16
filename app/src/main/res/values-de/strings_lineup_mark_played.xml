@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lineup_action_mark_played_next">Als gehört markieren &amp; nächste abspielen</string>
+    <string name="lineup_action_mark_played_next_named">%1$s als gehört markieren und nächste abspielen</string>
+    <string name="lineup_action_mark_played">Als gehört markieren</string>
+    <string name="lineup_action_mark_played_named">%1$s als gehört markieren</string>
+    <string name="lineup_undo_marked_played">Als gehört markiert</string>
+</resources>

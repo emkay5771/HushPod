@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto: Now Playing's Skip episode / Undo, and the Stations tab's playlist section. -->
+<resources>
+    <string name="car_action_skip_episode">Bölümü atla</string>
+    <string name="car_action_undo_skip_episode">Bölüm atlamayı geri al</string>
+    <string name="car_section_playlists">Çalma listeleri</string>
+</resources>

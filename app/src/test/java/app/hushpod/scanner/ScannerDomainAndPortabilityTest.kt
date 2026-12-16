@@ -383,4 +383,60 @@ class ScannerDomainAndPortabilityTest {
         // Private feed is omitted from OPML station folder export too
         assertEquals(listOf(publicPod.origin), groups.first().second)
     }
+
+    @Test
+    fun `Catch up plays the latest news first, then the backlog oldest first`() {
+        val showOrigin = "https://feeds.example.com/interviews"
+        val newsA = "https://feeds.example.com/news-a"
+        val newsB = "https://feeds.example.com/news-b"
+        val showPod = testPodcast(showOrigin, "Long Talks", showTypeOverride = PodcastShowTypeOverride.EPISODIC.dbValue)
+        val newsAPod = testPodcast(newsA, "Morning Brief", showTypeOverride = PodcastShowTypeOverride.NEWS.dbValue)
+        val newsBPod = testPodcast(newsB, "World Update", showTypeOverride = PodcastShowTypeOverride.NEWS.dbValue)
+
+        val station = StationModel(
+            id = "st-catch-up",
+            name = "Catch up",
+            scope = StationScope.SELECTED_SHOWS.dbValue,
+            mode = StationMode.CATCH_UP.dbValue,
+            recencyFilter = StationRecencyFilter.ANYTIME.dbValue,
+            fallback = StationFallback.KEEP_PLAYING.dbValue
+        )
+        val details = StationWithDetails(
+            station = station,
+            shows = listOf(
+                StationShowModel(stationId = station.id, origin = showOrigin, priorityRank = 0),
+                StationShowModel(stationId = station.id, origin = newsA, priorityRank = 1),
+                StationShowModel(stationId = station.id, origin = newsB, priorityRank = 2)
+            ),
+            dismissals = emptyList(),
+            detours = emptyList()
+        )
+        fun lineupIds(newsAPlayed: Boolean): List<String> {
+            val lineup = StationSelectionEngine.buildLineup(
+                details = details,
+                subscribedPodcasts = listOf(showPod, newsAPod, newsBPod),
+                episodesByOrigin = mapOf(
+                    showOrigin to listOf(
+                        testBundle(showOrigin, "talk-new", "Recent talk", fixedNow - 3 * dayMs),
+                        testBundle(showOrigin, "talk-old", "Old talk", fixedNow - 200 * dayMs)
+                    ),
+                    newsA to listOf(
+                        testBundle(newsA, "a-today", "Today", fixedNow - 2 * hourMs, durationSec = 600, played = newsAPlayed),
+                        testBundle(newsA, "a-yesterday", "Yesterday", fixedNow - 26 * hourMs, durationSec = 600)
+                    ),
+                    newsB to listOf(
+                        testBundle(newsB, "b-today", "Today", fixedNow - 5 * hourMs, durationSec = 600)
+                    )
+                ),
+                nowMs = fixedNow,
+                zoneId = utc
+            )
+            return (lineup.primaryItems + lineup.continuationItems).map { it.bundle.episode.id }
+        }
+
+        // News first in show order, then the backlog oldest first; never yesterday's news.
+        assertEquals(listOf("a-today", "b-today", "talk-old", "talk-new"), lineupIds(newsAPlayed = false))
+        // Once today's episode is heard, that show waits for the next one instead of falling back.
+        assertEquals(listOf("b-today", "talk-old", "talk-new"), lineupIds(newsAPlayed = true))
+    }
 }

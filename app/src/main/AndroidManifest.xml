@@ -200,6 +200,13 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Android Auto: podcast and episode artwork as content:// URIs (the car can't load web addresses) -->
+        <provider
+            android:name=".background.car.CarArtworkProvider"
+            android:authorities="${applicationId}.carartwork"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 
 </manifest>

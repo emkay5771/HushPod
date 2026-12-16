@@ -6,6 +6,8 @@ import androidx.navigation3.runtime.NavKey
 import app.hushpod.ui.component.common.BackButton
 import app.hushpod.ui.navigation.OpmlImporting
 import app.hushpod.ui.navigation.Restore
+import app.hushpod.ui.route.settings.pane.SettingsAndroidAutoKey
+import app.hushpod.ui.route.settings.pane.SettingsAndroidAutoPane
 import app.hushpod.ui.route.settings.pane.SettingsAppearanceKey
 import app.hushpod.ui.route.settings.pane.SettingsAppearancePane
 import app.hushpod.ui.route.settings.pane.SettingsBackgroundActivityKey
@@ -110,6 +112,14 @@ fun SettingsPane(
 
         is SettingsPlaybackKey -> {
             SettingsPlaybackPane(
+                navigationIcon = {
+                    NavigationIcon()
+                }
+            )
+        }
+
+        is SettingsAndroidAutoKey -> {
+            SettingsAndroidAutoPane(
                 navigationIcon = {
                     NavigationIcon()
                 }

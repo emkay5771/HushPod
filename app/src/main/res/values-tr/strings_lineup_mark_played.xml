@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lineup_action_mark_played_next">Dinlendi olarak işaretle ve sonrakini çal</string>
+    <string name="lineup_action_mark_played_next_named">Dinlendi olarak işaretle ve sonrakini çal: %1$s</string>
+    <string name="lineup_action_mark_played">Dinlendi olarak işaretle</string>
+    <string name="lineup_action_mark_played_named">Dinlendi olarak işaretle: %1$s</string>
+    <string name="lineup_undo_marked_played">Dinlendi olarak işaretlendi</string>
+</resources>

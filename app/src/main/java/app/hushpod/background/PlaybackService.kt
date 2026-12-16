@@ -1,5 +1,6 @@
 package app.hushpod.background
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -42,6 +43,7 @@ import app.hushpod.background.car.CarConnectionWatcher
 import app.hushpod.background.car.CarDebugReceiver
 import app.hushpod.background.car.CarLibrary
 import app.hushpod.background.car.CarMediaItems
+import app.hushpod.background.car.CarSpeedIcon
 import app.hushpod.background.car.HushCastSessionPlayer
 import app.hushpod.background.notification.NewPodcastEpisodeNotification
 import app.hushpod.background.worker.sync.PartialSynchronizationWorker
@@ -285,7 +287,16 @@ class PlaybackService : MediaLibraryService() {
             session = { mediaSession },
             onButtonsChanged = { publishMediaButtons() },
             jumpToNextChapter = { jumpToNextChapter() },
-            onListsChanged = { mediaSession?.let { sessionCallback?.notifyCarListsChanged(it) } }
+            onListsChanged = { mediaSession?.let { sessionCallback?.notifyCarListsChanged(it) } },
+            canSkipEpisode = {
+                when (PlaybackStatePrefs.loadParsedActiveSource(this)) {
+                    is ActivePlaybackSource.Station -> player.currentMediaItem != null
+                    is ActivePlaybackSource.Playlist -> player.currentMediaItemIndex in 0 until player.mediaItemCount - 1
+                    else -> false
+                }
+            },
+            skipEpisode = { scope.launch { skipCurrentEpisode() } },
+            undoEpisodeSkip = { tokenId -> scope.launch { undoSkip(tokenId) } }
         ).also { player.addListener(it.playerListener) }
 
         scope.launch {
@@ -414,8 +425,9 @@ class PlaybackService : MediaLibraryService() {
             combine(
                 settingsRepository.scanner.scannerEnabled.distinctUntilChanged(),
                 settingsRepository.scanner.showPlaylistsOnScanner.distinctUntilChanged(),
-                db.stations().observeActiveStations()
-            ) { _, _, _ -> Unit }.collect {
+                db.stations().observeActiveStations(),
+                settingsRepository.car.tabOrder.distinctUntilChanged()
+            ) { _, _, _, _ -> Unit }.collect {
                 carCommands?.listsChanged()
                 (mediaSession as? MediaLibrarySession)?.notifyChildrenChanged(
                     app.hushpod.background.car.CarIds.ROOT, 1, null
@@ -644,6 +656,7 @@ class PlaybackService : MediaLibraryService() {
 
         registerPlayStateListener()
         startLineupRefreshObserver()
+        startQueueTitleObserver()
     }
 
     fun updateSeekBackIncrement(incrementMs: Long) {
@@ -915,6 +928,7 @@ class PlaybackService : MediaLibraryService() {
 
     companion object {
         private const val NOTIFICATION_MIN_INTERVAL_MS = 250L
+        private const val CAR_TUNE_LOAD_TIMEOUT_MS = 10_000L
         private val downloadedEpisodeEvents = MutableSharedFlow<String>(extraBufferCapacity = 16)
 
         fun notifyEpisodeDownloaded(episodeId: String) {
@@ -992,10 +1006,16 @@ class PlaybackService : MediaLibraryService() {
         } else {
             String.format(java.util.Locale.US, "%.1fx", currentSpeed)
         }
-        val playbackSpeed = CommandButton.Builder(CommandButton.ICON_PLAYBACK_SPEED)
+        // The car draws Media3's speed icons itself; other speeds use ours (a generic icon would hide the speed).
+        val speedIconRes = speedIconResId(currentSpeed)
+        val speedIcon = CarSpeedIcon.media3Icon(currentSpeed)
+            ?: if (speedIconRes == R.drawable.ic_playback_speed) CommandButton.ICON_PLAYBACK_SPEED else CommandButton.ICON_UNDEFINED
+        // speedIcon is always a CommandButton icon constant (CarSpeedIcon returns only those).
+        @SuppressLint("WrongConstant")
+        val playbackSpeed = CommandButton.Builder(speedIcon)
             .setSessionCommand(SessionCommand(COMMAND_CYCLE_SPEED, Bundle.EMPTY))
             .setSlots(CommandButton.SLOT_OVERFLOW)
-            .setCustomIconResId(speedIconResId(currentSpeed))
+            .setCustomIconResId(speedIconRes)
             .setDisplayName("${getString(R.string.common_action_toggle_playback_speed)} ($speedLabel)")
             .build()
 
@@ -1189,17 +1209,27 @@ class PlaybackService : MediaLibraryService() {
     private val tuneGeneration = java.util.concurrent.atomic.AtomicLong(0L)
     private var activeTuneBuildJob: kotlinx.coroutines.Deferred<app.hushpod.scanner.ResolvedPlaybackPlaylist?>? = null
 
+    /** A tune whose playlist is built but not loaded yet ([resolved] is null or empty when there's nothing to play). */
+    private class PreparedTune(
+        val generation: Long,
+        val incoming: ActivePlaybackSource,
+        val resolved: app.hushpod.scanner.ResolvedPlaybackPlaylist?
+    )
+
     /**
-     * Tunes the active player session to `"upnext"`, `"station:<id>"`, or `"list:<id>"`, saving the
-     * outgoing channel's playhead & resume episode first.
+     * The first half of every tune (phone and car): supersedes any tune still building, saves the outgoing
+     * channel's playhead and resume episode, and builds the incoming playlist. Main thread.
+     * Null when a newer tune started meanwhile (its result must be dropped).
+     * @param saveIncomingFirst saves the incoming source before building, so rapid flips and
+     *   [tuneAdjacentChannel] advance from the latest pick (the phone's dial).
      */
-    suspend fun tuneToSource(
+    private suspend fun prepareTune(
         targetRaw: String,
-        autoPlay: Boolean = true,
-        specificEpisodeId: String? = null,
-        skipSaveOutgoing: Boolean = false
-    ): Boolean {
-        val p = mediaSession?.player ?: return false
+        specificEpisodeId: String?,
+        skipSaveOutgoing: Boolean,
+        saveIncomingFirst: Boolean
+    ): PreparedTune? {
+        val p = mediaSession?.player ?: return null
         val gen = tuneGeneration.incrementAndGet()
         // Cancel any superseded in-flight station build so rapid flips don't stack DB/GC work.
         activeTuneBuildJob?.cancel()
@@ -1215,9 +1245,9 @@ class PlaybackService : MediaLibraryService() {
         }
         val incoming = PlaybackStatePrefs.parseSource(targetRaw)
 
-        // Optimistically persist the incoming source immediately so rapid taps/drags and
-        // tuneAdjacentChannel() always advance from the latest selected channel.
-        PlaybackStatePrefs.saveActiveSource(this, incoming.raw)
+        if (saveIncomingFirst) {
+            PlaybackStatePrefs.saveActiveSource(this, incoming.raw)
+        }
 
         // Snapshot outgoing playhead on the player thread and persist off the critical path
         // so SQLite writes never delay switching audio to the incoming station.
@@ -1254,17 +1284,47 @@ class PlaybackService : MediaLibraryService() {
         val resolved = try {
             buildJob.await()
         } catch (_: kotlinx.coroutines.CancellationException) {
-            return false
+            return null
         }
 
         // Drop superseded tune results so rapid channel flipping never overwrites the latest selection
-        if (tuneGeneration.get() != gen) return false
+        if (tuneGeneration.get() != gen) return null
+        return PreparedTune(gen, incoming, resolved)
+    }
 
-        PlaybackStatePrefs.saveActiveSource(this, resolved?.source?.raw ?: incoming.raw)
+    /** Makes [tune]'s channel the active one: the saved source, its seen time and the car's lists. Main thread. */
+    private fun commitTune(tune: PreparedTune) {
+        val source = tune.resolved?.source ?: tune.incoming
+        PlaybackStatePrefs.saveActiveSource(this, source.raw)
         scope.launch(Dispatchers.IO) {
-            settingsRepository.scanner.markChannelSeen((resolved?.source ?: incoming).raw)
+            settingsRepository.scanner.markChannelSeen(source.raw)
         }
         carCommands?.listsChanged()
+    }
+
+    private fun launchPostTuneWork(resolved: app.hushpod.scanner.ResolvedPlaybackPlaylist) {
+        resolved.postTuneWork?.let { work ->
+            scope.launch(Dispatchers.IO) {
+                runCatching { work() }
+            }
+        }
+    }
+
+    /**
+     * Tunes the active player session to `"upnext"`, `"station:<id>"`, or `"list:<id>"`, saving the
+     * outgoing channel's playhead & resume episode first.
+     */
+    suspend fun tuneToSource(
+        targetRaw: String,
+        autoPlay: Boolean = true,
+        specificEpisodeId: String? = null,
+        skipSaveOutgoing: Boolean = false
+    ): Boolean {
+        val p = mediaSession?.player ?: return false
+        val tune = prepareTune(targetRaw, specificEpisodeId, skipSaveOutgoing, saveIncomingFirst = true)
+            ?: return false
+        commitTune(tune)
+        val resolved = tune.resolved
 
         if (resolved == null || resolved.mediaItems.isEmpty()) {
             // Nothing to play on the incoming channel. The outgoing episode's place was saved above, so
@@ -1286,12 +1346,71 @@ class PlaybackService : MediaLibraryService() {
         if (autoPlay) {
             p.play()
         }
-        resolved.postTuneWork?.let { work ->
-            scope.launch(Dispatchers.IO) {
-                runCatching { work() }
+        launchPostTuneWork(resolved)
+        return true
+    }
+
+    /**
+     * A tune asked for by the car (a station or playlist tile, an episode inside one, a voice request, or
+     * resuming): the same work as [tuneToSource] up to the playlist, which Media3 then loads from
+     * onSetMediaItems / onPlaybackResumption. The channel's post-tune work (its resume episode, urgent
+     * analysis) waits until the player has loaded the playlist. Main thread.
+     *
+     * Returns null when there's nothing to play: nothing changes then, and the car keeps what it had.
+     * Throws [TuneSupersededException] when a newer tune started meanwhile.
+     */
+    suspend fun tuneForRequest(
+        target: ActivePlaybackSource,
+        specificEpisodeId: String? = null
+    ): app.hushpod.scanner.ResolvedPlaybackPlaylist? {
+        val tune = prepareTune(target.raw, specificEpisodeId, skipSaveOutgoing = false, saveIncomingFirst = false)
+            ?: throw TuneSupersededException()
+        val resolved = tune.resolved?.takeIf { it.mediaItems.isNotEmpty() } ?: return null
+        commitTune(tune)
+        launchPostTuneWorkOnceLoaded(tune.generation, resolved)
+        android.util.Log.i(
+            "HushCastTune",
+            "tuneForCar target=${resolved.source.raw} startIdx=${resolved.startIndex} startPosMs=${resolved.startPositionMs} items=${resolved.mediaItems.size}"
+        )
+        return resolved
+    }
+
+    /** A car tune that a newer tune replaced before it was loaded. */
+    class TuneSupersededException : IllegalStateException("Superseded by a newer tune")
+
+    /**
+     * Runs [resolved]'s post-tune work once the player has its first episode loaded (Media3 sets the car's
+     * items after the session callback returns them). Skipped when another tune starts first, or when nothing
+     * loads within [CAR_TUNE_LOAD_TIMEOUT_MS] (Media3 dropped the request).
+     */
+    private fun launchPostTuneWorkOnceLoaded(generation: Long, resolved: app.hushpod.scanner.ResolvedPlaybackPlaylist) {
+        val work = resolved.postTuneWork ?: return
+        val firstId = resolved.mediaItems.getOrNull(resolved.startIndex)?.getEpisodeId() ?: return
+        val player = exoPlayer
+        // Undispatched: the listener is in place before Media3 can load the items.
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            val loaded = kotlinx.coroutines.withTimeoutOrNull(CAR_TUNE_LOAD_TIMEOUT_MS) {
+                kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+                    val listener = object : Player.Listener {
+                        override fun onEvents(player: Player, events: Player.Events) {
+                            if (!events.contains(Player.EVENT_TIMELINE_CHANGED) || !cont.isActive) return
+                            val result = when {
+                                tuneGeneration.get() != generation -> false
+                                player.currentMediaItem?.getEpisodeId() == firstId -> true
+                                else -> return
+                            }
+                            player.removeListener(this)
+                            cont.resumeWith(Result.success(result))
+                        }
+                    }
+                    player.addListener(listener)
+                    cont.invokeOnCancellation { Handler(Looper.getMainLooper()).post { player.removeListener(listener) } }
+                }
+            } ?: false
+            if (loaded && tuneGeneration.get() == generation) {
+                withContext(Dispatchers.IO) { runCatching { work() } }
             }
         }
-        return true
     }
 
     suspend fun tuneAdjacentChannel(direction: Int, autoPlay: Boolean = true): Boolean {
@@ -1370,6 +1489,7 @@ class PlaybackService : MediaLibraryService() {
             else -> return null
         }
         skipTokens[token.id] = token
+        carCommands?.onEpisodeSkipped(token.id)
         val dayStartHour = token.stationId?.let { id ->
             runCatching { db.stations().getStationSync(id)?.station?.dayStartHour }.getOrNull() ?: 0
         }
@@ -1383,21 +1503,151 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
+    /** The episode a "Mark played" is moving away from: its position save counts as finished. Main thread. */
+    private var finishingEpisodeId: String? = null
+
+    /**
+     * Mark played & play next: the playing episode is marked played, then the next one starts, playing or
+     * paused as before. Up Next and playlists go to their next item; a station to its next lineup episode
+     * (a rebuild, rollover or fallback when it was the last one loaded). Up Next with nothing after stops.
+     * Returns a [app.hushpod.scanner.SkipResult] whose token [undoSkip] takes, to put it back unplayed.
+     */
+    suspend fun markCurrentPlayedAndNext(): app.hushpod.scanner.SkipResult? {
+        val p = mediaSession?.player ?: return null
+        val parsed = PlaybackStatePrefs.loadParsedActiveSource(this)
+        val current = p.currentMediaItem ?: return null
+        val epId = current.getEpisodeId() ?: return null
+        val origin = current.getOrigin()
+        val audioUrl = current.getAudioUrl()
+        val curIdx = p.currentMediaItemIndex
+        val positionMs = p.currentPosition.coerceAtLeast(0L)
+        val wasPlaying = p.playWhenReady
+        val durationSec = p.duration.let { if (it > 0) (it / 1000L).toInt() else 1 }
+        // Played first, so a station rebuild below already leaves it out. Same bookkeeping as finishing it,
+        // with what the clean-up takes away noted first, so Undo can put it back.
+        val token = withContext(Dispatchers.IO) {
+            val upNextIndex = db.playbackQueue().getQueueSync().indexOfFirst { it.episodeId == epId }.takeIf { it >= 0 }
+            val autoRemoveSpots = db.listItems()._getAutoRemoveListIdsContainingEpisode(epId).mapNotNull { listId ->
+                db.listItems().getNullable(listId, epId)?.let { listId to it.position }
+            }
+            db.withTransaction {
+                db.podcastEpisodePlayStates().upsertPlayed(epId, true)
+                if (origin != null && audioUrl != null) {
+                    db.syncActions().addPlayState(
+                        origin = origin,
+                        episodeId = epId,
+                        audioUrl = audioUrl,
+                        duration = durationSec,
+                        state = 0,
+                        played = true
+                    )
+                }
+            }
+            app.hushpod.scanner.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, epId)
+            app.hushpod.scanner.SkipUndoToken(
+                id = java.util.UUID.randomUUID().toString(),
+                episodeId = epId,
+                title = current.mediaMetadata.title?.toString().orEmpty(),
+                sourceRaw = parsed.raw,
+                stationId = (parsed as? ActivePlaybackSource.Station)?.stationId,
+                isPlaylist = parsed is ActivePlaybackSource.Playlist,
+                mediaItem = current,
+                positionMs = positionMs,
+                wasPlaying = wasPlaying,
+                markedPlayed = true,
+                upNextIndex = upNextIndex,
+                autoRemoveSpots = autoRemoveSpots
+            )
+        }
+        // The player may have moved on by itself while that ran.
+        if (p.currentMediaItem?.getEpisodeId() != epId) return null
+        finishingEpisodeId = epId
+        try {
+            val hasNext = curIdx in 0 until (p.mediaItemCount - 1)
+            when {
+                hasNext -> {
+                    p.seekToNextMediaItem()
+                    // Up Next and stations drop the finished item; a playlist keeps its items, like a skip does.
+                    if (parsed !is ActivePlaybackSource.Playlist) p.removeMediaItem(curIdx)
+                }
+                parsed is ActivePlaybackSource.Station || parsed is ActivePlaybackSource.Playlist ->
+                    tuneToSource(parsed.raw, autoPlay = token.wasPlaying, skipSaveOutgoing = true)
+                else -> {
+                    p.stop()
+                    p.clearMediaItems()
+                }
+            }
+        } finally {
+            finishingEpisodeId = null
+        }
+        carCommands?.listsChanged()
+        skipTokens[token.id] = token
+        return app.hushpod.scanner.SkipResult(
+            tokenId = token.id,
+            episodeId = token.episodeId,
+            title = token.title,
+            stationId = token.stationId,
+            isPlaylist = token.isPlaylist,
+            dayStartHour = null
+        )
+    }
+
     /**
      * Undo a skip: the episode goes back on air at the same position, and play/pause returns to what it
-     * was before the skip (a skip from pause doesn't leave the player playing after Undo).
+     * was before the skip (a skip from pause doesn't leave the player playing after Undo). A "Mark played"
+     * token also makes the episode unplayed again.
      */
     suspend fun undoSkip(tokenId: String): Boolean {
         val t = skipTokens.remove(tokenId) ?: return false
+        carCommands?.onEpisodeSkipUndone(tokenId)
         val p = mediaSession?.player ?: return false
-        t.stationId?.let { stId ->
+        if (t.markedPlayed) {
             withContext(Dispatchers.IO) {
-                app.hushpod.scanner.PlaybackOrchestrator.restoreDismissedEpisode(db, stId, t.episodeId)
-                db.stations().setResumeEpisodeId(stId, t.episodeId)
+                db.podcastEpisodePlayStates().upsertPlayed(t.episodeId, false)
+                val origin = t.mediaItem.getOrigin()
+                val audioUrl = t.mediaItem.getAudioUrl()
+                val posSec = (t.positionMs / 1000L).toInt()
+                if (posSec > 0) db.podcastEpisodePlayStates().saveState(t.episodeId, posSec)
+                if (origin != null && audioUrl != null) {
+                    db.syncActions().addPlayState(
+                        origin = origin,
+                        episodeId = t.episodeId,
+                        audioUrl = audioUrl,
+                        duration = posSec,
+                        state = posSec,
+                        played = false
+                    )
+                }
+                t.stationId?.let { db.stations().setResumeEpisodeId(it, t.episodeId) }
+                t.upNextIndex?.let { idx ->
+                    val ids = db.playbackQueue().getQueueSync().map { it.episodeId }.toMutableList()
+                    if (t.episodeId !in ids) {
+                        ids.add(idx.coerceAtMost(ids.size), t.episodeId)
+                        db.playbackQueue().replaceQueue(ids)
+                    }
+                }
+                for ((listId, position) in t.autoRemoveSpots) {
+                    if (db.listItems().getNullable(listId, t.episodeId) != null) continue
+                    val end = db.listItems().getNextPosition(listId) ?: 0
+                    val itemId = db.listItems().addListItemAndRefreshItemCount(listId, t.episodeId, false, end)
+                    if (position < end) db.listItems().moveAndReindex(listId, itemId, end, position)
+                }
+            }
+            app.hushpod.scanner.LineupRefreshBus.invalidate()
+        } else {
+            t.stationId?.let { stId ->
+                withContext(Dispatchers.IO) {
+                    app.hushpod.scanner.PlaybackOrchestrator.restoreDismissedEpisode(db, stId, t.episodeId)
+                    db.stations().setResumeEpisodeId(stId, t.episodeId)
+                }
             }
         }
+        val activeRaw = PlaybackStatePrefs.loadActiveSource(this)
         val loadedRaw = p.currentMediaItem?.mediaMetadata?.extras?.getString(MediaMetadataExtra.ACTIVE_SOURCE.name)
-        val stillOnSource = loadedRaw == t.sourceRaw && PlaybackStatePrefs.loadActiveSource(this) == t.sourceRaw
+        // Up Next items may carry no source tag, and an Up Next that ran out has no item at all.
+        val isUpNext = PlaybackStatePrefs.parseSource(t.sourceRaw) is ActivePlaybackSource.UpNext
+        val stillOnSource = activeRaw == t.sourceRaw &&
+            (loadedRaw == t.sourceRaw || (isUpNext && (loadedRaw == null || p.mediaItemCount == 0)))
         if (stillOnSource) {
             val existingIdx = (0 until p.mediaItemCount).firstOrNull { p.getMediaItemAt(it).getEpisodeId() == t.episodeId }
             val targetIdx = if (existingIdx != null && t.isPlaylist) {
@@ -1465,6 +1715,30 @@ class PlaybackService : MediaLibraryService() {
     /** Lineup-relevant station state, without the resume pointer and timestamps every episode start rewrites. */
     private fun stationLineupKey(d: app.hushpod.api.db.model.StationWithDetails): Any =
         d.copy(station = d.station.copy(resumeEpisodeId = null, updatedAt = 0L))
+
+    /** Names the queue after what's playing (the station, the playlist or Up Next): the car's queue screen shows it. */
+    @kotlin.OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun startQueueTitleObserver() {
+        scope.launch {
+            PlaybackStatePrefs.activeSourceFlow
+                .map { PlaybackStatePrefs.parseSource(it) }
+                .distinctUntilChanged()
+                .flatMapLatest { src ->
+                    when (src) {
+                        is ActivePlaybackSource.Station -> db.stations().observeStation(src.stationId).map { it?.station?.name }
+                        is ActivePlaybackSource.Playlist -> db.lists().get(src.listId).map { list ->
+                            if (list != null && list.isSystemList && list.id == -2) getString(R.string.system_lists_favorites_label)
+                            else list?.name
+                        }
+                        is ActivePlaybackSource.UpNext -> flowOf(getString(R.string.scanner_channel_up_next))
+                    }
+                }
+                .distinctUntilChanged()
+                .collect { title ->
+                    exoPlayer.playlistMetadata = androidx.media3.common.MediaMetadata.Builder().setTitle(title).build()
+                }
+        }
+    }
 
     @OptIn(kotlinx.coroutines.FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private fun startLineupRefreshObserver() {
@@ -1859,7 +2133,9 @@ class PlaybackService : MediaLibraryService() {
                     val prevOrigin = prevItem.getOrigin()
                     val prevEpisodeId = prevItem.getEpisodeId()
                     val prevAudioUrl = prevItem.getAudioUrl()
-                    val isAutoFinish = reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION
+                    // A "Mark played" advance finishes the episode too, so this save doesn't undo it.
+                    val isAutoFinish = reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION ||
+                        (prevEpisodeId != null && prevEpisodeId == finishingEpisodeId)
                     val prevPosSec = (oldPosition.positionMs / 1000L).toInt().coerceAtLeast(1)
                     if (prevOrigin != null && prevEpisodeId != null && prevAudioUrl != null && oldPosition.positionMs >= 1000L) {
                         scope.launch(Dispatchers.IO) {

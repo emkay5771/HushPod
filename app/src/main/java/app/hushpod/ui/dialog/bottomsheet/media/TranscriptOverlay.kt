@@ -1,5 +1,6 @@
 package app.hushpod.ui.dialog.bottomsheet.media
 
+import app.hushpod.ui.theme.expressiveMenuShape
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
@@ -802,6 +803,7 @@ fun TranscriptOverlay(
 
                                     // T3: long-press actions (copy replaces text selection).
                                     DropdownMenu(
+                                        shape = expressiveMenuShape,
                                         expanded = menuLineIdx == idx,
                                         onDismissRequest = {
                                             menuLineIdx = null
