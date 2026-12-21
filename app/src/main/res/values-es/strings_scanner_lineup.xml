@@ -32,7 +32,7 @@
     <string name="lineup_section_queued_next">EN COLA</string>
     <string name="lineup_section_coming_up">PRÓXIMAMENTE</string>
     <string name="lineup_section_more_unplayed">Después, más episodios sin escuchar</string>
-    <string name="lineup_section_skipped_today">Omitidos hoy (%1$d)</string>
+    <string name="lineup_section_skipped_today">Omitidos (%1$d)</string>
     <string name="lineup_section_resets_tomorrow">Vuelven mañana</string>
     <string name="lineup_section_resets_at">Vuelven a las %1$s</string>
     <string name="lineup_section_resets_at_tomorrow">Vuelven mañana a las %1$s</string>

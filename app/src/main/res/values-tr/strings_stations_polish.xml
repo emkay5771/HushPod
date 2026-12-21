@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scanner_toggle_all">TÜMÜ</string>
+    <string name="scanner_readout_queue">SIRA</string>
+    <string name="scanner_popover_active">Etkin</string>
+    <string name="lineup_action_wait_for_new">Yenisini bekle</string>
+    <string name="station_editor_advanced_rules">Gelişmiş kurallar</string>
+    <string name="station_editor_downloaded_only_short">İndirilenler</string>
+    <string name="station_editor_offline_off">Ön indirme kapalı</string>
+    <string name="station_editor_offline_next_n">Sonraki %1$d çevrimdışı</string>
+    <string name="settings_car_skip_button_header">Oynatma kontrolleri</string>
+    <string name="settings_car_skip_button_label">Atla düğmesi</string>
+    <string name="settings_car_skip_button_description">Araçtaki atla düğmesinin ne yapacağını seçin. Bölüm yoksa sonraki bölüme geçer.</string>
+    <string name="settings_car_skip_mode_episode">Bölümü atla</string>
+    <string name="settings_car_skip_mode_chapter">Sonraki alt bölüm</string>
+    <string name="lineup_header_playing">Oynatılıyor</string>
+    <string name="lineup_when_station_finishes">Bu istasyon bittiğinde</string>
+    <string name="lineup_footer_then_up_next">Sonra Sıradakiler ile devam eder</string>
+    <string name="lineup_footer_up_next_empty">Sıradakiler boş — oynatma duracak</string>
+    <string name="lineup_footer_then_station">Sonra %1$s ile devam eder</string>
+    <string name="lineup_footer_tap_to_tune">Açmak için dokunun</string>
+    <string name="lineup_footer_stops_after_last">Son bölümden sonra durur</string>
+    <string name="station_editor_then_up_next">Sonra Sıradakiler</string>
+    <string name="station_editor_then_station">Sonra %1$s</string>
+    <string name="station_editor_then_stop">Sonra Durdur</string>
+    <plurals name="lineup_footer_up_next_queued">
+        <item quantity="one">%1$d bölüm sırada · Görmek için dokunun</item>
+        <item quantity="other">%1$d bölüm sırada · Görmek için dokunun</item>
+    </plurals>
+</resources>

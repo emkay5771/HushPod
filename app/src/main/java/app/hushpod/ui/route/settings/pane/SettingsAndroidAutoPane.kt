@@ -1,6 +1,9 @@
 package app.hushpod.ui.route.settings.pane
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,9 +13,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
@@ -27,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.hushpod.CarSkipButtonMode
 import app.hushpod.CarTabKeys
 import app.hushpod.R
 import app.hushpod.ui.component.settings.SettingsListItem
@@ -42,7 +48,7 @@ import kotlinx.serialization.Serializable
 class SettingsAndroidAutoKey : SettingsPaneKey()
 
 /** Settings > Android Auto: the car's tab order, and whether a podcast's list hides played episodes. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsAndroidAutoPane(
     navigationIcon: @Composable () -> Unit
@@ -51,10 +57,12 @@ fun SettingsAndroidAutoPane(
     val settings = LocalSettingsRepository.current
     val tabOrder by settings.car.tabOrder.collectAsState(CarTabKeys.DEFAULT)
     val hidePlayed by settings.car.hidePlayedInPodcasts.collectAsState(false)
+    val skipButtonMode by settings.car.skipButtonMode.collectAsState(CarSkipButtonMode.EPISODE)
     val scannerEnabled by settings.scanner.scannerEnabled.collectAsState(true)
     val tabsHeader = stringResource(R.string.settings_car_tabs_header)
     val tabsDescription = stringResource(R.string.settings_car_tabs_description)
     val podcastsHeader = stringResource(R.string.car_tab_podcasts)
+    val skipButtonHeader = stringResource(R.string.settings_car_skip_button_header)
 
     Scaffold(
         topBar = {
@@ -127,6 +135,35 @@ fun SettingsAndroidAutoPane(
                         description = stringResource(R.string.settings_car_hide_played_description),
                         index = pos.index,
                         count = pos.count
+                    )
+                }
+            }
+
+            settingsGroup(header = skipButtonHeader, key = "car_skip_button") {
+                row { pos ->
+                    SettingsListItem(
+                        icon = { Icon(Icons.Rounded.SkipNext, contentDescription = null) },
+                        label = stringResource(R.string.settings_car_skip_button_label),
+                        supportingContent = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.settings_car_skip_button_description))
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = skipButtonMode == CarSkipButtonMode.EPISODE,
+                                        onClick = { scope.launch { settings.car.setSkipButtonMode(CarSkipButtonMode.EPISODE) } },
+                                        label = { Text(stringResource(R.string.settings_car_skip_mode_episode)) }
+                                    )
+                                    FilterChip(
+                                        selected = skipButtonMode == CarSkipButtonMode.CHAPTER,
+                                        onClick = { scope.launch { settings.car.setSkipButtonMode(CarSkipButtonMode.CHAPTER) } },
+                                        label = { Text(stringResource(R.string.settings_car_skip_mode_chapter)) }
+                                    )
+                                }
+                            }
+                        },
+                        index = pos.index,
+                        count = pos.count,
+                        onClick = {}
                     )
                 }
             }

@@ -233,7 +233,9 @@ data class StationDismissalModel(
     @ColumnInfo(name = "episode_id")
     val episodeId: String,
     @ColumnInfo(name = "dismissed_at")
-    val dismissedAt: Long = System.currentTimeMillis()
+    val dismissedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "expires_daily", defaultValue = "0")
+    val expiresDaily: Boolean = false
 )
 
 @Entity(

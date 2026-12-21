@@ -280,6 +280,7 @@ class PlaybackService : MediaLibraryService() {
             )
             .build()
 
+        var carSkipMode = app.hushpod.CarSkipButtonMode.EPISODE
         carCommands = CarCommands(
             context = this,
             strings = carItems.strings,
@@ -296,9 +297,16 @@ class PlaybackService : MediaLibraryService() {
                 }
             },
             skipEpisode = { scope.launch { skipCurrentEpisode() } },
-            undoEpisodeSkip = { tokenId -> scope.launch { undoSkip(tokenId) } }
+            undoEpisodeSkip = { tokenId -> scope.launch { undoSkip(tokenId) } },
+            skipButtonMode = { carSkipMode }
         ).also { player.addListener(it.playerListener) }
 
+        scope.launch {
+            settingsRepository.car.skipButtonMode.collect { mode ->
+                carSkipMode = mode
+                carCommands?.refresh(forceButtons = true)
+            }
+        }
         scope.launch {
             HushCastEngineBridge.pendingUndoEvent.collect { carCommands?.refresh() }
         }

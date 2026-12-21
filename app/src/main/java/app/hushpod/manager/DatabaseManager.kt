@@ -33,7 +33,7 @@ const val SETTINGS_BACKUP_NAME = "settings.preferences_pb"
 const val HUSHCAST_CONFIG_BACKUP_NAME = "hushcast_config.json"
 const val DATABASE_EXTENSION = "podiumdb"
 
-internal const val MAX_APP_DB_VERSION = 23
+internal const val MAX_APP_DB_VERSION = 24
 internal const val MAX_AUTOMUTE_DB_VERSION = 5
 
 val DATABASE_BACKUP_FILES = arrayOf(

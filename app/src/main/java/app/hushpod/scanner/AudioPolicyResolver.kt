@@ -183,8 +183,12 @@ object AudioPolicyResolver {
             else -> PlaybackSpeedResolver.resolve(null, globalSpeed) to PolicySourceTier.GLOBAL
         }
 
-        // 4. hold_until_clean: active station setting when playing a station, else global Wait for Filtering
-        val resolvedHoldUntilClean = activeStation?.holdUntilClean ?: globalWaitForFiltering
+        // 4. hold_until_clean: respect global Wait for Filtering unless the station is Original audio
+        val resolvedHoldUntilClean = if (activeStation?.isOriginalAudioPreset == true) {
+            false
+        } else {
+            (activeStation?.holdUntilClean == true) || globalWaitForFiltering
+        }
 
         return ResolvedAudioPolicy(
             wordMutingEnabled = resolvedWordMuting,

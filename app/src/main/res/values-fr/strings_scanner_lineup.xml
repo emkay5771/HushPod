@@ -32,7 +32,7 @@
     <string name="lineup_section_queued_next">EN FILE D\'ATTENTE</string>
     <string name="lineup_section_coming_up">À VENIR</string>
     <string name="lineup_section_more_unplayed">Puis d\'autres épisodes non écoutés</string>
-    <string name="lineup_section_skipped_today">Passés aujourd\'hui (%1$d)</string>
+    <string name="lineup_section_skipped_today">Passés (%1$d)</string>
     <string name="lineup_section_resets_tomorrow">De retour demain</string>
     <string name="lineup_section_resets_at">De retour à %1$s</string>
     <string name="lineup_section_resets_at_tomorrow">De retour demain à %1$s</string>

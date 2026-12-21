@@ -30,7 +30,7 @@
     <string name="lineup_section_queued_next">SIRAYA EKLENENLER</string>
     <string name="lineup_section_coming_up">SIRADA</string>
     <string name="lineup_section_more_unplayed">Ardından dinlenmemiş diğer bölümler</string>
-    <string name="lineup_section_skipped_today">Bugün atlananlar (%1$d)</string>
+    <string name="lineup_section_skipped_today">Atlananlar (%1$d)</string>
     <string name="lineup_section_resets_tomorrow">Yarın geri gelir</string>
     <string name="lineup_section_resets_at">%1$s itibarıyla geri gelir</string>
     <string name="lineup_section_resets_at_tomorrow">Yarın %1$s itibarıyla geri gelir</string>

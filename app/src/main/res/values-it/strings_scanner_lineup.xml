@@ -32,7 +32,7 @@
     <string name="lineup_section_queued_next">SUBITO DOPO</string>
     <string name="lineup_section_coming_up">IN ARRIVO</string>
     <string name="lineup_section_more_unplayed">Poi altri episodi non ascoltati</string>
-    <string name="lineup_section_skipped_today">Saltati oggi (%1$d)</string>
+    <string name="lineup_section_skipped_today">Saltati (%1$d)</string>
     <string name="lineup_section_resets_tomorrow">Tornano domani</string>
     <string name="lineup_section_resets_at">Tornano alle %1$s</string>
     <string name="lineup_section_resets_at_tomorrow">Tornano domani alle %1$s</string>

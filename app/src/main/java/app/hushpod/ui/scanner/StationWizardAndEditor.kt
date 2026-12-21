@@ -361,13 +361,14 @@ private fun listeningTimeShort(totalSec: Int): String {
     }
 }
 
-/** "12 episodes" for the lineup preview header ("∞ episodes" for an endless Keep playing station). */
+/** "12 episodes" (or "13+ episodes" when paged) for the lineup preview header. */
 @Composable
 private fun lineupCountLabel(lineup: StationLineupResult?): String {
     val badge = lineup?.countBadgeText ?: "0"
-    val count = badge.toIntOrNull()
-        ?: return stringResource(R.string.station_editor_preview_count_endless)
-    return pluralStringResource(R.plurals.station_editor_preview_episode_count, count, count)
+    val isPlus = badge.endsWith("+")
+    val count = badge.removeSuffix("+").toIntOrNull() ?: 0
+    val base = pluralStringResource(R.plurals.station_editor_preview_episode_count, count, count)
+    return if (isPlus) base.replaceFirst(count.toString(), "${count}+") else base
 }
 
 private val SPEED_PRESETS = listOf(null, 1.0f, 1.2f, 1.25f, 1.5f, 1.75f, 2.0f)
@@ -787,7 +788,7 @@ fun NewStationWizardSheet(
     var speed by remember { mutableStateOf<Float?>(null) }
     var holdUntilClean by remember { mutableStateOf(false) }
     var downloadedOnly by remember { mutableStateOf(false) }
-    var keepOfflineCount by remember { mutableStateOf<Int?>(null) }
+    var keepOfflineCount by remember { mutableStateOf<Int?>(5) }
     var sourceFolderId by remember { mutableStateOf(initialFolder?.id) }
 
     var showSearchQuery by remember { mutableStateOf("") }
@@ -2392,6 +2393,7 @@ fun StationEditorSheet(
     var speed by remember(initial.id) { mutableStateOf(initial.speed) }
     var holdUntilClean by remember(initial.id) { mutableStateOf(initial.holdUntilClean) }
     var sourceFolderId by remember(initial.id) { mutableStateOf(initial.sourceFolderId) }
+    var advancedRulesExpanded by remember(initial.id) { mutableStateOf(false) }
     // See the Wizard's wizardOrderUndo: what a sorted-mode drag/move replaced.
     var editorOrderUndo by remember(initial.id) { mutableStateOf<Pair<StationMode, List<String>>?>(null) }
 
@@ -3236,32 +3238,105 @@ fun StationEditorSheet(
                             }
                         }
 
-                        item(key = "ed_runs_out") {
-                            RunsOutSection(
-                                fallback = fallback,
-                                recencyFilter = recencyFilter,
-                                rolloverStationId = rolloverStationId,
-                                otherStations = otherStations,
-                                onFallback = { fallback = it },
-                                onRolloverStation = { rolloverStationId = it }
-                            )
-                        }
-
-                        item(key = "ed_episodes") {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                StationSectionTitle(stringResource(R.string.station_editor_section_episodes))
-                                EpisodesSection(
-                                    durationFilter = durationFilter,
-                                    recencyFilter = recencyFilter,
-                                    dayStartHour = dayStartHour,
-                                    downloadedOnly = downloadedOnly,
-                                    keepOfflineCount = keepOfflineCount,
-                                    onDurationFilter = { durationFilter = it },
-                                    onRecencyFilter = { recencyFilter = it },
-                                    onDayStartHour = { dayStartHour = it },
-                                    onDownloadedOnly = { downloadedOnly = it },
-                                    onKeepOfflineCount = { keepOfflineCount = it }
-                                )
+                        item(key = "ed_advanced_rules") {
+                            val activeAdvancedSummary = buildList {
+                                if (durationFilter != StationDurationFilter.ANY) add(stringResource(durationFilter.labelRes()))
+                                if (recencyFilter != StationRecencyFilter.ANYTIME) add(stringResource(recencyFilter.labelRes()))
+                                if (dayStartHour != 0) add(dayStartHourLabel(dayStartHour))
+                                if (downloadedOnly) add(stringResource(R.string.station_editor_downloaded_only_short))
+                                when (fallback) {
+                                    StationFallback.KEEP_PLAYING -> Unit
+                                    StationFallback.RETURN_TO_UP_NEXT -> add(stringResource(R.string.station_editor_then_up_next))
+                                    StationFallback.ROLLOVER_STATION -> {
+                                        val rolloverName = otherStations
+                                            .firstOrNull { it.station.id == rolloverStationId }
+                                            ?.station
+                                            ?.name
+                                        add(
+                                            if (rolloverName != null) {
+                                                stringResource(R.string.station_editor_then_station, rolloverName)
+                                            } else {
+                                                stringResource(fallback.labelRes())
+                                            }
+                                        )
+                                    }
+                                    StationFallback.STOP -> add(stringResource(R.string.station_editor_then_stop))
+                                }
+                                if (keepOfflineCount != null && keepOfflineCount != 5) {
+                                    add(
+                                        if ((keepOfflineCount ?: 0) == 0) stringResource(R.string.station_editor_offline_off)
+                                        else stringResource(R.string.station_editor_offline_next_n, keepOfflineCount ?: 0)
+                                    )
+                                }
+                            }.joinToString(" · ")
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { advancedRulesExpanded = !advancedRulesExpanded }
+                                            .padding(vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.station_editor_advanced_rules),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            if (!advancedRulesExpanded && activeAdvancedSummary.isNotBlank()) {
+                                                Text(
+                                                    text = activeAdvancedSummary,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = palette.accentText,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        Icon(
+                                            imageVector = if (advancedRulesExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    AnimatedVisibility(visible = advancedRulesExpanded) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                            RunsOutSection(
+                                                fallback = fallback,
+                                                recencyFilter = recencyFilter,
+                                                rolloverStationId = rolloverStationId,
+                                                otherStations = otherStations,
+                                                onFallback = { fallback = it },
+                                                onRolloverStation = { rolloverStationId = it }
+                                            )
+                                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                StationSectionTitle(stringResource(R.string.station_editor_section_episodes))
+                                                EpisodesSection(
+                                                    durationFilter = durationFilter,
+                                                    recencyFilter = recencyFilter,
+                                                    dayStartHour = dayStartHour,
+                                                    downloadedOnly = downloadedOnly,
+                                                    keepOfflineCount = keepOfflineCount,
+                                                    onDurationFilter = { durationFilter = it },
+                                                    onRecencyFilter = { recencyFilter = it },
+                                                    onDayStartHour = { dayStartHour = it },
+                                                    onDownloadedOnly = { downloadedOnly = it },
+                                                    onKeepOfflineCount = { keepOfflineCount = it }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 

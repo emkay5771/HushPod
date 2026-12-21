@@ -89,6 +89,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
@@ -903,7 +904,12 @@ fun ScannerRoute(
                                             val newAt = animChannel.lineup?.primaryItems
                                                 ?.firstOrNull { it.bundle.episode.id == epId }?.expectedNewAt
                                             scope.launch {
-                                                PlaybackOrchestrator.dismissEpisodeFromStation(db, stId, epId)
+                                                PlaybackOrchestrator.dismissEpisodeFromStation(
+                                                    db = db,
+                                                    stationId = stId,
+                                                    episodeId = epId,
+                                                    expiresDaily = newAt != null
+                                                )
                                                 app.hushpod.scanner.LineupRefreshBus.invalidate()
                                                 skippedUndo = SkippedUndo(
                                                     epId, stId, title, retune = false,
@@ -991,7 +997,12 @@ fun ScannerRoute(
                                     )
                                     scope.launch {
                                         withContext(Dispatchers.IO) {
-                                            PlaybackOrchestrator.dismissEpisodeFromStation(db, stId, bundle.episode.id)
+                                            PlaybackOrchestrator.dismissEpisodeFromStation(
+                                                db = db,
+                                                stationId = stId,
+                                                episodeId = bundle.episode.id,
+                                                expiresDaily = newAt != null
+                                            )
                                         }
                                     }
                                 }
@@ -1776,6 +1787,7 @@ private fun TactileTunerDeck(
                             onTogglePresetBank = onTogglePresetBank
                         )
 
+                        val thumbArcStageHeight = 192.dp * (if (scannerCompactHeight()) 0.84f else 1f)
                         // Swap between Flywheel Dial Stage and Inline Neo-Retro Backlit Preset Bank
                         AnimatedContent(
                             targetState = showPresetBank,
@@ -1796,6 +1808,7 @@ private fun TactileTunerDeck(
                                     stationCount = stationCount,
                                     hw = hw,
                                     isDark = isDark,
+                                    fixedHeight = thumbArcStageHeight,
                                     toggleLabel = stringResource(R.string.scanner_toggle_dial),
                                     onSelect = { idx ->
                                         onSelectIndex(idx, if (idx >= activeIndex) 1 else -1)
@@ -1853,6 +1866,7 @@ private fun TactileTunerDeck(
                                     stationCount = stationCount,
                                     hw = hw,
                                     isDark = isDark,
+                                    fixedHeight = 110.dp,
                                     toggleLabel = stringResource(R.string.scanner_toggle_jog),
                                     onSelect = { idx ->
                                         onSelectIndex(idx, if (idx >= activeIndex) 1 else -1)
@@ -2009,14 +2023,43 @@ private fun TactileTunerDeck(
                                     }
                                 }
                             }
-                            Text(
-                                text = stringResource(R.string.scanner_toggle_jog),
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 9.sp,
-                                letterSpacing = 1.2.sp,
-                                color = hw.vfdText.copy(alpha = 0.55f),
-                                modifier = Modifier.padding(end = 2.dp)
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .heightIn(min = 32.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (showPresetBank) vfdAccent.copy(alpha = 0.18f) else hw.vfdPillBg)
+                                    .border(
+                                        1.dp,
+                                        if (showPresetBank) vfdAccent else hw.vfdPillBorder,
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable(
+                                        onClickLabel = channelListLabel,
+                                        role = Role.Button,
+                                        onClick = onTogglePresetBank
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (showPresetBank) Icons.Rounded.Radio else Icons.Rounded.GridView,
+                                    contentDescription = null,
+                                    tint = if (showPresetBank) vfdAccent else hw.vfdText,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (showPresetBank) R.string.scanner_toggle_jog else R.string.scanner_toggle_all
+                                    ),
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.8.sp,
+                                    color = if (showPresetBank) vfdAccent else hw.vfdText,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -2215,7 +2258,43 @@ private fun VfdGlassHeader(
             }
         }
 
-        VfdEqBars(accent = vfdAccent, playing = isPlaying, animate = isPlaying && motionEnabled)
+        Row(
+            modifier = Modifier
+                .heightIn(min = 32.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (showPresetBank) vfdAccent.copy(alpha = 0.18f) else hw.vfdPillBg)
+                .border(
+                    1.dp,
+                    if (showPresetBank) vfdAccent else hw.vfdPillBorder,
+                    RoundedCornerShape(8.dp)
+                )
+                .clickable(
+                    onClickLabel = channelListLabel,
+                    role = Role.Button,
+                    onClick = onTogglePresetBank
+                )
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = if (showPresetBank) Icons.Rounded.Radio else Icons.Rounded.GridView,
+                contentDescription = null,
+                tint = if (showPresetBank) vfdAccent else hw.vfdText,
+                modifier = Modifier.size(13.dp)
+            )
+            Text(
+                text = stringResource(
+                    if (showPresetBank) R.string.scanner_toggle_dial else R.string.scanner_toggle_all
+                ),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.8.sp,
+                color = if (showPresetBank) vfdAccent else hw.vfdText,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -2765,6 +2844,7 @@ private fun InlineBacklitPresetBank(
     stationCount: Int,
     hw: ScannerHardwarePalette,
     isDark: Boolean,
+    fixedHeight: androidx.compose.ui.unit.Dp,
     toggleLabel: String,
     onSelect: (Int) -> Unit,
     onClose: () -> Unit,
@@ -2774,15 +2854,16 @@ private fun InlineBacklitPresetBank(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .height(fixedHeight)
             .background(hw.presetBg)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 2.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -2792,28 +2873,6 @@ private fun InlineBacklitPresetBank(
                 letterSpacing = 1.sp,
                 color = if (isDark) Color.White.copy(alpha = 0.65f) else Color(0xFF475060)
             )
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onClose),
-                contentAlignment = Alignment.Center
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = Color.Transparent,
-                    modifier = Modifier.border(1.dp, hw.presetCardBorder, RoundedCornerShape(6.dp))
-                ) {
-                    Text(
-                        text = toggleLabel,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
         }
 
         LazyVerticalGrid(
@@ -2822,7 +2881,7 @@ private fun InlineBacklitPresetBank(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 112.dp, max = 168.dp)
+                .weight(1f)
         ) {
             gridItemsIndexed(channels, key = { _, ch -> "pb_${ch.source.raw}" }) { idx, ch ->
                 val isAct = idx == activeIndex

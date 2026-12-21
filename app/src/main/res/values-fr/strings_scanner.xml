@@ -132,7 +132,7 @@
     <!-- Now Playing station switcher -->
     <string name="scanner_popover_title">CHANGER DE STATION</string>
     <string name="scanner_popover_switch_to_up_next_count">Passer à À suivre (%1$d)</string>
-    <string name="scanner_popover_go_to_up_next">CH 0 →</string>
+    <string name="scanner_popover_go_to_up_next">Basculer →</string>
 
     <!-- Icon picker -->
     <string name="scanner_icon_search">Rechercher des icônes…</string>

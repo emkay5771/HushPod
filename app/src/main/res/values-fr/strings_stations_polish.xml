@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scanner_toggle_all">TOUTES</string>
+    <string name="scanner_readout_queue">FILE</string>
+    <string name="scanner_popover_active">Actif</string>
+    <string name="lineup_action_wait_for_new">Attendre le nouveau</string>
+    <string name="station_editor_advanced_rules">Règles avancées</string>
+    <string name="station_editor_downloaded_only_short">Téléchargés</string>
+    <string name="station_editor_offline_off">Préchargement désactivé</string>
+    <string name="station_editor_offline_next_n">%1$d prochains hors ligne</string>
+    <string name="settings_car_skip_button_header">Commandes de lecture</string>
+    <string name="settings_car_skip_button_label">Bouton Passer</string>
+    <string name="settings_car_skip_button_description">Choisissez l’action du bouton Passer en voiture. Sans chapitres, passe l’épisode.</string>
+    <string name="settings_car_skip_mode_episode">Passer l’épisode</string>
+    <string name="settings_car_skip_mode_chapter">Chapitre suivant</string>
+    <string name="lineup_header_playing">En cours</string>
+    <string name="lineup_when_station_finishes">À la fin de cette station</string>
+    <string name="lineup_footer_then_up_next">Continue ensuite avec À suivre</string>
+    <string name="lineup_footer_up_next_empty">À suivre est vide — la lecture s’arrêtera</string>
+    <string name="lineup_footer_then_station">Continue ensuite avec %1$s</string>
+    <string name="lineup_footer_tap_to_tune">Appuyez pour écouter</string>
+    <string name="lineup_footer_stops_after_last">S’arrête après le dernier épisode</string>
+    <string name="station_editor_then_up_next">Puis À suivre</string>
+    <string name="station_editor_then_station">Puis %1$s</string>
+    <string name="station_editor_then_stop">Puis Arrêter</string>
+    <plurals name="lineup_footer_up_next_queued">
+        <item quantity="one">%1$d épisode en attente · Appuyez pour voir</item>
+        <item quantity="other">%1$d épisodes en attente · Appuyez pour voir</item>
+    </plurals>
+</resources>

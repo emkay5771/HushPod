@@ -9,6 +9,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,15 +35,19 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Done
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ClearAll
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -55,6 +60,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -498,6 +504,43 @@ fun UnifiedLineupSheet(
         }
     }
 
+    // Mark an upcoming episode as played globally and remove it from the active list/queue, with Undo.
+    val markPlayedUpcoming: (PodcastEpisodeBundle, Color, String?, Int, String, Boolean) -> Unit =
+        { bundle, accent, hideId, tab, rowId, removeFromUpNextList ->
+            val epId = bundle.episode.id
+            val anchor = neighborsOf(tab, rowId)
+            val prevPlayed = bundle.playState?.played == true
+            hideId?.let { if (it !in locallySkipped) locallySkipped.add(it) }
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    db.podcastEpisodePlayStates().upsertPlayed(epId, true)
+                    PlaybackOrchestrator.onEpisodeCompletedGlobally(db, epId)
+                }
+                val restoreQueue = if (removeFromUpNextList) {
+                    removeFromUpNextWithUndo(context, db, playerVm, bundle)
+                } else {
+                    null
+                }
+                app.hushpod.scanner.LineupRefreshBus.invalidate()
+                offerUndo(
+                    message = msgMarkedPlayed,
+                    detail = bundle.episode.title,
+                    accent = accent,
+                    hiddenEpisodeId = hideId,
+                    icon = Icons.Rounded.Done,
+                    anchor = anchor
+                ) {
+                    withContext(Dispatchers.IO) {
+                        if (!prevPlayed) {
+                            db.podcastEpisodePlayStates().upsertPlayed(epId, false)
+                        }
+                    }
+                    restoreQueue?.invoke()
+                    app.hushpod.scanner.LineupRefreshBus.invalidate()
+                }
+            }
+        }
+
     // Station row ✕ / swipe. Reads the playing source and episode when it runs (swipe states keep the lambda from
     // their first composition, and the user may have re-tuned since). Rows that aren't on air only change the
     // database: the service swaps the upcoming items itself, so the current episode never restarts.
@@ -524,10 +567,23 @@ fun UnifiedLineupSheet(
                         withContext(Dispatchers.IO) { db.stations().replaceDetours(stationId, detoursBefore) }
                     }
                 } else {
-                    PlaybackOrchestrator.dismissEpisodeFromStation(db = db, stationId = stationId, episodeId = epId)
+                    val isWaitingForNew = item.expectedNewAt != null
+                    PlaybackOrchestrator.dismissEpisodeFromStation(
+                        db = db,
+                        stationId = stationId,
+                        episodeId = epId,
+                        expiresDaily = isWaitingForNew
+                    )
                     val message = item.expectedNewAt?.let(skipTexts::skippedForNewEpisode)
                         ?: skipTexts.skipped(skipReturnNow(st.station.dayStartHour))
-                    offerUndo(message, bundle.episode.title, accent, epId, anchor = anchor) {
+                    offerUndo(
+                        message = message,
+                        detail = bundle.episode.title,
+                        accent = accent,
+                        hiddenEpisodeId = epId,
+                        icon = if (isWaitingForNew) Icons.Rounded.Schedule else Icons.Rounded.SkipNext,
+                        anchor = anchor
+                    ) {
                         PlaybackOrchestrator.restoreDismissedEpisode(db, stationId, epId)
                     }
                 }
@@ -869,9 +925,17 @@ fun UnifiedLineupSheet(
                                                     withReleaseAge = item.freshBadge == null
                                                 ),
                                                 action = LineupRowAction(
-                                                    label = actionLabel,
+                                                    label = if (!isDetour && !isOnAir && item.expectedNewAt != null) {
+                                                        stringResource(R.string.lineup_action_wait_for_new)
+                                                    } else {
+                                                        actionLabel
+                                                    },
                                                     contentDescription = actionDescription,
-                                                    icon = if (isDetour) Icons.Rounded.PlaylistRemove else Icons.Rounded.SkipNext,
+                                                    icon = when {
+                                                        isDetour -> Icons.Rounded.PlaylistRemove
+                                                        !isOnAir && item.expectedNewAt != null -> Icons.Rounded.Schedule
+                                                        else -> Icons.Rounded.SkipNext
+                                                    },
                                                     onClick = { skipStationRow(st, item, item.kind == LineupEntryKind.DETOUR, pal.accent) }
                                                 ),
                                                 secondaryAction = if (isOnAir) {
@@ -880,6 +944,18 @@ fun UnifiedLineupSheet(
                                                     }
                                                 } else {
                                                     null
+                                                },
+                                                extraMenuItems = if (isOnAir) {
+                                                    emptyList()
+                                                } else {
+                                                    listOf(
+                                                        LineupMenuItem(
+                                                            stringResource(R.string.lineup_action_mark_played),
+                                                            Icons.Rounded.Done
+                                                        ) {
+                                                            markPlayedUpcoming(bundle, pal.accent, epId, TAB_CHANNEL_STATION, epId, false)
+                                                        }
+                                                    )
                                                 },
                                                 onClick = if (isOnAir) togglePlayPause else { { playStationEpisode(st, bundle) } },
                                                 onClickLabel = rowClickLabel(isOnAir, playerVm.isPlaying, tapUpNextToPlay),
@@ -1037,6 +1113,210 @@ fun UnifiedLineupSheet(
                                                 }
                                             }
 
+                                            if (primary.isNotEmpty() && continuation.isEmpty()) {
+                                                when (lineup.effectiveFallback) {
+                                                    StationFallback.RETURN_TO_UP_NEXT -> {
+                                                        item(key = "ST_END_HEADER", contentType = "section_header") {
+                                                            LineupSectionHeader(
+                                                                text = stringResource(R.string.lineup_when_station_finishes),
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                        }
+                                                        item(key = "ST_END_UP_NEXT", contentType = "continuation_footer") {
+                                                            val hasQueue = upNextCount > 0
+                                                            Surface(
+                                                                onClick = { if (hasQueue) selectedTab = 1 },
+                                                                enabled = hasQueue,
+                                                                shape = RoundedCornerShape(14.dp),
+                                                                color = if (hasQueue) {
+                                                                    pal.accent.copy(alpha = 0.10f)
+                                                                } else {
+                                                                    MaterialTheme.colorScheme.surfaceContainer
+                                                                },
+                                                                border = BorderStroke(
+                                                                    1.dp,
+                                                                    if (hasQueue) {
+                                                                        pal.accent.copy(alpha = 0.28f)
+                                                                    } else {
+                                                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                                                    }
+                                                                ),
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .testTag("lineup_continuation_up_next")
+                                                            ) {
+                                                                Row(
+                                                                    modifier = Modifier
+                                                                        .fillMaxWidth()
+                                                                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                                                                    verticalAlignment = Alignment.CenterVertically,
+                                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                                ) {
+                                                                    Box(
+                                                                        modifier = Modifier
+                                                                            .size(36.dp)
+                                                                            .clip(RoundedCornerShape(10.dp))
+                                                                            .background(
+                                                                                if (hasQueue) {
+                                                                                    pal.accent.copy(alpha = 0.18f)
+                                                                                } else {
+                                                                                    MaterialTheme.colorScheme.surfaceContainerHighest
+                                                                                }
+                                                                            ),
+                                                                        contentAlignment = Alignment.Center
+                                                                    ) {
+                                                                        Icon(
+                                                                            imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                                                            contentDescription = null,
+                                                                            tint = if (hasQueue) pal.accentText else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                            modifier = Modifier.size(20.dp)
+                                                                        )
+                                                                    }
+                                                                    Column(modifier = Modifier.weight(1f)) {
+                                                                        Text(
+                                                                            text = stringResource(R.string.lineup_footer_then_up_next),
+                                                                            style = MaterialTheme.typography.titleSmall,
+                                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                                            maxLines = 1,
+                                                                            overflow = TextOverflow.Ellipsis
+                                                                        )
+                                                                        Text(
+                                                                            text = if (hasQueue) {
+                                                                                pluralStringResource(
+                                                                                    R.plurals.lineup_footer_up_next_queued,
+                                                                                    upNextCount,
+                                                                                    upNextCount
+                                                                                )
+                                                                            } else {
+                                                                                stringResource(R.string.lineup_footer_up_next_empty)
+                                                                            },
+                                                                            style = MaterialTheme.typography.bodySmall,
+                                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                            maxLines = 2,
+                                                                            overflow = TextOverflow.Ellipsis
+                                                                        )
+                                                                    }
+                                                                    if (hasQueue) {
+                                                                        Icon(
+                                                                            imageVector = Icons.Rounded.ChevronRight,
+                                                                            contentDescription = null,
+                                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                            modifier = Modifier.size(20.dp)
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+
+                                                    StationFallback.ROLLOVER_STATION -> {
+                                                        val rollover = allStations.firstOrNull {
+                                                            it.station.id == st.station.rolloverStationId && it.station.id != st.station.id
+                                                        }
+                                                        if (rollover != null) {
+                                                            item(key = "ST_END_HEADER", contentType = "section_header") {
+                                                                LineupSectionHeader(
+                                                                    text = stringResource(R.string.lineup_when_station_finishes),
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                                )
+                                                            }
+                                                            item(key = "ST_END_ROLLOVER", contentType = "continuation_footer") {
+                                                                val rolloverPal = ScannerPalette.deriveForTheme(rollover.station.accentColor)
+                                                                Surface(
+                                                                    onClick = {
+                                                                        playerVm.tuneSource(
+                                                                            PlaybackStatePrefs.stationSource(rollover.station.id),
+                                                                            autoPlay = true
+                                                                        )
+                                                                    },
+                                                                    shape = RoundedCornerShape(14.dp),
+                                                                    color = rolloverPal.accent.copy(alpha = 0.10f),
+                                                                    border = BorderStroke(1.dp, rolloverPal.accent.copy(alpha = 0.28f)),
+                                                                    modifier = Modifier
+                                                                        .fillMaxWidth()
+                                                                        .testTag("lineup_continuation_rollover")
+                                                                ) {
+                                                                    Row(
+                                                                        modifier = Modifier
+                                                                            .fillMaxWidth()
+                                                                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                                                                        verticalAlignment = Alignment.CenterVertically,
+                                                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                                    ) {
+                                                                        Box(
+                                                                            modifier = Modifier
+                                                                                .size(36.dp)
+                                                                                .clip(RoundedCornerShape(10.dp))
+                                                                                .background(rolloverPal.accent.copy(alpha = 0.18f)),
+                                                                            contentAlignment = Alignment.Center
+                                                                        ) {
+                                                                            Icon(
+                                                                                imageVector = ScannerIcons.resolve(rollover.station.iconId),
+                                                                                contentDescription = null,
+                                                                                tint = rolloverPal.accentText,
+                                                                                modifier = Modifier.size(18.dp)
+                                                                            )
+                                                                        }
+                                                                        Column(modifier = Modifier.weight(1f)) {
+                                                                            Text(
+                                                                                text = stringResource(
+                                                                                    R.string.lineup_footer_then_station,
+                                                                                    rollover.station.name
+                                                                                ),
+                                                                                style = MaterialTheme.typography.titleSmall,
+                                                                                color = MaterialTheme.colorScheme.onSurface,
+                                                                                maxLines = 1,
+                                                                                overflow = TextOverflow.Ellipsis
+                                                                            )
+                                                                            Text(
+                                                                                text = stringResource(R.string.lineup_footer_tap_to_tune),
+                                                                                style = MaterialTheme.typography.bodySmall,
+                                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                                maxLines = 1,
+                                                                                overflow = TextOverflow.Ellipsis
+                                                                            )
+                                                                        }
+                                                                        Icon(
+                                                                            imageVector = Icons.Rounded.ChevronRight,
+                                                                            contentDescription = null,
+                                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                            modifier = Modifier.size(20.dp)
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+
+                                                    StationFallback.STOP -> {
+                                                        item(key = "ST_END_STOP", contentType = "continuation_footer") {
+                                                            Row(
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .padding(top = 12.dp, bottom = 4.dp),
+                                                                horizontalArrangement = Arrangement.Center,
+                                                                verticalAlignment = Alignment.CenterVertically
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Rounded.Stop,
+                                                                    contentDescription = null,
+                                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    modifier = Modifier.size(16.dp)
+                                                                )
+                                                                Spacer(Modifier.width(6.dp))
+                                                                Text(
+                                                                    text = stringResource(R.string.lineup_footer_stops_after_last),
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+
+                                                    StationFallback.KEEP_PLAYING -> Unit
+                                                }
+                                            }
+
                                             if (skippedToday.isNotEmpty()) {
                                                 item(key = "ST_SKIPPED_HEADER", contentType = "section_header") {
                                                     LineupSectionHeader(
@@ -1177,6 +1457,18 @@ fun UnifiedLineupSheet(
                                                         }
                                                     } else {
                                                         null
+                                                    },
+                                                    extraMenuItems = if (isOnAir) {
+                                                        emptyList()
+                                                    } else {
+                                                        listOf(
+                                                            LineupMenuItem(
+                                                                stringResource(R.string.lineup_action_mark_played),
+                                                                Icons.Rounded.Done
+                                                            ) {
+                                                                markPlayedUpcoming(bundle, pal.accent, epId, TAB_CHANNEL_PLAYLIST, epId, false)
+                                                            }
+                                                        )
                                                     },
                                                     onClick = if (isOnAir) togglePlayPause else { { playPlaylistEpisode(playlist.id, bundle) } },
                                                     onClickLabel = rowClickLabel(isOnAir, playerVm.isPlaying, tapUpNextToPlay),
@@ -1407,6 +1699,12 @@ fun UnifiedLineupSheet(
                                                             ),
                                                             // The same moves as drag, for TalkBack and the menu.
                                                             extraMenuItems = listOfNotNull(
+                                                                LineupMenuItem(
+                                                                    stringResource(R.string.lineup_action_mark_played),
+                                                                    Icons.Rounded.Done
+                                                                ) {
+                                                                    markPlayedUpcoming(bundle, pal.accent, bundle.episode.id, TAB_UP_NEXT, bundle.episode.id, true)
+                                                                },
                                                                 if (queueIdx > 0) {
                                                                     LineupMenuItem(moveUpLabel, Icons.Rounded.ArrowUpward) {
                                                                         moveUpNext(queueIdx, queueIdx - 1)
@@ -1604,27 +1902,21 @@ private suspend fun loadStationLineup(
     return build(selectionReadiness + withSavings)
 }
 
-/** A tab header's title with and without its listening time, so a long name never pushes the time off. */
-private data class HeaderTitle(val full: String, val withoutTime: String, val time: String?)
+/** A tab header's clean two-line title metadata. */
+private data class HeaderTitle(val name: String, val playing: Boolean, val time: String?)
 
-/** "Playing from {name} · {time}" for the playing lineup, "{name} · {time}" otherwise. */
+/** Clean header title for the lineup sheet: "{name}" with "Playing · {time}" on the supporting line. */
 @Composable
 private fun headerTitle(playing: Boolean, name: String, totalSec: Int?): HeaderTitle {
-    // Non-breaking spaces: "2 hr 8 min" never splits across the title's two lines.
+    // Non-breaking spaces: "2 hr 8 min" never splits across lines.
     val time = totalSec?.takeIf { it > 0 }?.let { formatListeningTime(it).replace(' ', '\u00A0') }
-    val withoutTime = if (playing) stringResource(R.string.lineup_header_playing_from_no_time, name) else name
-    val full = when {
-        playing && time != null -> stringResource(R.string.lineup_header_playing_from, name, time)
-        time != null -> stringResource(R.string.lineup_header_name_time, name, time)
-        else -> withoutTime
-    }
-    return HeaderTitle(full, withoutTime, time)
+    return HeaderTitle(name = name, playing = playing, time = time)
 }
 
 /**
- * A row's second line: "{reason} · 2d ago · 1 hr 3 min · 34 min left": the release age, the duration, then
- * what's left when it differs (speed, progress, skipped ads). The age is left out ([withReleaseAge] false)
- * where the row already shows the "New today" chip.
+ * A row's second line: "{reason} · 2d ago · 24 min" before playback starts, or
+ * "{reason} · 2d ago · 24 min left" once started (never both full duration and remaining time).
+ * The age is left out ([withReleaseAge] false) where the row already shows the "New today" chip.
  */
 @Composable
 internal fun lineupRowMeta(
@@ -1636,16 +1928,12 @@ internal fun lineupRowMeta(
     val released = if (withReleaseAge) releaseAgeLabel(bundle.episode.pubDateMs).takeIf { it.isNotBlank() } else null
     val duration = bundle.episode.duration
     val length = if (duration > 0) {
-        val durationText = formatListeningTime(duration)
-        val remaining = adjustedRemainingSec ?: remainingSec(bundle)
-        if (remaining in 1 until duration) {
-            stringResource(
-                R.string.lineup_meta_join,
-                durationText,
-                stringResource(R.string.lineup_time_left, formatListeningTime(remaining))
-            )
+        val started = (bundle.playState?.state ?: 0) > 0
+        val displaySec = (adjustedRemainingSec ?: remainingSec(bundle)).takeIf { it > 0 } ?: duration
+        if (started) {
+            stringResource(R.string.lineup_time_left, formatListeningTime(displaySec))
         } else {
-            durationText
+            formatListeningTime(displaySec)
         }
     } else {
         null
@@ -1715,19 +2003,18 @@ private fun LineupHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                // The time moves to the line below only when "Playing from {name} · {time}" doesn't fit in two lines.
-                var timeOnOwnLine by remember(title) { mutableStateOf(false) }
                 Text(
-                    text = if (timeOnOwnLine) title.withoutTime else title.full,
+                    text = title.name,
                     style = Typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { if (!timeOnOwnLine && title.time != null && it.hasVisualOverflow) timeOnOwnLine = true },
                     modifier = Modifier.semantics { heading() }
                 )
-                val supportingLine = listOfNotNull(title.time.takeIf { timeOnOwnLine }, supporting)
-                    .joinToString(" · ")
-                    .ifEmpty { null }
+                val supportingLine = listOfNotNull(
+                    if (title.playing) stringResource(R.string.lineup_header_playing) else null,
+                    title.time,
+                    supporting
+                ).joinToString(" · ").ifEmpty { null }
                 if (supportingLine != null) {
                     Text(
                         text = supportingLine,

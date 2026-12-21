@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scanner_toggle_all">ALLE</string>
+    <string name="scanner_readout_queue">LISTE</string>
+    <string name="scanner_popover_active">Aktiv</string>
+    <string name="lineup_action_wait_for_new">Auf neue warten</string>
+    <string name="station_editor_advanced_rules">Erweiterte Regeln</string>
+    <string name="station_editor_downloaded_only_short">Geladen</string>
+    <string name="station_editor_offline_off">Vorladen aus</string>
+    <string name="station_editor_offline_next_n">Nächste %1$d offline</string>
+    <string name="settings_car_skip_button_header">Wiedergabesteuerung</string>
+    <string name="settings_car_skip_button_label">Überspringen-Taste</string>
+    <string name="settings_car_skip_button_description">Legt fest, was die Überspringen-Taste im Auto tut. Ohne Kapitel wird die Folge übersprungen.</string>
+    <string name="settings_car_skip_mode_episode">Folge überspringen</string>
+    <string name="settings_car_skip_mode_chapter">Nächstes Kapitel</string>
+    <string name="lineup_header_playing">Wiedergabe</string>
+    <string name="lineup_when_station_finishes">Wenn dieser Sender endet</string>
+    <string name="lineup_footer_then_up_next">Weiter mit Nächste</string>
+    <string name="lineup_footer_up_next_empty">Nächste ist leer — Wiedergabe stoppt</string>
+    <string name="lineup_footer_then_station">Weiter mit %1$s</string>
+    <string name="lineup_footer_tap_to_tune">Zum Einschalten tippen</string>
+    <string name="lineup_footer_stops_after_last">Stoppt nach der letzten Folge</string>
+    <string name="station_editor_then_up_next">Dann Nächste</string>
+    <string name="station_editor_then_station">Dann %1$s</string>
+    <string name="station_editor_then_stop">Dann Stopp</string>
+    <plurals name="lineup_footer_up_next_queued">
+        <item quantity="one">%1$d Folge in der Warteschlange · Tippen zum Ansehen</item>
+        <item quantity="other">%1$d Folgen in der Warteschlange · Tippen zum Ansehen</item>
+    </plurals>
+</resources>

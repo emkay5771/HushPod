@@ -11,6 +11,7 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
+import app.hushpod.CarSkipButtonMode
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.R
 import app.hushpod.background.HushCastEngineBridge
@@ -39,7 +40,9 @@ class CarCommands(
     /** Skips the playing episode (PlaybackService.skipCurrentEpisode), which calls [onEpisodeSkipped]. */
     private val skipEpisode: () -> Unit = {},
     /** Undoes a skip by its token (PlaybackService.undoSkip). */
-    private val undoEpisodeSkip: (String) -> Unit = {}
+    private val undoEpisodeSkip: (String) -> Unit = {},
+    /** Whether the single skip slot jumps to the next episode (default) or the next chapter. */
+    private val skipButtonMode: () -> CarSkipButtonMode = { CarSkipButtonMode.EPISODE }
 ) {
     private var carConnected = false
     private var skipAvailable = false
@@ -196,13 +199,14 @@ class CarCommands(
         val list = ArrayList<CommandButton>(3)
         if (state.showUndo) {
             list += CommandButton.Builder(CommandButton.ICON_UNDEFINED)
-                .setCustomIconResId(R.drawable.ic_car_undo)
+                .setCustomIconResId(R.drawable.ic_car_undo_ad)
                 .setSessionCommand(SessionCommand(CarActions.UNDO_SKIP, Bundle.EMPTY))
                 .setDisplayName(context.getString(R.string.car_action_undo_skip))
                 .setSlots(CommandButton.SLOT_OVERFLOW)
                 .build()
         } else if (state.skipAdToMs != null) {
-            list += CommandButton.Builder(CommandButton.ICON_FAST_FORWARD)
+            // ICON_UNDEFINED so Android Auto renders our AD skip icon instead of swapping in stock fast-forward.
+            list += CommandButton.Builder(CommandButton.ICON_UNDEFINED)
                 .setCustomIconResId(R.drawable.ic_car_skip_ad)
                 .setSessionCommand(SessionCommand(CarActions.SKIP_AD, Bundle.EMPTY))
                 .setDisplayName(context.getString(R.string.car_action_skip_sponsor))
@@ -210,10 +214,17 @@ class CarCommands(
                 .build()
         }
         if (episodeUndoToken != null) {
-            list += CommandButton.Builder(CommandButton.ICON_UNDEFINED)
-                .setCustomIconResId(R.drawable.ic_car_undo)
+            list += CommandButton.Builder(CommandButton.ICON_PREVIOUS)
+                .setCustomIconResId(R.drawable.ic_car_undo_episode)
                 .setSessionCommand(SessionCommand(CarActions.UNDO_SKIP_EPISODE, Bundle.EMPTY))
                 .setDisplayName(context.getString(R.string.car_action_undo_skip_episode))
+                .setSlots(CommandButton.SLOT_OVERFLOW)
+                .build()
+        } else if (skipButtonMode() == CarSkipButtonMode.CHAPTER && state.hasNextChapter) {
+            list += CommandButton.Builder(CommandButton.ICON_NEXT)
+                .setCustomIconResId(R.drawable.ic_car_skip_episode)
+                .setSessionCommand(SessionCommand(CarActions.NEXT_CHAPTER, Bundle.EMPTY))
+                .setDisplayName(context.getString(R.string.car_action_next_chapter))
                 .setSlots(CommandButton.SLOT_OVERFLOW)
                 .build()
         } else if (skipAvailable) {
@@ -222,15 +233,6 @@ class CarCommands(
                 .setCustomIconResId(R.drawable.ic_car_skip_episode)
                 .setSessionCommand(SessionCommand(CarActions.SKIP_EPISODE, Bundle.EMPTY))
                 .setDisplayName(context.getString(R.string.car_action_skip_episode))
-                .setSlots(CommandButton.SLOT_OVERFLOW)
-                .build()
-        }
-        if (state.hasNextChapter) {
-            // Its own icon: Media3's Next (⏭) is Skip episode's.
-            list += CommandButton.Builder(CommandButton.ICON_UNDEFINED)
-                .setCustomIconResId(R.drawable.ic_car_next_chapter)
-                .setSessionCommand(SessionCommand(CarActions.NEXT_CHAPTER, Bundle.EMPTY))
-                .setDisplayName(context.getString(R.string.car_action_next_chapter))
                 .setSlots(CommandButton.SLOT_OVERFLOW)
                 .build()
         }

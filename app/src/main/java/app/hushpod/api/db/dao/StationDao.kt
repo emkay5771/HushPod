@@ -123,7 +123,7 @@ interface StationDao {
     @Query("DELETE FROM station_dismissal WHERE station_id = :stationId AND episode_id = :episodeId")
     suspend fun removeDismissal(stationId: String, episodeId: String)
 
-    @Query("DELETE FROM station_dismissal WHERE station_id = :stationId AND dismissed_at < :cutoffEpochMs")
+    @Query("DELETE FROM station_dismissal WHERE station_id = :stationId AND expires_daily = 1 AND dismissed_at < :cutoffEpochMs")
     suspend fun pruneExpiredDismissals(stationId: String, cutoffEpochMs: Long)
 
     @Query("SELECT * FROM station_dismissal WHERE station_id = :stationId ORDER BY dismissed_at DESC")

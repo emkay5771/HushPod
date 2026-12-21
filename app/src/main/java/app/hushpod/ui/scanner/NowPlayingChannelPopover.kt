@@ -114,17 +114,6 @@ fun NowPlayingChannelPopover(
     val primaryAccent = MaterialTheme.colorScheme.primary
 
     val channels = buildList {
-        add(
-            PopoverChannel(
-                index = 0,
-                sourceRaw = PlaybackStatePrefs.SOURCE_UP_NEXT,
-                title = androidx.compose.ui.res.stringResource(app.hushpod.R.string.scanner_channel_up_next),
-                subtitle = androidx.compose.ui.res.stringResource(app.hushpod.R.string.scanner_popover_up_next_sub),
-                icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                accentHex = app.hushpod.scanner.ChannelAccent.UP_NEXT,
-                isActive = activeSource is ActivePlaybackSource.UpNext
-            )
-        )
         stations.forEachIndexed { i, st ->
             add(
                 PopoverChannel(
@@ -263,39 +252,51 @@ fun NowPlayingChannelPopover(
                             }
                         }
                     }
-                    if (activeSource !is ActivePlaybackSource.UpNext) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    val isUpNextActive = activeSource is ActivePlaybackSource.UpNext
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isUpNextActive) primaryAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isUpNextActive) primaryAccent else MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onSelect(0, PlaybackStatePrefs.SOURCE_UP_NEXT) }
+                    ) {
+                        Row(
                             modifier = Modifier
-                                .fillMaxWidth()
                                 .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { onSelect(0, PlaybackStatePrefs.SOURCE_UP_NEXT) }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = upNextCount?.let {
-                                        androidx.compose.ui.res.stringResource(app.hushpod.R.string.scanner_popover_switch_to_up_next_count, it)
-                                    } ?: androidx.compose.ui.res.stringResource(app.hushpod.R.string.lineup_action_switch_to_up_next),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = androidx.compose.ui.res.stringResource(app.hushpod.R.string.scanner_popover_go_to_up_next),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = primaryAccent
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                contentDescription = null,
+                                tint = if (isUpNextActive) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = upNextCount?.let {
+                                    androidx.compose.ui.res.stringResource(app.hushpod.R.string.scanner_popover_switch_to_up_next_count, it)
+                                } ?: androidx.compose.ui.res.stringResource(app.hushpod.R.string.lineup_action_switch_to_up_next),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isUpNextActive) primaryAccent else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = androidx.compose.ui.res.stringResource(
+                                    if (isUpNextActive) app.hushpod.R.string.scanner_popover_active
+                                    else app.hushpod.R.string.scanner_popover_go_to_up_next
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = primaryAccent
+                            )
                         }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

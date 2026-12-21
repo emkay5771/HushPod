@@ -149,7 +149,7 @@ class ScannerPhase1RegressionTest {
     }
 
     @Test
-    fun keepPlayingAnytime_showsInfiniteCountBadge() {
+    fun keepPlayingAnytime_showsActualCountBadge() {
         val now = 1_700_000_000_000L
         val pods = listOf(pod("p1"))
         val epMap = mapOf("p1" to listOf(ep("e1", "p1", "Ep 1", now - 10_000L)))
@@ -167,7 +167,7 @@ class ScannerPhase1RegressionTest {
             episodesByOrigin = epMap,
             nowMs = now
         )
-        assertEquals("∞", lineup.countBadgeText)
+        assertEquals("1", lineup.countBadgeText)
     }
 
     @Test
@@ -350,5 +350,98 @@ class ScannerPhase1RegressionTest {
         assertTrue(dark.containerHex != light.containerHex)
         // On-color is whichever ink reads best on the fill (WCAG AA), not always white.
         assertTrue(ScannerPalette.contrastRatio(light.accentOnArgb, light.accentArgb) >= ScannerPalette.MIN_TEXT_CONTRAST)
+    }
+
+    @Test
+    fun dismissal_persistentStaysHiddenAfterDayStart_whileDailyExpires() {
+        val now = 1_700_100_000_000L
+        val oldTime = now - 3L * 24L * 3_600_000L
+        val pods = listOf(pod("p1"))
+        val epMap = mapOf(
+            "p1" to listOf(
+                ep("ep_persist", "p1", "Persistent skip", now - 20_000L),
+                ep("ep_daily", "p1", "Daily snooze", now - 10_000L)
+            )
+        )
+        val st = StationModel(
+            id = "s_dism",
+            name = "Test",
+            scope = StationScope.ALL_SHOWS.dbValue,
+            mode = StationMode.NEWEST_FIRST.dbValue,
+            fallback = StationFallback.STOP.dbValue
+        )
+        val lineup = StationSelectionEngine.buildLineup(
+            details = StationWithDetails(
+                station = st,
+                dismissals = listOf(
+                    app.hushpod.api.db.model.StationDismissalModel(
+                        stationId = st.id,
+                        episodeId = "ep_persist",
+                        dismissedAt = oldTime,
+                        expiresDaily = false
+                    ),
+                    app.hushpod.api.db.model.StationDismissalModel(
+                        stationId = st.id,
+                        episodeId = "ep_daily",
+                        dismissedAt = oldTime,
+                        expiresDaily = true
+                    )
+                )
+            ),
+            subscribedPodcasts = pods,
+            episodesByOrigin = epMap,
+            nowMs = now
+        )
+        val primaryIds = lineup.primaryItems.map { it.bundle.episode.id }
+        assertTrue("ep_daily" in primaryIds)
+        assertTrue("ep_persist" !in primaryIds)
+    }
+
+    @Test
+    fun audioPolicy_stationInheritsGlobalWaitForFiltering_exceptOriginalAudio() {
+        val defaultStation = StationAudioProfile(
+            stationId = "s1",
+            stationName = "Default",
+            holdUntilClean = false
+        )
+        val originalAudioStation = StationAudioProfile(
+            stationId = "s2",
+            stationName = "Raw",
+            filterLevel = app.hushpod.automute.matcher.ProfanityLevel.OFF,
+            filterExplicit = false,
+            filterReligious = false,
+            adPolicy = app.hushpod.automute.dsp.AdPolicyMode.OFF,
+            holdUntilClean = false
+        )
+        val resolvedDefault = AudioPolicyResolver.resolve(
+            episodeId = "e1",
+            episodeOverride = null,
+            activeStation = defaultStation,
+            podcastWordMuting = null,
+            podcastProfanityLevel = null,
+            podcastAdPolicy = null,
+            podcastSpeed = null,
+            globalWordMuting = true,
+            globalFilters = app.hushpod.automute.matcher.FilterSettings(),
+            globalAdPolicy = app.hushpod.automute.dsp.AdPolicyMode.AUTO_SKIP,
+            globalSpeed = 1.0f,
+            globalWaitForFiltering = true
+        )
+        val resolvedOriginal = AudioPolicyResolver.resolve(
+            episodeId = "e1",
+            episodeOverride = null,
+            activeStation = originalAudioStation,
+            podcastWordMuting = null,
+            podcastProfanityLevel = null,
+            podcastAdPolicy = null,
+            podcastSpeed = null,
+            globalWordMuting = true,
+            globalFilters = app.hushpod.automute.matcher.FilterSettings(),
+            globalAdPolicy = app.hushpod.automute.dsp.AdPolicyMode.AUTO_SKIP,
+            globalSpeed = 1.0f,
+            globalWaitForFiltering = true
+        )
+        assertTrue(resolvedDefault.holdUntilClean)
+        assertEquals(false, resolvedOriginal.holdUntilClean)
     }
 }

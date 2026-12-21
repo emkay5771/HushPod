@@ -132,7 +132,7 @@
     <!-- Now Playing station switcher -->
     <string name="scanner_popover_title">CAMBIA STAZIONE</string>
     <string name="scanner_popover_switch_to_up_next_count">Passa a In coda (%1$d)</string>
-    <string name="scanner_popover_go_to_up_next">CH 0 →</string>
+    <string name="scanner_popover_go_to_up_next">Passa →</string>
 
     <!-- Icon picker -->
     <string name="scanner_icon_search">Cerca icone…</string>

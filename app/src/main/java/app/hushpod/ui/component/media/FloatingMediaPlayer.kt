@@ -744,13 +744,7 @@ fun FloatingMediaPlayer(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            if (isInfiniteQueue) {
-                                                Text(
-                                                    text = "∞",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    maxLines = 1
-                                                )
-                                            } else if (vm.queue.isNotEmpty()) {
+                                            if (vm.queue.isNotEmpty()) {
                                                 AnimatedContent(
                                                     transitionSpec = app.hushpod.ui.theme.AppMotion.contentSwap(),
                                                     targetState = vm.queue.size,

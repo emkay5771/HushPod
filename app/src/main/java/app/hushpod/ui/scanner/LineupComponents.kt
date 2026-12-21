@@ -615,10 +615,16 @@ fun LineupRow(
                 }
             }
             StatusShield(status = status, onCheck = startCheck)
-            // Two buttons stack, so the title keeps its width on narrow phones.
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (secondaryAction != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RowActionButton(secondaryAction)
+                    RowActionButton(action)
+                }
+            } else {
                 RowActionButton(action)
-                secondaryAction?.let { RowActionButton(it) }
             }
         }
         DropdownMenu(

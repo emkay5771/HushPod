@@ -30,7 +30,7 @@
     <string name="lineup_section_queued_next">ALS NÄCHSTES</string>
     <string name="lineup_section_coming_up">DEMNÄCHST</string>
     <string name="lineup_section_more_unplayed">Danach weitere ungehörte Episoden</string>
-    <string name="lineup_section_skipped_today">Heute übersprungen (%1$d)</string>
+    <string name="lineup_section_skipped_today">Übersprungen (%1$d)</string>
     <string name="lineup_section_resets_tomorrow">Ab morgen wieder da</string>
     <string name="lineup_section_resets_at">Ab %1$s wieder da</string>
     <string name="lineup_section_resets_at_tomorrow">Morgen ab %1$s wieder da</string>

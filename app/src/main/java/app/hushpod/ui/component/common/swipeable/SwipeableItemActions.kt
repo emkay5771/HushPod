@@ -110,7 +110,7 @@ object SwipeQueuePromptController {
 @Composable
 fun SwipeQueuePromptDialogHost() {
     val request = SwipeQueuePromptController.activeRequest.value ?: return
-    var rememberChoice by remember(request) { mutableStateOf(false) }
+    var rememberChoice by remember(request) { mutableStateOf(true) }
 
     AlertDialog(
         onDismissRequest = {

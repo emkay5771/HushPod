@@ -746,7 +746,7 @@ object PlaybackOrchestrator {
                 // 4-part hold_until_clean station candidate check:
                 // Skip unready/errored leading candidates to the first ready candidate; if 0 are ready, hold on index 0
                 // and kick off urgent download/analysis so "On air · Checking audio…" resolves automatically.
-                if (details.station.holdUntilClean && specificStartEpisodeId == null) {
+                if ((details.station.holdUntilClean || globalWait) && !stationProfile.isOriginalAudioPreset && specificStartEpisodeId == null) {
                     val autoMuteDao = AutoMuteDatabase.getInstance(appCtx).dao()
                     val podcastAdPolicies = autoMuteDao.getAllPodcastAdPolicies().associateBy { it.podcastOrigin }
                     val candidateReadinessMap = if (needsPreLineupReadiness) {
@@ -921,13 +921,15 @@ object PlaybackOrchestrator {
         db: AppDatabase,
         stationId: String,
         episodeId: String,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        expiresDaily: Boolean = false
     ) = withContext(Dispatchers.IO) {
         db.stations().upsertDismissal(
             StationDismissalModel(
                 stationId = stationId,
                 episodeId = episodeId,
-                dismissedAt = nowMs
+                dismissedAt = nowMs,
+                expiresDaily = expiresDaily
             )
         )
     }

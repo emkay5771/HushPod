@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scanner_toggle_all">TUTTE</string>
+    <string name="scanner_readout_queue">CODA</string>
+    <string name="scanner_popover_active">Attiva</string>
+    <string name="lineup_action_wait_for_new">Attendi nuovo</string>
+    <string name="station_editor_advanced_rules">Regole avanzate</string>
+    <string name="station_editor_downloaded_only_short">Scaricati</string>
+    <string name="station_editor_offline_off">Precaricamento disattivato</string>
+    <string name="station_editor_offline_next_n">Prossimi %1$d offline</string>
+    <string name="settings_car_skip_button_header">Controlli di riproduzione</string>
+    <string name="settings_car_skip_button_label">Pulsante Salta</string>
+    <string name="settings_car_skip_button_description">Scegli l’azione del pulsante Salta in auto. Senza capitoli, salta l’episodio.</string>
+    <string name="settings_car_skip_mode_episode">Salta episodio</string>
+    <string name="settings_car_skip_mode_chapter">Capitolo successivo</string>
+    <string name="lineup_header_playing">In riproduzione</string>
+    <string name="lineup_when_station_finishes">Al termine di questa stazione</string>
+    <string name="lineup_footer_then_up_next">Poi continua con In coda</string>
+    <string name="lineup_footer_up_next_empty">In coda è vuoto — la riproduzione si fermerà</string>
+    <string name="lineup_footer_then_station">Poi continua con %1$s</string>
+    <string name="lineup_footer_tap_to_tune">Tocca per sintonizzarti</string>
+    <string name="lineup_footer_stops_after_last">Si ferma dopo l’ultimo episodio</string>
+    <string name="station_editor_then_up_next">Poi In coda</string>
+    <string name="station_editor_then_station">Poi %1$s</string>
+    <string name="station_editor_then_stop">Poi Ferma</string>
+    <plurals name="lineup_footer_up_next_queued">
+        <item quantity="one">%1$d episodio in coda · Tocca per vedere</item>
+        <item quantity="other">%1$d episodi in coda · Tocca per vedere</item>
+    </plurals>
+</resources>

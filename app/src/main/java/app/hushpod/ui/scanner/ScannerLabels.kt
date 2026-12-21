@@ -136,10 +136,10 @@ fun DialChannelDescriptor.displaySubtitle(): String = when (source) {
     is ActivePlaybackSource.Station -> stationDetails?.station?.modeEnum?.displayLabel() ?: subtitle
 }
 
-/** The "CH 2/5" readout ([stationNumber] counts stations from 1; Up Next is CH 0, playlists read "PLAYLIST"). */
+/** The "CH 2/5" readout ([stationNumber] counts stations from 1; Up Next reads "QUEUE", playlists read "PLAYLIST"). */
 @Composable
 fun channelReadout(source: ActivePlaybackSource, stationNumber: Int, stationCount: Int): String = when (source) {
-    is ActivePlaybackSource.UpNext -> stringResource(R.string.scanner_readout_channel, 0, stationCount)
+    is ActivePlaybackSource.UpNext -> stringResource(R.string.scanner_readout_queue)
     is ActivePlaybackSource.Playlist -> stringResource(R.string.scanner_readout_playlist)
     is ActivePlaybackSource.Station -> stringResource(R.string.scanner_readout_channel, stationNumber, stationCount)
 }

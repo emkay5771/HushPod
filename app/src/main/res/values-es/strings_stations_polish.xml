@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scanner_toggle_all">TODAS</string>
+    <string name="scanner_readout_queue">COLA</string>
+    <string name="scanner_popover_active">Activa</string>
+    <string name="lineup_action_wait_for_new">Esperar nuevo</string>
+    <string name="station_editor_advanced_rules">Reglas avanzadas</string>
+    <string name="station_editor_downloaded_only_short">Descargados</string>
+    <string name="station_editor_offline_off">Precarga desactivada</string>
+    <string name="station_editor_offline_next_n">Próximos %1$d sin conexión</string>
+    <string name="settings_car_skip_button_header">Controles de reproducción</string>
+    <string name="settings_car_skip_button_label">Botón de saltar</string>
+    <string name="settings_car_skip_button_description">Elige qué hace el botón de saltar en el coche. Sin capítulos, salta el episodio.</string>
+    <string name="settings_car_skip_mode_episode">Saltar episodio</string>
+    <string name="settings_car_skip_mode_chapter">Siguiente capítulo</string>
+    <string name="lineup_header_playing">Reproduciendo</string>
+    <string name="lineup_when_station_finishes">Cuando termine esta emisora</string>
+    <string name="lineup_footer_then_up_next">Luego continúa con A continuación</string>
+    <string name="lineup_footer_up_next_empty">A continuación está vacío — la reproducción se detendrá</string>
+    <string name="lineup_footer_then_station">Luego continúa con %1$s</string>
+    <string name="lineup_footer_tap_to_tune">Toca para sintonizar</string>
+    <string name="lineup_footer_stops_after_last">Se detiene tras el último episodio</string>
+    <string name="station_editor_then_up_next">Luego A continuación</string>
+    <string name="station_editor_then_station">Luego %1$s</string>
+    <string name="station_editor_then_stop">Luego Detener</string>
+    <plurals name="lineup_footer_up_next_queued">
+        <item quantity="one">%1$d episodio en cola · Toca para ver</item>
+        <item quantity="other">%1$d episodios en cola · Toca para ver</item>
+    </plurals>
+</resources>

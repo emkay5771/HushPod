@@ -116,6 +116,16 @@ enum class RemainingTimeDisplayMode(val label: String) {
     RAW("Original time only")
 }
 
+enum class CarSkipButtonMode {
+    EPISODE,
+    CHAPTER;
+
+    companion object {
+        fun fromRaw(raw: String?): CarSkipButtonMode =
+            entries.firstOrNull { it.name.equals(raw?.trim(), ignoreCase = true) } ?: EPISODE
+    }
+}
+
 enum class ScannerLayout(val label: String, val description: String) {
     THUMB_ARC("Thumb-Arc Flywheel", "Weighted corner dial, VFD display & preset bank"),
     JOG("Band & Jog-Wheel", "Horizontal frequency band with rotary jog dial"),
@@ -249,6 +259,7 @@ object SettingsKeys {
     val APPEARANCE_BOTTOM_BAR_ITEMS = stringPreferencesKey("appearance_bottom_bar_items")
     val CAR_TAB_ORDER = stringPreferencesKey("car_tab_order")
     val CAR_HIDE_PLAYED_IN_PODCASTS = booleanPreferencesKey("car_hide_played_in_podcasts")
+    val CAR_SKIP_BUTTON_MODE = stringPreferencesKey("car_skip_button_mode")
     val APPEARANCE_STARTUP_DESTINATION = stringPreferencesKey("appearance_startup_destination")
     val APPEARANCE_PODCAST_GRID_STATE = stringPreferencesKey("appearance_podcast_grid_state")
     val APPEARANCE_EPISODES_DEFAULT_ORDER = stringPreferencesKey("appearance_episodes_default_order")
@@ -1437,6 +1448,16 @@ class SettingsRepository(val context: Context) {
 
         suspend fun setHidePlayedInPodcasts(hide: Boolean) = dataStore.edit { preferences ->
             preferences[SettingsKeys.CAR_HIDE_PLAYED_IN_PODCASTS] = hide
+        }
+
+        /** Whether the car's skip slot jumps to the next episode (default) or the next chapter. */
+        val skipButtonMode: Flow<CarSkipButtonMode> = dataStore.data
+            .map { preferences ->
+                CarSkipButtonMode.fromRaw(preferences[SettingsKeys.CAR_SKIP_BUTTON_MODE])
+            }
+
+        suspend fun setSkipButtonMode(mode: CarSkipButtonMode) = dataStore.edit { preferences ->
+            preferences[SettingsKeys.CAR_SKIP_BUTTON_MODE] = mode.name
         }
     }
 

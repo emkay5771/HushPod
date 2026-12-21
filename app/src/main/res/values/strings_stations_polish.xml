@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scanner_toggle_all">ALL</string>
+    <string name="scanner_readout_queue">QUEUE</string>
+    <string name="scanner_popover_active">Active</string>
+    <string name="lineup_action_wait_for_new">Wait for new</string>
+    <string name="station_editor_advanced_rules">Advanced rules</string>
+    <string name="station_editor_downloaded_only_short">Downloaded</string>
+    <string name="station_editor_offline_off">Pre-warm off</string>
+    <string name="station_editor_offline_next_n">Next %1$d offline</string>
+    <string name="settings_car_skip_button_header">Playback controls</string>
+    <string name="settings_car_skip_button_label">Skip button</string>
+    <string name="settings_car_skip_button_description">Choose what the car’s skip button does. Falls back to Skip episode when there are no chapters.</string>
+    <string name="settings_car_skip_mode_episode">Skip episode</string>
+    <string name="settings_car_skip_mode_chapter">Next chapter</string>
+    <string name="lineup_header_playing">Playing</string>
+    <string name="lineup_when_station_finishes">When this station finishes</string>
+    <string name="lineup_footer_then_up_next">Then continues to Up Next</string>
+    <string name="lineup_footer_up_next_empty">Up Next is empty — playback will stop</string>
+    <string name="lineup_footer_then_station">Then continues to %1$s</string>
+    <string name="lineup_footer_tap_to_tune">Tap to tune in</string>
+    <string name="lineup_footer_stops_after_last">Stops after last episode</string>
+    <string name="station_editor_then_up_next">Then Up Next</string>
+    <string name="station_editor_then_station">Then %1$s</string>
+    <string name="station_editor_then_stop">Then Stop</string>
+    <plurals name="lineup_footer_up_next_queued">
+        <item quantity="one">%1$d episode queued · Tap to view</item>
+        <item quantity="other">%1$d episodes queued · Tap to view</item>
+    </plurals>
+</resources>

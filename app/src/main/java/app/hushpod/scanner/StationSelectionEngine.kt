@@ -75,7 +75,8 @@ data class StationLineupItem(
 data class DismissedTodayItem(
     val bundle: PodcastEpisodeBundle,
     val podcast: PodcastModel?,
-    val dismissedAt: Long
+    val dismissedAt: Long,
+    val expiresDaily: Boolean = false
 )
 
 data class StationLineupResult(
@@ -86,17 +87,20 @@ data class StationLineupResult(
     val dismissedToday: List<DismissedTodayItem>,
     val effectiveFallback: StationFallback,
     val hasInfiniteContinuation: Boolean,
-    val totalPrimaryAdjustedSec: Int
+    val totalPrimaryAdjustedSec: Int,
+    val hasMoreContinuationBeyondPage: Boolean = false
 ) {
     val allPlayableItems: List<StationLineupItem>
         get() = primaryItems + continuationItems
 
     val countBadgeText: String
-        get() = when {
-            primaryItems.isEmpty() && continuationItems.isEmpty() -> "0"
-            effectiveFallback == StationFallback.KEEP_PLAYING &&
-                station.recencyFilterEnum == StationRecencyFilter.ANYTIME -> "∞"
-            else -> primaryItems.size.toString()
+        get() {
+            val total = primaryItems.size + continuationItems.size
+            return when {
+                total == 0 -> "0"
+                hasMoreContinuationBeyondPage -> "${total}+"
+                else -> total.toString()
+            }
         }
 }
 
@@ -172,7 +176,7 @@ object StationSelectionEngine {
         val effectiveFallback = resolveEffectiveFallback(station)
 
         val podcastsByOrigin = subscribedPodcasts.associateBy { it.origin }
-        val activeDismissals = details.dismissals.filter { it.dismissedAt >= dayStartCutoffMs }
+        val activeDismissals = details.dismissals.filter { !it.expiresDaily || it.dismissedAt >= dayStartCutoffMs }
         val dismissedIds = activeDismissals.mapTo(HashSet()) { it.episodeId }
 
         // Only the episodes this station looks up by id (dismissals, the resume pointer, detours) are indexed.
@@ -196,7 +200,8 @@ object StationSelectionEngine {
                 DismissedTodayItem(
                     bundle = bundle,
                     podcast = podcastsByOrigin[bundle.episode.origin],
-                    dismissedAt = d.dismissedAt
+                    dismissedAt = d.dismissedAt,
+                    expiresDaily = d.expiresDaily
                 )
             }
 
@@ -656,7 +661,8 @@ object StationSelectionEngine {
             effectiveFallback = effectiveFallback,
             hasInfiniteContinuation = effectiveFallback == StationFallback.KEEP_PLAYING &&
                 (continuationItems.isNotEmpty() || hasMoreContinuationBeyondPage),
-            totalPrimaryAdjustedSec = totalPrimarySec
+            totalPrimaryAdjustedSec = totalPrimarySec,
+            hasMoreContinuationBeyondPage = hasMoreContinuationBeyondPage
         )
     }
 

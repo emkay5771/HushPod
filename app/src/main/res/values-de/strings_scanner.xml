@@ -128,7 +128,7 @@
     <!-- Now Playing station switcher -->
     <string name="scanner_popover_title">SENDER WECHSELN</string>
     <string name="scanner_popover_switch_to_up_next_count">Zu „Nächste Titel“ wechseln (%1$d)</string>
-    <string name="scanner_popover_go_to_up_next">CH 0 →</string>
+    <string name="scanner_popover_go_to_up_next">Wechseln →</string>
 
     <!-- Icon picker -->
     <string name="scanner_icon_search">Symbole suchen…</string>

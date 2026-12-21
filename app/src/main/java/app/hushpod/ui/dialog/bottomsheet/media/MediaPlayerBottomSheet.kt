@@ -858,12 +858,13 @@ fun MediaPlayerBottomSheet(
                             ) {
                                 BadgedBox(
                                     badge = {
-                                        if (isInfiniteQueue || vm.queue.isNotEmpty()) {
+                                        if (vm.queue.isNotEmpty()) {
                                             Badge(
                                                 containerColor = queuePal?.container ?: MaterialTheme.colorScheme.primaryContainer,
                                                 contentColor = queuePal?.accentText ?: MaterialTheme.colorScheme.onPrimaryContainer
                                             ) {
-                                                Text(if (isInfiniteQueue) "∞" else vm.queue.size.toString())
+                                                val suffix = if (isInfiniteQueue && vm.queue.size >= 45) "+" else ""
+                                                Text("${vm.queue.size}$suffix")
                                             }
                                         }
                                     }
