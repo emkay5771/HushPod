@@ -1,3 +1,25 @@
+# HushPod v1.2.2
+
+Polishes Scanner, Lineup, Station Editor, and Android Auto: a fixed-height tuner deck with a dedicated **ALL / DIAL** toggle, cleaner Lineup rows with end-of-station continuation footers, real episode counts everywhere instead of `∞`, persistent skips vs. daily **Wait for new**, and a configurable Android Auto skip button with clearer monochrome icons.
+
+## Scanner & Tuner
+- Dedicated **ALL / DIAL** hardware toggle button in the VFD header, and fixed bottom tuner height so toggling between the dial and preset bank no longer shifts or overlaps **Coming up next**.
+- Dropped **CH 0** everywhere: Up Next reads **QUEUE** in the preset bank and sits in its own dedicated bar below the stations grid in the Now Playing switcher.
+- Real episode counts (`13+`, `49+`, `10+ episodes`) replace `∞` badges across the mini-player, full player, Station Editor preview, and Lineup tabs.
+
+## Lineup & Station Rules
+- **Decluttered Full Lineup**: clean two-line header (`Station` / `Playing · 2 hr 8 min`), single duration per row (`x min` before playback starts, `x min left` once started), side-by-side `✓` and `⏭` actions on the **ON AIR** row, and **Mark as played** in the long-press menu for upcoming rows.
+- **End-of-station continuation footers**: **Then continues to Up Next** (taps through to the **Up Next** tab, or notes when empty), **Then continues to {Station}**, or **Stops after last episode** right below the station's episodes.
+- Collapsed **Advanced rules** card in the Station Editor with inline active-rule summary (including `Then Up Next`, `Then {Station}`, or `Then Stop`).
+- **Persistent skip vs. daily Wait for new**: normal station skips stay hidden persistently, while skipping yesterday's daily show waits for today's drop and resets daily.
+- Stations inherit global **Wait for filtering** (unless set to **Original audio**), new stations default **Keep ready offline** to 5 episodes, and the first-time swipe-to-queue prompt defaults **Remember my choice** to checked.
+
+## Android Auto
+- Consolidated skip controls into a single configurable slot under **Settings → Android Auto → Skip button** (**Skip episode** default, or **Next chapter** with fallback to Skip episode).
+- Updated monochrome Android Auto vector icons for Skip Ad (`⏭` + `AD`), Undo Ad (`↶` + `AD`), and Undo Episode Skip (`⏮`).
+
+---
+
 # HushPod v1.2.1
 
 Station setup is now four full-screen steps with a picture of your station at the end, Catch up starts with today's news, and Android Auto gets Skip episode with Undo, sectioned Stations, new-episode counts and its own settings page.
