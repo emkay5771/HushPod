@@ -123,6 +123,79 @@ class ScannerDomainAndPortabilityTest {
     }
 
     @Test
+    fun `ShowTypeClassifier classifies frequent long-form News Commentary as NEWS and weekly News as EPISODIC`() {
+        val commentaryPod = testPodcast(
+            origin = "https://feeds.example.com/commentary",
+            title = "Daily Political Commentary",
+            categoriesJson = "[\"News\", \"News Commentary\"]"
+        )
+        val tenDailyLongEps = (0 until 10).map { d ->
+            testBundle(
+                commentaryPod.origin,
+                "com-$d",
+                "Long Undated Headline About Current Events Number $d And Reactions From Everyone",
+                fixedNow - d * dayMs,
+                durationSec = 3600
+            )
+        }
+        val oldBacklog = testBundle(
+            commentaryPod.origin,
+            "com-old",
+            "Very Old Commentary Episode From Six Weeks Ago About Elections",
+            fixedNow - 42 * dayMs,
+            durationSec = 3600
+        )
+        assertEquals(
+            ResolvedShowType.NEWS,
+            ShowTypeClassifier.classify(commentaryPod, tenDailyLongEps.map { it.episode } + oldBacklog.episode, fixedNow, utc).type
+        )
+
+        // Skipping the latest episode of this daily NEWS show must NOT backfill the 6-week-old episode.
+        val station = StationModel(
+            id = "st-news",
+            name = "News",
+            mode = StationMode.NEWEST_FIRST.dbValue,
+            recencyFilter = StationRecencyFilter.ANYTIME.dbValue,
+            fallback = StationFallback.RETURN_TO_UP_NEXT.dbValue
+        )
+        val details = StationWithDetails(
+            station = station,
+            shows = listOf(StationShowModel(station.id, commentaryPod.origin, 0)),
+            dismissals = listOf(
+                StationDismissalModel(
+                    stationId = station.id,
+                    episodeId = "com-0",
+                    dismissedAt = fixedNow - 60_000L,
+                    expiresDaily = false
+                )
+            )
+        )
+        val lineup = StationSelectionEngine.buildLineup(
+            details = details,
+            subscribedPodcasts = listOf(commentaryPod),
+            episodesByOrigin = mapOf(commentaryPod.origin to (tenDailyLongEps + oldBacklog)),
+            nowMs = fixedNow,
+            zoneId = utc
+        )
+        assertTrue(lineup.primaryItems.isEmpty())
+
+        // Weekly News podcast (only 2 distinct days in past 14d) stays EPISODIC.
+        val weeklyNewsPod = testPodcast(
+            origin = "https://feeds.example.com/weekly-news",
+            title = "Weekly News Roundup",
+            categoriesJson = "[\"News\", \"News Commentary\"]"
+        )
+        val weeklyEps = listOf(
+            testBundle(weeklyNewsPod.origin, "w-0", "This Week In Politics", fixedNow - 1 * dayMs, durationSec = 3600).episode,
+            testBundle(weeklyNewsPod.origin, "w-1", "Last Week In Politics", fixedNow - 8 * dayMs, durationSec = 3600).episode
+        )
+        assertEquals(
+            ResolvedShowType.EPISODIC,
+            ShowTypeClassifier.classify(weeklyNewsPod, weeklyEps, fixedNow, utc).type
+        )
+    }
+
+    @Test
     fun `StationSelectionEngine honors resume, detours, show type ordering, dismissals, and non-ANYTIME fallback`() {
         val newsOrigin = "https://feeds.example.com/news"
         val serialOrigin = "https://feeds.example.com/serial"

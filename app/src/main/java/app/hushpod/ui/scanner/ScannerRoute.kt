@@ -4126,11 +4126,14 @@ private fun OnAirEditorialCard(
                         activeChannel.source is ActivePlaybackSource.Playlist
                     val skipEpId = (if (isThisChannelLoadedInPlayer) loadedEpisodeId else leadBundle?.episode?.id).orEmpty()
                     val skipTexts = rememberSkipTexts()
-                    val skipButtonDescription = if (activeChannel.source is ActivePlaybackSource.Playlist) {
-                        stringResource(R.string.scanner_a11y_skip_playlist_episode, displayTitle)
-                    } else {
-                        skipTexts.skipAction(skipReturnNow(activeChannel.stationDetails?.station?.dayStartHour ?: 0), displayTitle)
-                    }
+                    val skipButtonDescription = stringResource(
+                        if (activeChannel.source is ActivePlaybackSource.Playlist) {
+                            R.string.scanner_a11y_skip_playlist_episode
+                        } else {
+                            R.string.lineup_action_skip_episode_named
+                        },
+                        displayTitle
+                    )
                     if (canSkipChannel && (isThisChannelLoadedInPlayer || leadBundle != null)) {
                         PresetKey(
                             onClick = {
@@ -4288,9 +4291,13 @@ private fun ComingUpNextPreviewCard(
                         u.restoreToUpNext != null -> stringResource(R.string.lineup_undo_removed_from_up_next)
                         u.isPlaylist -> stringResource(R.string.scanner_undo_skipped)
                         u.newEpisodeAt != null -> skipTexts.skippedForNewEpisode(u.newEpisodeAt)
-                        else -> skipTexts.skipped(u.returnsAt ?: SkipReturn(hour = 0, isTomorrow = true))
+                        else -> stringResource(R.string.scanner_undo_skipped)
                     },
-                    icon = if (u.restoreToUpNext != null) Icons.Rounded.PlaylistRemove else Icons.Rounded.SkipNext,
+                    icon = when {
+                        u.restoreToUpNext != null -> Icons.Rounded.PlaylistRemove
+                        u.newEpisodeAt != null -> Icons.Rounded.Schedule
+                        else -> Icons.Rounded.SkipNext
+                    },
                     detail = u.title,
                     accent = accent,
                     fromRowHeightPx = fromRowPx,
@@ -4417,10 +4424,17 @@ private fun ComingUpNextPreviewCard(
                                 waitLabel = row.expectedNewAt?.let(skipTexts::waitChip),
                                 meta = lineupRowMeta(row.bundle, row.adjustedRemainingSec, null, withReleaseAge = row.freshBadge.isNullOrBlank()),
                                 action = if (isStation) {
+                                    val isWaitingForNew = row.expectedNewAt != null
                                     LineupRowAction(
-                                        label = skipLabel,
-                                        contentDescription = skipTexts.skipAction(skipReturn, ep.title),
-                                        icon = Icons.Rounded.SkipNext,
+                                        label = stringResource(
+                                            if (isWaitingForNew) R.string.lineup_action_wait_for_new else R.string.lineup_action_skip_episode
+                                        ),
+                                        contentDescription = if (isWaitingForNew) {
+                                            skipTexts.skipAction(skipReturn, ep.title)
+                                        } else {
+                                            stringResource(R.string.lineup_action_skip_episode_named, ep.title)
+                                        },
+                                        icon = if (isWaitingForNew) Icons.Rounded.Schedule else Icons.Rounded.SkipNext,
                                         onClick = {
                                             seenRowIds.remove(ep.id)
                                             heldAfterUndo = null

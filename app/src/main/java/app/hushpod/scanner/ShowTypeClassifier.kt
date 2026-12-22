@@ -45,7 +45,7 @@ data class MultiPartTitleKey(
  * 2. Automatic classification:
  *    - `itunes:type == "serial"` -> [ResolvedShowType.SERIAL] (beats category heuristics)
  *    - `"Daily News"` category + >= 4 release days in past 14d -> [ResolvedShowType.NEWS]
- *    - `"News"` category + >= 8 release days in past 14d + short/dated episodes -> [ResolvedShowType.NEWS]
+ *    - `"News"` category + >= 8 release days in past 14d -> [ResolvedShowType.NEWS]
  *    - Otherwise -> [ResolvedShowType.EPISODIC]
  */
 object ShowTypeClassifier {
@@ -110,21 +110,7 @@ object ShowTypeClassifier {
         }
 
         if (hasNews && distinctDays >= 8) {
-            val sample = recentNonTrailers.ifEmpty { episodes.take(10) }
-            val knownDurations = sample.map { it.duration }.filter { it > 0 }.sorted()
-            val medianDurSec = if (knownDurations.isNotEmpty()) {
-                knownDurations[knownDurations.size / 2]
-            } else {
-                0
-            }
-            val datedRatio = if (sample.isNotEmpty()) {
-                sample.count { DATED_TITLE_REGEX.containsMatchIn(it.title) || it.title.length <= 52 }.toFloat() / sample.size
-            } else {
-                0f
-            }
-            if ((medianDurSec in 1..(45 * 60)) || datedRatio >= 0.5f) {
-                return ClassifiedShow(ResolvedShowType.NEWS, isAutoClassified = true, distinctReleaseDays14d = distinctDays)
-            }
+            return ClassifiedShow(ResolvedShowType.NEWS, isAutoClassified = true, distinctReleaseDays14d = distinctDays)
         }
 
         return ClassifiedShow(ResolvedShowType.EPISODIC, isAutoClassified = true, distinctReleaseDays14d = distinctDays)

@@ -471,7 +471,7 @@ fun UnifiedLineupSheet(
                 message = when {
                     result.isPlaylist -> msgSkipped
                     expectedNewAt != null -> skipTexts.skippedForNewEpisode(expectedNewAt)
-                    else -> skipTexts.skipped(skipReturnNow(result.dayStartHour ?: 0))
+                    else -> msgSkipped
                 },
                 detail = result.title,
                 accent = accent,
@@ -575,7 +575,7 @@ fun UnifiedLineupSheet(
                         expiresDaily = isWaitingForNew
                     )
                     val message = item.expectedNewAt?.let(skipTexts::skippedForNewEpisode)
-                        ?: skipTexts.skipped(skipReturnNow(st.station.dayStartHour))
+                        ?: msgSkipped
                     offerUndo(
                         message = message,
                         detail = bundle.episode.title,
@@ -869,18 +869,21 @@ fun UnifiedLineupSheet(
                                         val title = bundle.episode.title
                                         val isOnAir = onAirId == epId
                                         val isDetour = item.kind == LineupEntryKind.DETOUR && !isOnAir
-                                        // On air: "Skip episode" (the service skips it and puts it back on Undo).
-                                        // Others: until the station's day starts again ("Skip until 5:00 PM").
+                                        // On air and persistent skips: "Skip episode".
+                                        // Daily wait-for-new rows: "Wait for new".
                                         val skipReturn = skipReturnNow(st.station.dayStartHour)
+                                        val isWaitingForNew = !isDetour && !isOnAir && item.expectedNewAt != null
                                         val actionLabel = when {
                                             isOnAir -> stringResource(R.string.lineup_action_skip_episode)
                                             isDetour -> stringResource(R.string.lineup_action_remove_from_queue)
-                                            else -> skipTexts.skipAction(skipReturn)
+                                            isWaitingForNew -> stringResource(R.string.lineup_action_wait_for_new)
+                                            else -> stringResource(R.string.lineup_action_skip_episode)
                                         }
                                         val actionDescription = when {
                                             isOnAir -> stringResource(R.string.lineup_action_skip_episode_named, title)
                                             isDetour -> stringResource(R.string.lineup_action_remove_from_queue_named, title)
-                                            else -> skipTexts.skipAction(skipReturn, title)
+                                            isWaitingForNew -> skipTexts.skipAction(skipReturn, title)
+                                            else -> stringResource(R.string.lineup_action_skip_episode_named, title)
                                         }
                                         // Backlog rows say "Next in series"; an older episode's release date says the rest.
                                         val reason = if (isContinuation && item.showType == ResolvedShowType.SERIAL) {
@@ -1322,7 +1325,11 @@ fun UnifiedLineupSheet(
                                                     LineupSectionHeader(
                                                         text = stringResource(R.string.lineup_section_skipped_today, skippedToday.size),
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        trailing = skipTexts.resets(skipReturnNow(st.station.dayStartHour))
+                                                        trailing = if (skippedToday.any { it.expiresDaily }) {
+                                                            skipTexts.resets(skipReturnNow(st.station.dayStartHour))
+                                                        } else {
+                                                            null
+                                                        }
                                                     )
                                                 }
                                                 itemsIndexed(

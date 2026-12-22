@@ -1,3 +1,13 @@
+# HushPod v1.2.3
+
+Follow-up fixes for persistent skip wording and daily long-form news detection in Scanner.
+
+## Fixes
+- **Persistent skip copy**: Undo strips in Scanner and Full Lineup now say **Skipped** instead of **Skipped until tomorrow** for persistent skips (only daily *Wait for new* skips show the expected drop time). The **Skipped (N)** header only shows **Resets tomorrow** when at least one daily skip is present.
+- **Daily News Commentary detection**: Frequent long-form `News` / `News Commentary` shows (8+ release days in the past 14 days) now classify directly as **News**, so skipping their latest episode no longer backfills weeks-old episodes.
+
+---
+
 # HushPod v1.2.2
 
 Polishes Scanner, Lineup, Station Editor, and Android Auto: a fixed-height tuner deck with a dedicated **ALL / DIAL** toggle, cleaner Lineup rows with end-of-station continuation footers, real episode counts everywhere instead of `∞`, persistent skips vs. daily **Wait for new**, and a configurable Android Auto skip button with clearer monochrome icons.
