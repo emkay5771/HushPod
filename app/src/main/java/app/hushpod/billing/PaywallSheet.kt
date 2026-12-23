@@ -26,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
@@ -49,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -152,19 +154,13 @@ fun PaywallSheet(
                 )
             }
 
-            Column(
-                modifier = Modifier.padding(vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                PlusPerkRow(
-                    title = stringResource(R.string.billing_perk_cloud_title),
-                    subtitle = stringResource(R.string.billing_perk_cloud_desc)
-                )
-                PlusPerkRow(
-                    title = stringResource(R.string.billing_perk_icons_title),
-                    subtitle = stringResource(R.string.billing_perk_icons_desc)
-                )
-            }
+            PlusComparisonCard()
+            Text(
+                text = stringResource(R.string.billing_compare_self_hosted_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
 
             if (entitlement.status == "ACTIVE" || entitlement.status == "GRACE" || entitlement.totalAvailableSeconds > 0) {
                 CloudUsageMeterCard(entitlement = entitlement)
@@ -409,30 +405,115 @@ fun PaywallSheet(
 }
 
 @Composable
-private fun PlusPerkRow(
-    title: String,
-    subtitle: String
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+private fun PlusComparisonCard() {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        HushPodPlusMark(
-            size = 18.dp,
-            cutoutColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Spacer(Modifier.weight(1.3f))
+                Text(
+                    text = stringResource(R.string.billing_compare_free),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(0.9f)
+                )
+                Row(
+                    modifier = Modifier.weight(1.0f),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HushPodPlusMark(
+                        size = 13.dp,
+                        cutoutColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.billing_plus_badge),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            ComparisonRow(
+                feature = stringResource(R.string.billing_compare_muting),
+                freeValue = stringResource(R.string.billing_compare_muting_free),
+                plusValue = stringResource(R.string.billing_compare_muting_plus)
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            ComparisonRow(
+                feature = stringResource(R.string.billing_compare_chapters),
+                freeValue = stringResource(R.string.billing_compare_chapters_free),
+                plusValue = stringResource(R.string.billing_compare_chapters_plus)
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            ComparisonRow(
+                feature = stringResource(R.string.billing_compare_summaries),
+                freeValue = "—",
+                plusValue = stringResource(R.string.billing_compare_summaries_plus)
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            ComparisonRow(
+                feature = stringResource(R.string.billing_compare_battery),
+                freeValue = stringResource(R.string.billing_compare_battery_free),
+                plusValue = stringResource(R.string.billing_compare_battery_plus)
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            ComparisonRow(
+                feature = stringResource(R.string.billing_compare_icons),
+                freeValue = stringResource(R.string.billing_compare_icons_free),
+                plusValue = stringResource(R.string.billing_compare_icons_plus)
             )
         }
+    }
+}
+
+@Composable
+private fun ComparisonRow(
+    feature: String,
+    freeValue: String,
+    plusValue: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = feature,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1.3f)
+        )
+        Text(
+            text = freeValue,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(0.9f)
+        )
+        Text(
+            text = plusValue,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1.0f)
+        )
     }
 }
 

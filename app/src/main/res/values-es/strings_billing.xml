@@ -59,4 +59,20 @@
     <string name="appearance_app_icon_selected_plus">Seleccionado: %1$s (Plus)</string>
     <string name="appearance_app_icon_promo_title">Todos los iconos vienen con cada plan HushPod Plus</string>
     <string name="appearance_app_icon_see_plans">Ver planes</string>
+    <string name="billing_compare_free">Gratis</string>
+    <string name="billing_compare_muting">Silencios y salto de anuncios</string>
+    <string name="billing_compare_muting_free">En el dispositivo</string>
+    <string name="billing_compare_muting_plus">GPU en la nube</string>
+    <string name="billing_compare_chapters">Capítulos</string>
+    <string name="billing_compare_chapters_free">Temas básicos</string>
+    <string name="billing_compare_chapters_plus">Titulados con IA</string>
+    <string name="billing_compare_summaries">Resúmenes</string>
+    <string name="billing_compare_summaries_plus">Incluido</string>
+    <string name="billing_compare_battery">Batería y espacio</string>
+    <string name="billing_compare_battery_free">Descarga de 520 MB</string>
+    <string name="billing_compare_battery_plus">Cero uso móvil</string>
+    <string name="billing_compare_icons">Iconos y temas</string>
+    <string name="billing_compare_icons_free">2 iconos</string>
+    <string name="billing_compare_icons_plus">Los 17 + temas</string>
+    <string name="billing_compare_self_hosted_note">Alojar tu propio worker de escritorio o Modal también incluye capítulos con IA, resúmenes y procesamiento remoto.</string>
 </resources>

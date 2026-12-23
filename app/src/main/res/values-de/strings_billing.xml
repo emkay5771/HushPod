@@ -59,4 +59,20 @@
     <string name="appearance_app_icon_selected_plus">Ausgewählt: %1$s (Plus)</string>
     <string name="appearance_app_icon_promo_title">Alle Symbole sind in jedem HushPod Plus-Tarif enthalten</string>
     <string name="appearance_app_icon_see_plans">Tarife ansehen</string>
+    <string name="billing_compare_free">Kostenlos</string>
+    <string name="billing_compare_muting">Stummschaltung &amp; Sponsor-Skip</string>
+    <string name="billing_compare_muting_free">Auf dem Gerät</string>
+    <string name="billing_compare_muting_plus">Schnelle Cloud-GPU</string>
+    <string name="billing_compare_chapters">Kapitel</string>
+    <string name="billing_compare_chapters_free">Basis-Themen</string>
+    <string name="billing_compare_chapters_plus">KI-betitelt</string>
+    <string name="billing_compare_summaries">Zusammenfassungen</string>
+    <string name="billing_compare_summaries_plus">Enthalten</string>
+    <string name="billing_compare_battery">Akku &amp; Speicher</string>
+    <string name="billing_compare_battery_free">520 MB Download</string>
+    <string name="billing_compare_battery_plus">Null Handy-Last</string>
+    <string name="billing_compare_icons">Symbole &amp; Designs</string>
+    <string name="billing_compare_icons_free">2 Symbole</string>
+    <string name="billing_compare_icons_plus">Alle 17 + Designs</string>
+    <string name="billing_compare_self_hosted_note">Ein eigener Desktop- oder Modal-Worker bietet ebenfalls KI-Kapitel, Zusammenfassungen und Remote-Verarbeitung.</string>
 </resources>

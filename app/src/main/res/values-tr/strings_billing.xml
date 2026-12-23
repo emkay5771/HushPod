@@ -59,4 +59,20 @@
     <string name="appearance_app_icon_selected_plus">Seçili: %1$s (Plus)</string>
     <string name="appearance_app_icon_promo_title">Tüm simgeler her HushPod Plus planına dahildir</string>
     <string name="appearance_app_icon_see_plans">Planları gör</string>
+    <string name="billing_compare_free">Ücretsiz</string>
+    <string name="billing_compare_muting">Sessize alma &amp; sponsor atlama</string>
+    <string name="billing_compare_muting_free">Cihaz üzerinde</string>
+    <string name="billing_compare_muting_plus">Hızlı bulut GPU</string>
+    <string name="billing_compare_chapters">Bölümler</string>
+    <string name="billing_compare_chapters_free">Temel konular</string>
+    <string name="billing_compare_chapters_plus">YZ başlıklı</string>
+    <string name="billing_compare_summaries">Bölüm özetleri</string>
+    <string name="billing_compare_summaries_plus">Dahil</string>
+    <string name="billing_compare_battery">Pil ve depolama</string>
+    <string name="billing_compare_battery_free">520 MB indirme</string>
+    <string name="billing_compare_battery_plus">Sıfır telefon yükü</string>
+    <string name="billing_compare_icons">Simgeler ve temalar</string>
+    <string name="billing_compare_icons_free">2 simge</string>
+    <string name="billing_compare_icons_plus">17 simge + tema</string>
+    <string name="billing_compare_self_hosted_note">Kendi masaüstü veya Modal worker\'ınızı barındırmak da YZ başlıklı bölümler, özetler ve uzaktan işleme içerir.</string>
 </resources>
