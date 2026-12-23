@@ -26,7 +26,7 @@
     <string name="oobe_mode_device_badge">Gratis · privado</string>
     <string name="oobe_mode_device_body">Funciona sin conexión tras una única descarga de %1$s por wifi.</string>
     <string name="oobe_mode_cloud_title">HushPod Cloud</string>
-    <string name="oobe_mode_cloud_badge">Prueba gratuita</string>
+    <string name="oobe_mode_cloud_badge">7 días gratis · Cancela cuando quieras</string>
     <string name="oobe_mode_cloud_body">Nuestros servidores hacen el trabajo: más rápido y sin gastar batería ni espacio de tu teléfono.</string>
     <string name="oobe_mode_cloud_plans">Ver planes y la prueba gratuita</string>
     <string name="oobe_mode_computer_title">Tu propio ordenador</string>

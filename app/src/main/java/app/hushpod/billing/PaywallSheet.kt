@@ -50,6 +50,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hushpod.R
 import app.hushpod.automute.desktop.CloudEntitlementState
@@ -87,12 +89,39 @@ fun PaywallSheet(
         )
     }
     var busy by remember { mutableStateOf(false) }
+    var awaitingExternalCheckout by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         billingProvider.refreshCatalog()
         entitlementRepo.refreshEntitlement()
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (awaitingExternalCheckout) {
+            awaitingExternalCheckout = false
+            busy = true
+            errorMessage = null
+            scope.launch {
+                billingProvider.restorePurchases().fold(
+                    onSuccess = { restored ->
+                        if (restored.hasActiveCloudAccess) {
+                            useCloudAfterPurchase(context)
+                            statusMessage = resources.getString(R.string.billing_active)
+                            onPlanActivated(restored)
+                            onDismiss()
+                        } else {
+                            statusMessage = resources.getString(R.string.billing_pending_external)
+                        }
+                    },
+                    onFailure = {
+                        statusMessage = resources.getString(R.string.billing_pending_external)
+                    }
+                )
+                busy = false
+            }
+        }
     }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -169,6 +198,7 @@ fun PaywallSheet(
                 plans = plans,
                 selectedPlanId = selectedPlanId,
                 currentPlanId = entitlement.planId,
+                showTopUpSection = entitlement.hasActiveCloudAccess || entitlement.isQuotaExhausted,
                 enabled = !busy,
                 onSelect = {
                     selectedPlanId = it
@@ -222,7 +252,11 @@ fun PaywallSheet(
                                 onPlanActivated(result.entitlement)
                                 onDismiss()
                             }
+                            is PurchaseResult.Pending -> {
+                                statusMessage = result.message ?: resources.getString(R.string.billing_purchase_pending)
+                            }
                             is PurchaseResult.PendingExternalCheckout -> {
+                                awaitingExternalCheckout = true
                                 statusMessage = resources.getString(R.string.billing_pending_external)
                             }
                             PurchaseResult.Cancelled -> {
@@ -249,6 +283,11 @@ fun PaywallSheet(
                             R.string.billing_cta_topup,
                             selectedPlan.priceLabel
                         )
+                        selectedPlan.trialDays != null -> stringResource(
+                            R.string.billing_cta_trial,
+                            stringResource(R.string.billing_trial_days, selectedPlan.trialDays),
+                            selectedPlan.priceLabel
+                        )
                         !selectedPlan.trialLabel.isNullOrBlank() -> stringResource(
                             R.string.billing_cta_trial,
                             selectedPlan.trialLabel,
@@ -264,14 +303,21 @@ fun PaywallSheet(
             }
 
             Text(
-                text = stringResource(R.string.billing_auto_renew_disclosure),
+                text = stringResource(
+                    if (HushCastBillingGraph.managesSubscriptionsInPlay) {
+                        R.string.billing_auto_renew_disclosure
+                    } else {
+                        R.string.billing_auto_renew_disclosure_web
+                    }
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            val showManageSub = HushCastBillingGraph.managesSubscriptionsInPlay && entitlement.provider == "PLAY"
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = if (showManageSub) Arrangement.SpaceBetween else Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(
@@ -306,7 +352,7 @@ fun PaywallSheet(
                     Text(stringResource(R.string.billing_restore))
                 }
 
-                if (HushCastBillingGraph.managesSubscriptionsInPlay && entitlement.provider == "PLAY") {
+                if (showManageSub) {
                     TextButton(
                         enabled = !busy,
                         onClick = { openManageSubscription(context) }
@@ -347,97 +393,163 @@ fun PlanPicker(
     plans: List<SubscriptionPlan>,
     selectedPlanId: String,
     currentPlanId: String?,
+    showTopUpSection: Boolean = true,
     enabled: Boolean = true,
     onSelect: (String) -> Unit
 ) {
+    val subscriptions = plans.filter { it.kind == BillingKind.SUBSCRIPTION || it.kind == BillingKind.TRIAL }
+    val topUps = plans.filter { it.kind == BillingKind.TOPUP }
+    val freePlans = plans.filter { it.kind == BillingKind.FREE_LOCAL }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        plans.forEach { plan ->
-            val selected = plan.id == selectedPlanId
-            val isCurrent = plan.id == currentPlanId && plan.kind != BillingKind.FREE_LOCAL
-            Surface(
-                onClick = { if (enabled) onSelect(plan.id) },
-                enabled = enabled,
-                shape = RoundedCornerShape(16.dp),
-                color = if (selected) {
-                    MaterialTheme.colorScheme.secondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerLow
-                },
-                border = if (selected) {
-                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                } else {
-                    null
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
+        if (subscriptions.isNotEmpty()) {
+            PlanSectionLabel(stringResource(R.string.billing_section_monthly))
+            subscriptions.forEach { plan ->
+                PlanOptionRow(
+                    plan = plan,
+                    selected = plan.id == selectedPlanId,
+                    isCurrent = plan.id == currentPlanId,
+                    enabled = enabled,
+                    onSelect = onSelect
+                )
+            }
+        }
+        if (topUps.isNotEmpty() && (showTopUpSection || subscriptions.isEmpty())) {
+            Spacer(Modifier.height(2.dp))
+            PlanSectionLabel(stringResource(R.string.billing_section_topup))
+            topUps.forEach { plan ->
+                PlanOptionRow(
+                    plan = plan,
+                    selected = plan.id == selectedPlanId,
+                    isCurrent = false,
+                    enabled = enabled,
+                    onSelect = onSelect
+                )
+            }
+        }
+        if (freePlans.isNotEmpty()) {
+            Spacer(Modifier.height(2.dp))
+            PlanSectionLabel(stringResource(R.string.billing_section_free))
+            freePlans.forEach { plan ->
+                PlanOptionRow(
+                    plan = plan,
+                    selected = plan.id == selectedPlanId,
+                    isCurrent = false,
+                    enabled = enabled,
+                    onSelect = onSelect
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+    )
+}
+
+@Composable
+private fun PlanOptionRow(
+    plan: SubscriptionPlan,
+    selected: Boolean,
+    isCurrent: Boolean,
+    enabled: Boolean,
+    onSelect: (String) -> Unit
+) {
+    Surface(
+        onClick = { if (enabled) onSelect(plan.id) },
+        enabled = enabled,
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        border = if (selected) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            null
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Text(
+                        text = plan.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    val tag = when {
+                        isCurrent -> stringResource(R.string.billing_current_badge)
+                        plan.trialDays != null -> stringResource(R.string.billing_trial_days, plan.trialDays)
+                        !plan.trialLabel.isNullOrBlank() -> plan.trialLabel
+                        else -> plan.badge
+                    }
+                    if (!tag.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (plan.isRecommended) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.tertiaryContainer
+                            }
                         ) {
                             Text(
-                                text = plan.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            val tag = when {
-                                isCurrent -> stringResource(R.string.billing_current_badge)
-                                !plan.trialLabel.isNullOrBlank() -> plan.trialLabel
-                                else -> plan.badge
-                            }
-                            if (!tag.isNullOrBlank()) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (plan.isRecommended) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.tertiaryContainer
-                                    }
-                                ) {
-                                    Text(
-                                        text = tag,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (plan.isRecommended) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onTertiaryContainer
-                                        },
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "${plan.hoursLabel} · ${plan.subtitle}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = plan.priceLabel,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        if (selected) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = stringResource(R.string.billing_selected),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
+                                text = tag,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (plan.isRecommended) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                                },
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "${plan.hoursLabel} · ${plan.subtitle}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = plan.priceLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(2.dp))
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = stringResource(R.string.billing_selected),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                } else {
+                    Spacer(Modifier.size(18.dp))
                 }
             }
         }

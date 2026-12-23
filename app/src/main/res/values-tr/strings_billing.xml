@@ -36,4 +36,16 @@
     <string name="privacy_cloud_copy">Kopyala</string>
     <string name="privacy_cloud_open_web">Silme sayfasını aç</string>
     <string name="privacy_cloud_copied">Silme bilgileri kopyalandı</string>
+    <string name="billing_purchase_pending">Ödeme Google Play\'de onay bekliyor. Onaylandığında planınız otomatik olarak etkinleşecektir.</string>
+    <string name="billing_trial_days">%1$d gün ücretsiz deneme</string>
+    <string name="billing_cloud_hours_used_up">Bulut saatleri tükendi</string>
+    <string name="billing_auto_renew_disclosure_web">Abonelikler, faturalandırma portalınızdan yenileme tarihinden önce iptal edilmediği sürece her ay otomatik olarak yenilenir. Ek saatler hesabınız aktif olduğu sürece sona ermez.</string>
+    <string name="billing_section_monthly">Aylık planlar</string>
+    <string name="billing_section_topup">Ek saatler</string>
+    <string name="billing_section_free">Veya kendiniz çalıştırın</string>
+    <string name="privacy_cloud_no_account">Bu cihazda henüz etkin bir bulut hesabı yok.</string>
+    <string name="appearance_app_icon_section">Uygulama simgesi</string>
+    <string name="appearance_app_icon_match_theme">Temayı simgeyle eşleştir</string>
+    <string name="appearance_app_icon_match_theme_desc">Bir simge seçtiğinizde renk paletinizi günceller</string>
+    <string name="appearance_app_icon_pro_badge">Pro</string>
 </resources>

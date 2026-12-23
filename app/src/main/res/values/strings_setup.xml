@@ -26,7 +26,7 @@
     <string name="oobe_mode_device_badge">Free · private</string>
     <string name="oobe_mode_device_body">Works offline after a one-time %1$s download over Wi-Fi.</string>
     <string name="oobe_mode_cloud_title">HushPod Cloud</string>
-    <string name="oobe_mode_cloud_badge">Free trial</string>
+    <string name="oobe_mode_cloud_badge">7-day free trial · Cancel anytime</string>
     <string name="oobe_mode_cloud_body">Our servers do the work: faster, with no battery or storage used on your phone.</string>
     <string name="oobe_mode_cloud_plans">See plans and the free trial</string>
     <string name="oobe_mode_computer_title">Your own computer</string>

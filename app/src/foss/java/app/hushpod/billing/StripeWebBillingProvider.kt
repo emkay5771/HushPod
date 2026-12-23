@@ -21,7 +21,7 @@ class StripeWebBillingProvider(
     private val _availablePlans = MutableStateFlow(
         HushCastPlans.defaultPlans.map {
             it.copy(
-                trialLabel = if (it.id == HushCastPlans.PLAN_PLUS) "7-day free trial" else null,
+                trialDays = if (it.id == HushCastPlans.PLAN_PLUS) 7 else it.trialDays,
                 isPriceLoaded = true
             )
         }
@@ -35,7 +35,6 @@ class StripeWebBillingProvider(
         val serverPlans = entitlementRepository.fetchPlans().getOrNull() ?: return
         _availablePlans.value = HushCastPlans.mergeServerPlans(serverPlans).map { plan ->
             plan.copy(
-                trialLabel = if (plan.id == HushCastPlans.PLAN_PLUS) "7-day free trial" else null,
                 isPriceLoaded = true
             )
         }

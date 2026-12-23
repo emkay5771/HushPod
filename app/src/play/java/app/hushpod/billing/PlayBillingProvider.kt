@@ -106,9 +106,17 @@ class PlayBillingProvider(
                     if (recurringPrice.isNullOrBlank()) {
                         plan
                     } else {
+                        val trialDays = if (hasFreeTrial) {
+                            parseIsoBillingPeriodDays(phases.firstOrNull()?.billingPeriod)
+                                ?: plan.trialDays
+                                ?: 7
+                        } else {
+                            null
+                        }
                         plan.copy(
                             priceLabel = "$recurringPrice/mo",
-                            trialLabel = if (hasFreeTrial) "7-day free trial" else null,
+                            trialLabel = null,
+                            trialDays = trialDays,
                             isPriceLoaded = true
                         )
                     }
@@ -183,11 +191,13 @@ class PlayBillingProvider(
                         p.products.any { HushCastPlans.planIdForPlayProduct(it) != null }
                 }
                 if (activeOther != null) {
+                    val oldPlanId = activeOther.products
+                        .firstNotNullOfOrNull { HushCastPlans.planIdForPlayProduct(it) }
                     flowBuilder.setSubscriptionUpdateParams(
                         BillingFlowParams.SubscriptionUpdateParams.newBuilder()
                             .setOldPurchaseToken(activeOther.purchaseToken)
                             .setSubscriptionReplacementMode(
-                                BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.CHARGE_PRORATED_PRICE
+                                replacementModeForSwitch(oldPlanId, plan.id)
                             )
                             .build()
                     )
@@ -239,8 +249,11 @@ class PlayBillingProvider(
         productId: String,
         isConsumable: Boolean
     ): PurchaseResult {
+        if (purchase.purchaseState == Purchase.PurchaseState.PENDING) {
+            return PurchaseResult.Pending()
+        }
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) {
-            return PurchaseResult.Failure("Purchase is pending confirmation in Google Play")
+            return PurchaseResult.Failure("Purchase could not be confirmed in Google Play")
         }
         val verified = entitlementRepository.verifyPlayPurchase(
             purchaseToken = purchase.purchaseToken,
@@ -319,6 +332,37 @@ class PlayBillingProvider(
     }
 
     companion object {
+        internal fun replacementModeForSwitch(oldPlanId: String?, newPlanId: String): Int {
+            val oldRank = planTierRank(oldPlanId)
+            val newRank = planTierRank(newPlanId)
+            return if (oldRank > 0 && newRank > 0 && newRank < oldRank) {
+                BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.DEFERRED
+            } else {
+                BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.CHARGE_PRORATED_PRICE
+            }
+        }
+
+        private fun planTierRank(planId: String?): Int = when (planId) {
+            HushCastPlans.PLAN_LITE -> 1
+            HushCastPlans.PLAN_PLUS -> 2
+            HushCastPlans.PLAN_PRO -> 3
+            else -> 0
+        }
+
+        internal fun parseIsoBillingPeriodDays(period: String?): Int? {
+            if (period.isNullOrBlank()) return null
+            val match = Regex("^P(\\d+)([DWMY])$", RegexOption.IGNORE_CASE).matchEntire(period.trim())
+                ?: return null
+            val amount = match.groupValues[1].toIntOrNull()?.takeIf { it > 0 } ?: return null
+            return when (match.groupValues[2].uppercase()) {
+                "D" -> amount
+                "W" -> amount * 7
+                "M" -> amount * 30
+                "Y" -> amount * 365
+                else -> null
+            }
+        }
+
         internal suspend fun reconcileUnverifiedPurchases(
             entitlementRepository: CloudEntitlementRepository,
             gateway: RestoreGateway

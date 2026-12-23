@@ -8,7 +8,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Key
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.rounded.ExploreOff
 import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.Shield
@@ -79,6 +82,7 @@ fun SettingsPrivacyPane(
     val settingsRepository = LocalSettingsRepository.current
     val cloudOffered = HushCastCloudFeature.enabled
     val entitlementRepo = remember(context) { HushCastBillingGraph.entitlementRepository(context) }
+    val cloudEntitlement by entitlementRepo.entitlementState.collectAsStateWithLifecycle()
 
     val vm = viewModel { SettingsViewModel(db, settingsRepository) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
@@ -280,53 +284,75 @@ fun SettingsPrivacyPane(
             }
 
             // Only once the cloud is offered: without it there is no cloud account to delete.
-            if (cloudOffered) settingsGroup(header = resources.getString(R.string.privacy_cloud_section)) {
-                row { pos ->
-                    SettingsListItem(
-                        icon = {
-                            Icon(
-                                Icons.Rounded.Description,
-                                contentDescription = null
-                            )
-                        },
-                        label = stringResource(R.string.privacy_cloud_web_delete),
-                        description = stringResource(R.string.privacy_cloud_web_delete_body),
-                        index = pos.index,
-                        count = pos.count,
-                        onClick = {
-                            if (isRotatingCode) return@SettingsListItem
-                            isRotatingCode = true
-                            scope.launch {
-                                val res = entitlementRepo.rotateDeletionCode()
-                                isRotatingCode = false
-                                res.onSuccess { creds ->
-                                    deletionCredentials = creds
-                                }.onFailure {
-                                    snackbarHostState.showSnackbar(
-                                        it.message ?: resources.getString(R.string.privacy_cloud_delete_failed)
+            if (cloudOffered) {
+                val hasCloudAccount = !HushCastPrefs.getCloudUserId(context).isNullOrBlank() ||
+                    cloudEntitlement.hasActiveCloudAccess
+                settingsGroup(header = resources.getString(R.string.privacy_cloud_section)) {
+                    if (!hasCloudAccount) {
+                        row { pos ->
+                            SettingsListItem(
+                                icon = {
+                                    Icon(
+                                        Icons.Rounded.CloudDone,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                }
-                            }
-                        }
-                    )
-                }
-                row { pos ->
-                    SettingsListItem(
-                        icon = {
-                            Icon(
-                                Icons.Rounded.Shield,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
+                                },
+                                label = stringResource(R.string.privacy_cloud_no_account),
+                                index = pos.index,
+                                count = pos.count,
+                                onClick = {}
                             )
-                        },
-                        label = stringResource(R.string.privacy_cloud_delete),
-                        description = stringResource(R.string.privacy_cloud_delete_body),
-                        index = pos.index,
-                        count = pos.count,
-                        onClick = {
-                            showDeleteConfirmDialog = true
                         }
-                    )
+                    } else {
+                        row { pos ->
+                            SettingsListItem(
+                                icon = {
+                                    Icon(
+                                        Icons.Rounded.Key,
+                                        contentDescription = null
+                                    )
+                                },
+                                label = stringResource(R.string.privacy_cloud_web_delete),
+                                description = stringResource(R.string.privacy_cloud_web_delete_body),
+                                index = pos.index,
+                                count = pos.count,
+                                onClick = {
+                                    if (isRotatingCode) return@SettingsListItem
+                                    isRotatingCode = true
+                                    scope.launch {
+                                        val res = entitlementRepo.rotateDeletionCode()
+                                        isRotatingCode = false
+                                        res.onSuccess { creds ->
+                                            deletionCredentials = creds
+                                        }.onFailure {
+                                            snackbarHostState.showSnackbar(
+                                                it.message ?: resources.getString(R.string.privacy_cloud_delete_failed)
+                                            )
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                        row { pos ->
+                            SettingsListItem(
+                                icon = {
+                                    Icon(
+                                        Icons.Rounded.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                label = stringResource(R.string.privacy_cloud_delete),
+                                description = stringResource(R.string.privacy_cloud_delete_body),
+                                index = pos.index,
+                                count = pos.count,
+                                onClick = {
+                                    showDeleteConfirmDialog = true
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }

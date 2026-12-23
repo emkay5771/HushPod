@@ -36,4 +36,16 @@
     <string name="privacy_cloud_copy">Copiar</string>
     <string name="privacy_cloud_open_web">Abrir página</string>
     <string name="privacy_cloud_copied">Credenciales copiadas</string>
+    <string name="billing_purchase_pending">El pago está pendiente de confirmación en Google Play. Tu plan se activará automáticamente en cuanto se confirme.</string>
+    <string name="billing_trial_days">Prueba gratis de %1$d días</string>
+    <string name="billing_cloud_hours_used_up">Horas en la nube agotadas</string>
+    <string name="billing_auto_renew_disclosure_web">Las suscripciones se renuevan automáticamente cada mes a menos que se cancelen antes de la fecha de renovación en tu portal de facturación. Las horas adicionales no caducan mientras tu cuenta esté activa.</string>
+    <string name="billing_section_monthly">Planes mensuales</string>
+    <string name="billing_section_topup">Horas adicionales</string>
+    <string name="billing_section_free">O ejecútalo por tu cuenta</string>
+    <string name="privacy_cloud_no_account">Aún no hay una cuenta en la nube activa en este dispositivo.</string>
+    <string name="appearance_app_icon_section">Icono de la app</string>
+    <string name="appearance_app_icon_match_theme">Combinar tema con el icono</string>
+    <string name="appearance_app_icon_match_theme_desc">Actualiza la paleta de colores al elegir un icono</string>
+    <string name="appearance_app_icon_pro_badge">Pro</string>
 </resources>

@@ -804,7 +804,7 @@ class PodcastEpisodeDownloadWork(
                     // V10: the worker's own reason on the row, shortened.
                     val jobFailure = t as? app.hushpod.automute.desktop.DesktopWorkerClient.DesktopWorkerJobException
                     val rowLabel = if (isQuota) {
-                        "Cloud hours used up"
+                        context.getString(app.hushpod.R.string.billing_cloud_hours_used_up)
                     } else if (jobFailure != null) {
                         app.hushpod.automute.desktop.DesktopWorkerStatusText.shortReason(jobFailure.reason)
                             ?: "Worker failed"

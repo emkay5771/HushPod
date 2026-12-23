@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VoiceOverOff
 import androidx.compose.material.icons.rounded.Explicit
@@ -1235,11 +1237,11 @@ fun SettingsHushCastPane(
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     val modes = listOfNotNull(
                                         WorkerMode.OFF to "On-device",
-                                        (WorkerMode.HUSHCAST_CLOUD to "HushPod Cloud").takeIf {
+                                        (WorkerMode.HUSHCAST_CLOUD to "Cloud").takeIf {
                                             app.hushpod.billing.HushCastCloudFeature.enabled ||
                                                 workerMode == WorkerMode.HUSHCAST_CLOUD
                                         },
-                                        WorkerMode.SELF_HOSTED to "BYO Desktop"
+                                        WorkerMode.SELF_HOSTED to "Desktop"
                                     )
                                     app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
                                         options = modes,
@@ -1270,9 +1272,47 @@ fun SettingsHushCastPane(
                             row { pos ->
                                 SettingsGroupSurface(position = pos) {
                                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        app.hushpod.billing.CloudUsageMeterCard(
-                                            entitlement = cloudEntitlement
-                                        )
+                                        if (cloudEntitlement.status == "ACTIVE" ||
+                                            cloudEntitlement.status == "GRACE" ||
+                                            cloudEntitlement.totalAvailableSeconds > 0
+                                        ) {
+                                            app.hushpod.billing.CloudUsageMeterCard(
+                                                entitlement = cloudEntitlement
+                                            )
+                                        } else {
+                                            androidx.compose.material3.Surface(
+                                                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(16.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.AutoAwesome,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(18.dp),
+                                                            tint = MaterialTheme.colorScheme.primary
+                                                        )
+                                                        Text(
+                                                            text = "Try HushPod Cloud free for 7 days",
+                                                            style = MaterialTheme.typography.titleSmall,
+                                                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = "50 hours/month of fast cloud transcription & sponsor skipping — no phone battery drain or model downloads. Cancel anytime.",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
                                         cloudStatus?.let { msg ->
                                             Text(
                                                 text = msg,
@@ -1517,6 +1557,8 @@ fun SettingsHushCastPane(
                         }
                     }
 
+                    val remoteProcessingActive = (workerMode == WorkerMode.SELF_HOSTED && desktopActive) ||
+                        (workerMode == WorkerMode.HUSHCAST_CLOUD && cloudEntitlement.hasActiveCloudAccess)
                     settingsGroup(header = "On-device AI models", key = "models") {
                         row { pos ->
                             SettingsListItem(
@@ -1524,7 +1566,7 @@ fun SettingsHushCastPane(
                                 label = "On-device models (~520 MB)",
                                 description = when {
                                     modelsReady -> "Ready ($downloadedMb MB local)"
-                                    desktopActive -> "Optional offline fallback. Your worker handles analysis."
+                                    remoteProcessingActive -> "Optional offline fallback. Your worker handles analysis."
                                     else -> "Not downloaded"
                                 },
                                 trailingContent = {
@@ -1547,7 +1589,7 @@ fun SettingsHushCastPane(
                                             when {
                                                 modelsReady && !needsUpgrade -> "All AI files ready ($downloadedMb MB stored locally). \$0 server cost, 100% private."
                                                 needsUpgrade -> "Legacy AI files ready ($downloadedMb MB stored locally). Upgrade to the new speech engine for up to 10× faster filtering."
-                                                desktopActive -> "Optional offline fallback: your server is active, so on-device AI files aren't needed unless you want offline filtering."
+                                                remoteProcessingActive -> "Optional offline fallback: your server is active, so on-device AI files aren't needed unless you want offline filtering."
                                                 else -> "Download on-device AI files (about ${OobeDownloadGate.formatMb(ModelManager.PARAKEET_BUNDLE_ESTIMATED_BYTES)}) once over Wi-Fi."
                                             },
                                             style = MaterialTheme.typography.bodySmall

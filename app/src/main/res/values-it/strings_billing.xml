@@ -36,4 +36,16 @@
     <string name="privacy_cloud_copy">Copia</string>
     <string name="privacy_cloud_open_web">Apri pagina</string>
     <string name="privacy_cloud_copied">Credenziali copiate</string>
+    <string name="billing_purchase_pending">Il pagamento è in attesa di conferma su Google Play. Il piano si attiverà automaticamente al completamento.</string>
+    <string name="billing_trial_days">Prova gratuita di %1$d giorni</string>
+    <string name="billing_cloud_hours_used_up">Ore cloud esaurite</string>
+    <string name="billing_auto_renew_disclosure_web">Gli abbonamenti si rinnovano automaticamente ogni mese salvo disdetta prima della data di rinnovo nel portale di fatturazione. Le ore aggiuntive non scadono finché il tuo account è attivo.</string>
+    <string name="billing_section_monthly">Piani mensili</string>
+    <string name="billing_section_topup">Ore extra</string>
+    <string name="billing_section_free">Oppure eseguilo in locale</string>
+    <string name="privacy_cloud_no_account">Nessun account cloud è ancora attivo su questo dispositivo.</string>
+    <string name="appearance_app_icon_section">Icona dell\'app</string>
+    <string name="appearance_app_icon_match_theme">Abbina tema all\'icona</string>
+    <string name="appearance_app_icon_match_theme_desc">Aggiorna la palette di colori quando scegli un\'icona</string>
+    <string name="appearance_app_icon_pro_badge">Pro</string>
 </resources>

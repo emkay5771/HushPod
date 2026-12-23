@@ -36,4 +36,16 @@
     <string name="privacy_cloud_copy">Kopieren</string>
     <string name="privacy_cloud_open_web">Löschseite öffnen</string>
     <string name="privacy_cloud_copied">Löschdaten kopiert</string>
+    <string name="billing_purchase_pending">Zahlung wartet auf Bestätigung durch Google Play. Dein Abo wird automatisch aktiviert, sobald sie abgeschlossen ist.</string>
+    <string name="billing_trial_days">%1$d Tage kostenlos testen</string>
+    <string name="billing_cloud_hours_used_up">Cloud-Stunden aufgebraucht</string>
+    <string name="billing_auto_renew_disclosure_web">Abonnements verlängern sich monatlich automatisch, sofern sie nicht vor dem Verlängerungsdatum in deinem Abrechnungsportal gekündigt werden. Zusatzstunden verfallen nicht, solange dein Konto aktiv ist.</string>
+    <string name="billing_section_monthly">Monatliche Tarife</string>
+    <string name="billing_section_topup">Zusätzliche Stunden</string>
+    <string name="billing_section_free">Oder selbst betreiben</string>
+    <string name="privacy_cloud_no_account">Auf diesem Gerät ist noch kein Cloud-Konto aktiv.</string>
+    <string name="appearance_app_icon_section">App-Symbol</string>
+    <string name="appearance_app_icon_match_theme">App-Design an Symbol anpassen</string>
+    <string name="appearance_app_icon_match_theme_desc">Passt deine Farbpalette automatisch an das gewählte Symbol an</string>
+    <string name="appearance_app_icon_pro_badge">Pro</string>
 </resources>

@@ -4,6 +4,7 @@ import app.hushpod.automute.desktop.CloudAuthStore
 import app.hushpod.automute.desktop.CloudEntitlementRepository
 import app.hushpod.automute.desktop.CloudHttpTransport
 import com.android.billingclient.api.BillingClient
+import com.android.billingclient.api.BillingFlowParams
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -238,5 +239,47 @@ class PlayBillingProviderTest {
         )
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull()?.message?.contains("queryPurchases") == true)
+    }
+
+    @Test
+    fun `replacementModeForSwitch uses CHARGE_PRORATED_PRICE for upgrades and DEFERRED for downgrades`() {
+        val upgradeLiteToPlus = PlayBillingProvider.replacementModeForSwitch(
+            HushCastPlans.PLAN_LITE,
+            HushCastPlans.PLAN_PLUS
+        )
+        val upgradePlusToPro = PlayBillingProvider.replacementModeForSwitch(
+            HushCastPlans.PLAN_PLUS,
+            HushCastPlans.PLAN_PRO
+        )
+        val downgradeProToPlus = PlayBillingProvider.replacementModeForSwitch(
+            HushCastPlans.PLAN_PRO,
+            HushCastPlans.PLAN_PLUS
+        )
+        val downgradePlusToLite = PlayBillingProvider.replacementModeForSwitch(
+            HushCastPlans.PLAN_PLUS,
+            HushCastPlans.PLAN_LITE
+        )
+        val unknownOld = PlayBillingProvider.replacementModeForSwitch(
+            null,
+            HushCastPlans.PLAN_PLUS
+        )
+
+        assertEquals(BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.CHARGE_PRORATED_PRICE, upgradeLiteToPlus)
+        assertEquals(BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.CHARGE_PRORATED_PRICE, upgradePlusToPro)
+        assertEquals(BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.DEFERRED, downgradeProToPlus)
+        assertEquals(BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.DEFERRED, downgradePlusToLite)
+        assertEquals(BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.CHARGE_PRORATED_PRICE, unknownOld)
+    }
+
+    @Test
+    fun `parseIsoBillingPeriodDays parses common ISO periods`() {
+        assertEquals(7, PlayBillingProvider.parseIsoBillingPeriodDays("P7D"))
+        assertEquals(7, PlayBillingProvider.parseIsoBillingPeriodDays("P1W"))
+        assertEquals(14, PlayBillingProvider.parseIsoBillingPeriodDays("P2W"))
+        assertEquals(30, PlayBillingProvider.parseIsoBillingPeriodDays("P1M"))
+        assertEquals(365, PlayBillingProvider.parseIsoBillingPeriodDays("P1Y"))
+        assertEquals(null, PlayBillingProvider.parseIsoBillingPeriodDays(null))
+        assertEquals(null, PlayBillingProvider.parseIsoBillingPeriodDays(""))
+        assertEquals(null, PlayBillingProvider.parseIsoBillingPeriodDays("invalid"))
     }
 }

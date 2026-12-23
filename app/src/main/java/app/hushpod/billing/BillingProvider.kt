@@ -29,11 +29,13 @@ data class SubscriptionPlan(
     val isRecommended: Boolean = false,
     val badge: String? = null,
     val trialLabel: String? = null,
+    val trialDays: Int? = null,
     val isPriceLoaded: Boolean = false
 )
 
 sealed interface PurchaseResult {
     data class Success(val entitlement: CloudEntitlementState) : PurchaseResult
+    data class Pending(val message: String? = null) : PurchaseResult
     data class PendingExternalCheckout(val checkoutUrl: String) : PurchaseResult
     data object Cancelled : PurchaseResult
     data class Failure(val message: String, val cause: Throwable? = null) : PurchaseResult
@@ -130,6 +132,7 @@ object HushCastPlans {
                 playProductId = dto.playProductId ?: fallback?.playProductId,
                 isRecommended = dto.recommended,
                 badge = dto.badge ?: fallback?.badge,
+                trialDays = dto.trialDays.takeIf { it > 0 },
                 isPriceLoaded = kind == BillingKind.FREE_LOCAL
             )
         }

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Home
@@ -47,6 +48,8 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Start
@@ -73,6 +76,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -93,10 +97,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
@@ -115,6 +121,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import app.hushpod.AppColorPalette
@@ -132,6 +139,12 @@ import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
 import app.hushpod.ui.navigation.NavBarItems
 import app.hushpod.ui.route.settings.SettingsPaneKey
+import app.hushpod.billing.HushCastBillingGraph
+import app.hushpod.billing.HushCastCloudFeature
+import app.hushpod.billing.PaywallSheet
+import app.hushpod.ui.theme.AppIconCatalog
+import app.hushpod.ui.theme.AppIconManager
+import app.hushpod.ui.theme.AppIconOption
 import app.hushpod.ui.theme.LocalDarkTheme
 import app.hushpod.ui.theme.applyDarkStyle
 import app.hushpod.ui.theme.rememberAppColorScheme
@@ -187,7 +200,18 @@ fun SettingsAppearancePane(
     )
 
     val isDark = LocalDarkTheme.current
+    val context = LocalContext.current
+    val resources = LocalResources.current
     var colorSheet by remember { mutableStateOf<ColorSheetMode?>(null) }
+    val cloudOffered = HushCastCloudFeature.enabled
+    val entitlementRepo = remember(context, cloudOffered) {
+        if (cloudOffered) HushCastBillingGraph.entitlementRepository(context) else null
+    }
+    val entitlementState = entitlementRepo?.entitlementState?.collectAsStateWithLifecycle()?.value
+    val hasProAccess = entitlementState?.hasActiveCloudAccess == true
+    var selectedIconId by remember { mutableStateOf(AppIconManager.currentIcon(context).id) }
+    var matchThemeToIcon by remember { mutableStateOf(true) }
+    var showPaywallSheet by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -267,6 +291,69 @@ fun SettingsAppearancePane(
                         index = pos.index,
                         count = pos.count,
                         onClick = { colorSheet = ColorSheetMode.FINE_TUNE }
+                    )
+                }
+            }
+
+            settingsGroup(header = resources.getString(R.string.appearance_app_icon_section), key = "app_icon") {
+                row { pos ->
+                    SettingsGroupSurface(position = pos) {
+                        val visibleIcons = if (cloudOffered) {
+                            AppIconCatalog.all
+                        } else {
+                            AppIconCatalog.all.filter { !it.isPro }
+                        }
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+                        ) {
+                            items(visibleIcons.size) { idx ->
+                                val icon = visibleIcons[idx]
+                                val locked = icon.isPro && !hasProAccess
+                                val selected = icon.id == selectedIconId
+                                AppIconPreviewCard(
+                                    icon = icon,
+                                    selected = selected,
+                                    locked = locked,
+                                    onClick = {
+                                        if (locked) {
+                                            showPaywallSheet = true
+                                        } else {
+                                            selectedIconId = icon.id
+                                            AppIconManager.applyIcon(context, icon)
+                                            if (matchThemeToIcon) {
+                                                scope.launch {
+                                                    appearance.setCustomSeedColor(icon.themeSeedColorHex)
+                                                    appearance.setColorPalette(AppColorPalette.CUSTOM)
+                                                    appearance.setEnableDynamicColors(false)
+                                                }
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+                row { pos ->
+                    SettingsSwitchListItem(
+                        checked = matchThemeToIcon,
+                        onCheckedChange = { checked ->
+                            matchThemeToIcon = checked
+                            if (checked) {
+                                val icon = AppIconCatalog.findById(selectedIconId)
+                                scope.launch {
+                                    appearance.setCustomSeedColor(icon.themeSeedColorHex)
+                                    appearance.setColorPalette(AppColorPalette.CUSTOM)
+                                    appearance.setEnableDynamicColors(false)
+                                }
+                            }
+                        },
+                        icon = { Icon(Icons.Rounded.Palette, contentDescription = null) },
+                        label = stringResource(R.string.appearance_app_icon_match_theme),
+                        description = stringResource(R.string.appearance_app_icon_match_theme_desc),
+                        index = pos.index,
+                        count = pos.count
                     )
                 }
             }
@@ -411,6 +498,13 @@ fun SettingsAppearancePane(
                     }
                 }
             }
+        )
+    }
+
+    if (cloudOffered) {
+        PaywallSheet(
+            visible = showPaywallSheet,
+            onDismiss = { showPaywallSheet = false }
         )
     }
 }
@@ -1506,4 +1600,181 @@ private fun rememberCrossWindowBlurEnabled(): Boolean {
         onDispose { wm.removeCrossWindowBlurEnabledListener(listener) }
     }
     return enabled
+}
+
+@Composable
+private fun AppIconPreviewCard(
+    icon: AppIconOption,
+    selected: Boolean,
+    locked: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        border = if (selected) {
+            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        },
+        modifier = Modifier.width(88.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(14.dp))
+            ) {
+                AppIconCanvas(icon = icon, modifier = Modifier.fillMaxSize())
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(2.dp)
+                            .size(16.dp)
+                            .background(MaterialTheme.colorScheme.surface, CircleShape)
+                    )
+                } else if (locked) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(2.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = stringResource(R.string.appearance_app_icon_pro_badge),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(10.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            Text(
+                text = icon.name,
+                style = MaterialTheme.typography.labelSmall,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppIconCanvas(
+    icon: AppIconOption,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val sx = size.width / 72f
+        val sy = size.height / 72f
+        val s = minOf(sx, sy)
+        val ox = -18f * s
+        val oy = -18f * s
+
+        val bgBrush = if (icon.bgGradientEndHex != null) {
+            Brush.linearGradient(
+                colors = listOf(Color(icon.bgColorHex), Color(icon.bgGradientEndHex)),
+                start = Offset(0f, size.height),
+                end = Offset(size.width, 0f)
+            )
+        } else {
+            Brush.linearGradient(
+                colors = listOf(Color(icon.bgColorHex), Color(icon.bgColorHex))
+            )
+        }
+        drawRect(brush = bgBrush)
+
+        val cx = ox + 54f * s
+        val cy = oy + 54f * s
+
+        // Concentric broadcast arcs: r=22 (±36°) and r=31 (±40°)
+        drawArc(
+            color = Color(icon.waveInnerHex),
+            startAngle = 144f,
+            sweepAngle = 72f,
+            useCenter = false,
+            topLeft = Offset(cx - 22f * s, cy - 22f * s),
+            size = Size(44f * s, 44f * s),
+            style = Stroke(width = 4.8f * s, cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = Color(icon.waveInnerHex),
+            startAngle = -36f,
+            sweepAngle = 72f,
+            useCenter = false,
+            topLeft = Offset(cx - 22f * s, cy - 22f * s),
+            size = Size(44f * s, 44f * s),
+            style = Stroke(width = 4.8f * s, cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = Color(icon.waveOuterHex),
+            startAngle = 140f,
+            sweepAngle = 80f,
+            useCenter = false,
+            topLeft = Offset(cx - 31f * s, cy - 31f * s),
+            size = Size(62f * s, 62f * s),
+            style = Stroke(width = 4.4f * s, cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = Color(icon.waveOuterHex),
+            startAngle = -40f,
+            sweepAngle = 80f,
+            useCenter = false,
+            topLeft = Offset(cx - 31f * s, cy - 31f * s),
+            size = Size(62f * s, 62f * s),
+            style = Stroke(width = 4.4f * s, cap = StrokeCap.Round)
+        )
+
+        // Minimalist geometric mic capsule
+        drawRoundRect(
+            color = Color(icon.micColorHex),
+            topLeft = Offset(ox + 47f * s, oy + 36f * s),
+            size = Size(14f * s, 25f * s),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(7f * s, 7f * s)
+        )
+        // Mic cradle arc
+        drawArc(
+            color = Color(icon.micColorHex),
+            startAngle = 0f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(ox + 40.5f * s, oy + 42f * s),
+            size = Size(27f * s, 27f * s),
+            style = Stroke(width = 5f * s, cap = StrokeCap.Round)
+        )
+        // Full negative-space hush cut
+        drawLine(
+            color = Color(icon.cutColorHex),
+            start = Offset(ox + 40.5f * s, oy + 68.5f * s),
+            end = Offset(ox + 67.5f * s, oy + 41.5f * s),
+            strokeWidth = 6.4f * s,
+            cap = StrokeCap.Round
+        )
+    }
 }
