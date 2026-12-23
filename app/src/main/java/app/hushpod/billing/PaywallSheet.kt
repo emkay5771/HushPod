@@ -31,6 +31,7 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -137,27 +138,32 @@ fun PaywallSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Cloud,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                HushPodPlusWordmark(
+                    title = "HushPod",
+                    cutoutColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    style = MaterialTheme.typography.headlineMedium,
+                    markSize = 26.dp
                 )
-                Column {
-                    Text(
-                        text = stringResource(R.string.billing_cloud_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = stringResource(R.string.billing_cloud_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.billing_cloud_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Column(
+                modifier = Modifier.padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                PlusPerkRow(
+                    title = stringResource(R.string.billing_perk_cloud_title),
+                    subtitle = stringResource(R.string.billing_perk_cloud_desc)
+                )
+                PlusPerkRow(
+                    title = stringResource(R.string.billing_perk_icons_title),
+                    subtitle = stringResource(R.string.billing_perk_icons_desc)
+                )
             }
 
             if (entitlement.status == "ACTIVE" || entitlement.status == "GRACE" || entitlement.totalAvailableSeconds > 0) {
@@ -314,6 +320,20 @@ fun PaywallSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            TextButton(
+                enabled = !busy,
+                onClick = {
+                    onSelectLocalFree()
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = stringResource(R.string.billing_keep_free),
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
             val showManageSub = HushCastBillingGraph.managesSubscriptionsInPlay && entitlement.provider == "PLAY"
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -389,6 +409,34 @@ fun PaywallSheet(
 }
 
 @Composable
+private fun PlusPerkRow(
+    title: String,
+    subtitle: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        HushPodPlusMark(
+            size = 18.dp,
+            cutoutColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+        Column {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
 fun PlanPicker(
     plans: List<SubscriptionPlan>,
     selectedPlanId: String,
@@ -399,11 +447,9 @@ fun PlanPicker(
 ) {
     val subscriptions = plans.filter { it.kind == BillingKind.SUBSCRIPTION || it.kind == BillingKind.TRIAL }
     val topUps = plans.filter { it.kind == BillingKind.TOPUP }
-    val freePlans = plans.filter { it.kind == BillingKind.FREE_LOCAL }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (subscriptions.isNotEmpty()) {
-            PlanSectionLabel(stringResource(R.string.billing_section_monthly))
             subscriptions.forEach { plan ->
                 PlanOptionRow(
                     plan = plan,
@@ -418,19 +464,6 @@ fun PlanPicker(
             Spacer(Modifier.height(2.dp))
             PlanSectionLabel(stringResource(R.string.billing_section_topup))
             topUps.forEach { plan ->
-                PlanOptionRow(
-                    plan = plan,
-                    selected = plan.id == selectedPlanId,
-                    isCurrent = false,
-                    enabled = enabled,
-                    onSelect = onSelect
-                )
-            }
-        }
-        if (freePlans.isNotEmpty()) {
-            Spacer(Modifier.height(2.dp))
-            PlanSectionLabel(stringResource(R.string.billing_section_free))
-            freePlans.forEach { plan ->
                 PlanOptionRow(
                     plan = plan,
                     selected = plan.id == selectedPlanId,
@@ -464,7 +497,7 @@ private fun PlanOptionRow(
     Surface(
         onClick = { if (enabled) onSelect(plan.id) },
         enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
@@ -473,17 +506,22 @@ private fun PlanOptionRow(
         border = if (selected) {
             BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
         } else {
-            null
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         },
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            RadioButton(
+                selected = selected,
+                onClick = if (enabled) ({ onSelect(plan.id) }) else null,
+                enabled = enabled
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -524,34 +562,18 @@ private fun PlanOptionRow(
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "${plan.hoursLabel} · ${plan.subtitle}",
+                    text = if (plan.subtitle.isNotBlank()) "${plan.hoursLabel} · ${plan.subtitle}" else plan.hoursLabel,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(Modifier.width(12.dp))
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = plan.priceLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(2.dp))
-                if (selected) {
-                    Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = stringResource(R.string.billing_selected),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                } else {
-                    Spacer(Modifier.size(18.dp))
-                }
-            }
+            Text(
+                text = plan.priceLabel,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(end = 6.dp)
+            )
         }
     }
 }

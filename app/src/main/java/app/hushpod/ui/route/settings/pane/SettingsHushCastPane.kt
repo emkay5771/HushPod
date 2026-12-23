@@ -1293,20 +1293,18 @@ fun SettingsHushCastPane(
                                                         verticalAlignment = Alignment.CenterVertically,
                                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                     ) {
-                                                        Icon(
-                                                            imageVector = Icons.Rounded.AutoAwesome,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(18.dp),
-                                                            tint = MaterialTheme.colorScheme.primary
+                                                        app.hushpod.billing.HushPodPlusMark(
+                                                            size = 20.dp,
+                                                            cutoutColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                                         )
                                                         Text(
-                                                            text = "Try HushPod Cloud free for 7 days",
+                                                            text = "Try HushPod Plus free for 7 days",
                                                             style = MaterialTheme.typography.titleSmall,
                                                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                                                         )
                                                     }
                                                     Text(
-                                                        text = "50 hours/month of fast cloud transcription & sponsor skipping — no phone battery drain or model downloads. Cancel anytime.",
+                                                        text = "50 hours/month of fast cloud filtering, plus custom icons & themes — no phone battery drain or model downloads. Cancel anytime.",
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )

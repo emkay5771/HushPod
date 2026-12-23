@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="billing_cloud_title">HushPod Cloud</string>
-    <string name="billing_cloud_subtitle">Sofortige Cloud-Transkription &amp; Sponsor-Überspringen — ohne Akkuverbrauch oder große Downloads.</string>
+    <string name="billing_cloud_subtitle">HushPod Plus bietet eigene Symbole, zusätzliche Designs und schnelles Cloud-Filtering — ohne Akkuverbrauch oder große Downloads.</string>
     <string name="billing_selected">Ausgewählt</string>
     <string name="billing_current_badge">Aktuell</string>
     <string name="billing_grace_suffix"> (Kulanzfrist)</string>
@@ -48,4 +48,15 @@
     <string name="appearance_app_icon_match_theme">App-Design an Symbol anpassen</string>
     <string name="appearance_app_icon_match_theme_desc">Passt deine Farbpalette automatisch an das gewählte Symbol an</string>
     <string name="appearance_app_icon_pro_badge">Pro</string>
+    <string name="billing_plus_badge">Plus</string>
+    <string name="billing_perk_cloud_title">Cloud-Verarbeitung</string>
+    <string name="billing_perk_cloud_desc">Folgen sind bereit, ohne dein Handy zu belasten</string>
+    <string name="billing_perk_icons_title">17 App-Symbole</string>
+    <string name="billing_perk_icons_desc">Mit passenden App-Farben</string>
+    <string name="billing_keep_free">Weiter kostenlos nutzen</string>
+    <string name="appearance_app_icon_summary">%1$s · %2$d Symbole</string>
+    <string name="appearance_app_icon_selected_free">Ausgewählt: %1$s (Kostenlos)</string>
+    <string name="appearance_app_icon_selected_plus">Ausgewählt: %1$s (Plus)</string>
+    <string name="appearance_app_icon_promo_title">Alle Symbole sind in jedem HushPod Plus-Tarif enthalten</string>
+    <string name="appearance_app_icon_see_plans">Tarife ansehen</string>
 </resources>

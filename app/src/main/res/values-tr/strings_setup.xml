@@ -25,9 +25,9 @@
     <string name="oobe_mode_device_title">Bu telefonda</string>
     <string name="oobe_mode_device_badge">Ücretsiz · gizli</string>
     <string name="oobe_mode_device_body">Wi-Fi üzerinden tek seferlik %1$s indirmeden sonra çevrimdışı çalışır.</string>
-    <string name="oobe_mode_cloud_title">HushPod Cloud</string>
+    <string name="oobe_mode_cloud_title">HushPod Plus</string>
     <string name="oobe_mode_cloud_badge">7 gün ücretsiz · İstediğiniz zaman iptal</string>
-    <string name="oobe_mode_cloud_body">İşi sunucularımız yapar: daha hızlıdır ve telefonunuzun pilini veya depolamasını kullanmaz.</string>
+    <string name="oobe_mode_cloud_body">Hızlı bulut filtreleme, özel simgeler ve temalar — telefonunuzun pilini veya depolamasını kullanmaz.</string>
     <string name="oobe_mode_cloud_plans">Planları ve ücretsiz denemeyi görün</string>
     <string name="oobe_mode_computer_title">Kendi bilgisayarınız</string>
     <string name="oobe_mode_computer_badge">Gelişmiş</string>

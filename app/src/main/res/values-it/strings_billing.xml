@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="billing_cloud_title">HushPod Cloud</string>
-    <string name="billing_cloud_subtitle">Trascrizione e salto degli sponsor istantanei nel cloud — senza consumare batteria né grandi download.</string>
+    <string name="billing_cloud_subtitle">HushPod Plus aggiunge icone personalizzate, temi aggiuntivi e filtro cloud veloce — senza consumare batteria né grandi download.</string>
     <string name="billing_selected">Selezionato</string>
     <string name="billing_current_badge">Attuale</string>
     <string name="billing_grace_suffix"> (Tolleranza)</string>
@@ -48,4 +48,15 @@
     <string name="appearance_app_icon_match_theme">Abbina tema all\'icona</string>
     <string name="appearance_app_icon_match_theme_desc">Aggiorna la palette di colori quando scegli un\'icona</string>
     <string name="appearance_app_icon_pro_badge">Pro</string>
+    <string name="billing_plus_badge">Plus</string>
+    <string name="billing_perk_cloud_title">Elaborazione cloud</string>
+    <string name="billing_perk_cloud_desc">Gli episodi sono pronti senza usare il telefono</string>
+    <string name="billing_perk_icons_title">17 icone dell\'app</string>
+    <string name="billing_perk_icons_desc">Con colori dell\'app abbinati</string>
+    <string name="billing_keep_free">Continua con la versione gratuita</string>
+    <string name="appearance_app_icon_summary">%1$s · %2$d icone</string>
+    <string name="appearance_app_icon_selected_free">Selezionata: %1$s (Gratuita)</string>
+    <string name="appearance_app_icon_selected_plus">Selezionata: %1$s (Plus)</string>
+    <string name="appearance_app_icon_promo_title">Tutte le icone sono incluse in ogni piano HushPod Plus</string>
+    <string name="appearance_app_icon_see_plans">Vedi piani</string>
 </resources>

@@ -7,9 +7,9 @@ import org.junit.Test
 class AppIconCatalogTest {
 
     @Test
-    fun `catalog contains all 15 unique icons with unique aliases`() {
+    fun `catalog contains all 17 unique icons with unique aliases`() {
         val all = AppIconCatalog.all
-        assertEquals(15, all.size)
+        assertEquals(17, all.size)
         assertEquals(all.size, all.map { it.id }.toSet().size)
         assertEquals(all.size, all.map { it.snakeId }.toSet().size)
         assertEquals(all.size, all.map { it.aliasName }.toSet().size)
@@ -17,11 +17,11 @@ class AppIconCatalogTest {
     }
 
     @Test
-    fun `only default and soft mint are free and remaining 13 are pro`() {
+    fun `only default and soft mint are free and remaining 15 are pro`() {
         val free = AppIconCatalog.all.filter { !it.isPro }
         val pro = AppIconCatalog.all.filter { it.isPro }
         assertEquals(listOf("teal-dark", "mint-light"), free.map { it.id })
-        assertEquals(13, pro.size)
+        assertEquals(15, pro.size)
     }
 
     @Test

@@ -252,6 +252,17 @@ internal fun OobeAiModeStep(
             AiModeCard(
                 selected = selectedMode == OobeAiMode.HUSHCAST_CLOUD,
                 icon = Icons.Rounded.CloudQueue,
+                iconContent = { isSelected ->
+                    app.hushpod.billing.HushPodPlusMark(
+                        size = 24.dp,
+                        cutoutColor = if (isSelected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        verticalBarColor = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.tertiary,
+                        waveDotsColor = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
+                        else MaterialTheme.colorScheme.primary
+                    )
+                },
                 title = stringResource(R.string.oobe_mode_cloud_title),
                 badge = stringResource(R.string.oobe_mode_cloud_badge),
                 description = stringResource(R.string.oobe_mode_cloud_body),
@@ -368,6 +379,7 @@ private fun AiModeCard(
     badge: String,
     description: String,
     onClick: () -> Unit,
+    iconContent: (@Composable (Boolean) -> Unit)? = null,
     expandedContent: (@Composable () -> Unit)? = null
 ) {
     val containerColor = if (selected) {
@@ -401,11 +413,15 @@ private fun AiModeCard(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                    )
+                    if (iconContent != null) {
+                        iconContent(selected)
+                    } else {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

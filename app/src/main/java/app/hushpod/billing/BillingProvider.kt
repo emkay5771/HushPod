@@ -69,8 +69,8 @@ object HushCastPlans {
     val defaultPlans: List<SubscriptionPlan> = listOf(
         SubscriptionPlan(
             id = PLAN_LITE,
-            title = "HushPod Lite",
-            subtitle = "Light cloud processing for weekly listeners",
+            title = "Lite",
+            subtitle = "Great for a few shows a week",
             priceLabel = "$2.99/mo",
             hoursLabel = "12 hours / month",
             kind = BillingKind.SUBSCRIPTION,
@@ -78,8 +78,8 @@ object HushCastPlans {
         ),
         SubscriptionPlan(
             id = PLAN_PLUS,
-            title = "HushPod Plus",
-            subtitle = "Fast cloud processing for daily podcast listeners",
+            title = "Standard",
+            subtitle = "Great for daily listeners",
             priceLabel = "$6.99/mo",
             hoursLabel = "50 hours / month",
             kind = BillingKind.SUBSCRIPTION,
@@ -89,8 +89,8 @@ object HushCastPlans {
         ),
         SubscriptionPlan(
             id = PLAN_PRO,
-            title = "HushPod Pro",
-            subtitle = "High-volume cloud processing for heavy listeners",
+            title = "Pro",
+            subtitle = "Built for heavy listeners & long shows",
             priceLabel = "$9.99/mo",
             hoursLabel = "100 hours / month",
             kind = BillingKind.SUBSCRIPTION,

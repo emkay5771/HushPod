@@ -25,9 +25,9 @@
     <string name="oobe_mode_device_title">Su questo telefono</string>
     <string name="oobe_mode_device_badge">Gratis · privato</string>
     <string name="oobe_mode_device_body">Funziona offline dopo un unico download di %1$s tramite Wi-Fi.</string>
-    <string name="oobe_mode_cloud_title">HushPod Cloud</string>
+    <string name="oobe_mode_cloud_title">HushPod Plus</string>
     <string name="oobe_mode_cloud_badge">7 giorni gratis · Disdici quando vuoi</string>
-    <string name="oobe_mode_cloud_body">Lavorano i nostri server: più veloce, senza usare batteria o spazio del telefono.</string>
+    <string name="oobe_mode_cloud_body">Filtro cloud veloce, icone e temi personalizzati — senza usare batteria o spazio del telefono.</string>
     <string name="oobe_mode_cloud_plans">Vedi i piani e la prova gratuita</string>
     <string name="oobe_mode_computer_title">Il tuo computer</string>
     <string name="oobe_mode_computer_badge">Avanzato</string>

@@ -339,6 +339,34 @@
         </activity-alias>
 
         <activity-alias
+            android:name=".IconObsidianGold"
+            android:targetActivity=".AppActivity"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_obsidian_gold"
+            android:roundIcon="@mipmap/ic_launcher_obsidian_gold"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconPlusClassic"
+            android:targetActivity=".AppActivity"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_plus_classic"
+            android:roundIcon="@mipmap/ic_launcher_plus_classic"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
             android:name=".Alias"
             android:targetActivity=".AppActivity"
             android:label="@string/app_name_alternative"

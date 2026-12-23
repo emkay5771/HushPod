@@ -16,7 +16,8 @@ data class AppIconOption(
     val waveInnerHex: Long,
     val waveOuterHex: Long,
     val cutColorHex: Long,
-    val themeSeedColorHex: Long
+    val themeSeedColorHex: Long,
+    val isPlusClassic: Boolean = false
 )
 
 object AppIconCatalog {
@@ -48,6 +49,33 @@ object AppIconCatalog {
             waveOuterHex = 0xFF5EEAD4,
             cutColorHex = 0xFFDFF7F2,
             themeSeedColorHex = 0xFF14B8A6
+        ),
+        AppIconOption(
+            id = "obsidian-gold",
+            snakeId = "obsidian_gold",
+            aliasName = ".IconObsidianGold",
+            name = "Obsidian & Gold",
+            isPro = true,
+            bgColorHex = 0xFF081816,
+            micColorHex = 0xFFFEF3C7,
+            waveInnerHex = 0xFF5EEAD4,
+            waveOuterHex = 0xFFFCD34D,
+            cutColorHex = 0xFF081816,
+            themeSeedColorHex = 0xFFD97706
+        ),
+        AppIconOption(
+            id = "plus-classic",
+            snakeId = "plus_classic",
+            aliasName = ".IconPlusClassic",
+            name = "HushPod⁺ Classic",
+            isPro = true,
+            bgColorHex = 0xFF0B2B26,
+            micColorHex = 0xFFFFFFFF,
+            waveInnerHex = 0xFF99F6E4,
+            waveOuterHex = 0xFF2DD4BF,
+            cutColorHex = 0xFF0B2B26,
+            themeSeedColorHex = 0xFF0F766E,
+            isPlusClassic = true
         ),
         AppIconOption(
             id = "sage-light",

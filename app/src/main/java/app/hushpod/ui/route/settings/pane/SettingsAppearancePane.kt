@@ -141,6 +141,8 @@ import app.hushpod.ui.navigation.NavBarItems
 import app.hushpod.ui.route.settings.SettingsPaneKey
 import app.hushpod.billing.HushCastBillingGraph
 import app.hushpod.billing.HushCastCloudFeature
+import app.hushpod.billing.HushPodPlusBadge
+import app.hushpod.billing.HushPodPlusMark
 import app.hushpod.billing.PaywallSheet
 import app.hushpod.ui.theme.AppIconCatalog
 import app.hushpod.ui.theme.AppIconManager
@@ -1648,22 +1650,28 @@ private fun AppIconPreviewCard(
                     )
                 } else if (locked) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(2.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lock,
-                                contentDescription = stringResource(R.string.appearance_app_icon_pro_badge),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(10.dp)
+                            HushPodPlusMark(
+                                size = 9.dp,
+                                cutoutColor = MaterialTheme.colorScheme.surface
+                            )
+                            Text(
+                                text = stringResource(R.string.billing_plus_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 8.sp,
+                                lineHeight = 9.sp,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -1713,7 +1721,7 @@ private fun AppIconCanvas(
         val cx = ox + 54f * s
         val cy = oy + 54f * s
 
-        // Concentric broadcast arcs: r=22 (±36°) and r=31 (±40°)
+        // Concentric broadcast arcs: r=22 and r=31 (right arcs taller on HushPod+ Classic)
         drawArc(
             color = Color(icon.waveInnerHex),
             startAngle = 144f,
@@ -1725,8 +1733,8 @@ private fun AppIconCanvas(
         )
         drawArc(
             color = Color(icon.waveInnerHex),
-            startAngle = -36f,
-            sweepAngle = 72f,
+            startAngle = if (icon.isPlusClassic) -20f else -36f,
+            sweepAngle = if (icon.isPlusClassic) 56f else 72f,
             useCenter = false,
             topLeft = Offset(cx - 22f * s, cy - 22f * s),
             size = Size(44f * s, 44f * s),
@@ -1743,8 +1751,8 @@ private fun AppIconCanvas(
         )
         drawArc(
             color = Color(icon.waveOuterHex),
-            startAngle = -40f,
-            sweepAngle = 80f,
+            startAngle = if (icon.isPlusClassic) -20f else -40f,
+            sweepAngle = if (icon.isPlusClassic) 60f else 80f,
             useCenter = false,
             topLeft = Offset(cx - 31f * s, cy - 31f * s),
             size = Size(62f * s, 62f * s),
@@ -1776,5 +1784,24 @@ private fun AppIconCanvas(
             strokeWidth = 6.4f * s,
             cap = StrokeCap.Round
         )
+        if (icon.isPlusClassic) {
+            val px = ox + 71.5f * s
+            val py = oy + 34.5f * s
+            val arm = 6.8f * s
+            drawLine(
+                color = Color(0xFFFCD34D),
+                start = Offset(px - arm, py),
+                end = Offset(px + arm, py),
+                strokeWidth = 4.8f * s,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color(0xFFFCD34D),
+                start = Offset(px, py - arm),
+                end = Offset(px, py + arm),
+                strokeWidth = 4.8f * s,
+                cap = StrokeCap.Round
+            )
+        }
     }
 }
