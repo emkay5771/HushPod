@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ListDao {
 
-    @Query("SELECT * FROM list WHERE isSystemList = 1 AND deleted_at IS NULL")
+    @Query("SELECT * FROM list WHERE isSystemList = 1 AND id = -2 AND deleted_at IS NULL")
     fun allSystem(): PagingSource<Int, ListModel>
 
     @Query("SELECT * FROM list WHERE isSystemList = 0 AND deleted_at IS NULL ORDER BY createdAt DESC")
@@ -38,7 +38,7 @@ interface ListDao {
                 SELECT 1 FROM listItem 
                 WHERE listItem.listId = list.id AND listItem.contentId = :contentId
             ) AS contains 
-        FROM list WHERE id != -2 AND deleted_at IS NULL
+        FROM list WHERE id NOT IN (-2, -3, -4, -5) AND deleted_at IS NULL
     """
     )
     fun allWithContains(contentId: String): PagingSource<Int, ListWithContains>
@@ -103,6 +103,49 @@ interface ListDao {
         showOnScanner: Boolean,
         updatedAt: Long = System.currentTimeMillis()
     )
+
+    @Query(
+        """
+        INSERT OR IGNORE INTO list (
+            id, name, description, itemCount, createdAt, isSystemList,
+            icon_id, accent_color, show_on_scanner, remove_played, sync_uuid, updated_at
+        ) VALUES (
+            :id, :name, :name, 0, 0, 1,
+            :iconId, :accentColor, :showOnScanner, 0, :syncUuid, :now
+        )
+        """
+    )
+    suspend fun insertSmartFilterIgnore(
+        id: Int,
+        name: String,
+        iconId: String,
+        accentColor: String,
+        syncUuid: String,
+        showOnScanner: Boolean,
+        now: Long = System.currentTimeMillis()
+    )
+
+    @androidx.room.Transaction
+    suspend fun setSmartFilterOnScanner(
+        id: Int,
+        name: String,
+        iconId: String,
+        accentColor: String,
+        syncUuid: String,
+        showOnScanner: Boolean,
+        now: Long = System.currentTimeMillis()
+    ) {
+        insertSmartFilterIgnore(
+            id = id,
+            name = name,
+            iconId = iconId,
+            accentColor = accentColor,
+            syncUuid = syncUuid,
+            showOnScanner = showOnScanner,
+            now = now
+        )
+        setShowOnScanner(id = id, showOnScanner = showOnScanner, updatedAt = now)
+    }
 
     @Query("UPDATE list SET resume_episode_id = :episodeId WHERE id = :id AND resume_episode_id IS NOT :episodeId")
     suspend fun setResumeEpisodeId(

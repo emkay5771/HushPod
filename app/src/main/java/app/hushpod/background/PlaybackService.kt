@@ -1769,8 +1769,7 @@ class PlaybackService : MediaLibraryService() {
                     when (src) {
                         is ActivePlaybackSource.Station -> db.stations().observeStation(src.stationId).map { it?.station?.name }
                         is ActivePlaybackSource.Playlist -> db.lists().get(src.listId).map { list ->
-                            if (list != null && list.isSystemList && list.id == -2) getString(R.string.system_lists_favorites_label)
-                            else list?.name
+                            list?.systemList()?.label?.let { getString(it) } ?: list?.name
                         }
                         is ActivePlaybackSource.UpNext -> flowOf(getString(R.string.scanner_channel_up_next))
                     }
@@ -1858,15 +1857,15 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
 
-            val last = db.podcastHistory().getLast().first()
-            if (last?.episode?.id == episodeId) {
-                val timestamp = System.currentTimeMillis()
-                if ((timestamp - last.history.timestamp) < 1000L * 60 * 60 * 4) {
-                    db.podcastHistory().updateTimestamp(id = last.history.id, timestamp = timestamp)
-                    return@launch
-                }
+            if (player?.isPlaying == true) {
+                recordEpisodeHistory(origin, episodeId)
             }
-            db.podcastHistory().insert(origin = origin, episodeId = episodeId)
+        }
+    }
+
+    private fun recordEpisodeHistory(origin: String, episodeId: String) {
+        scope.launch(Dispatchers.IO) {
+            db.podcastHistory().recordPlay(origin = origin, episodeId = episodeId)
         }
     }
 
@@ -2304,6 +2303,13 @@ class PlaybackService : MediaLibraryService() {
                         }
                     }
                     lastPausedAtMs = 0L
+                    exoPlayer.currentMediaItem?.let { item ->
+                        val origin = item.getOrigin()
+                        val epId = item.getEpisodeId()
+                        if (origin != null && epId != null) {
+                            recordEpisodeHistory(origin, epId)
+                        }
+                    }
                     updatePlayState()
                     enqueueUpdatePlayState()
                     checkActiveSkipsNow()

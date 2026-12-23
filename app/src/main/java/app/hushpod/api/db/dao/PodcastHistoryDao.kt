@@ -52,6 +52,34 @@ interface PodcastHistoryDao {
         timestamp: Long = System.currentTimeMillis()
     )
 
+    @Query("DELETE FROM podcastHistory WHERE episodeId = :episodeId")
+    suspend fun deleteByEpisodeId(episodeId: String)
+
+    @Query(
+        """
+        DELETE FROM podcastHistory
+        WHERE id NOT IN (
+            SELECT h1.id FROM podcastHistory h1
+            WHERE NOT EXISTS (
+                SELECT 1 FROM podcastHistory h2
+                WHERE h2.episodeId = h1.episodeId
+                  AND (h2.timestamp > h1.timestamp OR (h2.timestamp = h1.timestamp AND h2.id > h1.id))
+            )
+        )
+        """
+    )
+    suspend fun deduplicateByEpisodeId()
+
+    @Transaction
+    suspend fun recordPlay(
+        origin: String,
+        episodeId: String,
+        timestamp: Long = System.currentTimeMillis()
+    ) {
+        deleteByEpisodeId(episodeId)
+        insert(origin = origin, episodeId = episodeId, timestamp = timestamp)
+    }
+
     @Insert
     suspend fun insert(item: PodcastHistoryModel)
 

@@ -321,8 +321,17 @@ fun UnifiedLineupSheet(
     val msgMarkedPlayed = stringResource(R.string.lineup_undo_marked_played)
     val upNextName = stringResource(R.string.lineup_up_next_name)
     val favoritesName = stringResource(R.string.system_lists_favorites_label)
+    val downloadsName = stringResource(R.string.route_downloads)
+    val continuePlayingName = stringResource(R.string.route_continue_playing)
+    val newEpisodesName = stringResource(R.string.route_new_episodes)
     val playlistName = targetPlaylist?.let {
-        if (it.isSystemList && it.id == LIVE_PLAYLIST_FAVORITES_ID) favoritesName else it.name
+        when (it.systemList()) {
+            app.hushpod.api.db.model.SystemLists.FAVORITES -> favoritesName
+            app.hushpod.api.db.model.SystemLists.DOWNLOADS -> downloadsName
+            app.hushpod.api.db.model.SystemLists.CONTINUE_PLAYING -> continuePlayingName
+            app.hushpod.api.db.model.SystemLists.NEW_EPISODES -> newEpisodesName
+            null -> it.name
+        }
     }.orEmpty()
 
     // Episodes finished or marked played anywhere, feed refreshes: rebuild the shown lineup (debounced).

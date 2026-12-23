@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -88,6 +89,10 @@ fun NewEpisodesRoute(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val filterListRow by remember(db) { db.lists().get(app.hushpod.api.db.model.SystemLists.NEW_EPISODES.id) }.collectAsStateWithLifecycle(initialValue = null)
+    val shownOnScanner = filterListRow?.showOnScanner == true
+    val filterTitle = stringResource(R.string.route_new_episodes)
     // Item 1: spins only while the update runs; offline and failed refreshes say so.
     val refreshState = app.hushpod.ui.component.common.rememberPodcastRefreshState(snackbarHostState)
 
@@ -123,7 +128,7 @@ fun NewEpisodesRoute(
                     BackButton { onBack() }
                 },
                 title = {
-                    Text(stringResource(R.string.route_new_episodes))
+                    Text(filterTitle)
                 },
                 actions = {
                     if(newEpisodes.itemCount > 0) {
@@ -131,12 +136,18 @@ fun NewEpisodesRoute(
                             icon = androidx.compose.material.icons.Icons.Rounded.PlayArrow,
                             contentDescription = "Play all"
                         ) {
-                            val episodes = newEpisodes.itemSnapshotList.items
-                            if(episodes.isNotEmpty()) {
-                                playerVm.play(context, episodes.first())
-                                episodes.drop(1).forEach { playerVm.enqueue(context, it) }
+                            if (scannerEnabled && shownOnScanner) {
+                                playerVm.tuneSource("list:${app.hushpod.api.db.model.SystemLists.NEW_EPISODES.id}", autoPlay = true)
+                            } else {
+                                val episodes = newEpisodes.itemSnapshotList.items
+                                if (episodes.isNotEmpty()) {
+                                    playerVm.play(context, episodes.first())
+                                    episodes.drop(1).forEach { playerVm.enqueue(context, it) }
+                                }
                             }
                         }
+                    }
+                    if (newEpisodes.itemCount > 0 || scannerEnabled) {
                         androidx.compose.foundation.layout.Box {
                             androidx.compose.material3.IconButton(onClick = { showOverflowMenu = true }) {
                                 androidx.compose.material3.Icon(
@@ -149,34 +160,63 @@ fun NewEpisodesRoute(
                                 expanded = showOverflowMenu,
                                 onDismissRequest = { showOverflowMenu = false }
                             ) {
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text("Add all to Up Next") },
-                                    leadingIcon = {
-                                        androidx.compose.material3.Icon(
-                                            androidx.compose.material.icons.Icons.AutoMirrored.Rounded.PlaylistAdd,
-                                            contentDescription = null
-                                        )
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        newEpisodes.itemSnapshotList.items.forEach {
-                                            playerVm.enqueue(context, it)
+                                if (newEpisodes.itemCount > 0) {
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text("Add all to Up Next") },
+                                        leadingIcon = {
+                                            androidx.compose.material3.Icon(
+                                                androidx.compose.material.icons.Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                                contentDescription = null
+                                            )
+                                        },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            newEpisodes.itemSnapshotList.items.forEach {
+                                                playerVm.enqueue(context, it)
+                                            }
                                         }
-                                    }
-                                )
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text("Mark all as played") },
-                                    leadingIcon = {
-                                        androidx.compose.material3.Icon(
-                                            androidx.compose.material.icons.Icons.Rounded.Done,
-                                            contentDescription = null
-                                        )
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        showMarkAllConfirm = true
-                                    }
-                                )
+                                    )
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text("Mark all as played") },
+                                        leadingIcon = {
+                                            androidx.compose.material3.Icon(
+                                                androidx.compose.material.icons.Icons.Rounded.Done,
+                                                contentDescription = null
+                                            )
+                                        },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            showMarkAllConfirm = true
+                                        }
+                                    )
+                                }
+                                if (scannerEnabled) {
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(if (shownOnScanner) "Hide from Scanner" else "Show on Scanner") },
+                                        leadingIcon = {
+                                            androidx.compose.material3.Icon(
+                                                androidx.compose.material.icons.Icons.Rounded.Radio,
+                                                contentDescription = null
+                                            )
+                                        },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            scope.launch {
+                                                db.lists().setSmartFilterOnScanner(
+                                                    id = app.hushpod.api.db.model.SystemLists.NEW_EPISODES.id,
+                                                    name = filterTitle,
+                                                    iconId = "NewEpisodes",
+                                                    accentColor = "#93C5FD",
+                                                    syncUuid = "system-list-new-episodes",
+                                                    showOnScanner = !shownOnScanner
+                                                )
+                                                snackbarHostState.showSnackbar(
+                                                    if (!shownOnScanner) "Added to Scanner dial" else "Removed from Scanner dial"
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

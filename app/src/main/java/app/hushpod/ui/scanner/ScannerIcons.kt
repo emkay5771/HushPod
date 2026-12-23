@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChildCare
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
@@ -40,6 +41,8 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Restaurant
@@ -132,6 +135,9 @@ object ScannerIcons {
         val key = iconId?.trim().orEmpty()
         if (key.equals("UpNext", ignoreCase = true)) return Icons.AutoMirrored.Rounded.PlaylistPlay
         if (key.equals("Playlist", ignoreCase = true)) return Icons.AutoMirrored.Rounded.PlaylistPlay
+        if (key.equals("Downloads", ignoreCase = true)) return Icons.Rounded.Download
+        if (key.equals("ContinuePlaying", ignoreCase = true)) return Icons.Rounded.Pause
+        if (key.equals("NewEpisodes", ignoreCase = true)) return Icons.Rounded.NewReleases
         if (key.equals("Radio", ignoreCase = true)) return Icons.Rounded.Radio
         return CURATED.firstOrNull { it.id.equals(key, ignoreCase = true) }?.vector ?: Icons.Rounded.Radio
     }

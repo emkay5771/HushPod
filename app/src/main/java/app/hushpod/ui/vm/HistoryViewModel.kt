@@ -8,6 +8,7 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import app.hushpod.api.db.AppDatabase
 import app.hushpod.api.db.model.PodcastHistoryBundle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -17,6 +18,12 @@ import java.time.temporal.TemporalAdjusters
 class HistoryViewModel(
     val db: AppDatabase
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            db.podcastHistory().deduplicateByEpisodeId()
+        }
+    }
 
     val lazyListState = LazyListState()
     val snackbarHostState = SnackbarHostState()

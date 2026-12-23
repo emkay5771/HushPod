@@ -1,6 +1,9 @@
 package app.hushpod.api.db.model
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.room.ColumnInfo
@@ -15,9 +18,13 @@ enum class SystemLists(
     val label: Int,
     val icon: ImageVector,
     val onlyEpisodes: Boolean,
-    val hideFromSaveToList: Boolean = false
+    val hideFromSaveToList: Boolean = false,
+    val isSmartFilter: Boolean = false
 ) {
-    FAVORITES(-2, R.string.system_lists_favorites_label, Icons.Rounded.Star, true, true);
+    FAVORITES(-2, R.string.system_lists_favorites_label, Icons.Rounded.Star, true, true, false),
+    DOWNLOADS(-3, R.string.route_downloads, Icons.Rounded.Download, true, true, true),
+    CONTINUE_PLAYING(-4, R.string.route_continue_playing, Icons.Rounded.Pause, true, true, true),
+    NEW_EPISODES(-5, R.string.route_new_episodes, Icons.Rounded.NewReleases, true, true, true);
 }
 
 @Entity(

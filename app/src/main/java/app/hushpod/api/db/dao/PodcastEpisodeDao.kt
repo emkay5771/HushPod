@@ -433,6 +433,47 @@ interface PodcastEpisodeDao {
     suspend fun getSyncNullable(id: String): PodcastEpisodeBundle?
 
     @Transaction
+    @Query(
+        """
+        SELECT e.* FROM podcastEpisode AS e
+        INNER JOIN podcastEpisodeDownload AS d ON e.id = d.episodeId
+        LEFT JOIN podcastEpisodePlayState AS ps ON e.id = ps.episodeId
+        WHERE d.state = :downloadedStateValue AND COALESCE(ps.played, 0) = 0
+        ORDER BY d.timestamp DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getDownloadedUnplayedSync(
+        downloadedStateValue: Int = PodcastEpisodeDownloadState.DOWNLOADED.value,
+        limit: Int = 100
+    ): List<PodcastEpisodeBundle>
+
+    @Transaction
+    @Query(
+        """
+        SELECT e.* FROM podcastEpisode AS e
+        INNER JOIN podcastEpisodePlayState AS ps ON e.id = ps.episodeId
+        WHERE COALESCE(ps.played, 0) = 0 AND COALESCE(ps.state, 0) > 0
+        ORDER BY ps.lastUpdate DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getContinuePlayingSync(limit: Int = 100): List<PodcastEpisodeBundle>
+
+    @Transaction
+    @Query(
+        """
+        SELECT e.* FROM podcastEpisode AS e
+        INNER JOIN podcastSubscription AS s ON e.origin = s.origin
+        LEFT JOIN podcastEpisodePlayState AS ps ON e.id = ps.episodeId
+        WHERE COALESCE(ps.played, 0) = 0
+        ORDER BY e.pubDate DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getNewEpisodesUnplayedSync(limit: Int = 100): List<PodcastEpisodeBundle>
+
+    @Transaction
     @Query("SELECT * FROM podcastEpisode WHERE origin=:origin AND audioUrl=:audioUrl")
     suspend fun getSyncByOriginAndAudioUrl(origin: String, audioUrl: String): PodcastEpisodeBundle?
 

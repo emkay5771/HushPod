@@ -19,6 +19,7 @@ import app.hushpod.api.db.model.StationDismissalModel
 import app.hushpod.api.db.model.StationFallback
 import app.hushpod.api.db.model.StationScope
 import app.hushpod.api.db.model.StationWithDetails
+import app.hushpod.api.db.model.SystemLists
 import app.hushpod.api.download.FeedTranscriptFetcher
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.ReadinessBadge
@@ -253,6 +254,20 @@ object PlaybackOrchestrator {
         /** Already-loaded podcasts: the dial passes its copy instead of re-reading the table per playlist. */
         knownPodcasts: List<app.hushpod.api.db.model.PodcastModel>? = null
     ): List<PodcastEpisodeBundle> = withContext(Dispatchers.IO) {
+        val smartFilterBundles: List<PodcastEpisodeBundle>? = when (listId) {
+            SystemLists.DOWNLOADS.id -> db.podcastEpisodes().getDownloadedUnplayedSync()
+            SystemLists.CONTINUE_PLAYING.id -> db.podcastEpisodes().getContinuePlayingSync()
+            SystemLists.NEW_EPISODES.id -> db.podcastEpisodes().getNewEpisodesUnplayedSync()
+            else -> null
+        }
+        if (smartFilterBundles != null) {
+            if (specificStartEpisodeId != null && smartFilterBundles.none { it.episode.id == specificStartEpisodeId }) {
+                val specific = db.podcastEpisodes().getByIds(listOf(specificStartEpisodeId)).firstOrNull()
+                if (specific != null) return@withContext listOf(specific) + smartFilterBundles
+            }
+            return@withContext smartFilterBundles
+        }
+
         val listItems = db.listItems().getAllSync(listId)
         if (listItems.isEmpty()) return@withContext emptyList()
 
@@ -499,11 +514,8 @@ object PlaybackOrchestrator {
         for (list in playlists) {
             ensureActive()
             val source = ActivePlaybackSource.Playlist(list.id)
-            val displayName = if (list.isSystemList && list.id == -2) {
-                context?.getString(app.hushpod.R.string.system_lists_favorites_label) ?: list.name
-            } else {
-                list.name
-            }
+            val sysList = list.systemList()
+            val displayName = sysList?.label?.let { context?.getString(it) } ?: list.name
             val seenAt = seenTimestamps[source.raw] ?: 0L
             val resolvedItems = resolvePlaylistBundles(db, list.id, knownPodcasts = podcasts)
             val newestPub = resolvedItems.maxOfOrNull { it.episode.pubDateMs } ?: 0L
@@ -511,7 +523,13 @@ object PlaybackOrchestrator {
                 source = source,
                 title = displayName,
                 subtitle = context?.getString(app.hushpod.R.string.scanner_popover_playlist_sub) ?: "Playlist",
-                iconId = list.iconId ?: if (list.id == -2) "Heart" else "Playlist",
+                iconId = list.iconId ?: when (sysList) {
+                    SystemLists.FAVORITES -> "Heart"
+                    SystemLists.DOWNLOADS -> "Downloads"
+                    SystemLists.CONTINUE_PLAYING -> "ContinuePlaying"
+                    SystemLists.NEW_EPISODES -> "NewEpisodes"
+                    null -> "Playlist"
+                },
                 accentColor = list.accentColor ?: ChannelAccent.PLAYLIST_DEFAULT,
                 badgeCountText = resolvedItems.size.toString(),
                 hasUnseen = resolvedItems.isNotEmpty() && maxOf(list.createdAt, list.updatedAt, newestPub) > seenAt,

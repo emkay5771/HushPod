@@ -1,3 +1,14 @@
+# HushPod v1.2.4
+
+Deduplicates listening History, cleans up Downloads file-size badges, and lets smart filters join the Scanner dial.
+
+## Fixes & Polish
+- **History deduplication & playback-only logging**: Each episode now keeps a single History entry at its latest play timestamp (collapsing existing duplicates automatically), and browsing stations while paused no longer logs unplayed episodes to History.
+- **Cleaner Downloads size badges**: Replaced the oversized filled file-size pill with a compact, muted badge (highlighting only for **Downloading** or **Failed**).
+- **Opt-in Scanner smart filters**: **Downloads**, **Continue Playing**, and **New Episodes** can now be enabled on the Scanner dial via **Show on Scanner** in each screen's `⋮` menu.
+
+---
+
 # HushPod v1.2.3
 
 Follow-up fixes for persistent skip wording and daily long-form news detection in Scanner.
