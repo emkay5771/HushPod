@@ -1,3 +1,14 @@
+# HushPod v1.2.5
+
+Preloads episode lists in the Discover show preview sheet and lets you queue or save individual episodes without subscribing first.
+
+## Discover & Queueing
+- **Preloaded episode lists in Discover**: Opening a show from Discover or Discover Search now automatically loads its RSS feed and displays its episodes right inside the preview sheet, with loading and retry states.
+- **Queue or save without subscribing**: Each episode in the Discover preview includes **Add to queue** (Play next / Play last in Up Next, active Station, or active Playlist) and **Save to list** actions so you can add individual episodes without subscribing to the show.
+- **Instant Subscribe**: Subscribing from the preview sheet reuses the already-preloaded feed data instead of fetching it a second time, and properly subscribes if you previously queued an episode from that show.
+
+---
+
 # HushPod v1.2.4
 
 Deduplicates listening History, cleans up Downloads file-size badges, and lets smart filters join the Scanner dial.
