@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hushpod.api.apple.ApplePodcastClient
 import app.hushpod.api.db.AppDatabase
+import app.hushpod.api.db.model.PodcastEpisodeModel
 import app.hushpod.api.db.model.PodcastModel
 import app.hushpod.api.model.PodcastPreviewModel
 import app.hushpod.manager.AddPodcastResult
@@ -18,7 +19,6 @@ import coil3.compose.AsyncImagePainter
 import coil3.toBitmap
 import com.materialkolor.ktx.themeColorOrNull
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -34,6 +34,16 @@ interface PodcastPreviewState {
     ) : PodcastPreviewState
 }
 
+sealed interface PreviewEpisodesState {
+    data object Loading : PreviewEpisodesState
+    data class Loaded(
+        val podcast: PodcastModel,
+        val episodes: List<PodcastEpisodeModel>
+    ) : PreviewEpisodesState
+
+    data class Error(val reason: String) : PreviewEpisodesState
+}
+
 class PodcastPreviewViewModel(
     val db: AppDatabase,
     val podcastPreview: PodcastPreviewModel
@@ -45,6 +55,8 @@ class PodcastPreviewViewModel(
 
     var state by mutableStateOf<PodcastPreviewState>(PodcastPreviewState.Idle())
 
+    var episodesState by mutableStateOf<PreviewEpisodesState>(PreviewEpisodesState.Loading)
+
     var duplicate by mutableStateOf<PodcastModel?>(null)
 
     var seedColor by mutableStateOf<Color?>(null)
@@ -53,8 +65,45 @@ class PodcastPreviewViewModel(
 
     init {
         viewModelScope.launch {
-            duplicate = db.podcasts().getSync(
-                origin = podcastPreview.fetchUrl
+            val existing = withContext(Dispatchers.IO) {
+                db.podcasts().getSync(origin = podcastPreview.fetchUrl)
+            }
+            val isSubscribed = existing != null && withContext(Dispatchers.IO) {
+                db.podcastSubscriptions().getSync(existing.origin) != null
+            }
+            if (isSubscribed) {
+                duplicate = existing
+            } else {
+                loadEpisodes()
+            }
+        }
+    }
+
+    fun loadEpisodes() {
+        viewModelScope.launch {
+            episodesState = PreviewEpisodesState.Loading
+            episodesState = try {
+                val (podcast, episodes) = withContext(Dispatchers.IO) {
+                    podcastManager.fetchPodcastFeed(podcastPreview.fetchUrl)
+                }
+                PreviewEpisodesState.Loaded(
+                    podcast = podcast,
+                    episodes = episodes.sortedByDescending { it.pubDate }
+                )
+            } catch (e: Exception) {
+                e.printStackTrace()
+                PreviewEpisodesState.Error(e.message ?: e.toString())
+            }
+        }
+    }
+
+    suspend fun ensureEpisodePersisted(episode: PodcastEpisodeModel) {
+        val loaded = episodesState as? PreviewEpisodesState.Loaded ?: return
+        withContext(Dispatchers.IO) {
+            podcastManager.ensureEpisodePersistedWithoutSubscribing(
+                podcast = loaded.podcast,
+                episode = episode,
+                seedColor = seedColor
             )
         }
     }
@@ -66,10 +115,22 @@ class PodcastPreviewViewModel(
             state = PodcastPreviewState.Loading()
 
             try {
-                val result = podcastManager.addPodcast(
-                    origin = podcastPreview.fetchUrl,
-                    seedColor = seedColor
-                )
+                val loaded = episodesState as? PreviewEpisodesState.Loaded
+                val result = withContext(Dispatchers.IO) {
+                    if (loaded != null) {
+                        podcastManager.addPodcast(
+                            podcast = loaded.podcast,
+                            episodes = loaded.episodes,
+                            seedColor = seedColor,
+                            duplicateCheck = true
+                        )
+                    } else {
+                        podcastManager.addPodcast(
+                            origin = podcastPreview.fetchUrl,
+                            seedColor = seedColor
+                        )
+                    }
+                }
 
                 when(result) {
                     is AddPodcastResult.Duplicate ->

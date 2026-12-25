@@ -46,7 +46,8 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PodcastEpisodeQueueButton(
-    bundle: PodcastEpisodeBundle
+    bundle: PodcastEpisodeBundle,
+    onBeforeEnqueue: (suspend () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val db = LocalDatabase.current
@@ -120,7 +121,10 @@ fun PodcastEpisodeQueueButton(
                         },
                         onClick = {
                             showMenu = false
-                            vm.playNextInStation(context, activeStation.station.id, bundle)
+                            scope.launch {
+                                onBeforeEnqueue?.invoke()
+                                vm.playNextInStation(context, activeStation.station.id, bundle)
+                            }
                         }
                     )
                     HorizontalDivider()
@@ -134,6 +138,7 @@ fun PodcastEpisodeQueueButton(
                         onClick = {
                             showMenu = false
                             scope.launch {
+                                onBeforeEnqueue?.invoke()
                                 val inserted = withContext(Dispatchers.IO) {
                                     val existing = db.listItems().getNullable(pl.id, bundle.episode.id)
                                     if (existing == null) {
@@ -190,7 +195,10 @@ fun PodcastEpisodeQueueButton(
                     },
                     onClick = {
                         showMenu = false
-                        vm.playNext(context, bundle)
+                        scope.launch {
+                            onBeforeEnqueue?.invoke()
+                            vm.playNext(context, bundle)
+                        }
                     }
                 )
                 DropdownMenuItem(
@@ -206,7 +214,10 @@ fun PodcastEpisodeQueueButton(
                     },
                     onClick = {
                         showMenu = false
-                        vm.enqueue(context, bundle)
+                        scope.launch {
+                            onBeforeEnqueue?.invoke()
+                            vm.enqueue(context, bundle)
+                        }
                     }
                 )
             }

@@ -23,16 +23,9 @@ class PodcastManager(
 
     private val fetchPodcastClient = FetchPodcastClient()
 
-    suspend fun addPodcast(
-        origin: String,
-        seedColor: Color?
-    ): AddPodcastResult {
-        findExisting(origin)?.let { duplicate ->
-            return AddPodcastResult.Duplicate(
-                duplicate = duplicate
-            )
-        }
-
+    suspend fun fetchPodcastFeed(
+        origin: String
+    ): Pair<PodcastModel, List<PodcastEpisodeModel>> {
         val response = fetchPodcastClient.fetchNoCache(origin)
 
         if(response !is FetchPodcastClientResult.Success)
@@ -44,7 +37,55 @@ class PodcastManager(
                 .withFeedExtras(response.extras.lookup(item))
         }
 
-        return addPodcast(podcast, episodes, seedColor, false)
+        return podcast to episodes
+    }
+
+    /**
+     * Persists a single episode (and its parent podcast metadata if not already stored)
+     * without subscribing to the podcast. Used when queuing or saving an episode from
+     * the Discover preview sheet.
+     */
+    suspend fun ensureEpisodePersistedWithoutSubscribing(
+        podcast: PodcastModel,
+        episode: PodcastEpisodeModel,
+        seedColor: Color?
+    ) {
+        val colorArgb = seedColor?.toArgb() ?: podcast.imageSeedColor
+        val existing = findExisting(podcast.origin)
+        val targetOrigin = existing?.origin ?: podcast.origin
+        if (existing == null) {
+            podcast.imageSeedColor = colorArgb
+            db.podcasts().insertAll(podcast)
+        }
+        val episodeToInsert = if (episode.origin != targetOrigin || (episode.imageSeedColor == 0 && colorArgb != 0)) {
+            episode.copy(
+                origin = targetOrigin,
+                imageSeedColor = if (episode.imageSeedColor != 0) episode.imageSeedColor else colorArgb
+            )
+        } else {
+            episode
+        }
+        db.podcastEpisodes().insertAllAndUpdateNewEpisodesCount(
+            targetOrigin,
+            episodeToInsert
+        )
+    }
+
+    suspend fun addPodcast(
+        origin: String,
+        seedColor: Color?
+    ): AddPodcastResult {
+        findExisting(origin)?.let { existing ->
+            if (db.podcastSubscriptions().getSync(existing.origin) != null) {
+                return AddPodcastResult.Duplicate(
+                    duplicate = existing
+                )
+            }
+        }
+
+        val (podcast, episodes) = fetchPodcastFeed(origin)
+
+        return addPodcast(podcast, episodes, seedColor, true)
     }
 
     suspend fun addPodcast(
@@ -53,9 +94,26 @@ class PodcastManager(
         seedColor: Color?,
         duplicateCheck: Boolean = true
     ): AddPodcastResult {
-        if(duplicateCheck) findExisting(podcast.origin)?.let { duplicate ->
-            return AddPodcastResult.Duplicate(
-                duplicate = duplicate
+        if(duplicateCheck) findExisting(podcast.origin)?.let { existing ->
+            if (db.podcastSubscriptions().getSync(existing.origin) != null) {
+                return AddPodcastResult.Duplicate(
+                    duplicate = existing
+                )
+            }
+            val colorArgb = seedColor?.toArgb() ?: existing.imageSeedColor
+            val targetEpisodes = episodes.map { ep ->
+                ep.copy(
+                    origin = existing.origin,
+                    imageSeedColor = colorArgb
+                )
+            }
+            db.podcastEpisodes().insertAllAndUpdateNewEpisodesCount(
+                existing.origin,
+                *targetEpisodes.toTypedArray()
+            )
+            db.podcastSubscriptions().subscribe(existing.origin)
+            return AddPodcastResult.Created(
+                podcast = existing
             )
         }
 

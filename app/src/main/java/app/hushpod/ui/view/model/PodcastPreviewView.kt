@@ -2,9 +2,11 @@ package app.hushpod.ui.view.model
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,11 +14,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FormatColorReset
@@ -25,11 +29,13 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -41,7 +47,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +66,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.hushpod.R
+import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.api.db.model.PodcastModel
 import app.hushpod.api.model.PodcastPreviewModel
 import app.hushpod.ui.component.DetailsList
@@ -66,11 +76,16 @@ import app.hushpod.ui.component.common.ExpandableText
 import app.hushpod.ui.component.layout.ErrorLayout
 import app.hushpod.ui.component.layout.LoadingLayout
 import app.hushpod.ui.component.layout.StateIconLayout
+import app.hushpod.ui.component.model.episode.PodcastEpisodeListItem
+import app.hushpod.ui.component.model.episode.PodcastEpisodeQueueButton
 import app.hushpod.ui.dialog.ShimmerAsyncImage
+import app.hushpod.ui.dialog.bottomsheet.SaveToListBottomSheet
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.theme.Typography
 import app.hushpod.ui.vm.PodcastPreviewState
 import app.hushpod.ui.vm.PodcastPreviewViewModel
+import app.hushpod.ui.vm.PreviewEpisodesState
+import kotlinx.coroutines.launch
 import coil3.compose.AsyncImagePainter
 import com.materialkolor.DynamicMaterialExpressiveTheme
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -87,7 +102,9 @@ fun PodcastPreviewView(
     onBack: () -> Unit
 ) {
     val db = LocalDatabase.current
-    val vm = remember { PodcastPreviewViewModel(db, podcast) }
+    val scope = rememberCoroutineScope()
+    val vm = remember(podcast.fetchUrl) { PodcastPreviewViewModel(db, podcast) }
+    var saveToListEpisodeId by remember { mutableStateOf<String?>(null) }
 
     val expandedFab by remember { derivedStateOf { vm.listState.firstVisibleItemScrollOffset < 100 } }
 
@@ -326,6 +343,149 @@ fun PodcastPreviewView(
                                             }
                                         }
                                     }
+
+                                    item(
+                                        key = "EPISODES_HEADER"
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            color = MaterialTheme.colorScheme.surfaceContainer
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.common_episodes),
+                                                style = Typography.titleMedium,
+                                                modifier = Modifier.padding(
+                                                    start = 16.dp,
+                                                    end = 16.dp,
+                                                    top = 8.dp,
+                                                    bottom = 8.dp
+                                                )
+                                            )
+                                        }
+                                    }
+
+                                    when (val epState = vm.episodesState) {
+                                        is PreviewEpisodesState.Loading -> {
+                                            item(key = "EPISODES_LOADING") {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                                                        .padding(vertical = 24.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    CircularProgressIndicator()
+                                                }
+                                            }
+                                        }
+
+                                        is PreviewEpisodesState.Error -> {
+                                            item(key = "EPISODES_ERROR") {
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                                                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Text(
+                                                        text = epState.reason,
+                                                        style = Typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    FilledTonalButton(onClick = { vm.loadEpisodes() }) {
+                                                        Text(stringResource(R.string.common_action_retry))
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        is PreviewEpisodesState.Loaded -> {
+                                            if (epState.episodes.isEmpty()) {
+                                                item(key = "EPISODES_EMPTY") {
+                                                    Text(
+                                                        text = stringResource(R.string.route_podcast_empty_title),
+                                                        style = Typography.bodyMedium,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                                                            .padding(16.dp)
+                                                    )
+                                                }
+                                            } else {
+                                                itemsIndexed(
+                                                    items = epState.episodes,
+                                                    key = { _, ep -> ep.id }
+                                                ) { index, episode ->
+                                                    val bundle = remember(episode.id) {
+                                                        PodcastEpisodeBundle(
+                                                            episode = episode,
+                                                            playState = null,
+                                                            download = null
+                                                        )
+                                                    }
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                                                            .padding(
+                                                                horizontal = 16.dp,
+                                                                vertical = 2.dp
+                                                            )
+                                                    ) {
+                                                        PodcastEpisodeListItem(
+                                                            bundle = bundle,
+                                                            index = index,
+                                                            count = epState.episodes.size,
+                                                            showArtwork = false,
+                                                            trailingContent = {
+                                                                Row(
+                                                                    verticalAlignment = Alignment.CenterVertically
+                                                                ) {
+                                                                    PodcastEpisodeQueueButton(
+                                                                        bundle = bundle,
+                                                                        onBeforeEnqueue = {
+                                                                            vm.ensureEpisodePersisted(episode)
+                                                                        }
+                                                                    )
+                                                                    IconButton(
+                                                                        onClick = {
+                                                                            scope.launch {
+                                                                                vm.ensureEpisodePersisted(episode)
+                                                                                saveToListEpisodeId = episode.id
+                                                                            }
+                                                                        }
+                                                                    ) {
+                                                                        Icon(
+                                                                            imageVector = Icons.Rounded.BookmarkAdd,
+                                                                            contentDescription = stringResource(R.string.common_action_save)
+                                                                        )
+                                                                    }
+                                                                }
+                                                            },
+                                                            onClick = {
+                                                                scope.launch {
+                                                                    vm.ensureEpisodePersisted(episode)
+                                                                    saveToListEpisodeId = episode.id
+                                                                }
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    item(key = "EPISODES_BOTTOM_SPACER") {
+                                        Spacer(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                                .height(96.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -356,6 +516,16 @@ fun PodcastPreviewView(
 
             }
         }
+    }
+
+    saveToListEpisodeId?.let { episodeId ->
+        SaveToListBottomSheet(
+            contentId = episodeId,
+            isPodcast = false,
+            onDismiss = {
+                saveToListEpisodeId = null
+            }
+        )
     }
 
     if(vm.showIgnoreSeedColorDialog) AlertDialog(
