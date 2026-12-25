@@ -1,3 +1,14 @@
+# HushPod v1.2.6
+
+Redesigns the Discover show preview sheet around immediate episode browsing and upgrades Library search with instant local + global Discover results.
+
+## Discover & Library Search
+- **Episode-first Discover preview**: Compact artwork hero with a seamless top gradient, inline **Subscribe** button (replacing the overlapping FAB), 2-line expandable description, instant in-memory episode search, and scroll-aware top bar title, with RSS/Source details tucked behind `ⓘ`.
+- **Direct Play without subscribing**: Tapping Play on a preloaded episode in Discover preview now persists and streams it cleanly without subscribing.
+- **Hybrid Library search**: Typing in Library or Home search returns instant local shows and episodes at the top with debounced **Discover** results underneath (tapping opens the redesigned preview sheet), plus **Add this feed** support for pasting public or private/authenticated RSS URLs.
+
+---
+
 # HushPod v1.2.5
 
 Preloads episode lists in the Discover show preview sheet and lets you queue or save individual episodes without subscribing first.

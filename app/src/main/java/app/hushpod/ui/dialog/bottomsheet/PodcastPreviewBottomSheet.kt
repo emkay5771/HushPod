@@ -58,7 +58,7 @@ fun PodcastPreviewBottomSheet(
         ) {
             SheetOverscroll {
             Column(
-                modifier = Modifier.fillMaxHeight(0.8f)
+                modifier = Modifier.fillMaxHeight(0.92f)
             ) {
                 PodcastPreviewView(
                     podcast = preview,

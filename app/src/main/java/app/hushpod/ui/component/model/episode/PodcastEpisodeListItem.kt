@@ -93,6 +93,7 @@ fun PodcastEpisodeListItem(
     /** S7: pass the list's player view model so each row doesn't look it up. */
     playerVm: MediaPlayerViewModel? = null,
     onLongClick: (() -> Unit)? = null,
+    onBeforePlay: (suspend () -> Unit)? = null,
     colors: ListItemColors = ListItemDefaults.segmentedColors(),
     onClick: () -> Unit
 ) {
@@ -504,13 +505,27 @@ fun PodcastEpisodeListItem(
                 Surface(
                     onClick = {
                         if (!isCurrentlyEpisode) {
-                            playerVm.play(context, bundle)
+                            if (onBeforePlay != null) {
+                                scope.launch {
+                                    onBeforePlay()
+                                    playerVm.play(context, bundle)
+                                }
+                            } else {
+                                playerVm.play(context, bundle)
+                            }
                         } else if (playerVm.isPlaying) {
                             playerVm.pause()
                         } else if (playerVm.canResumeCurrentEpisode) {
                             playerVm.play()
                         } else {
-                            playerVm.play(context, bundle)
+                            if (onBeforePlay != null) {
+                                scope.launch {
+                                    onBeforePlay()
+                                    playerVm.play(context, bundle)
+                                }
+                            } else {
+                                playerVm.play(context, bundle)
+                            }
                         }
                     },
                     shape = if (isActivelyPlaying) RoundedCornerShape(10.dp) else CircleShape,
