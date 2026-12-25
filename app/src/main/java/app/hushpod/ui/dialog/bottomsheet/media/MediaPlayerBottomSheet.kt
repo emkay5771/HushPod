@@ -515,7 +515,7 @@ fun MediaPlayerBottomSheet(
     val motionEnabled = app.hushpod.ui.scanner.rememberScannerMotionEnabled(userMotion)
     val sharedBounds = remember(motionEnabled) { app.hushpod.ui.scanner.scannerSharedBoundsTransform(motionEnabled) }
 
-    fun triggerAnalyzeNow() {
+    fun triggerAnalyzeNow(forceCloudReprocess: Boolean = false) {
         if (episodeId.isBlank()) return
         scope.launch {
             // Same routing everywhere: worker if set up, else on the phone (replacing any queued job).
@@ -523,7 +523,8 @@ fun MediaPlayerBottomSheet(
                 context = context,
                 db = appDb,
                 episodeId = episodeId,
-                actionMode = HushCastEngineBridge.defaultActionMode
+                actionMode = HushCastEngineBridge.defaultActionMode,
+                forceCloudReprocess = forceCloudReprocess
             )
             when (outcome) {
                 app.hushpod.ui.hushcast.HushCastAnalyze.Outcome.NEEDS_DOWNLOAD -> showNotDownloadedDialog = true
@@ -2716,6 +2717,55 @@ fun MediaPlayerBottomSheet(
             onDismiss = { showCustomizeSheet = false }
         )
     }
+    var pendingCloudReprocessStage by remember { mutableStateOf<String?>(null) }
+    var showCloudReprocessWarning by remember { mutableStateOf(false) }
+
+    if (showCloudReprocessWarning) {
+        val stageToRun = pendingCloudReprocessStage
+        AlertDialog(
+            onDismissRequest = {
+                showCloudReprocessWarning = false
+                pendingCloudReprocessStage = null
+            },
+            title = { Text(androidx.compose.ui.res.stringResource(app.hushpod.R.string.hushcast_reprocess_cloud_title)) },
+            text = { Text(androidx.compose.ui.res.stringResource(app.hushpod.R.string.hushcast_reprocess_cloud_body)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showCloudReprocessWarning = false
+                        pendingCloudReprocessStage = null
+                        if (stageToRun != null) {
+                            scope.launch {
+                                app.hushpod.ui.hushcast.HushCastAnalyze.start(
+                                    context = context,
+                                    db = appDb,
+                                    episodeId = episodeId,
+                                    actionMode = HushCastEngineBridge.defaultActionMode,
+                                    reprocessStage = stageToRun,
+                                    forceCloudReprocess = true
+                                )
+                            }
+                        } else {
+                            triggerAnalyzeNow(forceCloudReprocess = true)
+                        }
+                    }
+                ) {
+                    Text(androidx.compose.ui.res.stringResource(app.hushpod.R.string.hushcast_reprocess_cloud_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showCloudReprocessWarning = false
+                        pendingCloudReprocessStage = null
+                    }
+                ) {
+                    Text(androidx.compose.ui.res.stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
     if (showHushCastSheet) {
         PlayerHushCastSheet(
             episodeId = episodeId,
@@ -2731,18 +2781,45 @@ fun MediaPlayerBottomSheet(
             devMode = devMode,
             onProcessNow = {
                 showHushCastSheet = false
-                triggerAnalyzeNow()
+                triggerAnalyzeNow(forceCloudReprocess = false)
+            },
+            onReprocessNow = {
+                showHushCastSheet = false
+                val shouldWarn = app.hushpod.background.work.CloudForcePolicy.shouldShowCloudHoursWarning(
+                    workerMode = app.hushpod.automute.engine.HushCastPrefs.getWorkerMode(context),
+                    isWorkerActive = app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context),
+                    isExplicitReprocess = true,
+                    reprocessStage = null
+                )
+                if (shouldWarn) {
+                    pendingCloudReprocessStage = null
+                    showCloudReprocessWarning = true
+                } else {
+                    triggerAnalyzeNow(forceCloudReprocess = true)
+                }
             },
             onProcessStage = { stage ->
                 showHushCastSheet = false
-                scope.launch {
-                    app.hushpod.ui.hushcast.HushCastAnalyze.start(
-                        context = context,
-                        db = appDb,
-                        episodeId = episodeId,
-                        actionMode = HushCastEngineBridge.defaultActionMode,
-                        reprocessStage = stage
-                    )
+                val shouldWarn = app.hushpod.background.work.CloudForcePolicy.shouldShowCloudHoursWarning(
+                    workerMode = app.hushpod.automute.engine.HushCastPrefs.getWorkerMode(context),
+                    isWorkerActive = app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context),
+                    isExplicitReprocess = false,
+                    reprocessStage = stage
+                )
+                if (shouldWarn) {
+                    pendingCloudReprocessStage = stage
+                    showCloudReprocessWarning = true
+                } else {
+                    scope.launch {
+                        app.hushpod.ui.hushcast.HushCastAnalyze.start(
+                            context = context,
+                            db = appDb,
+                            episodeId = episodeId,
+                            actionMode = HushCastEngineBridge.defaultActionMode,
+                            reprocessStage = stage,
+                            forceCloudReprocess = true
+                        )
+                    }
                 }
             },
             onCancelProcessing = {

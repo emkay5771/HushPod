@@ -5,6 +5,7 @@ import app.hushpod.SettingsRepository
 import app.hushpod.api.db.AppDatabase
 import app.hushpod.api.db.model.PodcastEpisodeModel
 import app.hushpod.background.worker.PodcastEpisodeDownloadWorker
+import kotlinx.coroutines.launch
 import java.io.File
 
 class DownloadManager {
@@ -30,6 +31,7 @@ class DownloadManager {
             auto: Boolean = false,
             downloadMethod: app.hushpod.automute.engine.DownloadAnalysisMethod? = null,
             forceReprocess: Boolean = false,
+            forceCloudReprocess: Boolean = false,
             reprocessStage: String? = null
         ) {
             val existing = db.podcastEpisodeDownloads().getSync(episodeId)
@@ -70,6 +72,7 @@ class DownloadManager {
                 auto = auto,
                 downloadMethod = downloadMethod,
                 forceReprocess = forceReprocess,
+                forceCloudReprocess = forceCloudReprocess,
                 reprocessStage = reprocessStage
             )
         }
@@ -86,6 +89,12 @@ class DownloadManager {
             val metaFile = File(downloadFile.parentFile, "${partFile.name}.meta")
             if (metaFile.exists()) metaFile.delete()
 
+            // Capture any persisted server job id before clearing local state so offline delete
+            // completes immediately while cancellation runs best-effort in the background.
+            val savedWorkerJobId = app.hushpod.automute.engine.HushCastPrefs.getWorkerJobId(context, episode.id)
+            val savedWorkerUrl = app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerUrl(context)
+            val savedWorkerToken = app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerToken(context)
+
             PodcastEpisodeDownloadWorker.stopDownload(
                 context = context,
                 episodeId = episode.id
@@ -98,6 +107,38 @@ class DownloadManager {
                 app.hushpod.automute.storage.AutoMuteDatabase.getInstance(context)
                     .dao()
                     .resetEpisodeStatusOnly(episode.id)
+            }
+
+            if (savedWorkerJobId != null && savedWorkerUrl.isNotBlank()) {
+                val appContext = context.applicationContext
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    try {
+                        app.hushpod.automute.desktop.DesktopWorkerClient.cancelJob(
+                            savedWorkerUrl,
+                            savedWorkerToken,
+                            savedWorkerJobId
+                        )
+                        val currentJobId = app.hushpod.automute.engine.HushCastPrefs.getWorkerJobId(
+                            appContext,
+                            episode.id
+                        )
+                        if (app.hushpod.background.work.CloudForcePolicy.shouldClearSavedJobId(
+                                currentJobId = currentJobId,
+                                cancelledJobId = savedWorkerJobId
+                            )
+                        ) {
+                            app.hushpod.automute.engine.HushCastPrefs.setWorkerJobId(
+                                appContext,
+                                episode.id,
+                                null
+                            )
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        // Keep savedWorkerJobId so a future retry/cancel isn't lost on offline failure.
+                    }
+                }
             }
         }
 

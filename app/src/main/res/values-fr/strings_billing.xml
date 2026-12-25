@@ -39,6 +39,9 @@
     <string name="billing_purchase_pending">Paiement en attente de confirmation sur Google Play. Votre abonnement s\'activera automatiquement une fois validé.</string>
     <string name="billing_trial_days">Essai gratuit de %1$d jours</string>
     <string name="billing_cloud_hours_used_up">Heures cloud épuisées</string>
+    <string name="hushcast_reprocess_cloud_title">Retraiter dans HushPod Cloud ?</string>
+    <string name="hushcast_reprocess_cloud_body">Le retraitement lance une nouvelle analyse cloud au lieu de réutiliser le résultat en cache et consomme à nouveau vos heures cloud.</string>
+    <string name="hushcast_reprocess_cloud_confirm">Retraiter</string>
     <string name="billing_auto_renew_disclosure_web">Les abonnements se renouvellent automatiquement chaque mois sauf annulation avant la date de renouvellement dans votre portail de facturation. Les heures supplémentaires n\'expirent pas tant que votre compte est actif.</string>
     <string name="billing_section_monthly">Forfaits mensuels</string>
     <string name="billing_section_topup">Heures supplémentaires</string>

@@ -39,6 +39,9 @@
     <string name="billing_purchase_pending">El pago está pendiente de confirmación en Google Play. Tu plan se activará automáticamente en cuanto se confirme.</string>
     <string name="billing_trial_days">Prueba gratis de %1$d días</string>
     <string name="billing_cloud_hours_used_up">Horas en la nube agotadas</string>
+    <string name="hushcast_reprocess_cloud_title">¿Volver a procesar en HushPod Cloud?</string>
+    <string name="hushcast_reprocess_cloud_body">Volver a procesar ejecuta un análisis nuevo en la nube en lugar de reutilizar el resultado en caché y vuelve a consumir horas de la nube.</string>
+    <string name="hushcast_reprocess_cloud_confirm">Volver a procesar</string>
     <string name="billing_auto_renew_disclosure_web">Las suscripciones se renuevan automáticamente cada mes a menos que se cancelen antes de la fecha de renovación en tu portal de facturación. Las horas adicionales no caducan mientras tu cuenta esté activa.</string>
     <string name="billing_section_monthly">Planes mensuales</string>
     <string name="billing_section_topup">Horas adicionales</string>

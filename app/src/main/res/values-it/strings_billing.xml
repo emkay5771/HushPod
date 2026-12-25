@@ -39,6 +39,9 @@
     <string name="billing_purchase_pending">Il pagamento è in attesa di conferma su Google Play. Il piano si attiverà automaticamente al completamento.</string>
     <string name="billing_trial_days">Prova gratuita di %1$d giorni</string>
     <string name="billing_cloud_hours_used_up">Ore cloud esaurite</string>
+    <string name="hushcast_reprocess_cloud_title">Rielaborare in HushPod Cloud?</string>
+    <string name="hushcast_reprocess_cloud_body">La rielaborazione avvia una nuova analisi cloud invece di riutilizzare il risultato nella cache e consuma nuovamente le tue ore cloud.</string>
+    <string name="hushcast_reprocess_cloud_confirm">Rielabora</string>
     <string name="billing_auto_renew_disclosure_web">Gli abbonamenti si rinnovano automaticamente ogni mese salvo disdetta prima della data di rinnovo nel portale di fatturazione. Le ore aggiuntive non scadono finché il tuo account è attivo.</string>
     <string name="billing_section_monthly">Piani mensili</string>
     <string name="billing_section_topup">Ore extra</string>

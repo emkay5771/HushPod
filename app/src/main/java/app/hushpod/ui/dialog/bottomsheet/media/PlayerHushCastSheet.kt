@@ -103,6 +103,7 @@ fun PlayerHushCastSheet(
     settingsRepository: SettingsRepository,
     devMode: Boolean,
     onProcessNow: () -> Unit,
+    onReprocessNow: () -> Unit = onProcessNow,
     onProcessStage: (String) -> Unit = {},
     onCancelProcessing: () -> Unit,
     onDismiss: () -> Unit
@@ -323,63 +324,68 @@ fun PlayerHushCastSheet(
                             modifier = Modifier.padding(top = 4.dp)
                         )
                     } else {
-                        androidx.compose.material3.TextButton(onClick = { hideThen(onProcessNow) }) {
+                        androidx.compose.material3.TextButton(onClick = { hideThen(onReprocessNow) }) {
                             Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Re-process episode")
                         }
                     }
 
-                    var showAdvancedReprocess by remember { mutableStateOf(false) }
-                    val workerActive = remember(context) {
-                        app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context)
-                    }
-                    TextButton(
-                        onClick = { showAdvancedReprocess = !showAdvancedReprocess },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Advanced")
-                        Spacer(Modifier.width(4.dp))
-                        Icon(
-                            imageVector = if (showAdvancedReprocess) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = null
+                    val workerActive = app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context)
+                    val workerMode = app.hushpod.automute.engine.HushCastPrefs.getWorkerMode(context)
+                    if (app.hushpod.background.work.CloudForcePolicy.shouldShowStageReprocessOptions(
+                            workerMode = workerMode,
+                            isWorkerActive = workerActive
                         )
-                    }
-                    AnimatedVisibility(
-                        visible = showAdvancedReprocess,
-                        enter = app.hushpod.ui.theme.AppMotion.expandVerticallyIn(),
-                        exit = app.hushpod.ui.theme.AppMotion.shrinkVerticallyOut()
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        var showAdvancedReprocess by remember { mutableStateOf(false) }
+                        TextButton(
+                            onClick = { showAdvancedReprocess = !showAdvancedReprocess },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = "Re-run specific pipeline stages on the worker without re-transcribing.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Text("Advanced")
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                imageVector = if (showAdvancedReprocess) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = null
                             )
-                            listOf(
-                                "SUMMARY_CHAPTERS" to "Re-run Summary & Chapters",
-                                "ADS_AND_SUMMARY" to "Re-run Ads & Summary",
-                                "ALIGN_WORDS" to "Re-align Words"
-                            ).forEach { (stage, label) ->
-                                OutlinedButton(
-                                    onClick = { hideThen { onProcessStage(stage) } },
-                                    enabled = workerActive,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(label)
-                                }
-                            }
-                            if (!workerActive) {
+                        }
+                        AnimatedVisibility(
+                            visible = showAdvancedReprocess,
+                            enter = app.hushpod.ui.theme.AppMotion.expandVerticallyIn(),
+                            exit = app.hushpod.ui.theme.AppMotion.shrinkVerticallyOut()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
                                 Text(
-                                    text = "Requires Desktop or Cloud worker to be enabled in Settings.",
+                                    text = "Re-run specific pipeline stages on the worker without re-transcribing.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                listOf(
+                                    "SUMMARY_CHAPTERS" to "Re-run Summary & Chapters",
+                                    "ADS_AND_SUMMARY" to "Re-run Ads & Summary",
+                                    "ALIGN_WORDS" to "Re-align Words"
+                                ).forEach { (stage, label) ->
+                                    OutlinedButton(
+                                        onClick = { hideThen { onProcessStage(stage) } },
+                                        enabled = workerActive,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(label)
+                                    }
+                                }
+                                if (!workerActive) {
+                                    Text(
+                                        text = "Requires your own computer to be set up as the worker in Settings.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }

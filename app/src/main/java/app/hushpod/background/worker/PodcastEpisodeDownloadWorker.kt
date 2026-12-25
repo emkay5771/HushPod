@@ -30,6 +30,7 @@ const val KEY_EPISODE_ID = "KEY_EPISODE_ID"
 const val KEY_DOWNLOAD_METHOD = "KEY_DOWNLOAD_METHOD"
 const val KEY_IS_AUTO = "KEY_IS_AUTO"
 const val KEY_FORCE_REPROCESS = "KEY_FORCE_REPROCESS"
+const val KEY_FORCE_CLOUD_REPROCESS = "KEY_FORCE_CLOUD_REPROCESS"
 const val KEY_REPROCESS_STAGE = "KEY_REPROCESS_STAGE"
 
 class PodcastEpisodeDownloadWorker(
@@ -46,10 +47,11 @@ class PodcastEpisodeDownloadWorker(
         } ?: app.hushpod.automute.engine.DownloadAnalysisMethod.AUTO
         val isAuto = inputData.getBoolean(KEY_IS_AUTO, false)
         val forceReprocess = inputData.getBoolean(KEY_FORCE_REPROCESS, false)
+        val forceCloudReprocess = inputData.getBoolean(KEY_FORCE_CLOUD_REPROCESS, false)
         val reprocessStage = inputData.getString(KEY_REPROCESS_STAGE)
         android.util.Log.i(
             "HushCastDesktop",
-            "Worker start ep=$episodeId attempt=$runAttemptCount method=$method auto=$isAuto force=$forceReprocess stage=$reprocessStage"
+            "Worker start ep=$episodeId attempt=$runAttemptCount method=$method auto=$isAuto force=$forceReprocess forceCloud=$forceCloudReprocess stage=$reprocessStage"
         )
 
         return try {
@@ -68,6 +70,7 @@ class PodcastEpisodeDownloadWorker(
                 downloadMethod = method,
                 isAuto = isAuto,
                 forceReprocess = forceReprocess,
+                forceCloudReprocess = forceCloudReprocess,
                 reprocessStage = reprocessStage,
                 isFinalAttempt = isFinalAttempt,
                 isRetry = runAttemptCount > 0,
@@ -431,6 +434,7 @@ class PodcastEpisodeDownloadWorker(
             auto: Boolean = false,
             downloadMethod: app.hushpod.automute.engine.DownloadAnalysisMethod? = null,
             forceReprocess: Boolean = false,
+            forceCloudReprocess: Boolean = false,
             reprocessStage: String? = null
         ) {
             val downloadMetered = settingsRepository.behavior.downloadMetered.first()
@@ -447,6 +451,7 @@ class PodcastEpisodeDownloadWorker(
                 KEY_DOWNLOAD_METHOD to effectiveMethod.name,
                 KEY_IS_AUTO to auto,
                 KEY_FORCE_REPROCESS to forceReprocess,
+                KEY_FORCE_CLOUD_REPROCESS to forceCloudReprocess,
                 KEY_REPROCESS_STAGE to reprocessStage
             )
 

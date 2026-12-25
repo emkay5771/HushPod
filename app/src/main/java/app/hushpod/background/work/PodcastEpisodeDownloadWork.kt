@@ -48,6 +48,7 @@ class PodcastEpisodeDownloadWork(
         downloadMethod: app.hushpod.automute.engine.DownloadAnalysisMethod = app.hushpod.automute.engine.DownloadAnalysisMethod.AUTO,
         isAuto: Boolean = false,
         forceReprocess: Boolean = false,
+        forceCloudReprocess: Boolean = false,
         reprocessStage: String? = null,
         isFinalAttempt: Boolean = true,
         isRetry: Boolean = false,
@@ -146,7 +147,9 @@ class PodcastEpisodeDownloadWork(
                             feedChaptersType = episode.chaptersType.ifBlank { null },
                             language = podcastLanguage.ifBlank { null },
                             forceReprocess = forceReprocess && !isRetry,
+                            forceCloudReprocess = forceCloudReprocess,
                             reprocessStage = reprocessStage,
+                            isRetry = isRetry,
                             resetStatusOnError = effectiveDownloadMethod != app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP || isFinalAttempt,
                             onProgressUpdate = onProgressUpdate
                         )
@@ -421,7 +424,9 @@ class PodcastEpisodeDownloadWork(
         feedChaptersType: String? = null,
         language: String? = null,
         forceReprocess: Boolean = false,
+        forceCloudReprocess: Boolean = false,
         reprocessStage: String? = null,
+        isRetry: Boolean = false,
         resetStatusOnError: Boolean = true,
         onProgressUpdate: ((title: String, sourceLabel: String, percent: Int) -> Unit)?
     ): Boolean = desktopOffloadSemaphore.withPermit {
@@ -479,6 +484,11 @@ class PodcastEpisodeDownloadWork(
                     reportDesktopStatus(highestPct, startStage)
                 }
 
+                val sendCloudForce = CloudForcePolicy.shouldSendCloudForce(
+                    forceCloudReprocess = forceCloudReprocess,
+                    reprocessStage = reprocessStage,
+                    isRetry = isRetry
+                )
                 val jobReq = app.hushpod.automute.desktop.DesktopJobRequest(
                     episodeId = episodeId,
                     audioUrl = audioUrl,
@@ -488,18 +498,25 @@ class PodcastEpisodeDownloadWork(
                     feedChaptersUrl = feedChaptersUrl,
                     feedChaptersType = feedChaptersType,
                     language = language,
-                    force = forceReprocess,
+                    force = sendCloudForce,
                     reprocessStage = reprocessStage,
                     podcastTitle = podcastTitle,
                     podcastOrigin = podcastOrigin
                 )
                 // A retry (constraint stop, process death) re-attaches to the job it started instead
-                // of spawning a second, billed GPU job.
+                // of spawning a second, billed GPU job — including for stage reprocessing.
                 val savedJobId = app.hushpod.automute.engine.HushCastPrefs.getWorkerJobId(context, episodeId)
-                val reattached = if (savedJobId != null && reprocessStage == null) {
+                val reattached = if (
+                    CloudForcePolicy.shouldReattachSavedJob(
+                        savedJobId = savedJobId,
+                        reprocessStage = reprocessStage,
+                        isRetry = isRetry,
+                        forceCloudReprocess = forceCloudReprocess
+                    )
+                ) {
                     runCatching {
-                        app.hushpod.automute.desktop.DesktopWorkerClient.getJob(workerUrl, token, savedJobId)
-                    }.getOrNull()?.takeIf { it.state != "FAILED" && it.state != "CANCELLED" }
+                        app.hushpod.automute.desktop.DesktopWorkerClient.getJob(workerUrl, token, savedJobId!!)
+                    }.getOrNull()?.takeIf { CloudForcePolicy.isReattachableState(it.state) }
                 } else {
                     null
                 }
@@ -511,7 +528,7 @@ class PodcastEpisodeDownloadWork(
                 app.hushpod.automute.engine.HushCastPrefs.setWorkerJobId(context, episodeId, job.jobId)
                 Log.i(
                     "HushCastDesktop",
-                    "submitJob ep=$episodeId job=${job.jobId} state=${job.state} pct=${job.progressPercent} force=$forceReprocess"
+                    "submitJob ep=$episodeId job=${job.jobId} state=${job.state} pct=${job.progressPercent} force=$sendCloudForce"
                 )
                 trackedJobId = job.jobId
                 app.hushpod.automute.desktop.DesktopWorkerClient.trackActiveJob(

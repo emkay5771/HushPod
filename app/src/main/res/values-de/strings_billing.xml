@@ -39,6 +39,9 @@
     <string name="billing_purchase_pending">Zahlung wartet auf Bestätigung durch Google Play. Dein Abo wird automatisch aktiviert, sobald sie abgeschlossen ist.</string>
     <string name="billing_trial_days">%1$d Tage kostenlos testen</string>
     <string name="billing_cloud_hours_used_up">Cloud-Stunden aufgebraucht</string>
+    <string name="hushcast_reprocess_cloud_title">In HushPod Cloud neu verarbeiten?</string>
+    <string name="hushcast_reprocess_cloud_body">Die erneute Verarbeitung startet eine neue Cloud-Analyse statt das gespeicherte Ergebnis wiederzuverwenden und verbraucht erneut Cloud-Stunden.</string>
+    <string name="hushcast_reprocess_cloud_confirm">Neu verarbeiten</string>
     <string name="billing_auto_renew_disclosure_web">Abonnements verlängern sich monatlich automatisch, sofern sie nicht vor dem Verlängerungsdatum in deinem Abrechnungsportal gekündigt werden. Zusatzstunden verfallen nicht, solange dein Konto aktiv ist.</string>
     <string name="billing_section_monthly">Monatliche Tarife</string>
     <string name="billing_section_topup">Zusätzliche Stunden</string>

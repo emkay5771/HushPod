@@ -39,6 +39,9 @@
     <string name="billing_purchase_pending">Ödeme Google Play\'de onay bekliyor. Onaylandığında planınız otomatik olarak etkinleşecektir.</string>
     <string name="billing_trial_days">%1$d gün ücretsiz deneme</string>
     <string name="billing_cloud_hours_used_up">Bulut saatleri tükendi</string>
+    <string name="hushcast_reprocess_cloud_title">HushPod Cloud’da yeniden işlensin mi?</string>
+    <string name="hushcast_reprocess_cloud_body">Yeniden işleme, önbellekteki sonucu kullanmak yerine yeni bir bulut analizi başlatır ve bulut saatlerinizi yeniden harcar.</string>
+    <string name="hushcast_reprocess_cloud_confirm">Yeniden işle</string>
     <string name="billing_auto_renew_disclosure_web">Abonelikler, faturalandırma portalınızdan yenileme tarihinden önce iptal edilmediği sürece her ay otomatik olarak yenilenir. Ek saatler hesabınız aktif olduğu sürece sona ermez.</string>
     <string name="billing_section_monthly">Aylık planlar</string>
     <string name="billing_section_topup">Ek saatler</string>

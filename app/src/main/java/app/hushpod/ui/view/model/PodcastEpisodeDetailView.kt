@@ -252,6 +252,12 @@ fun PodcastEpisodeDetailView(
             var showNeedsDownloadDialog by remember { mutableStateOf(false) }
             val pageScope = rememberCoroutineScope()
             val pageDb = app.hushpod.ui.helper.LocalDatabase.current
+            val detailAnalysisDao = remember(context) {
+                app.hushpod.automute.storage.AutoMuteDatabase.getInstance(context).dao()
+            }
+            val detailAnalysisStatus by remember(episode.id, detailAnalysisDao) {
+                detailAnalysisDao.observeStatus(episode.id)
+            }.collectAsState(initial = null)
 
             // Pocket Casts-style balanced action row
             Surface(
@@ -446,7 +452,8 @@ fun PodcastEpisodeDetailView(
                                                     db = downloadDb,
                                                     episodeId = episode.id,
                                                     downloadMethod = app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP,
-                                                    forceReprocess = isAlreadyDownloaded
+                                                    forceReprocess = isAlreadyDownloaded,
+                                                    forceCloudReprocess = isAlreadyDownloaded
                                                 )
                                             }
                                         }
@@ -494,6 +501,17 @@ fun PodcastEpisodeDetailView(
                         }
                     }
                 }
+            }
+
+            if (!detailAnalysisStatus?.errorMessage.isNullOrBlank() &&
+                !detailAnalysisStatus?.stageLabel.isNullOrBlank()
+            ) {
+                Text(
+                    text = detailAnalysisStatus!!.stageLabel,
+                    style = Typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                )
             }
 
             if (showNeedsDownloadDialog) {
