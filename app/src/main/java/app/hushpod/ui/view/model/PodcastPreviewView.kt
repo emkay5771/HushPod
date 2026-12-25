@@ -267,11 +267,17 @@ fun PodcastPreviewView(
                                     }
                                 }
 
-                                if (podcast.description.isNotBlank()) {
+                                val loadedPodcast = (vm.episodesState as? PreviewEpisodesState.Loaded)?.podcast
+                                val rawBio = loadedPodcast?.description?.takeIf { it.isNotBlank() }
+                                    ?: podcast.description.takeUnless {
+                                        it.isBlank() || Regex("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}").containsMatchIn(it.trim())
+                                    }
+
+                                if (!rawBio.isNullOrBlank()) {
                                     item(key = "BIO") {
-                                        val parsedBio = remember(podcast.description) {
+                                        val parsedBio = remember(rawBio) {
                                             AnnotatedString.fromHtml(
-                                                htmlString = podcast.description.replace("\n", "<br>")
+                                                htmlString = rawBio.replace("\n", "<br>")
                                             )
                                         }
                                         Column(

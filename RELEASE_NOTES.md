@@ -1,3 +1,13 @@
+# HushPod v1.2.7
+
+Fixes show descriptions in the Discover preview and moves Discover results above local episodes in Library search.
+
+## Discover & Library Search
+- **Real RSS descriptions in Discover preview**: Uses the preloaded RSS `<description>` instead of Apple's ISO `releaseDate` timestamp fallback.
+- **Discover above local episodes in Library search**: Places the **Discover ›** row between local shows and local episodes so global results are immediately visible, and links the **Discover ›** header directly to the Discover page even when Discover is hidden from the nav bar.
+
+---
+
 # HushPod v1.2.6
 
 Redesigns the Discover show preview sheet around immediate episode browsing and upgrades Library search with instant local + global Discover results.

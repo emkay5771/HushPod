@@ -26,8 +26,8 @@ android {
         applicationId = "app.hushpod"
         minSdk = 34
         targetSdk = 36
-        versionCode = 20
-        versionName = "1.2.6"
+        versionCode = 21
+        versionName = "1.2.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {

@@ -70,7 +70,8 @@ fun LibraryRoute(
 
     onClickPodcast: (origin: String) -> Unit,
     onClickEpisode: (episode: PodcastEpisodeModel) -> Unit,
-    onClickList: (listId: Int) -> Unit
+    onClickList: (listId: Int) -> Unit,
+    onClickDiscover: () -> Unit = {}
 ) {
     val db = LocalDatabase.current
     val vm = viewModel { LibraryViewModel(db) }
@@ -102,7 +103,8 @@ fun LibraryRoute(
             LibrarySearch(
                 scrollBehavior = scrollBehavior,
                 onClickPodcast = onClickPodcast,
-                onClickEpisode = onClickEpisode
+                onClickEpisode = onClickEpisode,
+                onClickDiscover = onClickDiscover
             )
         },
         floatingActionButton = {

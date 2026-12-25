@@ -246,14 +246,16 @@ fun Navigation(
 
                         onClickList = {
                             backStack.add(List(it))
-                        }
+                        },
+                        onClickDiscover = { backStack.add(Discover) }
                     )
                 }
 
                 is Search -> NavEntry(key) {
                     app.hushpod.ui.route.library.LibrarySearchRoute(
                         onClickPodcast = onClickPodcast,
-                        onClickEpisode = onClickEpisode
+                        onClickEpisode = onClickEpisode,
+                        onClickDiscover = { backStack.add(Discover) }
                     ) {
                         popOrHome()
                     }
