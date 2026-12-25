@@ -1857,7 +1857,8 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
 
-            if (player?.isPlaying == true) {
+            val isPlaying = withContext(Dispatchers.Main) { player?.isPlaying == true }
+            if (isPlaying) {
                 recordEpisodeHistory(origin, episodeId)
             }
         }
