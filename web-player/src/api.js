@@ -2,6 +2,7 @@
 // Matches /Users/mkievman/Documents/ChatGPT/HushPod-Cloud/gateway/src/routes/webSync*.ts
 
 const PROD_API_BASE = "https://api.hushpod.app";
+const STAGING_API_BASE = "https://api-staging.hushpod.app";
 
 export function resolveApiBase(loc = window.location) {
   const host = (loc?.hostname || "").toLowerCase();
@@ -10,6 +11,13 @@ export function resolveApiBase(loc = window.location) {
     const params = new URLSearchParams(loc?.search || "");
     const override = params.get("api");
     if (override) return override.replace(/\/+$/, "");
+  }
+  if (
+    host === "beta.hushpod.app" ||
+    host === "hushpod-web-staging.pages.dev" ||
+    host.endsWith(".hushpod-web-staging.pages.dev")
+  ) {
+    return STAGING_API_BASE;
   }
   return PROD_API_BASE;
 }
