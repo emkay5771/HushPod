@@ -1,4 +1,6 @@
 [versions]
+camerax = "1.7.0"
+zxing = "3.6.0"
 aboutLibraries = "14.0.0-b02" # Use the latest version
 agp = "9.1.1"
 billing = "9.1.0"
@@ -41,6 +43,10 @@ rssparser = "6.1.4"
 workRuntimeKtx = "2.11.1"
 
 [libraries]
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 aboutlibraries-core = { group = "com.mikepenz", name = "aboutlibraries-core", version.ref = "aboutLibraries" }
 aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "aboutLibraries" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }

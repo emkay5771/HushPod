@@ -12,7 +12,7 @@ import app.hushpod.utils.normalizeOrigin
 import app.hushpod.utils.rss.toPodcast
 import app.hushpod.utils.rss.toPodcastEpisode
 
-interface AddPodcastResult {
+sealed interface AddPodcastResult {
     data class Duplicate(val duplicate: PodcastModel) : AddPodcastResult
     data class Created(val podcast: PodcastModel) : AddPodcastResult
 }
@@ -138,7 +138,7 @@ class PodcastManager(
      * and turns an empty path into "/") in either direction - the stored
      * origin or the given one may be the rewritten one.
      */
-    private suspend fun findExisting(origin: String): PodcastModel? {
+    suspend fun findExisting(origin: String): PodcastModel? {
         db.podcasts().getSync(origin)?.let { return it }
 
         val normalized = origin.normalizeOrigin()

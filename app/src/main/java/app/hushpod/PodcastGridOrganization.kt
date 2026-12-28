@@ -29,6 +29,24 @@ data class PodcastGridState(
 )
 
 /**
+ * This grid with [folder] as another device saved it, at [position] among the folders. A show can be in
+ * one folder only, so its shows leave any other folder.
+ */
+fun PodcastGridState.withFolder(folder: PodcastFolder, position: Int): PodcastGridState {
+    val before = folders.firstOrNull { it.id == folder.id }
+    val others = folders.filter { it.id != folder.id }.map { it.copy(origins = it.origins - folder.origins.toSet()) }
+    val at = position.coerceIn(0, others.size)
+    val next = others.take(at) + folder.copy(origins = folder.origins.distinct()) + others.drop(at)
+    val inFolders = next.flatMapTo(HashSet()) { it.origins }
+    val takenOut = before?.origins.orEmpty().filter { it !in inFolders }
+    val order = customOrder.filterNot { it.removePrefix("podcast:") in folder.origins && it.startsWith("podcast:") }
+    return copy(
+        folders = next,
+        customOrder = (order + takenOut.map(PodcastGridOrganization::podcastKey) + PodcastGridOrganization.folderKey(folder.id)).distinct(),
+    )
+}
+
+/**
  * Persists Pocket Casts-style podcast folders and custom drag-and-drop grid order.
  * Also performs one-way sync to any Scanner stations linked via `source_folder_id`.
  */
@@ -84,6 +102,7 @@ object PodcastGridOrganization {
         }
     }
 
+    @Synchronized
     private fun save(
         context: Context,
         next: PodcastGridState,
@@ -112,9 +131,31 @@ object PodcastGridOrganization {
         }
     }
 
+    /** Saves a folder that was made or changed in a linked browser. */
+    @Synchronized
+    fun saveSyncedFolder(context: Context, folder: PodcastFolder, position: Int) {
+        val before = _state.value
+        val next = before.withFolder(folder, position)
+        val changed = next.folders.filter { f -> before.folders.firstOrNull { it.id == f.id }?.origins != f.origins }
+        save(context, next, changedFolderIds = changed.mapTo(HashSet()) { it.id })
+    }
+
+    /** A show turned out to live at another address than the one a folder knows it by. */
+    @Synchronized
+    fun replaceOrigin(context: Context, old: String, new: String) {
+        val folder = _state.value.folders.firstOrNull { old in it.origins } ?: return
+        val origins = folder.origins.map { if (it == old) new else it }.distinct()
+        save(
+            context,
+            _state.value.copy(folders = _state.value.folders.map { if (it.id == folder.id) it.copy(origins = origins) else it }),
+            changedFolderIds = setOf(folder.id),
+        )
+    }
+
     fun folderKey(folderId: String) = "folder:$folderId"
     fun podcastKey(origin: String) = "podcast:$origin"
 
+    @Synchronized
     fun createFolder(
         context: Context,
         name: String,
@@ -142,6 +183,7 @@ object PodcastGridOrganization {
         return newFolder
     }
 
+    @Synchronized
     fun renameFolder(context: Context, folderId: String, newName: String) {
         ensureInitSync(context)
         val cur = _state.value
@@ -151,6 +193,7 @@ object PodcastGridOrganization {
         save(context, cur.copy(folders = updated))
     }
 
+    @Synchronized
     fun deleteFolder(context: Context, folderId: String) {
         ensureInitSync(context)
         val cur = _state.value
@@ -166,6 +209,7 @@ object PodcastGridOrganization {
         )
     }
 
+    @Synchronized
     fun addPodcastToFolder(context: Context, origin: String, folderId: String) {
         ensureInitSync(context)
         val cur = _state.value
@@ -188,6 +232,7 @@ object PodcastGridOrganization {
         )
     }
 
+    @Synchronized
     fun removePodcastFromFolder(context: Context, origin: String, folderId: String) {
         ensureInitSync(context)
         val cur = _state.value
@@ -202,6 +247,7 @@ object PodcastGridOrganization {
         )
     }
 
+    @Synchronized
     fun reorderVisibleKeys(context: Context, visibleKeys: List<String>, fromIndex: Int, toIndex: Int) {
         ensureInitSync(context)
         if (fromIndex !in visibleKeys.indices || toIndex !in visibleKeys.indices || fromIndex == toIndex) return
@@ -213,6 +259,7 @@ object PodcastGridOrganization {
         save(context, cur.copy(customOrder = mutable + remaining))
     }
 
+    @Synchronized
     fun moveFolderPodcast(context: Context, folderId: String, origin: String, delta: Int) {
         ensureInitSync(context)
         val cur = _state.value
@@ -239,6 +286,7 @@ object PodcastGridOrganization {
         )
     }
 
+    @Synchronized
     fun moveFolder(context: Context, folderId: String, delta: Int) {
         ensureInitSync(context)
         val cur = _state.value

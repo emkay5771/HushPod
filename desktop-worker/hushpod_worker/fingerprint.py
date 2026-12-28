@@ -7,6 +7,7 @@ import re
 import threading
 import time
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional
@@ -19,6 +20,7 @@ SAMPLE_RATE = 16000
 HOP_SAMPLES = 1600  # 100 ms per frame (10 Hz)
 FRAME_MS = 100
 FFT_SIZE = 2048
+_FFT_BLOCK_FRAMES = 256
 NUM_BANDS = 17  # 16 energy-diff bits per frame
 MIN_RMS = 1e-3
 MIN_MATCH_FRAMES = 60  # 6.0 seconds
@@ -26,6 +28,7 @@ MAX_HAMMING_DIST = 2
 MAX_GAP_FRAMES = 3
 MIN_MATCH_RATIO = 0.80
 MIN_ANCHOR_VOTES = 16
+FINGERPRINT_MAGIC_V2 = b"HPF2"
 
 
 def _build_band_edges(sample_rate: int = SAMPLE_RATE, fft_size: int = FFT_SIZE, n_bands: int = NUM_BANDS) -> np.ndarray:
@@ -55,8 +58,9 @@ class EpisodeFingerprint:
 
     def to_bytes(self) -> bytes:
         n = len(self.hashes)
-        packed_active = np.packbits(self.active.astype(np.uint8)).tobytes()
-        header = n.to_bytes(4, "little") + self.duration_ms.to_bytes(8, "little")
+        # v2 ("HPF2"): LSB-first active bitorder, matching Android AudioFingerprinter.kt.
+        packed_active = np.packbits(self.active.astype(np.uint8), bitorder="little").tobytes()
+        header = FINGERPRINT_MAGIC_V2 + n.to_bytes(4, "little") + self.duration_ms.to_bytes(8, "little")
         payload = header + self.hashes.astype("<u2", copy=False).tobytes() + packed_active
         return zlib.compress(payload, level=6)
 
@@ -70,12 +74,20 @@ class EpisodeFingerprint:
         episode_id: str = "",
     ) -> "EpisodeFingerprint":
         raw = zlib.decompress(data)
-        n = int.from_bytes(raw[0:4], "little")
-        duration_ms = int.from_bytes(raw[4:12], "little")
-        hash_end = 12 + n * 2
-        hashes = np.frombuffer(raw[12:hash_end], dtype="<u2").copy()
+        if raw[:4] == FINGERPRINT_MAGIC_V2:
+            offset = 4
+            bitorder = "little"
+        else:
+            # Legacy v1 (no magic header): MSB-first active bitorder.
+            offset = 0
+            bitorder = "big"
+        n = int.from_bytes(raw[offset : offset + 4], "little")
+        duration_ms = int.from_bytes(raw[offset + 4 : offset + 12], "little")
+        hash_start = offset + 12
+        hash_end = hash_start + n * 2
+        hashes = np.frombuffer(raw[hash_start:hash_end], dtype="<u2").copy()
         packed = np.frombuffer(raw[hash_end:], dtype=np.uint8)
-        active = np.unpackbits(packed)[:n].astype(bool)
+        active = np.unpackbits(packed, bitorder=bitorder)[:n].astype(bool)
         return cls(
             file_sha256=file_sha256,
             podcast_key=podcast_key,
@@ -125,17 +137,17 @@ def compute_fingerprint(
         strides=(stride * HOP_SAMPLES, stride),
     )
 
-    rms = np.sqrt(np.mean(frames * frames, axis=1))
-    active = rms >= MIN_RMS
-
-    windowed = frames * _HANN_WINDOW
-    spec = np.abs(np.fft.rfft(windowed, axis=1))
-    power = spec * spec
-
+    # Small blocks give the same result as one pass without ~500 MB of temporary arrays on a long show.
+    active = np.empty(n_frames, dtype=bool)
     band_energy = np.empty((n_frames, NUM_BANDS), dtype=np.float32)
-    for b in range(NUM_BANDS):
-        lo, hi = int(_BAND_EDGES[b]), int(_BAND_EDGES[b + 1])
-        band_energy[:, b] = np.log1p(np.mean(power[:, lo:hi], axis=1))
+    for i in range(0, n_frames, _FFT_BLOCK_FRAMES):
+        block = frames[i : i + _FFT_BLOCK_FRAMES]
+        active[i : i + len(block)] = np.sqrt(np.mean(block * block, axis=1)) >= MIN_RMS
+        spec = np.abs(np.fft.rfft(block * _HANN_WINDOW, axis=1))
+        power = spec * spec
+        for b in range(NUM_BANDS):
+            lo, hi = int(_BAND_EDGES[b]), int(_BAND_EDGES[b + 1])
+            band_energy[i : i + len(block), b] = np.log1p(np.mean(power[:, lo:hi], axis=1))
 
     # Spectral contrast across adjacent bands, then temporal diff across consecutive frames
     freq_diff = band_energy[:, 1:] - band_energy[:, :-1]  # (n_frames, 16)
@@ -618,3 +630,311 @@ class FingerprintStore:
             if self.index_path.exists():
                 self.index_path.unlink(missing_ok=True)
             return count
+
+
+# ---------------------------------------------------------------------------
+# Phase 3: Same-episode DAI alignment (10-phase, tolerant 3-second windows)
+# ---------------------------------------------------------------------------
+
+DAI_NUM_PHASES = 10  # 0, 10, 20, ..., 90 ms starting offsets within the 100 ms hop
+DAI_PHASE_STEP_SAMPLES = HOP_SAMPLES // DAI_NUM_PHASES  # 160 samples = 10 ms at 16 kHz
+DAI_WINDOW_FRAMES = 30  # 3.0 seconds
+DAI_WINDOW_STEP_FRAMES = 10  # 1.0 second stride
+DAI_MAX_HAMMING = 3
+DAI_MIN_WINDOW_MATCH_RATIO = 0.72
+DAI_MIN_RUN_FRAMES = 30  # >= 3.0 seconds
+DAI_MAX_CANDIDATES = 16
+DAI_MAX_EDITS = 8  # more small edits than this means another version of the show, e.g. a censored one
+DAI_EDIT_MIN_FRAMES = 2  # identical audio almost never differs for 2+ frames in a row
+
+
+@dataclass(frozen=True)
+class SameEpisodeMatchRun:
+    query_start_ms: int
+    query_end_ms: int
+    ref_start_ms: int
+    ref_end_ms: int
+    offset_ms: int  # query_start_ms - ref_start_ms
+    phase_ms: int
+    match_ratio: float
+
+
+@dataclass(frozen=True)
+class SameEpisodeAlignment:
+    matched_runs: list[SameEpisodeMatchRun]
+    unmatched_gaps: list[tuple[int, int]]  # (start_ms, end_ms) on query timeline
+    coverage_ratio: float
+    query_duration_ms: int
+    ref_duration_ms: int
+    # Short spots inside matched runs where the two files differ, e.g. one bleeped word (query timeline)
+    edited_ranges: tuple[tuple[int, int], ...] = ()
+
+
+def compute_episode_fingerprint_from_path(
+    audio_path: Path,
+    *,
+    file_sha256: str = "",
+    podcast_key: str = "",
+    episode_id: str = "",
+) -> EpisodeFingerprint:
+    """Decodes audio_path to 16 kHz mono PCM and computes its EpisodeFingerprint."""
+    from .audio import decode_audio_16k_mono
+
+    pcm, _duration_sec = decode_audio_16k_mono(audio_path)
+    return compute_fingerprint(
+        pcm,
+        file_sha256=file_sha256,
+        podcast_key=podcast_key,
+        episode_id=episode_id,
+    )
+
+
+def _discover_candidate_offsets(
+    query_fp: EpisodeFingerprint,
+    ref_inv: dict[int, list[int]],
+    max_candidates: int = DAI_MAX_CANDIDATES,
+) -> list[tuple[int, int]]:
+    """Returns top (offset_frames, votes) pairs where offset = q_frame - r_frame."""
+    votes: dict[int, int] = {}
+    q_hashes = query_fp.hashes
+    q_active = query_fp.active
+    for q_idx in range(len(q_hashes)):
+        if not q_active[q_idx]:
+            continue
+        h = int(q_hashes[q_idx])
+        if h == 0:
+            continue
+        r_indices = ref_inv.get(h)
+        if not r_indices:
+            continue
+        for r_idx in r_indices:
+            off = q_idx - r_idx
+            votes[off] = votes.get(off, 0) + 1
+    if not votes:
+        return []
+    ranked = sorted(votes.items(), key=lambda kv: kv[1], reverse=True)
+    # Suppress near-duplicate offsets within +/-2 frames (prefer strongest vote)
+    chosen: list[tuple[int, int]] = []
+    for off, cnt in ranked:
+        if cnt < MIN_ANCHOR_VOTES:
+            break
+        if any(abs(off - c_off) <= 2 for c_off, _ in chosen):
+            continue
+        chosen.append((off, cnt))
+        if len(chosen) >= max_candidates:
+            break
+    return chosen
+
+
+def align_same_episode_dai(
+    query_pcm_16k: np.ndarray,
+    ref_fp: EpisodeFingerprint,
+    *,
+    sample_rate: int = SAMPLE_RATE,
+    num_phases: int = DAI_NUM_PHASES,
+    window_frames: int = DAI_WINDOW_FRAMES,
+    min_run_frames: int = DAI_MIN_RUN_FRAMES,
+    max_hamming: int = DAI_MAX_HAMMING,
+    min_window_match_ratio: float = DAI_MIN_WINDOW_MATCH_RATIO,
+) -> SameEpisodeAlignment:
+    """Aligns User B's PCM against User A's cached EpisodeFingerprint (no User A audio needed).
+
+    Uses 10 phase-shifted fingerprints (0, 10, ..., 90 ms) and tolerant 3-second windows
+    so DAI splices that are not multiples of 100 ms still stitch into contiguous runs
+    at +/-5 ms precision without fragmenting into dozens of pieces.
+    """
+    if query_pcm_16k.ndim != 1:
+        query_pcm_16k = np.mean(query_pcm_16k, axis=-1)
+    pcm = np.asarray(query_pcm_16k, dtype=np.float32)
+    query_dur_ms = int(round(len(pcm) * 1000.0 / sample_rate))
+
+    if len(pcm) < FFT_SIZE or len(ref_fp.hashes) < min_run_frames:
+        return SameEpisodeAlignment(
+            matched_runs=[],
+            unmatched_gaps=[(0, query_dur_ms)] if query_dur_ms > 0 else [],
+            coverage_ratio=0.0,
+            query_duration_ms=query_dur_ms,
+            ref_duration_ms=ref_fp.duration_ms,
+        )
+
+    # Build inverted index of active hashes in reference fingerprint
+    ref_inv: dict[int, list[int]] = {}
+    r_hashes = ref_fp.hashes
+    r_active = ref_fp.active
+    for r_idx in range(len(r_hashes)):
+        if not r_active[r_idx]:
+            continue
+        h = int(r_hashes[r_idx])
+        if h == 0:
+            continue
+        lst = ref_inv.get(h)
+        if lst is None:
+            ref_inv[h] = [r_idx]
+        elif len(lst) < 64:
+            lst.append(r_idx)
+
+    phase_step = HOP_SAMPLES // num_phases
+    candidate_runs: list[SameEpisodeMatchRun] = []
+    phase_fps: dict[int, EpisodeFingerprint] = {}
+
+    offsets_in_samples = [i * phase_step for i in range(num_phases) if len(pcm) - i * phase_step >= FFT_SIZE]
+    with ThreadPoolExecutor(max_workers=2) as pool:  # numpy releases the GIL inside the FFT
+        computed = list(pool.map(lambda o: compute_fingerprint(pcm[o:], sample_rate=sample_rate), offsets_in_samples))
+
+    for sample_offset, q_fp in zip(offsets_in_samples, computed):
+        phase_ms = int(round(sample_offset * 1000.0 / sample_rate))
+        if len(q_fp.hashes) < min_run_frames:
+            continue
+        phase_fps[phase_ms] = q_fp
+
+        offsets = _discover_candidate_offsets(q_fp, ref_inv)
+        if not offsets:
+            continue
+
+        q_h = q_fp.hashes
+        q_a = q_fp.active
+        n_q = len(q_h)
+        n_r = len(r_hashes)
+
+        for off, _votes in offsets:
+            q_lo = max(0, off)
+            q_hi = min(n_q, n_r + off)
+            span_len = q_hi - q_lo
+            if span_len < min_run_frames:
+                continue
+
+            q_slice_h = q_h[q_lo:q_hi]
+            r_slice_h = r_hashes[q_lo - off : q_hi - off]
+            both_active = q_a[q_lo:q_hi] & r_active[q_lo - off : q_hi - off]
+
+            xor = np.bitwise_xor(q_slice_h, r_slice_h)
+            ham = _POPCOUNT_LUT[xor]
+            frame_ok = both_active & (ham <= max_hamming)
+
+            # Evaluate tolerant 3-second sliding windows
+            win = min(window_frames, span_len)
+            step = max(1, min(DAI_WINDOW_STEP_FRAMES, win // 2))
+            good_mask = np.zeros(span_len, dtype=bool)
+            for w_start in range(0, span_len - win + 1, step):
+                w_end = w_start + win
+                w_active = int(both_active[w_start:w_end].sum())
+                if w_active < max(5, win // 4):
+                    continue
+                ratio = float(frame_ok[w_start:w_end].sum()) / float(w_active)
+                if ratio >= min_window_match_ratio:
+                    good_mask[w_start:w_end] = True
+
+            # Extract contiguous True runs from good_mask
+            idx = 0
+            while idx < span_len:
+                if not good_mask[idx]:
+                    idx += 1
+                    continue
+                end = idx
+                while end < span_len and good_mask[end]:
+                    end += 1
+                # Trim non-matching frames strictly at the outer edges
+                while idx < end and not frame_ok[idx]:
+                    idx += 1
+                while end > idx and not frame_ok[end - 1]:
+                    end -= 1
+                run_len = end - idx
+                if run_len >= min_run_frames:
+                    act_cnt = int(both_active[idx:end].sum())
+                    ratio = float(frame_ok[idx:end].sum()) / float(max(1, act_cnt))
+                    q_start_frame = q_lo + idx
+                    q_end_frame = q_lo + end
+                    r_start_frame = q_start_frame - off
+                    r_end_frame = q_end_frame - off
+                    q_start_ms = phase_ms + q_start_frame * FRAME_MS
+                    q_end_ms = min(query_dur_ms, phase_ms + q_end_frame * FRAME_MS)
+                    r_start_ms = r_start_frame * FRAME_MS
+                    r_end_ms = min(ref_fp.duration_ms, r_end_frame * FRAME_MS)
+                    offset_ms = q_start_ms - r_start_ms
+                    candidate_runs.append(
+                        SameEpisodeMatchRun(
+                            query_start_ms=q_start_ms,
+                            query_end_ms=q_end_ms,
+                            ref_start_ms=r_start_ms,
+                            ref_end_ms=r_end_ms,
+                            offset_ms=offset_ms,
+                            phase_ms=phase_ms,
+                            match_ratio=ratio,
+                        )
+                    )
+                idx = end
+
+    if not candidate_runs:
+        return SameEpisodeAlignment(
+            matched_runs=[],
+            unmatched_gaps=[(0, query_dur_ms)] if query_dur_ms > 0 else [],
+            coverage_ratio=0.0,
+            query_duration_ms=query_dur_ms,
+            ref_duration_ms=ref_fp.duration_ms,
+        )
+
+    # Greedily select best non-overlapping runs (preferring longest * highest match_ratio)
+    candidate_runs.sort(
+        key=lambda r: ((r.query_end_ms - r.query_start_ms) * r.match_ratio, r.match_ratio),
+        reverse=True,
+    )
+    selected: list[SameEpisodeMatchRun] = []
+    for cand in candidate_runs:
+        overlaps = any(
+            not (cand.query_end_ms <= s.query_start_ms or cand.query_start_ms >= s.query_end_ms)
+            for s in selected
+        )
+        if not overlaps:
+            selected.append(cand)
+    selected.sort(key=lambda r: r.query_start_ms)
+
+    # Compute unmatched gaps covering [0, query_dur_ms]
+    gaps: list[tuple[int, int]] = []
+    cursor = 0
+    matched_ms = 0
+    for r in selected:
+        if r.query_start_ms > cursor:
+            gaps.append((cursor, r.query_start_ms))
+        matched_ms += max(0, r.query_end_ms - r.query_start_ms)
+        cursor = max(cursor, r.query_end_ms)
+    if cursor < query_dur_ms:
+        gaps.append((cursor, query_dur_ms))
+
+    coverage = float(matched_ms) / float(max(1, query_dur_ms))
+    return SameEpisodeAlignment(
+        matched_runs=selected,
+        unmatched_gaps=gaps,
+        coverage_ratio=coverage,
+        query_duration_ms=query_dur_ms,
+        ref_duration_ms=ref_fp.duration_ms,
+        edited_ranges=_find_edited_ranges(selected, phase_fps, ref_fp, max_hamming),
+    )
+
+
+def _find_edited_ranges(
+    runs: list[SameEpisodeMatchRun],
+    phase_fps: dict[int, EpisodeFingerprint],
+    ref_fp: EpisodeFingerprint,
+    max_hamming: int,
+) -> tuple[tuple[int, int], ...]:
+    """Finds short differences the tolerant 3 s windows let through, such as a bleep over one word."""
+    out: list[tuple[int, int]] = []
+    for r in runs:
+        q_fp = phase_fps[r.phase_ms]
+        q0 = (r.query_start_ms - r.phase_ms) // FRAME_MS
+        r0 = r.ref_start_ms // FRAME_MS
+        n = min((r.query_end_ms - r.query_start_ms) // FRAME_MS, len(q_fp.hashes) - q0, len(ref_fp.hashes) - r0)
+        if n <= 0:
+            continue
+        q_act, r_act = q_fp.active[q0 : q0 + n], ref_fp.active[r0 : r0 + n]
+        ham = _POPCOUNT_LUT[np.bitwise_xor(q_fp.hashes[q0 : q0 + n], ref_fp.hashes[r0 : r0 + n])]
+        bad = np.concatenate(([False], (q_act != r_act) | (q_act & r_act & (ham > max_hamming)), [False]))
+        edges = np.flatnonzero(bad[1:] != bad[:-1])
+        for lo, hi in zip(edges[::2], edges[1::2]):
+            if hi - lo >= DAI_EDIT_MIN_FRAMES:
+                out.append((r.query_start_ms + int(lo) * FRAME_MS, r.query_start_ms + int(hi) * FRAME_MS))
+    return tuple(sorted(out))
+
+
+_POPCOUNT_LUT = np.array([bin(i).count("1") for i in range(65536)], dtype=np.uint8)
+

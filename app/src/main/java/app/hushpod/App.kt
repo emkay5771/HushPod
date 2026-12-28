@@ -28,8 +28,13 @@ class App : Application(), SingletonImageLoader.Factory {
         app.hushpod.background.PlaybackStatePrefs.loadActiveSource(this)
 
         if (app.hushpod.billing.HushCastCloudFeature.enabled) {
+            // Register Web Sync secret auth provider before anything touches CloudEntitlementRepository (#5).
+            app.hushpod.api.sync.websync.WebSyncKeyStore(this).registerCloudAuthProvider()
             // Register DesktopWorkerClient.cloudTokenRefresher early for background WorkManager jobs.
             app.hushpod.billing.HushCastBillingGraph.entitlementRepository(this)
+            MainScope().launch(kotlinx.coroutines.Dispatchers.IO) {
+                app.hushpod.api.sync.websync.WebSyncTriggers.start(this@App)
+            }
         }
         MainScope().launch {
             app.hushpod.background.HushCastEngineBridge.loadFromSettings(settingsRepository)
@@ -76,6 +81,9 @@ class App : Application(), SingletonImageLoader.Factory {
                     MainScope().launch(kotlinx.coroutines.Dispatchers.IO) {
                         app.hushpod.billing.HushCastBillingGraph.billingProvider(this@App)
                             .reconcilePendingPurchases()
+                    }
+                    MainScope().launch(kotlinx.coroutines.Dispatchers.IO) {
+                        app.hushpod.api.sync.websync.WebSyncTriggers.onAppOpened(this@App)
                     }
                 }
                 if (foregroundSyncScheduled) return

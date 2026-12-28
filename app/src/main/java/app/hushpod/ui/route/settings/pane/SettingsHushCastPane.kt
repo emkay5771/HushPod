@@ -135,6 +135,8 @@ import app.hushpod.ui.component.settings.SettingsSwitchListItem
 import app.hushpod.ui.component.settings.settingsGroup
 import app.hushpod.ui.helper.LocalSettingsRepository
 import app.hushpod.ui.hushcast.HushCastLabels
+import app.hushpod.ui.qr.QrScanResult
+import app.hushpod.ui.qr.rememberQrScanner
 import app.hushpod.ui.route.settings.SettingsPaneKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -1218,6 +1220,58 @@ fun SettingsHushCastPane(
                 var desktopToken by remember { mutableStateOf(HushCastPrefs.getSelfHostedWorkerToken(context)) }
                 var desktopStatus by remember { mutableStateOf<String?>(null) }
                 var desktopBusy by remember { mutableStateOf(false) }
+                val scanWorkerQr = rememberQrScanner { result ->
+                    when (result) {
+                        QrScanResult.Cancelled -> {
+                            desktopStatus = null
+                            desktopBusy = false
+                        }
+
+                        is QrScanResult.Unavailable -> {
+                            desktopStatus = "QR scanner unavailable (${result.reason ?: "unknown reason"})."
+                            desktopBusy = false
+                        }
+
+                        is QrScanResult.Found -> {
+                            val parsed = parseWorkerPairingPayload(result.text)
+                            if (parsed == null) {
+                                desktopStatus = "Unrecognized QR code."
+                                desktopBusy = false
+                                return@rememberQrScanner
+                            }
+                            val (scannedUrl, scannedToken) = parsed
+                            desktopUrl = scannedUrl
+                            HushCastPrefs.setDesktopWorkerUrl(context, scannedUrl)
+                            if (scannedToken.isNotBlank()) {
+                                desktopToken = scannedToken
+                                HushCastPrefs.setDesktopWorkerToken(context, scannedToken)
+                            }
+                            desktopStatus = "Scanned $scannedUrl — verifying…"
+                            scope.launch {
+                                try {
+                                    val effectiveToken = scannedToken.ifBlank { desktopToken }
+                                    val health = app.hushpod.automute.desktop.DesktopWorkerClient.healthCheck(scannedUrl, effectiveToken)
+                                    val authErr = runCatching {
+                                        app.hushpod.automute.desktop.DesktopWorkerClient.listReadyEpisodes(scannedUrl, effectiveToken)
+                                    }.exceptionOrNull()
+                                    desktopStatus = if (authErr != null) {
+                                        "Server reachable (${health.hostname}), but auth failed: ${authErr.message ?: authErr.javaClass.simpleName}"
+                                    } else {
+                                        val outdatedNote = if (
+                                            health.apiVersion < app.hushpod.automute.desktop.DesktopWorkerClient.MIN_WORKER_API_VERSION ||
+                                            health.pipelineVersion < app.hushpod.automute.pipeline.AutoMuteAnalyzer.CURRENT_PIPELINE_VERSION
+                                        ) " • Worker outdated (update recommended)" else ""
+                                        "Connected: ${health.hostname} (${health.accelerator.uppercase()}) • ${health.whisperModel}$outdatedNote"
+                                    }
+                                } catch (t: Throwable) {
+                                    desktopStatus = "Saved QR config, but connection check failed: ${t.message ?: t.javaClass.simpleName}"
+                                } finally {
+                                    desktopBusy = false
+                                }
+                            }
+                        }
+                    }
+                }
                 var cloudStatus by remember { mutableStateOf<String?>(null) }
                 var cloudBusy by remember { mutableStateOf(false) }
                 var autoDownloadMethod by remember { mutableStateOf(HushCastPrefs.getAutoDownloadMethod(context)) }
@@ -1409,57 +1463,7 @@ fun SettingsHushCastPane(
                                                 onClick = {
                                                     desktopBusy = true
                                                     desktopStatus = "Opening QR scanner…"
-                                                    val options = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
-                                                        .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE)
-                                                        .build()
-                                                    com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(context, options)
-                                                        .startScan()
-                                                        .addOnSuccessListener { barcode ->
-                                                            val parsed = parseWorkerPairingPayload(barcode.rawValue.orEmpty())
-                                                            if (parsed == null) {
-                                                                desktopStatus = "Unrecognized QR code."
-                                                                desktopBusy = false
-                                                                return@addOnSuccessListener
-                                                            }
-                                                            val (scannedUrl, scannedToken) = parsed
-                                                            desktopUrl = scannedUrl
-                                                            HushCastPrefs.setDesktopWorkerUrl(context, scannedUrl)
-                                                            if (scannedToken.isNotBlank()) {
-                                                                desktopToken = scannedToken
-                                                                HushCastPrefs.setDesktopWorkerToken(context, scannedToken)
-                                                            }
-                                                            desktopStatus = "Scanned $scannedUrl — verifying…"
-                                                            scope.launch {
-                                                                try {
-                                                                    val effectiveToken = scannedToken.ifBlank { desktopToken }
-                                                                    val health = app.hushpod.automute.desktop.DesktopWorkerClient.healthCheck(scannedUrl, effectiveToken)
-                                                                    val authErr = runCatching {
-                                                                        app.hushpod.automute.desktop.DesktopWorkerClient.listReadyEpisodes(scannedUrl, effectiveToken)
-                                                                    }.exceptionOrNull()
-                                                                    desktopStatus = if (authErr != null) {
-                                                                        "Server reachable (${health.hostname}), but auth failed: ${authErr.message ?: authErr.javaClass.simpleName}"
-                                                                    } else {
-                                                                        val outdatedNote = if (
-                                                                            health.apiVersion < app.hushpod.automute.desktop.DesktopWorkerClient.MIN_WORKER_API_VERSION ||
-                                                                            health.pipelineVersion < app.hushpod.automute.pipeline.AutoMuteAnalyzer.CURRENT_PIPELINE_VERSION
-                                                                        ) " • Worker outdated (update recommended)" else ""
-                                                                        "Connected: ${health.hostname} (${health.accelerator.uppercase()}) • ${health.whisperModel}$outdatedNote"
-                                                                    }
-                                                                } catch (t: Throwable) {
-                                                                    desktopStatus = "Saved QR config, but connection check failed: ${t.message ?: t.javaClass.simpleName}"
-                                                                } finally {
-                                                                    desktopBusy = false
-                                                                }
-                                                            }
-                                                        }
-                                                        .addOnCanceledListener {
-                                                            desktopStatus = null
-                                                            desktopBusy = false
-                                                        }
-                                                        .addOnFailureListener { e ->
-                                                            desktopStatus = "QR scanner unavailable (${e.message ?: "no Play Services"})."
-                                                            desktopBusy = false
-                                                        }
+                                                    scanWorkerQr()
                                                 }
                                             ) { Text("Scan QR") }
                                             OutlinedButton(

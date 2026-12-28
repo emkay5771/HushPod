@@ -1,0 +1,250 @@
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import { FakeAudio, FakeAudioContext } from "./helpers.mjs";
+import { identicalAlignment } from "../src/alignment.js";
+import { HushAudioEngine } from "../src/audioEngine.js";
+import { PlayerController } from "../src/playerController.js";
+
+const A = { feedUrl: "https://a.example/feed", guid: "a", title: "Episode A", audioUrl: "https://a.example/a.mp3" };
+const B = { feedUrl: "https://a.example/feed", guid: "b", title: "Episode B", audioUrl: "" };
+const matched = (src, extra = {}) => ({
+  state: "matched",
+  src,
+  segments: [{ start_ms: 1000, end_ms: 1500, action: "bleep", label: "word" }],
+  alignment: identicalAlignment(),
+  kind: "identical",
+  message: "",
+  release() {},
+  ...extra,
+});
+const unscanned = (src, message = "Your phone hasn't scanned this episode.") => ({
+  state: "unscanned",
+  src,
+  segments: [],
+  alignment: null,
+  kind: "direct",
+  message,
+  release() {},
+});
+
+// The engine checks for filtered words every 30 ms while it plays. Stop it, or the tests never end.
+const engines = [];
+afterEach(() => engines.splice(0).forEach((engine) => engine._stopScheduler()));
+
+function setup(results, { playback = null } = {}) {
+  const audio = new FakeAudio();
+  const seen = { status: "", state: "", saved: [], title: "", finished: null };
+  let controller = null;
+  const engine = new HushAudioEngine(audio, {
+    onStateChange: (s) => (seen.state = s),
+    onError: async () => {
+      if (!(await controller.handleAudioError())) seen.status = "Audio could not be loaded";
+    },
+  });
+  engines.push(engine);
+  let time = 1_000_000;
+  controller = new PlayerController({
+    engine,
+    api: { getSignedAudioUrl: async () => "https://r2.example/new-link" },
+    sync: {
+      findSegments: () => ({ file_sha256: "a".repeat(64) }),
+      findPlayback: () => playback,
+      savePlayback: (episode, record) => seen.saved.push({ guid: episode.guid, ...record }),
+    },
+    load: async (episode, _record, { signal }) => {
+      const result = results[episode.guid];
+      const value = typeof result === "function" ? await result(signal) : result;
+      if (value instanceof Error) throw value;
+      return value;
+    },
+    onStatus: (s) => (seen.status = s),
+    onEpisode: (e) => (seen.title = e.title),
+    onFinished: (e) => (seen.finished = e),
+    now: () => time,
+  });
+  return { audio, engine, controller, seen, tick: (ms) => (time += ms) };
+}
+
+test("picking an episode with no audio stops the one that was playing (#32)", async () => {
+  const { audio, engine, controller, seen } = setup({ a: matched("blob:a"), b: unscanned("") });
+  await controller.open(A, { autoplay: true });
+  assert.equal(audio.paused, false);
+
+  await controller.open(B, { autoplay: true });
+  assert.equal(seen.title, "Episode B");
+  assert.equal(audio.paused, true);
+  assert.equal(audio.src, "");
+  assert.equal(engine.hasAudio, false);
+  // Nothing to play, so neither button may start the old audio again.
+  assert.equal(await controller.play(), false);
+  assert.equal(await controller.play({ userChoseUnfiltered: true }), false);
+  assert.deepEqual(audio.playedSources, ["blob:a"]);
+});
+
+test("the old episode stops at once, even while the next one is still loading (#32)", async () => {
+  let finishLoading;
+  const { audio, controller, seen } = setup({
+    a: matched("blob:a"),
+    b: () => new Promise((resolve) => (finishLoading = () => resolve(matched("blob:b")))),
+  });
+  await controller.open(A, { autoplay: true });
+  const opening = controller.open(B, { autoplay: true });
+  assert.equal(audio.paused, true);
+  assert.equal(audio.src, "");
+  assert.equal(seen.state, "preparing");
+  assert.equal(await controller.play(), false);
+  finishLoading();
+  await opening;
+  assert.equal(audio.src, "blob:b");
+});
+
+test("a slow episode can't replace the one picked after it", async () => {
+  let finishSlow;
+  let released = false;
+  const { audio, controller } = setup({
+    b: () => new Promise((resolve) => (finishSlow = () => resolve(matched("blob:slow", { release: () => (released = true) })))),
+    a: matched("blob:a"),
+  });
+  const slow = controller.open(B, { autoplay: true });
+  await controller.open(A, { autoplay: true });
+  finishSlow();
+  assert.equal(await slow, false);
+  assert.equal(audio.src, "blob:a");
+  assert.equal(released, true);
+});
+
+test("old messages go away when an episode is picked and when it plays (#32)", async () => {
+  const { audio, controller, seen } = setup({ a: matched("blob:a"), b: unscanned("https://x.example/b.mp3") });
+  await controller.open(B);
+  assert.match(seen.status, /hasn't scanned/);
+  await controller.play();
+  assert.match(seen.status, /without filtering/);
+
+  await controller.open(A);
+  assert.equal(seen.status, "");
+  audio.fail();
+  await new Promise((r) => setTimeout(r));
+  assert.match(seen.status, /could not be loaded/);
+  await controller.open(A, { autoplay: true });
+  assert.equal(seen.status, "");
+});
+
+test("nothing plays after an audio error until the episode is loaded again (#32)", async () => {
+  const { audio, engine, controller, seen } = setup({ a: matched("blob:a") });
+  await controller.open(A);
+  audio.fail();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(engine.filterState, "error");
+  assert.equal(await controller.play(), false);
+  assert.equal(await controller.play({ userChoseUnfiltered: true }), false);
+  assert.deepEqual(audio.playedSources, []);
+  assert.match(seen.status, /Choose it again/);
+  await controller.open(A);
+  assert.equal(await controller.play(), true);
+});
+
+test("a load that fails says so and leaves nothing playing", async () => {
+  const { audio, controller, seen } = setup({ a: matched("blob:a"), b: new Error("boom") });
+  await controller.open(A, { autoplay: true });
+  assert.equal(await controller.open(B), false);
+  assert.equal(audio.src, "");
+  assert.equal(seen.state, "error");
+  assert.match(seen.status, /couldn't be loaded/);
+});
+
+test("an unscanned episode plays only after the listener chooses to", async () => {
+  const { audio, controller, seen } = setup({ b: unscanned("https://x.example/b.mp3") });
+  await controller.open(B, { autoplay: true });
+  assert.deepEqual(audio.playedSources, []);
+  assert.equal(await controller.play({ userChoseUnfiltered: true }), true);
+  assert.equal(seen.state, "unfiltered");
+});
+
+test("a filtered word is silenced and bleeped", async () => {
+  const { audio, engine, controller } = setup({ a: matched("blob:a") });
+  await controller.open(A, { autoplay: true });
+  engine.resetSchedule();
+  audio.at(0.9);
+  const ctx = FakeAudioContext.last;
+  assert.equal(ctx.tones.length, 1);
+  assert.ok(Math.abs(ctx.tones[0] - 0.1) < 1e-9);
+  assert.ok(engine.gainNode.gain.events.some(([value]) => value === 0));
+  engine.pause();
+});
+
+test("the position is saved in the phone's time, and used when the episode is opened again", async () => {
+  const alignment = {
+    pieces: [{ phoneStartMs: 10_000, phoneEndMs: 3_000_000, offsetMs: 7_000 }],
+    coverage: 1,
+    durationMs: 3_007_000,
+    unchecked: [],
+  };
+  const { audio, controller, seen, tick } = setup(
+    { a: matched("blob:a", { alignment, kind: "aligned" }) },
+    { playback: { positionMs: 60_000, played: false } }
+  );
+  await controller.open(A);
+  audio.ready(3007);
+  assert.equal(audio.currentTime, 67);
+  // Opening an episode without playing it must not count as listening.
+  audio.at(67);
+  assert.equal(seen.saved.length, 0);
+
+  await controller.play();
+  tick(31_000);
+  audio.at(98);
+  assert.equal(seen.saved.length, 1);
+  assert.equal(seen.saved[0].positionMs, 91_000);
+  assert.equal(seen.saved[0].approximate, false);
+  audio.at(120);
+  assert.equal(seen.saved.length, 1, "saves every 30 seconds, not every tick");
+  audio.pause();
+  assert.equal(seen.saved.at(-1).positionMs, 113_000);
+});
+
+test("a finished episode is marked played", async () => {
+  const { audio, controller, seen } = setup({ a: matched("blob:a") });
+  await controller.open(A, { autoplay: true });
+  audio.ready(100);
+  audio.at(100);
+  audio.paused = true;
+  audio.dispatchEvent(new Event("pause"));
+  audio.dispatchEvent(new Event("ended"));
+  assert.deepEqual(seen.saved.map((s) => [s.played, s.positionMs]), [[true, 0]]);
+  assert.equal(seen.finished, A);
+});
+
+test("a cloud link that ran out is replaced, and playback carries on where it was", async () => {
+  const { audio, controller, seen } = setup({ a: matched("https://r2.example/old-link", { kind: "signed" }) });
+  await controller.open(A, { autoplay: true });
+  audio.ready(3600);
+  audio.at(1200);
+  audio.fail();
+  await new Promise((r) => setTimeout(r));
+  audio.ready(3600);
+  assert.equal(audio.src, "https://r2.example/new-link");
+  assert.equal(audio.currentTime, 1200);
+  assert.equal(audio.paused, false);
+  assert.equal(seen.state, "matched");
+});
+
+test("the volume and mute cover the bleeps too, not only the show", async () => {
+  const engine = new HushAudioEngine(new FakeAudio());
+  engine.setVolume(0.4); // Set before anything has played.
+  engine.setEpisode(matched("blob:a"));
+  await engine.play();
+  const ctx = FakeAudioContext.last;
+  assert.equal(engine.outNode.gain.value, 0.4);
+  engine.audio.at(0.9);
+  const [bleep] = ctx.oscillators;
+  assert.equal(bleep.to.to, engine.outNode);
+  assert.equal(engine.gainNode.to, engine.outNode);
+  assert.equal(engine.outNode.to, ctx.destination);
+  engine.setVolume(0.4, true);
+  assert.equal(engine.outNode.gain.value, 0);
+  engine.resetSchedule(); // Seeking or pausing doesn't bring the sound back.
+  assert.equal(engine.outNode.gain.value, 0);
+  engine.setVolume(0.4);
+  assert.equal(engine.outNode.gain.value, 0.4);
+  engine.pause();
+});

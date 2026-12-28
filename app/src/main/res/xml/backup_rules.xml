@@ -7,5 +7,6 @@
 -->
 <full-backup-content>
     <exclude domain="sharedpref" path="hushcast_engine_prefs.xml"/>
+    <exclude domain="sharedpref" path="hushpod_web_sync_secure.xml"/>
     <exclude domain="file" path="datastore/"/>
 </full-backup-content>

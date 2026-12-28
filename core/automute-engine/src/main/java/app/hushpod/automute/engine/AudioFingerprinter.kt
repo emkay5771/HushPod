@@ -44,7 +44,9 @@ object AudioFingerprinter {
         fun toCompressedBytes(): ByteArray {
             val n = hashes.size
             val packedLen = (n + 7) / 8
-            val buf = ByteBuffer.allocate(12 + n * 2 + packedLen).order(ByteOrder.LITTLE_ENDIAN)
+            val buf = ByteBuffer.allocate(4 + 12 + n * 2 + packedLen).order(ByteOrder.LITTLE_ENDIAN)
+            // v2 magic header ("HPF2"): LSB-first active bitorder.
+            buf.put(FINGERPRINT_MAGIC_V2)
             buf.putInt(n)
             buf.putLong(durationMs)
             for (i in 0 until n) {
@@ -72,6 +74,8 @@ object AudioFingerprinter {
         }
 
         companion object {
+            private val FINGERPRINT_MAGIC_V2 = byteArrayOf('H'.code.toByte(), 'P'.code.toByte(), 'F'.code.toByte(), '2'.code.toByte())
+
             fun fromCompressedBytes(
                 data: ByteArray,
                 fileSha256: String,
@@ -88,7 +92,13 @@ object AudioFingerprinter {
                 }
                 inflater.end()
                 val raw = out.toByteArray()
-                val buf = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
+                val hasV2Magic = raw.size >= 4 &&
+                    raw[0] == FINGERPRINT_MAGIC_V2[0] &&
+                    raw[1] == FINGERPRINT_MAGIC_V2[1] &&
+                    raw[2] == FINGERPRINT_MAGIC_V2[2] &&
+                    raw[3] == FINGERPRINT_MAGIC_V2[3]
+                val buf = ByteBuffer.wrap(raw, if (hasV2Magic) 4 else 0, raw.size - if (hasV2Magic) 4 else 0)
+                    .order(ByteOrder.LITTLE_ENDIAN)
                 val n = buf.int
                 val durationMs = buf.long
                 val hashes = ShortArray(n)
@@ -142,73 +152,99 @@ object AudioFingerprinter {
         fileSha256: String = "",
         podcastOrigin: String = "",
         sampleRate: Int = SAMPLE_RATE
-    ): Fingerprint {
-        val durationMs = ((pcm16k.size.toDouble() * 1000.0) / sampleRate).roundToLongSafe()
-        if (pcm16k.size < FFT_SIZE) {
-            return Fingerprint(fileSha256, podcastOrigin, durationMs, ShortArray(0), BooleanArray(0))
-        }
+    ): Fingerprint = Streaming(sampleRate).use { streaming ->
+        streaming.push(pcm16k)
+        streaming.finish(fileSha256, podcastOrigin)
+    }
 
-        val nFrames = 1 + (pcm16k.size - FFT_SIZE) / HOP_SAMPLES
-        val hashes = ShortArray(nFrames)
-        val active = BooleanArray(nFrames)
+    /**
+     * Fingerprints audio that arrives in pieces, so a long episode never has to be in memory at once.
+     * The result is the same however the audio is split up.
+     */
+    class Streaming(private val sampleRate: Int = SAMPLE_RATE) : AutoCloseable {
+        private val fft = Fft(FFT_SIZE)
+        private val re = DoubleArray(FFT_SIZE)
+        private val im = DoubleArray(FFT_SIZE)
+        private val prevFreqDiff = DoubleArray(NUM_BANDS - 1)
+        private val currFreqDiff = DoubleArray(NUM_BANDS - 1)
+        private val bandEnergy = DoubleArray(NUM_BANDS)
 
-        val re = DoubleArray(FFT_SIZE)
-        val im = DoubleArray(FFT_SIZE)
-        val prevFreqDiff = DoubleArray(NUM_BANDS - 1)
-        val currFreqDiff = DoubleArray(NUM_BANDS - 1)
-        val bandEnergy = DoubleArray(NUM_BANDS)
-        val edges = bandEdges
-        val win = hannWindow
+        private var pending = FloatArray(0)
+        private var hashes = ShortArray(1024)
+        private var active = BooleanArray(1024)
+        private var frames = 0
 
-        Fft(FFT_SIZE).use { fft ->
-            for (t in 0 until nFrames) {
-                val base = t * HOP_SAMPLES
-                var sumSq = 0.0
-                for (i in 0 until FFT_SIZE) {
-                    val s = pcm16k[base + i].toDouble()
-                    sumSq += s * s
-                    re[i] = s * win[i]
-                    im[i] = 0.0
-                }
-                val rms = sqrt(sumSq / FFT_SIZE).toFloat()
-                val isActive = rms >= MIN_RMS
-                active[t] = isActive
+        /** How many samples have been added so far. */
+        var totalSamples: Long = 0
+            private set
 
-                fft.transform(re, im, inverse = false)
-
-                for (b in 0 until NUM_BANDS) {
-                    val lo = edges[b]
-                    val hi = edges[b + 1]
-                    var pSum = 0.0
-                    val count = max(1, hi - lo)
-                    for (k in lo until hi) {
-                        val mag2 = re[k] * re[k] + im[k] * im[k]
-                        pSum += mag2
-                    }
-                    bandEnergy[b] = ln(1.0 + pSum / count)
-                }
-
-                for (b in 0 until NUM_BANDS - 1) {
-                    currFreqDiff[b] = bandEnergy[b + 1] - bandEnergy[b]
-                }
-
-                if (t > 0 && isActive) {
-                    var mask = 0
-                    for (b in 0 until NUM_BANDS - 1) {
-                        if (currFreqDiff[b] - prevFreqDiff[b] > 0.0) {
-                            mask = mask or (1 shl b)
-                        }
-                    }
-                    hashes[t] = mask.toShort()
-                } else {
-                    hashes[t] = 0
-                }
-
-                System.arraycopy(currFreqDiff, 0, prevFreqDiff, 0, NUM_BANDS - 1)
+        fun push(samples: FloatArray, from: Int = 0) {
+            val count = samples.size - from
+            if (count <= 0) return
+            totalSamples += count
+            val pcm = FloatArray(pending.size + count)
+            pending.copyInto(pcm)
+            samples.copyInto(pcm, pending.size, from)
+            var base = 0
+            while (base + FFT_SIZE <= pcm.size) {
+                addFrame(pcm, base)
+                base += HOP_SAMPLES
             }
+            pending = pcm.copyOfRange(base, pcm.size)
         }
 
-        return Fingerprint(fileSha256, podcastOrigin, durationMs, hashes, active)
+        fun finish(fileSha256: String = "", podcastOrigin: String = ""): Fingerprint = Fingerprint(
+            fileSha256 = fileSha256,
+            podcastOrigin = podcastOrigin,
+            durationMs = ((totalSamples * 1000.0) / sampleRate).roundToLongSafe(),
+            hashes = hashes.copyOf(frames),
+            active = active.copyOf(frames)
+        )
+
+        override fun close() = fft.close()
+
+        private fun addFrame(pcm: FloatArray, base: Int) {
+            val edges = bandEdges
+            val win = hannWindow
+            var sumSq = 0.0
+            for (i in 0 until FFT_SIZE) {
+                val s = pcm[base + i].toDouble()
+                sumSq += s * s
+                re[i] = s * win[i]
+                im[i] = 0.0
+            }
+            val isActive = sqrt(sumSq / FFT_SIZE).toFloat() >= MIN_RMS
+            fft.transform(re, im, inverse = false)
+
+            for (b in 0 until NUM_BANDS) {
+                val lo = edges[b]
+                val hi = edges[b + 1]
+                var pSum = 0.0
+                for (k in lo until hi) {
+                    pSum += re[k] * re[k] + im[k] * im[k]
+                }
+                bandEnergy[b] = ln(1.0 + pSum / max(1, hi - lo))
+            }
+            for (b in 0 until NUM_BANDS - 1) {
+                currFreqDiff[b] = bandEnergy[b + 1] - bandEnergy[b]
+            }
+
+            var mask = 0
+            if (frames > 0 && isActive) {
+                for (b in 0 until NUM_BANDS - 1) {
+                    if (currFreqDiff[b] - prevFreqDiff[b] > 0.0) mask = mask or (1 shl b)
+                }
+            }
+            currFreqDiff.copyInto(prevFreqDiff)
+
+            if (frames == hashes.size) {
+                hashes = hashes.copyOf(frames * 2)
+                active = active.copyOf(frames * 2)
+            }
+            hashes[frames] = mask.toShort()
+            active[frames] = isActive
+            frames++
+        }
     }
 
     fun findRepeatedSegments(

@@ -16,6 +16,14 @@ interface PodcastEpisodePlayStateDao {
     @Query("SELECT * FROM podcastEpisodePlayState WHERE state > 0 OR played != 0")
     suspend fun allSync(): List<PodcastEpisodePlayStateBundle>
 
+    /** What was listened to, finished or marked unplayed since [sinceSec], newest first. */
+    @Transaction
+    @Query("SELECT * FROM podcastEpisodePlayState WHERE lastUpdate >= :sinceSec AND episodeId IN (SELECT id FROM podcastEpisode) ORDER BY lastUpdate DESC LIMIT :limit")
+    suspend fun getChangedSince(sinceSec: Long, limit: Int): List<PodcastEpisodePlayStateBundle>
+
+    @Query("SELECT * FROM podcastEpisodePlayState WHERE episodeId=:episodeId")
+    suspend fun getNullable(episodeId: String): PodcastEpisodePlayStateModel?
+
     @Query("INSERT INTO podcastEpisodePlayState (episodeId, state, played, lastUpdate) VALUES (:episodeId, 0, 0, 0)")
     suspend fun initState(episodeId: String)
 

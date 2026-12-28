@@ -317,6 +317,8 @@ class DatabaseManager {
                 DATABASE_BACKUP_FILES.forEach { name ->
                     File(dbDir, name).delete()
                 }
+                // The restored library isn't an edit: Web Sync must compare it with the other devices afresh.
+                app.hushpod.api.sync.websync.WebSyncWorker.stateStore(appCtx).delete()
                 stagedDbDir.listFiles()?.forEach { staged ->
                     staged.copyTo(File(dbDir, staged.name), overwrite = true)
                 }

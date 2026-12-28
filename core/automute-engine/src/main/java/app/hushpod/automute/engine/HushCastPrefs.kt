@@ -273,6 +273,11 @@ object HushCastPrefs {
     fun getWorkerJobId(context: Context, episodeId: String): String? =
         prefs(context).getString("worker_job_${episodeId.hashCode()}", null)?.takeIf { it.isNotBlank() }
 
+    /** Every scan whose result isn't saved on this phone yet. */
+    fun getWorkerJobIds(context: Context): Set<String> =
+        prefs(context).all.filterKeys { it.startsWith("worker_job_") }.values
+            .mapNotNullTo(HashSet()) { (it as? String)?.takeIf(String::isNotBlank) }
+
     fun setWorkerJobId(context: Context, episodeId: String, jobId: String?) {
         prefs(context).edit().apply {
             if (jobId.isNullOrBlank()) remove("worker_job_${episodeId.hashCode()}")

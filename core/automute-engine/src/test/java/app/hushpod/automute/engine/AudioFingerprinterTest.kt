@@ -63,6 +63,14 @@ class AudioFingerprinterTest {
         assertEquals(fp.hashes.size, restored.hashes.size)
         assertTrue(fp.hashes.contentEquals(restored.hashes))
         assertTrue(fp.active.contentEquals(restored.active))
+
+        // Verify v2 magic header ("HPF2") is present inside the zlib stream.
+        val inflater = java.util.zip.Inflater()
+        inflater.setInput(bytes)
+        val header = ByteArray(4)
+        inflater.inflate(header)
+        inflater.end()
+        assertEquals("HPF2", String(header, Charsets.US_ASCII))
     }
 
     @Test

@@ -249,4 +249,71 @@ class CloudEntitlementRepositoryTest {
         assertFalse(repo.entitlementState.value.hasActiveCloudAccess)
         assertTrue(store.getCachedEntitlementJson()?.contains("\"status\":\"EXPIRED\"") == true)
     }
+
+    // ---- Signing in with the Web Sync key (item 5) ----
+
+    private class SecretAuthStore(var pending: Boolean) : CloudAuthStore {
+        var promoted = 0
+        private var jwt = ""
+        private var exp = 0L
+        override fun getBaseUrl(): String = "https://cloud.test"
+        override fun getDeviceId(): String = "device-uuid-123"
+        override fun getWebSyncAuthToken(): String = "secret-token"
+        override fun isWebSyncSecretPending(): Boolean = pending
+        override fun promotePendingWebSyncSecret() {
+            promoted++
+            pending = false
+        }
+        override fun getJwt(): String = jwt
+        override fun getJwtExpiresEpochSec(): Long = exp
+        override fun setJwt(token: String, expiresAtEpochSec: Long) {
+            jwt = token
+            exp = expiresAtEpochSec
+        }
+        override fun getCachedEntitlementJson(): String? = null
+        override fun setCachedEntitlementJson(json: String?) = Unit
+        override fun clearAuth() = Unit
+    }
+
+    /** Answers the two sign-in addresses and writes down which were asked. */
+    private class SignInServer(private val secretCode: Int, private val deviceCode: Int) : CloudHttpTransport {
+        val asked = mutableListOf<String>()
+        override suspend fun request(method: String, url: String, bearerToken: String?, jsonBody: String?): CloudHttpTransport.HttpResponse {
+            val name = url.substringAfterLast("/")
+            asked += name
+            val code = if (name == "secret") secretCode else deviceCode
+            val body = if (code == 200) """{"accessToken":"from-$name","userId":"u","expiresAtEpochSec":2000000000}""" else """{"error":"NO"}"""
+            return CloudHttpTransport.HttpResponse(code, body)
+        }
+    }
+
+    private fun signIn(store: CloudAuthStore, server: SignInServer) = runBlocking {
+        CloudEntitlementRepository(store = store, transport = server, clockEpochSec = { 1_700_000_000L }).ensureValidToken()
+    }
+
+    @Test
+    fun `waiting key the server already has is kept as the real key`() {
+        val store = SecretAuthStore(pending = true)
+        val server = SignInServer(secretCode = 200, deviceCode = 403)
+        assertEquals("from-secret", signIn(store, server).getOrThrow())
+        assertEquals(1, store.promoted)
+        assertEquals(listOf("secret"), server.asked)
+    }
+
+    @Test
+    fun `waiting key the server never got falls back to the device sign-in`() {
+        val store = SecretAuthStore(pending = true)
+        val server = SignInServer(secretCode = 401, deviceCode = 200)
+        assertEquals("from-device", signIn(store, server).getOrThrow())
+        assertEquals("the key stays waiting, to be sent again", 0, store.promoted)
+        assertEquals(listOf("secret", "device"), server.asked)
+    }
+
+    @Test
+    fun `refused key in use never falls back to the device sign-in`() {
+        val store = SecretAuthStore(pending = false)
+        val server = SignInServer(secretCode = 401, deviceCode = 200)
+        assertTrue(signIn(store, server).isFailure)
+        assertEquals(listOf("secret"), server.asked)
+    }
 }

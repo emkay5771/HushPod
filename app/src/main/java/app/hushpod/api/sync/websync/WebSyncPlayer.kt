@@ -1,0 +1,24 @@
+package app.hushpod.api.sync.websync
+
+import androidx.media3.common.MediaItem
+
+/**
+ * The running player, for Web Sync. While Up Next is playing, the player's own list is the real one
+ * and is saved over the database, so a change from another device has to go through here.
+ */
+interface WebSyncPlayer {
+    /** The episodes after the current one, or null when the player isn't playing from Up Next. */
+    suspend fun upNextIds(): List<String>?
+
+    /** Replaces the episodes after the current one, unless they no longer match [expected]. */
+    suspend fun replaceUpNext(expected: List<String>, ids: List<String>, newItems: Map<String, MediaItem>): Boolean
+
+    /** Moves the episode that's loaded but paused. False when it's playing: the phone is ahead then. */
+    suspend fun moveIfPaused(episodeId: String, positionMs: Long): Boolean
+
+    companion object {
+        /** Set while the playback service is running. */
+        @Volatile
+        var current: WebSyncPlayer? = null
+    }
+}

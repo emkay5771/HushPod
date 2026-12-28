@@ -1,0 +1,163 @@
+{
+ "schema_version": 1,
+ "sampleRate": 16000,
+ "cases": [
+  {
+   "name": "noise_and_tones",
+   "recipe": [
+    [
+     "sound",
+     48000,
+     7
+    ],
+    [
+     "silence",
+     24000,
+     0
+    ],
+    [
+     "sound",
+     40000,
+     99
+    ]
+   ],
+   "samples": 112000,
+   "durationMs": 7000,
+   "hashes": [
+    0,
+    44251,
+    10574,
+    27082,
+    33943,
+    46836,
+    21803,
+    45931,
+    13178,
+    19877,
+    27993,
+    42277,
+    19012,
+    27260,
+    12957,
+    37778,
+    36232,
+    27951,
+    28138,
+    21141,
+    41716,
+    21344,
+    23371,
+    25466,
+    47493,
+    38201,
+    19110,
+    43558,
+    43646,
+    26253,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    18831,
+    19819,
+    43718,
+    46807,
+    46836,
+    13130,
+    45946,
+    35544,
+    19845,
+    27995,
+    43684,
+    19020,
+    22883,
+    37533,
+    45971,
+    19887,
+    28008,
+    37573,
+    41623,
+    22260,
+    51787,
+    29562,
+    52715,
+    38309,
+    19833
+   ],
+   "active": "111111111111111111111111111111000000000000001111111111111111111111111",
+   "bytesBase64": "eJzzCHAzcmVgYIiQZoCC22v8NE9lTm/5sk07NHtzlfFS38hc1aUuXjVZc40mTe7o1c99lTs16MuihGDv6Krk1p2WU5d5qa2qW9WbxoAH9Htm+x5bdX3bl21exlWbb3S1+kbnLlnl45UcOXfS5M3rfTNyj06avuhLmPepquLXZ5dOrfT9//+/PcOH///lAZi0PzY="
+  },
+  {
+   "name": "starts_silent_and_ends_mid_frame",
+   "recipe": [
+    [
+     "silence",
+     9000,
+     0
+    ],
+    [
+     "sound",
+     33333,
+     12345
+    ]
+   ],
+   "samples": 42333,
+   "durationMs": 2646,
+   "hashes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    10951,
+    23222,
+    60745,
+    21834,
+    43690,
+    21125,
+    23196,
+    21302,
+    42794,
+    44709,
+    43854,
+    43721,
+    38518,
+    21749,
+    27830,
+    39755,
+    39602,
+    54617,
+    62794,
+    21689,
+    23285
+   ],
+   "active": "00000111111111111111111111",
+   "bytesBase64": "eJzzCHAzkmJgYAjjYkADx7W2RXm+9Qpdtao1aE6UWbDW8qXr/FafXFU27WvIthzv2ZtmRV71+roz5GvUg///mQGaIhru"
+  },
+  {
+   "name": "too_short_for_one_frame",
+   "recipe": [
+    [
+     "sound",
+     2000,
+     5
+    ]
+   ],
+   "samples": 2000,
+   "durationMs": 125,
+   "hashes": [],
+   "active": "",
+   "bytesBase64": "eJzzCHAzYgCCWgYIAAAThgGO"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "HushPod",
+  "short_name": "HushPod",
+  "description": "Listen to your HushPod shows in a browser.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#151a26",
+  "theme_color": "#151a26",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

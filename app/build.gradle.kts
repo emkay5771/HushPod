@@ -253,15 +253,22 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
 
     implementation("androidx.concurrent:concurrent-futures-ktx:1.1.0")
-    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
     implementation(libs.kotlinx.serialization.json)
     // Google Play Billing ships only in the Play build; the GitHub APK uses web checkout and
     // must work without Play services.
     "playImplementation"(libs.billing.ktx)
+    // QR scanning: Google's scanner in the Play build, an open-source one in the FOSS build.
+    "playImplementation"("com.google.android.gms:play-services-code-scanner:16.1.0")
+    "fossImplementation"(libs.androidx.camera.camera2)
+    "fossImplementation"(libs.androidx.camera.lifecycle)
+    "fossImplementation"(libs.androidx.camera.view)
+    "fossImplementation"(libs.zxing.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Android's own org.json is an empty stub in unit tests (same as core:automute-engine).
+    testImplementation("org.json:json:20240303")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

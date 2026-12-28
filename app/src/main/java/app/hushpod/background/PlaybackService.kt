@@ -214,6 +214,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        app.hushpod.api.sync.websync.WebSyncPlayer.current = webSyncPlayer
 
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build()
@@ -1245,6 +1246,47 @@ class PlaybackService : MediaLibraryService() {
         persistQueueJob?.cancel()
         persistQueueJob = scope.launch(Dispatchers.IO) {
             db.playbackQueue().replaceQueue(upNext)
+        }
+    }
+
+    /** Lets Web Sync read and change Up Next while it's in the player. */
+    private val webSyncPlayer = object : app.hushpod.api.sync.websync.WebSyncPlayer {
+        /** The player and its Up Next episodes after the current one. Main thread. */
+        private fun upNext(): Pair<Player, List<String>>? {
+            val p = mediaSession?.player ?: return null
+            if (p.mediaItemCount == 0 || !PlaybackStatePrefs.isUpNextActive(this@PlaybackService)) return null
+            val items = (0 until p.mediaItemCount).map { p.getMediaItemAt(it) }
+            val allUpNextOrUntagged = items.all {
+                val tag = it.mediaMetadata.extras?.getString(MediaMetadataExtra.ACTIVE_SOURCE.name)
+                tag == null || tag == PlaybackStatePrefs.SOURCE_UP_NEXT
+            }
+            if (!allUpNextOrUntagged) return null
+            return p to items.drop(p.currentMediaItemIndex + 1).mapNotNull { it.getEpisodeId() }
+        }
+
+        override suspend fun upNextIds(): List<String>? = withContext(Dispatchers.Main) { upNext()?.second }
+
+        override suspend fun replaceUpNext(
+            expected: List<String>,
+            ids: List<String>,
+            newItems: Map<String, MediaItem>
+        ): Boolean = withContext(Dispatchers.Main) {
+            val (p, current) = upNext() ?: return@withContext false
+            if (current != expected) return@withContext false
+            val first = p.currentMediaItemIndex + 1
+            val loaded = (first until p.mediaItemCount).map { p.getMediaItemAt(it) }.associateBy { it.getEpisodeId() }
+            val playing = p.currentMediaItem?.getEpisodeId()
+            val items = ids.filter { it != playing }.mapNotNull { loaded[it] ?: newItems[it] }
+            p.replaceMediaItems(first, p.mediaItemCount, items)
+            true
+        }
+
+        override suspend fun moveIfPaused(episodeId: String, positionMs: Long): Boolean = withContext(Dispatchers.Main) {
+            val p = mediaSession?.player ?: return@withContext true
+            if (p.currentMediaItem?.getEpisodeId() != episodeId) return@withContext true
+            if (p.playWhenReady) return@withContext false
+            p.seekTo(positionMs)
+            true
         }
     }
 
@@ -2518,6 +2560,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     fun syncIfEnabled() {
+        app.hushpod.api.sync.websync.WebSyncTriggers.later()
         scope.launch {
             if (!settingsRepository.sync.enable.first()) return@launch
             PartialSynchronizationWorker.enqueue(
@@ -2564,6 +2607,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        if (app.hushpod.api.sync.websync.WebSyncPlayer.current === webSyncPlayer) {
+            app.hushpod.api.sync.websync.WebSyncPlayer.current = null
+        }
         notificationThrottleHandler.removeCallbacks(trailingNotificationUpdate)
         cancelFilteringWait()
         HushCastEngineBridge.publishResolvedAudioPolicy(null)

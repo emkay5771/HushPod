@@ -158,6 +158,10 @@ class AppActivity : ComponentActivity() {
                     onConsumePendingStationImport = { pendingStationImport = null }
                 )
 
+                if (app.hushpod.billing.HushCastCloudFeature.enabled && isOobeCompleted) {
+                    app.hushpod.ui.websync.RecoveryKeyReminder()
+                }
+
                 pendingPairing?.let { pairing ->
                     AlertDialog(
                         onDismissRequest = { pendingPairing = null },

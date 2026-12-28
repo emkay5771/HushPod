@@ -52,6 +52,12 @@ data class DeviceAuthRequest(
 )
 
 @Serializable
+data class SecretAuthRequest(
+    val deviceId: String,
+    val authToken: String
+)
+
+@Serializable
 data class DeviceAuthResponse(
     val accessToken: String,
     val userId: String,
@@ -130,6 +136,9 @@ interface CloudAuthStore {
     fun getDeviceId(): String
     fun getUserId(): String? = null
     fun setUserId(userId: String?) {}
+    fun getWebSyncAuthToken(): String? = null
+    fun isWebSyncSecretPending(): Boolean = false
+    fun promotePendingWebSyncSecret() {}
     fun getJwt(): String
     fun getJwtExpiresEpochSec(): Long
     fun setJwt(token: String, expiresAtEpochSec: Long)
@@ -145,6 +154,12 @@ class PrefsCloudAuthStore(context: Context) : CloudAuthStore {
     override fun getDeviceId(): String = HushCastPrefs.getDeviceId(appContext)
     override fun getUserId(): String? = HushCastPrefs.getCloudUserId(appContext)
     override fun setUserId(userId: String?) = HushCastPrefs.setCloudUserId(appContext, userId)
+    override fun getWebSyncAuthToken(): String? = CloudEntitlementRepository.webSyncAuthTokenProvider?.invoke(appContext)
+    override fun isWebSyncSecretPending(): Boolean =
+        CloudEntitlementRepository.webSyncSecretPendingProvider?.invoke(appContext) ?: false
+    override fun promotePendingWebSyncSecret() {
+        CloudEntitlementRepository.promotePendingWebSyncSecret?.invoke(appContext)
+    }
     override fun getJwt(): String = HushCastPrefs.getCloudJwt(appContext)
     override fun getJwtExpiresEpochSec(): Long = HushCastPrefs.getCloudJwtExpiresEpochSec(appContext)
     override fun setJwt(token: String, expiresAtEpochSec: Long) =
@@ -152,7 +167,10 @@ class PrefsCloudAuthStore(context: Context) : CloudAuthStore {
 
     override fun getCachedEntitlementJson(): String? = HushCastPrefs.getCachedEntitlementJson(appContext)
     override fun setCachedEntitlementJson(json: String?) = HushCastPrefs.setCachedEntitlementJson(appContext, json)
-    override fun clearAuth() = HushCastPrefs.clearCloudAuth(appContext, clearDeviceId = false)
+    override fun clearAuth() {
+        HushCastPrefs.clearCloudAuth(appContext, clearDeviceId = false)
+        CloudEntitlementRepository.onCloudAccountDeleted?.invoke(appContext)
+    }
 }
 
 interface CloudHttpTransport {
@@ -238,16 +256,51 @@ class CloudEntitlementRepository(
         }
         return@withLock runCatching {
             val baseUrl = store.getBaseUrl().trim().trimEnd('/')
-            val req = DeviceAuthRequest(
-                deviceId = store.getDeviceId(),
-                integrityToken = integrityToken
-            )
-            val resp = transport.request(
-                method = "POST",
-                url = "$baseUrl/v1/auth/device",
-                bearerToken = null,
-                jsonBody = json.encodeToString(req)
-            )
+            val deviceId = store.getDeviceId()
+            val secretAuthToken = store.getWebSyncAuthToken()?.takeIf { it.isNotBlank() }
+            val isPendingSecret = store.isWebSyncSecretPending()
+
+            val resp = if (secretAuthToken != null) {
+                val secretResp = requestSecretAuth(baseUrl, deviceId, secretAuthToken)
+                if (secretResp.code in 200..299 && isPendingSecret) {
+                    // Server accepted the upgrade earlier even though the reply was lost; promote now (#5).
+                    store.promotePendingWebSyncSecret()
+                }
+                if (secretResp.code == 401 && isPendingSecret) {
+                    // Server never received the upgrade request for this pending secret; fall back to device login.
+                    val req = DeviceAuthRequest(deviceId = deviceId, integrityToken = integrityToken)
+                    transport.request(
+                        method = "POST",
+                        url = "$baseUrl/v1/auth/device",
+                        bearerToken = null,
+                        jsonBody = json.encodeToString(req)
+                    )
+                } else {
+                    secretResp
+                }
+            } else {
+                val req = DeviceAuthRequest(
+                    deviceId = deviceId,
+                    integrityToken = integrityToken
+                )
+                val deviceResp = transport.request(
+                    method = "POST",
+                    url = "$baseUrl/v1/auth/device",
+                    bearerToken = null,
+                    jsonBody = json.encodeToString(req)
+                )
+                if (deviceResp.code == 403 && deviceResp.body.contains("ACCOUNT_UPGRADED")) {
+                    val retrySecret = store.getWebSyncAuthToken()?.takeIf { it.isNotBlank() }
+                        ?: throw CloudApiException(
+                            deviceResp.code,
+                            "Account requires Web Sync secret auth (HTTP 403): ${deviceResp.body}"
+                        )
+                    requestSecretAuth(baseUrl, deviceId, retrySecret)
+                } else {
+                    deviceResp
+                }
+            }
+
             if (resp.code !in 200..299) {
                 throw CloudApiException(resp.code, "Device auth failed (HTTP ${resp.code}): ${resp.body}")
             }
@@ -256,6 +309,20 @@ class CloudEntitlementRepository(
             store.setJwt(parsed.accessToken, parsed.expiresAtEpochSec)
             parsed.accessToken
         }
+    }
+
+    private suspend fun requestSecretAuth(
+        baseUrl: String,
+        deviceId: String,
+        authToken: String
+    ): CloudHttpTransport.HttpResponse {
+        val req = SecretAuthRequest(deviceId = deviceId, authToken = authToken)
+        return transport.request(
+            method = "POST",
+            url = "$baseUrl/v1/auth/secret",
+            bearerToken = null,
+            jsonBody = json.encodeToString(req)
+        )
     }
 
     fun getUserId(): String? = store.getUserId()
@@ -419,5 +486,22 @@ class CloudEntitlementRepository(
     companion object {
         private const val TOKEN_EXPIRY_LEEWAY_SEC = 60L
         private const val OFFLINE_GRACE_WINDOW_SEC = 72L * 3600L
+
+        /**
+         * Hook registered by `:app` so `PrefsCloudAuthStore` returns the HKDF-derived auth token
+         * from the saved (or pending) Web Sync Account Secret without creating a circular dependency.
+         */
+        @Volatile
+        var webSyncAuthTokenProvider: ((Context) -> String?)? = null
+
+        @Volatile
+        var webSyncSecretPendingProvider: ((Context) -> Boolean)? = null
+
+        @Volatile
+        var promotePendingWebSyncSecret: ((Context) -> Unit)? = null
+
+        /** The deleted account's key can't sign in again; keeping it would block a new account. */
+        @Volatile
+        var onCloudAccountDeleted: ((Context) -> Unit)? = null
     }
 }

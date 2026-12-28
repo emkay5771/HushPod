@@ -159,3 +159,40 @@ def test_fingerprint_store_multiwriter_preserves_both(tmp_path):
 
     refs = reader.load_references(exclude_sha256="c" * 64, podcast_key="show")
     assert {r.file_sha256 for r in refs} == {"a" * 64, "b" * 64}
+
+
+def test_fingerprint_v2_magic_and_legacy_v1_msb_compat():
+    import zlib
+    from hushpod_worker.fingerprint import EpisodeFingerprint, FINGERPRINT_MAGIC_V2
+
+    active = np.array([True, False, True, True, False, False, True, False, True, False], dtype=bool)
+    hashes = np.arange(len(active), dtype="<u2") * 7 + 3
+    fp = EpisodeFingerprint(
+        file_sha256="a" * 64,
+        podcast_key="show",
+        duration_ms=1000,
+        hashes=hashes,
+        active=active,
+    )
+
+    # v2 format writes HPF2 magic header and LSB-first active bits
+    v2_bytes = fp.to_bytes()
+    assert zlib.decompress(v2_bytes)[:4] == FINGERPRINT_MAGIC_V2
+    restored_v2 = EpisodeFingerprint.from_bytes(v2_bytes, file_sha256="a" * 64, podcast_key="show")
+    assert np.array_equal(restored_v2.hashes, hashes)
+    assert np.array_equal(restored_v2.active, active)
+
+    # Legacy v1 format (no magic header, MSB-first bitorder) must still decode accurately
+    legacy_payload = (
+        len(hashes).to_bytes(4, "little")
+        + (1000).to_bytes(8, "little")
+        + hashes.tobytes()
+        + np.packbits(active.astype(np.uint8), bitorder="big").tobytes()
+    )
+    restored_v1 = EpisodeFingerprint.from_bytes(
+        zlib.compress(legacy_payload),
+        file_sha256="a" * 64,
+        podcast_key="show",
+    )
+    assert np.array_equal(restored_v1.hashes, hashes)
+    assert np.array_equal(restored_v1.active, active)

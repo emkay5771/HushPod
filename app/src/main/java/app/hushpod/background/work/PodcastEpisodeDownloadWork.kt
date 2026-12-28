@@ -781,12 +781,20 @@ class PodcastEpisodeDownloadWork(
                 completedSuccessfully = true
                 app.hushpod.automute.engine.HushCastPrefs.setWorkerJobId(context, episodeId, null)
                 // V17: the phone's copy matches the worker's SHA-256, so the worker can drop its
-                // copy.  Best-effort; never fails the download.
-                withContext(kotlinx.coroutines.NonCancellable) {
-                    val deleted = runCatching {
-                        app.hushpod.automute.desktop.DesktopWorkerClient.deleteWorkerAudio(workerUrl, token, sha256)
-                    }.getOrDefault(false)
-                    Log.i("HushCastDesktop", "Worker audio delete sha=${sha256.take(12)} ok=$deleted")
+                // copy — unless Web Sync is on: linked browsers play HushPod Cloud's own copy for
+                // its 7 days, so skips and bleeps fit exactly.
+                val keepForWeb = app.hushpod.api.sync.websync.WebSyncKeyStore(context).isOn &&
+                    app.hushpod.automute.engine.HushCastPrefs.getWorkerMode(context) ==
+                    app.hushpod.automute.engine.WorkerMode.HUSHCAST_CLOUD
+                if (keepForWeb) {
+                    Log.i("HushCastDesktop", "Keeping cloud audio for linked browsers sha=${sha256.take(12)}")
+                } else {
+                    withContext(kotlinx.coroutines.NonCancellable) {
+                        val deleted = runCatching {
+                            app.hushpod.automute.desktop.DesktopWorkerClient.deleteWorkerAudio(workerUrl, token, sha256)
+                        }.getOrDefault(false)
+                        Log.i("HushCastDesktop", "Worker audio delete sha=${sha256.take(12)} ok=$deleted")
+                    }
                 }
                 true
             } catch (c: CancellationException) {

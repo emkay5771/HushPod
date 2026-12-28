@@ -41,12 +41,7 @@ class AdSkipPlaybackObserver {
     val skipEvents: SharedFlow<AdSkipEvent> = _skipEvents.asSharedFlow()
 
     fun shouldAutoSkip(ad: AdWindow): Boolean {
-        if (ad.adClass !in autoSkipClasses) return false
-        return when (autoSkipScope) {
-            AdAutoSkipScope.HIGH_CONFIDENCE_ONLY -> ad.isHighConfidence || ad.confidence >= 0.80f
-            AdAutoSkipScope.MODERATE_AND_HIGH -> ad.isHighConfidence || ad.confidence >= 0.65f
-            AdAutoSkipScope.ALL_DETECTED -> true
-        }
+        return ad.isAutoSkipped(autoSkipScope, autoSkipClasses)
     }
 
     fun setEpisodeAds(windows: List<AdWindow>, policy: AdPolicyMode) {

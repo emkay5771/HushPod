@@ -1,0 +1,339 @@
+{
+  "schema_version": 3,
+  "cases": [
+    {
+      "name": "profanity_light_strong_only",
+      "settings": {"profanity": "LIGHT", "explicit": false, "religious": false},
+      "customRules": [],
+      "words": [
+        {"text": "fuck", "startMs": 1000, "endMs": 1200},
+        {"text": "shit", "startMs": 1400, "endMs": 1600},
+        {"text": "damn", "startMs": 1800, "endMs": 2000},
+        {"text": "cunt", "startMs": 2200, "endMs": 2400}
+      ],
+      "expectedTexts": ["fuck", "cunt"],
+      "expectedWindows": [
+        {"startMs": 920, "endMs": 1300},
+        {"startMs": 2000, "endMs": 2500}
+      ]
+    },
+    {
+      "name": "profanity_standard_strong_and_moderate",
+      "settings": {"profanity": "STANDARD", "explicit": false, "religious": false},
+      "customRules": [],
+      "words": [
+        {"text": "fuck", "startMs": 1000, "endMs": 1200},
+        {"text": "shit", "startMs": 1400, "endMs": 1600},
+        {"text": "bastard", "startMs": 1800, "endMs": 2000},
+        {"text": "damn", "startMs": 2200, "endMs": 2400},
+        {"text": "hell", "startMs": 2600, "endMs": 2800},
+        {"text": "crap", "startMs": 3000, "endMs": 3200}
+      ],
+      "expectedTexts": ["fuck", "shit", "bastard"],
+      "expectedWindows": [
+        {"startMs": 920, "endMs": 1300},
+        {"startMs": 1200, "endMs": 1700},
+        {"startMs": 1600, "endMs": 2100}
+      ]
+    },
+    {
+      "name": "profanity_strict_includes_mild_and_no_craps_plural",
+      "settings": {"profanity": "STRICT", "explicit": false, "religious": false},
+      "customRules": [],
+      "words": [
+        {"text": "damn", "startMs": 1000, "endMs": 1200},
+        {"text": "crap", "startMs": 1400, "endMs": 1600},
+        {"text": "craps", "startMs": 1800, "endMs": 2000},
+        {"text": "piss", "startMs": 2200, "endMs": 2400}
+      ],
+      "expectedTexts": ["damn", "crap", "piss"],
+      "expectedWindows": [
+        {"startMs": 920, "endMs": 1300},
+        {"startMs": 1200, "endMs": 1700},
+        {"startMs": 2000, "endMs": 2500}
+      ]
+    },
+    {
+      "name": "plurals_ies_and_derived_compounds",
+      "settings": {"profanity": "STRICT", "explicit": false, "religious": false},
+      "customRules": [],
+      "words": [
+        {"text": "pussies", "startMs": 1000, "endMs": 1300},
+        {"text": "dumbass", "startMs": 1500, "endMs": 1800},
+        {"text": "goddamn", "startMs": 2000, "endMs": 2300},
+        {"text": "skyscraper", "startMs": 2500, "endMs": 2800}
+      ],
+      "expectedTexts": ["pussies", "dumbass", "goddamn"],
+      "expectedWindows": [
+        {"startMs": 920, "endMs": 1400},
+        {"startMs": 1300, "endMs": 1900},
+        {"startMs": 1800, "endMs": 2400}
+      ]
+    },
+    {
+      "name": "masked_spellings_and_embedded_stems_with_exceptions",
+      "settings": {"profanity": "STANDARD", "explicit": false, "religious": false},
+      "customRules": [],
+      "words": [
+        {"text": "f***", "startMs": 1000, "endMs": 1200},
+        {"text": "s**t", "startMs": 1400, "endMs": 1600},
+        {"text": "f*ck", "startMs": 1800, "endMs": 2000},
+        {"text": "enshittified", "startMs": 2200, "endMs": 2600},
+        {"text": "mishit", "startMs": 2800, "endMs": 3000},
+        {"text": "scunthorpe", "startMs": 3200, "endMs": 3500}
+      ],
+      "expectedTexts": ["f***", "s**t", "f*ck", "enshittified"],
+      "expectedWindows": [
+        {"startMs": 920, "endMs": 1300},
+        {"startMs": 1200, "endMs": 1700},
+        {"startMs": 1600, "endMs": 2100},
+        {"startMs": 2000, "endMs": 2700}
+      ]
+    },
+    {
+      "name": "name_guard_dick_cheney_vs_insult",
+      "settings": {"profanity": "STANDARD", "explicit": false, "religious": false},
+      "customRules": [],
+      "words": [
+        {"text": "Dick", "startMs": 1000, "endMs": 1200},
+        {"text": "Cheney", "startMs": 1250, "endMs": 1500},
+        {"text": "was", "startMs": 1550, "endMs": 1700},
+        {"text": "a", "startMs": 1750, "endMs": 1850},
+        {"text": "dick", "startMs": 1900, "endMs": 2100}
+      ],
+      "expectedTexts": ["dick"],
+      "expectedWindows": [
+        {"startMs": 1825, "endMs": 2200}
+      ]
+    },
+    {
+      "name": "explicit_religious_and_custom_phrases",
+      "settings": {"profanity": "OFF", "explicit": true, "religious": true},
+      "customRules": [
+        {"id": 42, "pattern": "holy smokes", "matchPlurals": false, "category": "Custom"}
+      ],
+      "words": [
+        {"text": "Oh", "startMs": 1000, "endMs": 1100},
+        {"text": "my", "startMs": 1120, "endMs": 1220},
+        {"text": "God,", "startMs": 1240, "endMs": 1400},
+        {"text": "pornography", "startMs": 1600, "endMs": 2000},
+        {"text": "holy", "startMs": 2200, "endMs": 2400},
+        {"text": "smokes!", "startMs": 2420, "endMs": 2700}
+      ],
+      "expectedTexts": ["Oh my God,", "pornography", "holy smokes!"],
+      "expectedWindows": [
+        {"startMs": 920, "endMs": 1500},
+        {"startMs": 1400, "endMs": 2100},
+        {"startMs": 2000, "endMs": 2800}
+      ]
+    },
+    {
+      "name": "custom_regex_rule_with_inline_flag",
+      "settings": {"profanity": "OFF", "explicit": false, "religious": false},
+      "customRules": [
+        {"id": 77, "pattern": "(?i)^frick\\w*$", "isRegex": true, "category": "Custom"}
+      ],
+      "words": [
+        {"text": "frickin", "startMs": 1000, "endMs": 1200},
+        {"text": "friendly", "startMs": 1400, "endMs": 1600}
+      ],
+      "expectedTexts": ["frickin"],
+      "expectedWindows": [
+        {"startMs": 920, "endMs": 1300}
+      ]
+    },
+    {
+      "name": "custom_patterns_with_java_escapes",
+      "settings": {"profanity": "OFF", "explicit": false, "religious": false},
+      "customRules": [
+        {"id": 71, "pattern": "dum\\-dum", "isRegex": true, "category": "Custom"},
+        {"id": 72, "pattern": "it\\'s", "isRegex": true, "category": "Custom"},
+        {"id": 73, "pattern": "h\\@ck", "isRegex": true, "category": "Custom"},
+        {"id": 74, "pattern": "^[a\\-z]{3}$", "isRegex": true, "category": "Custom"}
+      ],
+      "words": [
+        {"text": "dum-dum", "startMs": 1000, "endMs": 1300},
+        {"text": "it's", "startMs": 2000, "endMs": 2200},
+        {"text": "h@ck", "startMs": 3000, "endMs": 3200},
+        {"text": "its", "startMs": 4000, "endMs": 4200},
+        {"text": "a-z", "startMs": 5000, "endMs": 5200}
+      ],
+      "expectedTexts": ["dum-dum", "it's", "h@ck", "a-z"],
+      "expectedWindows": [
+        {"startMs": 920, "endMs": 1400},
+        {"startMs": 1700, "endMs": 2300},
+        {"startMs": 2700, "endMs": 3300},
+        {"startMs": 4700, "endMs": 5300}
+      ]
+    },
+    {
+      "name": "hebrew_and_accented_custom_words",
+      "settings": {"profanity": "OFF", "explicit": false, "religious": false},
+      "customRules": [
+        {"id": 81, "pattern": "שלום", "matchPlurals": false, "category": "Custom"},
+        {"id": 82, "pattern": "café", "matchPlurals": true, "category": "Custom"},
+        {"id": 83, "pattern": "^טעות$", "isRegex": true, "category": "Custom"}
+      ],
+      "words": [
+        {"text": "שלום,", "startMs": 1000, "endMs": 1300},
+        {"text": "Cafés", "startMs": 1700, "endMs": 2000},
+        {"text": "cafe", "startMs": 2400, "endMs": 2700},
+        {"text": "טעות", "startMs": 3100, "endMs": 3400}
+      ],
+      "expectedTexts": ["שלום,", "Cafés", "טעות"],
+      "expectedWindows": [
+        {"startMs": 920, "endMs": 1400},
+        {"startMs": 1400, "endMs": 2100},
+        {"startMs": 2800, "endMs": 3500}
+      ]
+    },
+    {
+      "name": "timing_close_neighbors_get_less_padding",
+      "settings": {"profanity": "STANDARD", "explicit": false, "religious": false},
+      "customRules": [],
+      "words": [
+        {"text": "a", "startMs": 1000, "endMs": 1040},
+        {"text": "shit", "startMs": 1050, "endMs": 1300},
+        {"text": "I", "startMs": 1310, "endMs": 1350}
+      ],
+      "expectedTexts": ["shit"],
+      "expectedWindows": [
+        {"startMs": 1025, "endMs": 1325}
+      ]
+    },
+    {
+      "name": "timing_pause_before_word_extends_up_to_300ms",
+      "settings": {"profanity": "STANDARD", "explicit": false, "religious": false},
+      "customRules": [],
+      "words": [
+        {"text": "so", "startMs": 1000, "endMs": 1200},
+        {"text": "shit", "startMs": 2000, "endMs": 2300},
+        {"text": "then", "startMs": 2350, "endMs": 2600},
+        {"text": "shit", "startMs": 2790, "endMs": 3000}
+      ],
+      "expectedTexts": ["shit", "shit"],
+      "expectedWindows": [
+        {"startMs": 1700, "endMs": 2400},
+        {"startMs": 2600, "endMs": 3100}
+      ]
+    },
+    {
+      "name": "timing_short_word_and_long_neighbors",
+      "settings": {"profanity": "STANDARD", "explicit": false, "religious": false},
+      "customRules": [],
+      "words": [
+        {"text": "absolutely", "startMs": 1000, "endMs": 1800},
+        {"text": "shit", "startMs": 1800, "endMs": 1900},
+        {"text": "everything", "startMs": 1900, "endMs": 2500}
+      ],
+      "expectedTexts": ["shit"],
+      "expectedWindows": [
+        {"startMs": 1720, "endMs": 2000}
+      ]
+    },
+    {
+      "name": "timing_first_and_last_word",
+      "settings": {"profanity": "STANDARD", "explicit": false, "religious": false},
+      "customRules": [],
+      "words": [
+        {"text": "shit", "startMs": 50, "endMs": 300},
+        {"text": "ok", "startMs": 1000, "endMs": 1200},
+        {"text": "shit", "startMs": 1500, "endMs": 1700}
+      ],
+      "expectedTexts": ["shit", "shit"],
+      "expectedWindows": [
+        {"startMs": 0, "endMs": 400},
+        {"startMs": 1200, "endMs": 1800}
+      ]
+    },
+    {
+      "name": "timing_phrase_uses_first_and_last_word",
+      "settings": {"profanity": "OFF", "explicit": false, "religious": true},
+      "customRules": [],
+      "words": [
+        {"text": "well", "startMs": 900, "endMs": 1100},
+        {"text": "oh", "startMs": 1130, "endMs": 1200},
+        {"text": "my", "startMs": 1210, "endMs": 1300},
+        {"text": "god", "startMs": 1310, "endMs": 1500},
+        {"text": "that", "startMs": 1520, "endMs": 1700}
+      ],
+      "expectedTexts": ["oh my god"],
+      "expectedWindows": [
+        {"startMs": 1050, "endMs": 1565}
+      ]
+    },
+    {
+      "name": "plurals_of_custom_words",
+      "settings": {"profanity": "OFF", "explicit": false, "religious": false},
+      "customRules": [
+        {"id": 91, "pattern": "dummy", "matchPlurals": true, "category": "Custom"},
+        {"id": 92, "pattern": "box", "matchPlurals": true, "category": "Custom"},
+        {"id": 93, "pattern": "nope", "matchPlurals": false, "category": "Custom"}
+      ],
+      "words": [
+        {"text": "dummies", "startMs": 1000, "endMs": 1300},
+        {"text": "boxes", "startMs": 1500, "endMs": 1800},
+        {"text": "nopes", "startMs": 2000, "endMs": 2300},
+        {"text": "nope", "startMs": 2500, "endMs": 2800}
+      ],
+      "expectedTexts": ["dummies", "boxes", "nope"],
+      "expectedWindows": [
+        {"startMs": 920, "endMs": 1400},
+        {"startMs": 1300, "endMs": 1900},
+        {"startMs": 2300, "endMs": 2900}
+      ]
+    },
+    {
+      "name": "same_word_twice_in_a_row_is_one_bleep",
+      "settings": {"profanity": "STANDARD", "explicit": false, "religious": false},
+      "customRules": [],
+      "words": [
+        {"text": "shit", "startMs": 1000, "endMs": 1200},
+        {"text": "shit", "startMs": 1250, "endMs": 1450},
+        {"text": "yes", "startMs": 1800, "endMs": 2000}
+      ],
+      "expectedTexts": ["shit shit"],
+      "expectedWindows": [
+        {"startMs": 920, "endMs": 1550}
+      ]
+    }
+  ],
+  "ruleActiveCases": [
+    {
+      "name": "strong_on_light",
+      "ruleId": 9100000000,
+      "settings": {"profanity": "LIGHT", "explicit": false, "religious": false},
+      "expected": true
+    },
+    {
+      "name": "mild_off_standard",
+      "ruleId": 9100000028,
+      "settings": {"profanity": "STANDARD", "explicit": false, "religious": false},
+      "expected": false
+    },
+    {
+      "name": "mild_on_strict",
+      "ruleId": 9100000028,
+      "settings": {"profanity": "STRICT", "explicit": false, "religious": false},
+      "expected": true
+    },
+    {
+      "name": "explicit_on",
+      "ruleId": 9200000000,
+      "settings": {"profanity": "OFF", "explicit": true, "religious": false},
+      "expected": true
+    },
+    {
+      "name": "religious_off",
+      "ruleId": 9300000000,
+      "settings": {"profanity": "STRICT", "explicit": true, "religious": false},
+      "expected": false
+    },
+    {
+      "name": "custom_always_active",
+      "ruleId": 12,
+      "settings": {"profanity": "OFF", "explicit": false, "religious": false},
+      "expected": true
+    }
+  ]
+}

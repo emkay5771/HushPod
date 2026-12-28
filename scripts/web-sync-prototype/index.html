@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HushPod Web Sync — Phase 0 Fingerprint Prototype</title>
+  <style>
+    :root {
+      --bg: #0e1415; --card: #152022; --low: #1a2628; --border: #253639;
+      --fg: #e8f4f1; --muted: #9db3b5; --accent: #5eead4; --warn: #ffd480;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--fg); padding: 28px; line-height: 1.5;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    h1 { font-size: 24px; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 14px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .note {
+      border-left: 3px solid var(--warn); background: rgba(255, 212, 128, 0.08);
+      padding: 12px 14px; border-radius: 10px; font-size: 13px; color: var(--warn);
+    }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    button {
+      background: var(--accent); color: #082422; border: none; border-radius: 999px;
+      padding: 10px 18px; font-weight: 700; font-size: 13.5px; cursor: pointer;
+    }
+    button.sec { background: var(--low); color: var(--fg); border: 1px solid var(--border); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    label.file {
+      display: flex; flex-direction: column; gap: 6px; font-size: 12.5px;
+      color: var(--muted); flex: 1; min-width: 240px;
+    }
+    input[type="file"] {
+      background: var(--low); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px; color: var(--fg); font-size: 12.5px;
+    }
+    pre {
+      background: #090e0f; border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; font-family: ui-monospace, "SF Mono", monospace; font-size: 12.5px;
+      overflow-x: auto; white-space: pre-wrap; color: #cef4eb; min-height: 120px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+    code { font-family: ui-monospace, "SF Mono", monospace; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div>
+      <h1>Phase 0 — In-Browser Fingerprint &amp; DAI Alignment Prototype</h1>
+      <p class="sub">Tests HushPod's exact 16 kHz / 100 ms / 2048-FFT / 17-band fingerprinter inside a Web Worker.</p>
+    </div>
+
+    <div class="note">
+      <strong>Parity bug found during Phase 0 inspection:</strong><br />
+      <code>AudioFingerprinter.kt</code> packs active-frame bits LSB-first (<code>1 shl (i and 7)</code>), while
+      <code>desktop-worker/hushpod_worker/fingerprint.py</code> uses <code>np.packbits()</code> default MSB-first (<code>bitorder='big'</code>).
+      They won't decode each other's compressed <code>active</code> flags until one side is switched to match (e.g. <code>bitorder="little"</code>).
+    </div>
+
+    <div class="card">
+      <h2>1. Quick Synthetic Benchmark</h2>
+      <p class="sub">Generates a 10-minute or 1-hour pseudo-speech pair with a <strong>+15s pre-roll shift</strong> and a <strong>+45s mid-roll ad</strong>, fingerprints both, and aligns them in the Web Worker.</p>
+      <div class="row">
+        <button id="btn10m" onclick="runSynthetic(600)">Run 10-min DAI Test</button>
+        <button id="btn60m" class="sec" onclick="runSynthetic(3600)">Run 1-hour DAI Test</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Compare Two Real Episode Copies</h2>
+      <p class="sub">Uses <code>OfflineAudioContext</code> for this quick prototype only (production will use a streaming WASM decoder in a Worker to avoid ~600 MB PCM RAM spikes).</p>
+      <div class="row">
+        <label class="file">Reference copy (e.g., phone download)
+          <input type="file" id="refFile" accept="audio/*" />
+        </label>
+        <label class="file">Target copy (e.g., browser download)
+          <input type="file" id="targetFile" accept="audio/*" />
+        </label>
+      </div>
+      <div class="row">
+        <button id="btnReal" onclick="runRealCompare()">Decode, Fingerprint &amp; Match</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Results</h2>
+      <pre id="log">Ready. Click a test button above.</pre>
+      <table id="segTable" style="display:none;">
+        <thead>
+          <tr><th>Phone Range</th><th>Browser Range</th><th>Offset</th><th>Duration</th></tr>
+        </thead>
+        <tbody id="segBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const worker = new Worker('matcher-worker.js');
+    const logEl = document.getElementById('log');
+    const segTable = document.getElementById('segTable');
+    const segBody = document.getElementById('segBody');
+
+    function fmt(ms) {
+      const s = Math.round(ms / 1000);
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function setBusy(busy) {
+      ['btn10m', 'btn60m', 'btnReal'].forEach(id => document.getElementById(id).disabled = busy);
+    }
+
+    worker.onmessage = (e) => {
+      const d = e.data;
+      setBusy(false);
+      const lines = [
+        `Mode: ${d.mode}`,
+        `Reference: ${(d.refFp.durationMs / 60000).toFixed(1)} min (${d.refFp.nFrames} frames) — fingerprint: ${d.refFp.fpMs} ms`,
+        `Target:    ${(d.targetFp.durationMs / 60000).toFixed(1)} min (${d.targetFp.nFrames} frames) — fingerprint: ${d.targetFp.fpMs} ms`,
+        `Match:     ${d.match.matchMs} ms (${d.match.candidateLagCount} candidate lags, ${d.match.segments.length} aligned runs)`
+      ];
+      if (d.genMs !== undefined) lines.unshift(`Synthetic audio generation: ${d.genMs} ms`);
+      logEl.textContent = lines.join('\n');
+
+      if (d.match.segments.length) {
+        segTable.style.display = 'table';
+        segBody.innerHTML = d.match.segments.map(s => `
+          <tr>
+            <td><code>${fmt(s.refStartMs)} – ${fmt(s.refEndMs)}</code></td>
+            <td><code>${fmt(s.targetStartMs)} – ${fmt(s.targetEndMs)}</code></td>
+            <td><code>${s.offsetMs >= 0 ? '+' : ''}${(s.offsetMs / 1000).toFixed(1)}s</code></td>
+            <td>${((s.refEndMs - s.refStartMs) / 60000).toFixed(1)} min</td>
+          </tr>
+        `).join('');
+      } else {
+        segTable.style.display = 'none';
+      }
+    };
+
+    function runSynthetic(seconds) {
+      setBusy(true);
+      segTable.style.display = 'none';
+      logEl.textContent = `Running synthetic ${seconds / 60}-min DAI test in Web Worker…`;
+      worker.postMessage({ type: 'synthetic', seconds });
+    }
+
+    async function decodeTo16kMono(file) {
+      const buf = await file.arrayBuffer();
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const decoded = await ctx.decodeAudioData(buf);
+      ctx.close();
+      const targetLen = Math.ceil(decoded.duration * 16000);
+      const offline = new OfflineAudioContext(1, targetLen, 16000);
+      const src = offline.createBufferSource();
+      src.buffer = decoded;
+      src.connect(offline.destination);
+      src.start(0);
+      const rendered = await offline.startRendering();
+      return rendered.getChannelData(0);
+    }
+
+    async function runRealCompare() {
+      const refFile = document.getElementById('refFile').files[0];
+      const targetFile = document.getElementById('targetFile').files[0];
+      if (!refFile || !targetFile) {
+        logEl.textContent = 'Select both a reference and a target audio file first.';
+        return;
+      }
+      setBusy(true);
+      segTable.style.display = 'none';
+      logEl.textContent = 'Decoding both files to 16 kHz mono…';
+      try {
+        const t0 = performance.now();
+        const refPcm = await decodeTo16kMono(refFile);
+        const targetPcm = await decodeTo16kMono(targetFile);
+        logEl.textContent = `Decoded in ${Math.round(performance.now() - t0)} ms. Fingerprinting & matching in Worker…`;
+        worker.postMessage({ type: 'compare', refPcm, targetPcm }, [refPcm.buffer, targetPcm.buffer]);
+      } catch (err) {
+        setBusy(false);
+        logEl.textContent = `Decode error: ${err.message}`;
+      }
+    }
+  </script>
+</body>
+</html>

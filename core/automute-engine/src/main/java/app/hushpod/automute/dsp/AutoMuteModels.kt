@@ -25,6 +25,14 @@ enum class AdAutoSkipScope {
     ALL_DETECTED
 }
 
+/** Whether an ad is skipped by itself with these settings. Playback and Web Sync both use this rule. */
+fun AdWindow.isAutoSkipped(scope: AdAutoSkipScope, classes: Set<String>): Boolean =
+    adClass in classes && when (scope) {
+        AdAutoSkipScope.HIGH_CONFIDENCE_ONLY -> isHighConfidence || confidence >= 0.80f
+        AdAutoSkipScope.MODERATE_AND_HIGH -> isHighConfidence || confidence >= 0.65f
+        AdAutoSkipScope.ALL_DETECTED -> true
+    }
+
 enum class ReadinessBadge {
     NOT_PROCESSED,
     ANALYZING,

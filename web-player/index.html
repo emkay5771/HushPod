@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HushPod Web</title>
+  <meta name="theme-color" content="#151a26" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; media-src 'self' https: blob:; connect-src 'self' https://api.hushpod.app https:; object-src 'none'; base-uri 'self';" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="preload" href="./fonts/google_sans_flex.woff2" as="font" type="font/woff2" crossorigin />
+  <script src="./src/theme.js"></script>
+  <style>
+    @font-face {
+      font-family: "Google Sans Flex";
+      src: url("./fonts/google_sans_flex.woff2") format("woff2");
+      font-weight: 400 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Google Sans Code";
+      src: url("./fonts/google_sans_code.woff2") format("woff2");
+      font-weight: 400 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    :root {
+      color-scheme: dark;
+      /* Slate like the Scanner in the app, with a warm light for playing and choosing. Mint only ever means "filtered". */
+      --bg: #151a26; --low: #1a2030; --mid: #242c3f; --high: #323c54; --card: rgba(31, 38, 55, 0.86); --solid: #1f2637;
+      --border: rgba(170, 184, 214, 0.17); --outline: #63718f; --fg: #eef1f8; --muted: #abb5c9;
+      --accent: #ffb68a; --accent-hover: #ffcaa8; --on-accent: #3a1a06; --accent-box: #48353d; --on-accent-box: #ffdcc6;
+      --ok-bg: #173d3e; --ok-fg: #7eead5;
+      --skip-bg: #173d3e; --skip-fg: #7eead5; --skip-bar: #5eead4;
+      --word-bg: #4b2033; --word-fg: #ffb1c8; --word-bar: #fb7a9f;
+      --mark-bg: #28335c; --mark-fg: #b3c2ff; --mark-bar: #8ea2ff;
+      --danger: #ffb4ab; --shadow: 0 24px 64px rgba(0, 0, 0, 0.46);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --mono: "Google Sans Code", ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f4f6fb; --low: #ebeff7; --mid: #e1e7f2; --high: #cdd6e6; --card: rgba(255, 255, 255, 0.9); --solid: #ffffff;
+      --border: rgba(30, 42, 72, 0.14); --outline: #6c7892; --fg: #1a2135; --muted: #505b73;
+      --accent: #b04c1a; --accent-hover: #933d12; --on-accent: #ffffff; --accent-box: #ffdfcc; --on-accent-box: #5a2408;
+      --ok-bg: #cfeee6; --ok-fg: #0d5548;
+      --skip-bg: #cfeee6; --skip-fg: #0d5548; --skip-bar: #14967f;
+      --word-bg: #ffdfe8; --word-fg: #8f1540; --word-bar: #d92662;
+      --mark-bg: #e0e6ff; --mark-fg: #2f3fa8; --mark-bar: #4b61e0;
+      --danger: #a3271f; --shadow: 0 18px 48px rgba(26, 33, 53, 0.16);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    html, body { height: 100%; font-family: "Google Sans Flex", "Google Sans", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased; }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+    button, select, input { font: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+    button:disabled { cursor: default; opacity: 0.45; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    h1 { font-size: 26px; line-height: 1.18; letter-spacing: -0.025em; text-wrap: balance; overflow-wrap: anywhere; }
+    h2 { font-size: 14px; font-weight: 700; }
+    .sub { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+    .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .offline-banner { background: var(--accent-box); color: var(--on-accent-box); text-align: center; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+    .btn { padding: 9px 15px; border-radius: 999px; background: var(--mid); border: 1px solid var(--border); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background 0.15s, border-color 0.15s; }
+    .btn:hover:not(:disabled) { background: var(--high); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn.danger { color: var(--danger); }
+    .link { color: var(--accent); font-size: 13px; font-weight: 600; }
+    .link:hover:not(:disabled) { text-decoration: underline; }
+    .input { width: 100%; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--fg); font-size: 14px; }
+    .input::placeholder { color: var(--muted); }
+    select { background: var(--low); border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px; font-size: 13px; font-weight: 600; }
+    .view { display: none; flex: 1; min-height: 0; }
+    .view.active { display: flex; animation: fade 0.3s; }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; letter-spacing: -0.02em; }
+    .brand img { width: 30px; height: 30px; border-radius: 9px; }
+
+    /* Offering the app on a phone, and linking */
+    .pair-view { align-items: center; justify-content: center; padding: 24px; overflow-y: auto; background: radial-gradient(ellipse 65% 50% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%); }
+    .app-card { width: 100%; max-width: 420px; margin: auto; padding: 32px 28px; background: var(--card); border: 1px solid var(--border); border-radius: 24px; box-shadow: var(--shadow); text-align: center; }
+    .app-card img { width: 72px; height: 72px; border-radius: 18px; margin-bottom: 18px; }
+    .app-card .btn { display: block; margin-top: 24px; padding: 13px 18px; font-size: 15px; text-decoration: none; }
+    .app-card .needs { margin-top: 10px; font-size: 13px; }
+    .app-card .link { margin-top: 12px; padding: 10px; }
+    .pair-card { width: 100%; max-width: 820px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; background: var(--card); border: 1px solid var(--border); border-radius: 24px; box-shadow: var(--shadow); overflow: hidden; }
+    .pair-left { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 36px 32px; background: var(--low); border-right: 1px solid var(--border); text-align: center; }
+    .pair-right { display: flex; flex-direction: column; justify-content: space-between; gap: 22px; padding: 36px; }
+    .pair-left .sub { max-width: 260px; font-size: 13px; }
+    .qr-box { position: relative; width: 240px; height: 240px; padding: 12px; background: #fff; color: #0e1415; border-radius: 18px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); overflow: hidden; display: grid; place-items: center; }
+    .qr-box svg { display: block; animation: fade 0.3s; }
+    .qr-over, .linked { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; background: rgba(255, 255, 255, 0.95); font-size: 14px; font-weight: 600; text-align: center; animation: fade 0.25s; }
+    .linked svg { width: 96px; fill: none; stroke: #0f766e; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; animation: none; }
+    .linked circle { stroke-dasharray: 240; stroke-dashoffset: 240; animation: draw 0.5s var(--ease) forwards; }
+    .linked path { stroke-dasharray: 60; stroke-dashoffset: 60; animation: draw 0.3s 0.35s var(--ease) forwards; }
+    .time-pill { min-height: 29px; padding: 5px 12px; border-radius: 999px; background: var(--mid); border: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .steps { list-style: none; display: flex; flex-direction: column; gap: 11px; margin-top: 18px; font-size: 14px; color: var(--muted); }
+    .steps li { display: flex; align-items: center; gap: 11px; }
+    .steps strong { color: var(--fg); }
+    .step-num { width: 23px; height: 23px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: var(--mid); border: 1px solid var(--border); color: var(--fg); font-family: var(--mono); font-size: 11px; }
+    #pairForm label { font-size: 13px; font-weight: 600; }
+    /* One field drawn as six boxes, so pasting and filling in a code still work. */
+    .code { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 10px 0 12px; }
+    .code span { height: 52px; display: grid; place-items: center; border-radius: 12px; border: 1.5px solid var(--outline); background: var(--low); font-family: var(--mono); font-size: 21px; font-weight: 600; transition: border-color 0.15s, background 0.15s; }
+    .code input { position: absolute; inset: 0; width: 100%; border: none; background: none; color: transparent; caret-color: transparent; font-size: 16px; outline: none; }
+    .code input::selection { background: transparent; }
+    .code:focus-within span.next { border-color: var(--accent); background: var(--mid); }
+    .code.wrong { animation: shake 0.35s; }
+    .code.wrong span { border-color: var(--danger); }
+    #pairSubmitBtn { width: 100%; padding: 13px 18px; font-size: 14px; }
+    .status { font-size: 13px; line-height: 1.45; color: var(--muted); margin-top: 10px; min-height: 19px; }
+    .pair-foot { border-top: 1px solid var(--border); padding-top: 14px; font-size: 12.5px; }
+    .spinner { width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; border: 2.5px solid var(--border); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+    .qr-box .spinner { width: 28px; height: 28px; border-color: #d5dedd; border-top-color: #0f766e; }
+
+    /* Frame */
+    #view-player.active { position: relative; isolation: isolate; display: grid; grid-template: minmax(0, 1fr) auto / 232px minmax(0, 1fr) 308px; }
+    .no-side #view-player.active { grid-template-columns: 232px minmax(0, 1fr) 0; }
+    /* Colored by the artwork of what's playing. */
+    .mood { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: radial-gradient(ellipse 70% 55% at 48% -10%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 72%); -webkit-mask-image: linear-gradient(#000, transparent 62%); mask-image: linear-gradient(#000, transparent 62%); }
+    .mood img { position: absolute; left: 12%; top: -34%; width: 76%; height: 90%; object-fit: cover; filter: blur(72px) saturate(1.4) brightness(0.55); opacity: 0.46; transition: opacity 0.4s var(--ease); animation: fade 0.8s; }
+    .has-mini .mood img { opacity: 0.24; }
+    [data-theme="light"] .mood img { filter: blur(72px) saturate(1.4) brightness(1.18); opacity: 0.22; }
+    [data-theme="light"] .has-mini .mood img { opacity: 0.12; }
+    .rail, .side { min-height: 0; padding: 18px 14px; display: flex; flex-direction: column; background: color-mix(in srgb, var(--low) 84%, transparent); overflow-y: auto; }
+    .rail { gap: 18px; border-right: 1px solid var(--border); }
+    .side { gap: 10px; border-left: 1px solid var(--border); }
+    .no-side .side { display: none; }
+    .sync-card { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; font-size: 12.5px; line-height: 1.4; }
+    .sync-card div { min-width: 0; }
+    .sync-card strong, .sync-card span { display: block; }
+    .sync-card span { color: var(--muted); font-size: 11.5px; }
+    .dot { width: 8px; height: 8px; margin-left: 4px; flex-shrink: 0; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 4px color-mix(in srgb, var(--muted) 20%, transparent); transition: background 0.3s, box-shadow 0.3s; }
+    .dot.ok { background: #34d399; box-shadow: 0 0 0 4px color-mix(in srgb, #34d399 20%, transparent); }
+    .nav { display: flex; flex-direction: column; gap: 3px; }
+    .nav-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 9px 11px; border-radius: 10px; font-size: 13.5px; font-weight: 500; color: var(--muted); text-align: left; transition: color 0.15s, background 0.15s; }
+    .nav-item:hover { background: var(--mid); color: var(--fg); }
+    .nav-item.active { background: var(--accent-box); color: var(--on-accent-box); font-weight: 600; }
+    .count { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .rail h2 { padding: 0 11px; margin-bottom: 6px; font-size: 12px; color: var(--muted); }
+    .show-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; border-radius: 10px; font-size: 13px; text-align: left; }
+    .show-item:hover, .show-item.active { background: var(--mid); }
+    .show-item .art { width: 28px; border-radius: 7px; font-size: 12px; }
+    #railShows { flex: 0 1 auto; min-height: 150px; margin-right: -8px; padding-right: 8px; overflow-y: auto; scrollbar-width: thin; }
+    .rail-foot { flex-shrink: 0; margin-top: auto; display: flex; align-items: center; gap: 6px; }
+    #shortcutsBtn { flex-shrink: 0; width: 36px; justify-content: center; }
+    .stage { min-width: 0; overflow-y: auto; padding: 28px 34px 40px; }
+    .tab-panel { display: none; flex-direction: column; gap: 20px; max-width: 1160px; margin: 0 auto; }
+    .tab-panel.active { display: flex; animation: fade 0.25s; }
+    .stack { display: flex; flex-direction: column; gap: 20px; }
+    .stack > .link { align-self: flex-start; margin-bottom: -6px; }
+    .page-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px 16px; }
+    .page-head .sub { margin-top: 4px; }
+    .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .tools .input { width: 240px; }
+
+    /* Artwork, with the show's first letter until a picture loads */
+    .art { position: relative; display: grid; place-items: center; width: 48px; aspect-ratio: 1; flex-shrink: 0; overflow: hidden; border-radius: 11px; background: var(--mid); color: var(--muted); font-size: 18px; font-weight: 700; }
+    .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .big { width: 128px; border-radius: 22px; font-size: 44px; box-shadow: 0 18px 38px rgba(0, 0, 0, 0.34); }
+    /* A folder: its color, with the first four covers */
+    .mosaic { grid-template: 39% 39% / 39% 39%; place-content: center; gap: 5%; background: var(--tint); }
+    .mosaic .art { width: 100%; border-radius: 12%; background: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.8); font-size: 14px; }
+    .station-tile { background: var(--tint); color: #12151b; }
+    .station-tile svg { width: 52%; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--mid); color: var(--muted); border: 1px solid var(--border); }
+    .chip.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: transparent; }
+    .chip.skip { background: var(--skip-bg); color: var(--skip-fg); border-color: transparent; }
+    .chip.word { background: var(--word-bg); color: var(--word-fg); border-color: transparent; }
+    .chip.mark { background: var(--mark-bg); color: var(--mark-fg); border-color: transparent; }
+
+    /* Lists of episodes */
+    .list { display: flex; flex-direction: column; gap: 10px; }
+    .list-row { position: relative; display: flex; align-items: center; gap: 6px; padding-right: 14px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; transition: border-color 0.15s, background 0.15s; }
+    .list-row:hover { border-color: var(--outline); background: var(--mid); }
+    .list-row.current { border-color: var(--accent); }
+    .list-row.dragging { background: var(--mid); border-color: var(--outline); box-shadow: var(--shadow); z-index: 2; }
+    .row-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 13px 6px 13px 14px; text-align: left; border-radius: 16px; }
+    .row-text { flex: 1; min-width: 0; }
+    .row-text strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14.5px; line-height: 1.35; }
+    .row-text .sub { display: block; font-size: 12.5px; margin-top: 2px; }
+    .state::before { content: " · "; }
+    .row-bar { display: block; width: 100%; max-width: 280px; height: 4px; margin-top: 8px; border-radius: 2px; background: var(--high); overflow: hidden; }
+    .row-bar i { display: block; height: 100%; background: var(--accent); }
+    .icon-btn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; color: var(--muted); transition: background 0.15s, color 0.15s; }
+    .icon-btn:hover:not(:disabled) { background: var(--high); color: var(--fg); }
+    .icon-btn svg { width: 19px; height: 19px; }
+    .grip { cursor: grab; touch-action: none; }
+    .dragging .grip { cursor: grabbing; }
+    .empty { padding: 36px 20px; border: 1px dashed var(--border); border-radius: 16px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .empty .btn { margin-top: 14px; }
+    .fresh > * { animation: rise 0.35s var(--ease) backwards; animation-delay: calc(min(var(--i, 0), 10) * 30ms); }
+    .skeleton { height: 76px; border-radius: 16px; background: var(--card); animation: pulse 1.2s ease-in-out infinite alternate; }
+    .row-play { position: relative; display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; overflow: hidden; background: var(--mid); transition: background 0.15s, color 0.15s; }
+    .row-play svg { width: 18px; height: 18px; }
+    .row-play .bars { padding: 12px 0; background: none; }
+    .row-btn:hover .row-play { background: var(--accent); color: var(--on-accent); }
+    .row-btn:hover .row-play .bars i { background: var(--on-accent); }
+    /* Over the artwork: a play sign on hover, and bars on the episode that's open. */
+    .cover { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(16, 20, 31, 0.62); color: #fff; opacity: 0; transition: opacity 0.15s; }
+    .cover svg { width: 22px; height: 22px; }
+    button:hover > .art > .cover, button:focus-visible > .art > .cover { opacity: 1; }
+    .bars { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; gap: 3px; padding: 14px 0; background: rgba(16, 20, 31, 0.62); }
+    .bars i { width: 3px; height: 100%; border-radius: 2px; background: #ffb68a; transform-origin: bottom; transform: scaleY(0.25); }
+    .playing .bars i { animation: bar 0.8s ease-in-out infinite alternate; }
+    .playing .bars i:nth-child(2) { animation-duration: 0.55s; }
+    .playing .bars i:nth-child(3) { animation-duration: 0.7s; }
+
+    /* The column with what plays next */
+    .side-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 2px 6px 4px; }
+    .side-head .sub { font-size: 11.5px; white-space: nowrap; }
+    .side-item { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 7px 10px; width: 100%; padding: 11px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; text-align: left; transition: border-color 0.15s; }
+    .side-item:hover { border-color: var(--outline); }
+    .side-item.current { border-color: var(--accent); }
+    .side-item .art { width: 40px; border-radius: 8px; font-size: 15px; }
+    .side-item .bars { padding: 12px 0; }
+    .side-item strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; font-weight: 600; line-height: 1.3; }
+    .side-item .sub { font-size: 11.5px; line-height: 1.35; }
+    .side-meta { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; color: var(--muted); font-size: 11.5px; }
+    .side-meta .chip { padding: 2px 8px; font-size: 10.5px; border: none; }
+    .side .row-bar { grid-column: 1 / -1; max-width: none; height: 3px; margin: 0; }
+
+    /* Library and stations */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 16px; }
+    .grid > .empty { grid-column: 1 / -1; }
+    .lib-card { min-width: 0; display: flex; flex-direction: column; gap: 11px; padding: 13px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; text-align: left; transition: transform 0.16s var(--ease), border-color 0.16s, background 0.16s; }
+    .lib-card:hover { transform: translateY(-2px); border-color: var(--outline); }
+    .lib-card.dragging { opacity: 0.65; transform: scale(0.97); box-shadow: var(--shadow); }
+    .lib-card.drop { border-color: var(--accent); background: var(--accent-box); transform: scale(1.02); box-shadow: 0 0 0 2px var(--accent); }
+    .lib-card > .art { width: 100%; border-radius: 12px; font-size: 44px; }
+    .lib-card > .mosaic .art { font-size: 22px; }
+    .lib-card strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14.5px; line-height: 1.3; }
+    .lib-card .sub { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; }
+    .grid .skeleton { height: auto; aspect-ratio: 0.8; border-radius: 18px; }
+    .stations { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 14px; }
+    .stations > .empty { grid-column: 1 / -1; }
+    .station .art { width: 60px; border-radius: 16px; }
+    .station .play-btn { width: 42px; height: 42px; box-shadow: none; }
+    .station .play-btn svg { width: 20px; height: 20px; }
+    .hero { display: flex; align-items: center; gap: 22px; }
+    .hero > div { min-width: 0; }
+    .hero .tools { margin-top: 12px; }
+    .hero .chips { margin: 0; }
+    .hero .mosaic .art { font-size: 18px; }
+    .about { max-width: 640px; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+    /* Now Playing */
+    .ep-show { display: flex; flex-wrap: wrap; gap: 0 6px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .ep-show button { color: var(--accent); font-weight: 600; text-align: left; }
+    .ep-show button:hover { text-decoration: underline; }
+    .hero h1 { margin: 6px 0 10px; }
+    #tab-player .hero h1 { font-size: 27px; }
+    .notice { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 14px 16px; background: var(--card); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 16px; font-size: 13.5px; line-height: 1.5; animation: rise 0.3s var(--ease); }
+    .notice p { flex: 1; min-width: 200px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px 22px; }
+    .player-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 20px; align-items: center; }
+    .play-btn { width: 62px; height: 62px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; flex-shrink: 0; box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 30%, transparent); transition: background 0.15s, transform 0.15s; }
+    .play-btn:hover:not(:disabled) { background: var(--accent-hover); transform: scale(1.04); }
+    .play-btn:active:not(:disabled) { transform: scale(0.96); }
+    .play-btn svg { grid-area: 1 / 1; width: 27px; height: 27px; transition: opacity 0.15s, transform 0.2s var(--ease); }
+    .play-btn .i-pause, .playing .play-btn .i-play { opacity: 0; transform: scale(0.7); }
+    .playing .play-btn .i-pause { opacity: 1; transform: none; }
+    .transport { display: flex; align-items: center; gap: 8px; }
+    .skip-btn { width: 46px; height: 46px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; color: var(--fg); transition: background 0.15s, transform 0.15s; }
+    .skip-btn:hover:not(:disabled) { background: var(--mid); }
+    .skip-btn:active:not(:disabled) { transform: scale(0.92); }
+    .skip-btn svg { width: 34px; height: 34px; }
+    .timeline { position: relative; height: 82px; }
+    .track { position: absolute; inset: 0; overflow: hidden; background: var(--low); border: 1px solid var(--border); border-radius: 14px; }
+    .wave { position: absolute; inset: 0; display: flex; align-items: center; gap: 3px; }
+    .wave i { flex: 1; min-width: 1px; height: calc(var(--h) * 1%); border-radius: 2px; background: color-mix(in srgb, var(--muted) 30%, transparent); }
+    .wave.done { clip-path: inset(0 calc(100% - var(--at, 0) * 1%) 0 0); }
+    .wave.done i { background: color-mix(in srgb, var(--accent) 78%, var(--low)); }
+    .playhead { position: absolute; top: -4px; bottom: -4px; left: calc(var(--at, 0) * 1%); width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    /* After a skip, the line glides over the part it jumped. */
+    .timeline.hop .wave.done { transition: clip-path 0.6s var(--ease); }
+    .timeline.hop .playhead { transition: left 0.6s var(--ease); }
+    .seg { position: absolute; top: 0; bottom: 0; min-width: 3px; }
+    .seg.skip { background: color-mix(in srgb, var(--skip-bar) 36%, transparent); border: solid var(--skip-bar); border-width: 0 2px; }
+    .seg.word { background: color-mix(in srgb, var(--word-bar) 72%, transparent); }
+    .seg.mark { background: color-mix(in srgb, var(--mark-bar) 32%, transparent); border: dashed var(--mark-bar); border-width: 0 1px; }
+    .chap-tick { position: absolute; top: 0; bottom: 0; width: 1.5px; margin-left: -0.75px; background: color-mix(in srgb, var(--fg) 26%, transparent); pointer-events: none; z-index: 1; }
+    .shortcut-list { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 6px; }
+    .shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13.5px; }
+    .shortcut-row kbd { padding: 3px 8px; border-radius: 7px; background: var(--low); border: 1px solid var(--outline); font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: var(--fg); }
+    .tip { position: absolute; bottom: calc(100% + 8px); transform: translateX(-50%); padding: 6px 10px; border-radius: 10px; background: var(--solid); border: 1px solid var(--outline); box-shadow: var(--shadow); font-size: 12px; font-weight: 600; max-width: min(380px, 100%); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 3; }
+    .tip.show { opacity: 1; }
+    #seekBar { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    #seekBar:disabled { cursor: default; }
+    .timeline:has(#seekBar:focus-visible) .track { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .timeline:has(#seekBar:disabled) .playhead { display: none; }
+    .player-meta { grid-column: 2; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 12px; }
+    .times { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    .times span:first-child { color: var(--fg); font-weight: 600; }
+    .controls { display: flex; align-items: center; gap: 8px; }
+    .jump { padding: 6px 11px; border-radius: 10px; background: var(--low); border: 1px solid var(--border); color: var(--muted); font-size: 12.5px; font-weight: 600; }
+    .jump:hover:not(:disabled) { color: var(--fg); background: var(--mid); }
+    .volume { display: flex; align-items: center; gap: 2px; color: var(--muted); }
+    #muteBtn { padding: 6px; border-radius: 8px; color: inherit; }
+    #muteBtn:hover { color: var(--fg); background: var(--mid); }
+    #muteBtn svg { display: block; width: 17px; }
+    .volume.off { color: var(--accent); }
+    .volume .cross, .volume.off .sound { display: none; }
+    .volume.off .cross { display: inline; }
+    .volume input { width: 72px; accent-color: var(--accent); }
+    .legend { display: flex; gap: 14px; color: var(--muted); font-size: 11.5px; }
+    .legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; }
+    .legend .skip { background: var(--skip-bar); } .legend .word { background: var(--word-bar); } .legend .mark { background: var(--mark-bar); }
+    .split { display: grid; gap: 20px; }
+    .split.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
+    .split .card { animation: fade 0.3s; }
+    .card h2 { margin-bottom: 12px; }
+    .chapters { max-height: 330px; margin: 0 -10px; overflow-y: auto; }
+    .chapter { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 8px 10px; border-radius: 10px; font-size: 13.5px; line-height: 1.4; text-align: left; }
+    .chapter:hover { background: var(--mid); }
+    .chapter.now { background: var(--accent-box); color: var(--on-accent-box); font-weight: 600; }
+    .chapter .time { min-width: 46px; flex-shrink: 0; color: var(--accent); }
+    .time { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .notes { color: var(--muted); font-size: 13.5px; line-height: 1.62; overflow-wrap: anywhere; }
+    .notes p + p { margin-top: 10px; }
+    .notes a { color: var(--accent); }
+    .notes.short { max-height: 236px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 65%, transparent); mask-image: linear-gradient(#000 65%, transparent); }
+    #notesMore { margin-top: 10px; }
+    .time-link { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .time-link:hover { text-decoration: underline; }
+    .filtered { padding: 0; overflow: hidden; }
+    .filtered summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 22px; cursor: pointer; list-style: none; font-size: 14px; font-weight: 700; }
+    .filtered summary::-webkit-details-marker { display: none; }
+    .filtered summary:hover { background: var(--mid); }
+    .filtered summary .sub { flex: 1; font-size: 12.5px; font-weight: 500; text-align: right; }
+    .filtered summary::after { content: ""; width: 7px; height: 7px; flex-shrink: 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform 0.2s; }
+    .filtered[open] summary::after { transform: rotate(225deg) translate(-2px, -2px); }
+    .filtered-list { display: flex; flex-direction: column; gap: 6px; max-height: 380px; padding: 4px 18px 18px; overflow-y: auto; }
+    .seg-row { display: grid; grid-template-columns: 124px 96px 1fr; align-items: center; gap: 12px; padding: 9px 12px; background: var(--low); border: 1px solid transparent; border-radius: 12px; font-size: 13.5px; text-align: left; }
+    .seg-row:hover { background: var(--mid); border-color: var(--border); }
+    .seg-row .time { color: var(--muted); }
+    .seg-row .chip { justify-self: start; }
+
+    /* Keeps the controls in reach on the other pages */
+    .mini { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; height: 68px; padding: 0 22px; background: color-mix(in srgb, var(--low) 94%, transparent); border-top: 1px solid var(--border); animation: rise 0.3s var(--ease); }
+    .mini-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: 9px; }
+    .mini-open .art { width: 42px; border-radius: 9px; }
+    .mini-open > div { min-width: 0; font-size: 13.5px; }
+    .mini-open .sub { font-size: 12px; }
+    .mini .play-btn { width: 40px; height: 40px; box-shadow: none; }
+    .mini .play-btn svg { width: 20px; height: 20px; }
+    .mini .skip-btn { width: 40px; height: 40px; }
+    .mini .skip-btn svg { width: 29px; height: 29px; }
+    .mini-bar { width: 140px; height: 4px; border-radius: 2px; background: var(--high); overflow: hidden; }
+    .mini-bar i { display: block; width: calc(var(--at, 0) * 1%); height: 100%; background: var(--accent); }
+
+    .toast { position: fixed; bottom: 26px; left: 50%; transform: translate(-50%, 18px); z-index: 5; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); min-height: 50px; padding: 9px 12px 9px 20px; background: var(--solid); border: 1px solid var(--accent); border-radius: 26px; box-shadow: var(--shadow); font-size: 13.5px; font-weight: 500; opacity: 0; visibility: hidden; transition: opacity 0.2s, transform 0.25s var(--ease), visibility 0.2s; }
+    .toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+    .toast.plain { padding-right: 20px; }
+    .has-mini .toast { bottom: 84px; }
+
+    dialog { margin: auto; width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 40px); padding: 24px; background: var(--solid); color: var(--fg); border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow); overflow-y: auto; }
+    dialog[open] { animation: rise 0.22s var(--ease); }
+    dialog::backdrop { background: rgba(9, 12, 20, 0.65); animation: fade 0.2s; }
+    dialog h2 { font-size: 18px; margin-bottom: 6px; }
+    dialog label:not(.choice), dialog legend { display: block; margin: 18px 0 7px; font-size: 13px; font-weight: 600; }
+    dialog .input { border-radius: 12px; background: var(--low); }
+    dialog select { width: 100%; padding: 10px 12px; font-size: 14px; }
+    dialog fieldset { border: none; margin-top: 18px; }
+    dialog legend { margin-top: 0 !important; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+    .dialog-actions .danger { margin-right: auto; }
+    .choices { display: flex; flex-direction: column; gap: 4px; max-height: 260px; margin-top: 14px; overflow-y: auto; }
+    .choice { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; font-size: 14px; font-weight: 500; cursor: pointer; }
+    .choice:hover { background: var(--mid); }
+    .choice:has(:checked) { background: var(--accent-box); color: var(--on-accent-box); }
+    .choice i { width: 14px; height: 14px; border-radius: 5px; background: var(--tint, var(--high)); }
+    .choice input, .swatch input { accent-color: var(--accent); }
+    .swatches { display: flex; gap: 10px; }
+    .swatch { width: 36px; height: 36px; margin: 0 !important; border-radius: 12px; background: var(--tint); cursor: pointer; }
+    .swatch input { position: absolute; opacity: 0; }
+    .swatch:has(:checked) { outline: 2px solid var(--fg); outline-offset: 2px; }
+    .swatch:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+    @keyframes fade { from { opacity: 0; } }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { to { background: var(--mid); } }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    @keyframes bar { to { transform: scaleY(1); } }
+    @keyframes shake { 25%, 75% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
+    /* The artwork moves between a list, the bar at the bottom and Now Playing. */
+    ::view-transition-group(art) { animation-duration: 0.32s; animation-timing-function: var(--ease); }
+    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.18s; }
+
+    /* Phones and tablets have volume buttons. Muted from a keyboard, there still has to be a way back. */
+    @media (hover: none) { #shortcutsBtn, .volume input, .volume:not(.off) { display: none; } }
+    @media (min-width: 781px) { .row-text .state { display: none; } }
+    @media (max-width: 1180px) {
+      #view-player.active, .no-side #view-player.active { grid-template-columns: 232px minmax(0, 1fr); }
+      .side { display: none; }
+    }
+    @media (max-width: 960px) {
+      .split.two { grid-template-columns: minmax(0, 1fr); }
+      .stage { padding: 24px 22px 32px; }
+    }
+    @media (max-width: 780px) {
+      .pair-view { padding: 16px; }
+      .pair-card { display: flex; flex-direction: column-reverse; }
+      .pair-left { padding: 24px; border-right: none; border-top: 1px solid var(--border); }
+      .pair-right { padding: 24px; }
+      #view-player.active, .no-side #view-player.active { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+      .rail { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-right: none; border-bottom: 1px solid var(--border); overflow: visible; }
+      .rail .brand { margin-right: auto; }
+      .sync-card { padding: 0; border: none; background: none; max-width: 42%; font-size: 12px; }
+      .sync-card strong, #railShows { display: none; }
+      .rail-foot { margin: 0; }
+      #settingsBtn { width: auto; padding: 8px 10px; }
+      #shortcutsBtn { display: none; }
+      .nav { order: 3; flex: 1 0 100%; flex-direction: row; gap: 2px; }
+      .nav-item { justify-content: center; padding: 9px 2px; font-size: 12.5px; white-space: nowrap; }
+      .nav .nav-item { flex: 1 1 auto; }
+      .nav .count { display: none; }
+      .stage { padding: 20px 16px 28px; }
+      .tools, .tools .input { width: 100%; }
+      .hero .tools { width: auto; }
+      .big { width: 92px; font-size: 32px; border-radius: 16px; }
+      .hero { gap: 16px; align-items: flex-start; }
+      .hero h1, #tab-player .hero h1 { font-size: 20px; }
+      .card { padding: 18px 16px; }
+      .player-card { gap: 14px; justify-items: center; grid-template-columns: minmax(0, 1fr); }
+      .player-card .timeline { width: 100%; order: -1; height: 72px; }
+      .player-card .player-meta { grid-column: 1; width: 100%; }
+      .legend { flex-basis: 100%; justify-content: center; }
+      .filtered { padding: 0; }
+      .filtered summary { padding: 16px; flex-wrap: wrap; }
+      .filtered summary .sub { order: 3; flex-basis: 100%; text-align: left; }
+      .filtered-list { padding: 0 10px 12px; }
+      .seg-row { grid-template-columns: 1fr auto; gap: 4px 10px; }
+      .seg-row > :last-child { grid-column: 1 / -1; }
+      .grid { grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); gap: 16px 12px; }
+      .lib-card { padding: 0; gap: 7px; background: none; border-color: transparent; border-radius: 12px; }
+      .lib-card strong { font-size: 13px; }
+      .mini { padding: 0 16px; height: 64px; }
+      .mini .skip-btn, .mini-bar, #miniPlayerBtn { display: none; }
+      .list-row { padding-right: 6px; gap: 0; }
+      .row-btn { gap: 12px; padding-left: 12px; }
+      .row-btn .chip { display: none; }
+      #queueList .state { display: block; }
+      #queueList .state::before { content: none; }
+      .icon-btn { width: 40px; height: 44px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, ::before, ::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
+      .spinner { animation-duration: 2s !important; }
+      .bars i, .skeleton { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="offline-banner" id="offlineBanner" role="status" hidden>You're offline. Reconnect to play more episodes.</div>
+  <audio id="audioEl" preload="none" crossorigin="anonymous"></audio>
+
+  <section class="view pair-view" id="view-app">
+    <div class="app-card">
+      <img src="./icon.svg" alt="" />
+      <h1>Get the HushPod app</h1>
+      <p class="sub" style="margin-top:8px;">On your phone, HushPod works best as an app. It filters your episodes, plays them offline, and works in the car.</p>
+      <a class="btn primary" id="getAppBtn" rel="noopener"></a>
+      <p class="sub needs" id="appNeeds"></p>
+      <button class="link" id="stayBtn" type="button">Continue in the browser</button>
+    </div>
+  </section>
+
+  <section class="view pair-view" id="view-pair">
+    <div class="pair-card">
+      <div class="pair-left">
+        <div class="brand"><img src="./icon.svg" alt="" /> HushPod Web</div>
+        <div class="qr-box">
+          <div id="qrPayload"><div class="spinner" role="status" aria-label="Getting a QR code"></div></div>
+          <div class="linked" id="linked" hidden></div>
+          <div class="qr-over" id="qrOver" hidden>
+            <span id="qrOverText"></span>
+            <button class="btn primary" id="newCodeBtn" type="button">Get a new code</button>
+          </div>
+        </div>
+        <div class="time-pill" id="codeTime"></div>
+        <button class="link" id="copyCodeBtn" type="button" disabled>Can't scan? Copy the code</button>
+        <p class="sub">No email or password. Your library is encrypted.</p>
+      </div>
+      <div class="pair-right">
+        <div>
+          <h1>Link this browser to your phone</h1>
+          <ol class="steps">
+            <li><span class="step-num" aria-hidden="true">1</span><span>In HushPod, open <strong>Settings</strong>, then <strong>Synchronization</strong></span></li>
+            <li><span class="step-num" aria-hidden="true">2</span><span>Tap <strong>Link a browser</strong> and scan the QR code</span></li>
+            <li><span class="step-num" aria-hidden="true">3</span><span>Type the 6-digit code from your phone here</span></li>
+          </ol>
+        </div>
+        <form id="pairForm">
+          <label for="pairCodeInput">6-digit code from your phone</label>
+          <div class="code" id="codeBoxes">
+            <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+            <input id="pairCodeInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" />
+          </div>
+          <button class="btn primary" id="pairSubmitBtn" type="submit">Link browser</button>
+          <p class="status" id="pairStatus" role="status" aria-live="polite"></p>
+        </form>
+        <p class="sub pair-foot">You need HushPod on Android with a Plus or Pro plan.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-player">
+    <div class="mood" id="mood" aria-hidden="true"></div>
+    <aside class="rail">
+      <div class="brand"><img src="./icon.svg" alt="" /> HushPod</div>
+      <div class="sync-card">
+        <span class="dot" id="syncDot"></span>
+        <div><strong class="cut" id="syncLabel"></strong><span class="cut" id="syncSub">Connecting…</span></div>
+      </div>
+      <nav class="nav" aria-label="Main">
+        <button class="nav-item" data-tab="player">Now Playing</button>
+        <button class="nav-item active" data-tab="queue">Up Next<span class="count" id="queueCount"></span></button>
+        <button class="nav-item" data-tab="progress">In Progress<span class="count" id="progressCount"></span></button>
+        <button class="nav-item" data-tab="stations">Stations<span class="count" id="stationCount"></span></button>
+        <button class="nav-item" data-tab="library">Library</button>
+      </nav>
+      <div id="railShows" hidden>
+        <h2>Your shows</h2>
+        <div id="railShowList"></div>
+      </div>
+      <div class="rail-foot">
+        <button class="nav-item" id="settingsBtn">Settings</button>
+        <button class="nav-item" id="shortcutsBtn" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+      </div>
+    </aside>
+
+    <main class="stage" id="stage">
+      <div class="tab-panel" id="tab-player">
+        <div class="empty" id="nothingPlaying"><p>Nothing is playing. Choose an episode from Up Next, or browse your library.</p><button class="btn primary" id="goToQueueBtn">Go to Up Next</button></div>
+        <div class="stack" id="nowPlaying" hidden>
+          <header class="hero">
+            <span class="art big" id="epArt"></span>
+            <div>
+              <div class="ep-show"><button id="epShow" title="See all episodes"></button><span id="epDay"></span></div>
+              <h1 id="epTitle"></h1>
+              <div class="tools chips"><span class="chip" id="filterBadge"></span><span class="chip" id="stationChip" hidden></span></div>
+            </div>
+          </header>
+          <div class="notice" id="message" hidden>
+            <div class="spinner" id="messageSpinner" aria-hidden="true"></div>
+            <p id="playerStatus" role="status" aria-live="polite"></p>
+            <button class="btn primary" id="addForFilterBtn" hidden>Add to Up Next</button>
+            <button class="btn" id="playUnfilteredBtn" hidden>Play without filtering</button>
+          </div>
+          <section class="card player-card" aria-label="Player">
+            <div class="transport">
+              <button class="skip-btn" data-jump="-15" title="Back 15 seconds (←)" aria-label="Back 15 seconds"></button>
+              <button class="play-btn" aria-label="Play"></button>
+              <button class="skip-btn" data-jump="30" title="Forward 30 seconds (→)" aria-label="Forward 30 seconds"></button>
+            </div>
+            <div class="timeline" id="timeline">
+              <div class="tip" id="tip" aria-hidden="true"></div>
+              <div class="track"><div class="wave" id="wave"></div><div class="wave done" id="waveDone"></div><div id="chapTicks"></div><div id="marks"></div></div>
+              <div class="playhead"></div>
+              <input id="seekBar" type="range" min="0" max="0" value="0" step="1" aria-label="Position in the episode" disabled />
+            </div>
+            <div class="player-meta">
+              <div class="times"><span id="timeNow">0:00</span> / <span id="timeTotal">–:––</span></div>
+              <div class="controls">
+                <select id="speedSelect" aria-label="Speed" title="Speed">
+                  <option value="0.8">0.8×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="1.2">1.2×</option>
+                  <option value="1.5">1.5×</option>
+                  <option value="1.75">1.75×</option>
+                  <option value="2">2×</option>
+                </select>
+                <div class="volume" id="volumeBox">
+                  <button id="muteBtn" type="button" aria-label="Mute" aria-pressed="false" title="Mute (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="sound" d="M16 9a4.2 4.2 0 0 1 0 6"/><path class="cross" d="M16 9.5l5 5m0-5l-5 5"/></svg></button>
+                  <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume" title="Volume" />
+                </div>
+                <button class="jump" id="pipBtn" type="button" title="Pop out mini player" aria-label="Pop out mini player" hidden><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;" aria-hidden="true"><rect x="3" y="4" width="18" height="15" rx="2"/><rect x="11" y="10" width="8" height="7" rx="1" fill="currentColor" stroke="none"/></svg></button>
+              </div>
+              <div class="legend" id="legend"></div>
+            </div>
+          </section>
+          <div class="split" id="episodeInfo">
+            <section class="card" id="chaptersCard" hidden>
+              <h2>Chapters</h2>
+              <div class="chapters" id="chapters"></div>
+            </section>
+            <section class="card" id="notesCard" hidden>
+              <h2>Episode notes</h2>
+              <div class="notes short" id="notes"></div>
+              <button class="link" id="notesMore" type="button">Show more</button>
+            </section>
+          </div>
+          <details class="card filtered" id="filtered" hidden>
+            <summary><span id="filteredTitle"></span><span class="sub" id="filteredHint"></span></summary>
+            <div class="filtered-list" id="filteredList"></div>
+          </details>
+        </div>
+      </div>
+
+      <div class="tab-panel active" id="tab-queue">
+        <div class="page-head"><div><h1>Up Next</h1><p class="sub" id="queueTotal"></p></div></div>
+        <div class="list" id="queueList"></div>
+      </div>
+
+      <div class="tab-panel" id="tab-progress">
+        <div class="page-head"><div><h1>In Progress</h1><p class="sub">Pick up where you stopped, here or on your phone.</p></div></div>
+        <div class="list" id="progressList"></div>
+      </div>
+
+      <div class="tab-panel" id="tab-stations">
+        <div class="stack" id="stationsHome">
+          <div class="page-head"><div><h1>Stations</h1><p class="sub">You make and change stations in HushPod on your phone.</p></div></div>
+          <div class="stations" id="stationList"></div>
+        </div>
+        <div class="stack" id="stationPage" hidden>
+          <button class="link" data-back="stations" type="button">← Stations</button>
+          <div class="hero" id="stationHead"></div>
+          <div class="list" id="stationEpisodes"></div>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-library">
+        <div class="stack" id="libraryHome">
+          <div class="page-head">
+            <div><h1>Library</h1><p class="sub" id="libraryTotal"></p></div>
+            <div class="tools">
+              <input class="input" id="librarySearch" type="search" placeholder="Search your shows" aria-label="Search your shows" />
+              <button class="btn" id="newFolderBtn">New folder</button>
+              <button class="btn primary" id="addShowBtn">Add a show</button>
+            </div>
+          </div>
+          <div class="grid" id="libraryList"></div>
+        </div>
+        <div class="stack" id="folderPage" hidden>
+          <button class="link" data-back="library" type="button">← Library</button>
+          <div class="hero" id="folderHead"></div>
+          <div class="grid" id="folderShows"></div>
+        </div>
+        <div class="stack" id="searchPage" hidden>
+          <button class="link" data-back="library" type="button">← Library</button>
+          <div><h1>Add a show</h1><p class="sub" style="margin-top:4px;">It'll appear on your phone too.</p></div>
+          <form class="tools" id="searchForm" role="search">
+            <input class="input" id="podcastSearchInput" type="search" placeholder="Name of the show, or its feed address" aria-label="Name of the show, or its feed address" style="flex:1; width:auto;" />
+            <button class="btn primary" type="submit">Search</button>
+          </form>
+          <div class="list" id="searchResults"></div>
+        </div>
+        <div class="stack" id="showPage" hidden>
+          <button class="link" id="showBackBtn" type="button">← Library</button>
+          <div class="hero" id="showHead"></div>
+          <div class="list" id="episodeList"></div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="side" id="side" aria-label="Playing next">
+      <div class="side-head"><h2 class="cut" id="sideTitle">Up Next</h2><span class="sub" id="sideTotal"></span></div>
+      <div class="list" id="sideList"></div>
+    </aside>
+
+    <div class="mini" id="mini" hidden>
+      <button class="mini-open" id="miniOpen" title="Open Now Playing">
+        <span class="art" id="miniArt"></span>
+        <div><strong class="cut" id="miniTitle" style="display:block;"></strong><span class="sub cut" id="miniSub" style="display:block;"></span></div>
+      </button>
+      <div class="mini-bar" aria-hidden="true"><i></i></div>
+      <div class="controls">
+        <button class="skip-btn" data-jump="-15" title="Back 15 seconds (←)" aria-label="Back 15 seconds"></button>
+        <button class="play-btn" aria-label="Play"></button>
+        <button class="skip-btn" data-jump="30" title="Forward 30 seconds (→)" aria-label="Forward 30 seconds"></button>
+      </div>
+      <button class="btn" id="miniPlayerBtn">Open player</button>
+    </div>
+  </section>
+
+  <div class="toast" id="skipToast" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button class="btn primary" id="toastBtn"></button>
+  </div>
+
+  <dialog id="deviceDialog" aria-labelledby="deviceTitle">
+    <form id="deviceForm">
+      <h2 id="deviceTitle">Settings</h2>
+      <p class="sub" id="deviceSync"></p>
+      <p class="sub" id="hoursMeta"></p>
+      <label for="deviceName">This browser's name</label>
+      <input class="input" id="deviceName" type="text" maxlength="60" autocomplete="off" />
+      <label for="themeSelect">Colors</label>
+      <select id="themeSelect">
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
+        <option value="system">Same as this device</option>
+      </select>
+      <p class="status" id="deviceNote" role="status"></p>
+      <div class="dialog-actions" style="margin-top:8px;">
+        <button class="btn danger" type="button" id="unlinkBtn">Unlink</button>
+        <button class="btn" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="folderDialog" aria-labelledby="folderTitle">
+    <form id="folderForm">
+      <h2 id="folderTitle"></h2>
+      <label for="folderName">Name</label>
+      <input class="input" id="folderName" type="text" maxlength="60" autocomplete="off" required />
+      <fieldset><legend>Color</legend><div class="swatches" id="folderColors"></div></fieldset>
+      <div class="dialog-actions">
+        <button class="btn danger" type="button" id="deleteFolderBtn">Delete</button>
+        <button class="btn" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="moveDialog" aria-labelledby="moveTitle">
+    <form id="moveForm">
+      <h2 id="moveTitle">Choose a folder</h2>
+      <p class="sub cut" id="moveShow"></p>
+      <div class="choices" id="moveChoices"></div>
+      <div class="dialog-actions">
+        <button class="btn" type="button" id="moveNewBtn" style="margin-right:auto;">New folder</button>
+        <button class="btn" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="submit">Move</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirmDialog" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle"></h2>
+    <p class="sub" id="confirmText"></p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn danger" type="button" id="confirmYes" style="margin:0;"></button>
+    </div>
+  </dialog>
+
+  <dialog id="shortcutsDialog" aria-labelledby="shortcutsTitle">
+    <h2 id="shortcutsTitle">Keyboard shortcuts</h2>
+    <div class="shortcut-list">
+      <div class="shortcut-row"><span>Play / Pause</span><span><kbd>Space</kbd> or <kbd>K</kbd></span></div>
+      <div class="shortcut-row"><span>Back 15s / Forward 30s</span><span><kbd>←</kbd> / <kbd>→</kbd></span></div>
+      <div class="shortcut-row"><span>Slower / Faster</span><span><kbd>[</kbd> / <kbd>]</kbd></span></div>
+      <div class="shortcut-row"><span>Mute / Unmute</span><kbd>M</kbd></div>
+      <div class="shortcut-row"><span>Show shortcuts</span><kbd>?</kbd></div>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn primary" type="button" data-close>Done</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

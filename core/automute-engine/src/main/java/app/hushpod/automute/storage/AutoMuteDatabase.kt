@@ -238,6 +238,9 @@ interface AutoMuteDao {
     @Query("SELECT * FROM episode_word_index WHERE fileSha256 = :sha256 LIMIT 1")
     suspend fun getWordIndex(sha256: String): EpisodeWordIndexEntity?
 
+    @Query("SELECT durationSec FROM episode_word_index WHERE fileSha256 = :sha256 LIMIT 1")
+    suspend fun getWordIndexDurationSec(sha256: String): Double?
+
     @Query("SELECT * FROM episode_word_index WHERE episodeId = :episodeId ORDER BY createdAt DESC LIMIT 1")
     suspend fun getWordIndexByEpisode(episodeId: String): EpisodeWordIndexEntity?
 

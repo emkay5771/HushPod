@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qr_scan_hint">Apunta la cámara al código QR.</string>
+    <string name="qr_camera_refused">HushPod necesita la cámara para escanear el código. Las imágenes nunca se guardan ni se envían.</string>
+    <string name="qr_camera_allow">Permitir cámara</string>
+    <string name="qr_scan_close">Cerrar</string>
+</resources>

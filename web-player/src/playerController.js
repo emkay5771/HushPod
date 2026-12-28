@@ -1,0 +1,179 @@
+// HushPod Web Player — picks an episode, loads it, and keeps the listening position in sync.
+// Has no page code, so tests can run it with a fake audio element.
+
+import { browserToPhoneMs, phoneToBrowserMs } from "./alignment.js";
+import { loadEpisode } from "./episodeLoader.js";
+
+const SAVE_EVERY_MS = 30_000;
+/** Played to within this much of the end counts as finished. */
+const FINISHED_MARGIN_MS = 5_000;
+
+export class PlayerController {
+  /**
+   * @param sync { findSegments(episode), findPlayback(episode), savePlayback(episode, record), keys } or null
+   */
+  constructor({ engine, api, sync = null, load = loadEpisode, onStatus = () => {}, onEpisode = () => {}, onFinished = () => {}, now = Date.now }) {
+    this.engine = engine;
+    this.api = api;
+    this.sync = sync;
+    this.load = load;
+    this.onStatus = onStatus;
+    this.onEpisode = onEpisode;
+    this.onFinished = onFinished;
+    this.now = now;
+    this.episode = null;
+    this.loaded = null;
+    this._abort = null;
+    this._lastSavedAt = 0;
+    this._lastSavedMs = -1;
+    this._renewed = false;
+
+    const audio = engine.audio;
+    audio.addEventListener("timeupdate", () => {
+      if (!audio.paused && this.now() - this._lastSavedAt >= SAVE_EVERY_MS) this.savePosition();
+    });
+    audio.addEventListener("pause", () => this.savePosition());
+    audio.addEventListener("ended", () => this._finished());
+    audio.addEventListener("playing", () => this.onStatus(""));
+  }
+
+  /** Stops whatever is playing at once, then loads `episode`. Resolves to true if it's ready to filter. */
+  async open(episode, { autoplay = false } = {}) {
+    this._abort?.abort();
+    this.savePosition();
+    this.loaded?.release();
+    this.loaded = null;
+    this.episode = episode;
+    this._renewed = false;
+    this._lastSavedMs = -1;
+    const abort = new AbortController();
+    this._abort = abort;
+
+    const about = { title: episode.title || "Episode", artist: episode.showTitle || "", artwork: episode.imageUrl || "" };
+    this.engine.setEpisode({ src: "", state: "preparing", ...about });
+    this.onEpisode(episode);
+    this.onStatus("Getting this episode ready…");
+
+    let result;
+    try {
+      result = await this.load(episode, this.sync?.findSegments(episode) ?? null, {
+        api: this.api,
+        keys: this.sync?.keys,
+        signal: abort.signal,
+        onStage: (text) => {
+          if (!abort.signal.aborted) this.onStatus(text);
+        },
+      });
+    } catch (err) {
+      if (abort.signal.aborted) return false;
+      this.engine.setEpisode({ src: "", state: "error", ...about });
+      this.onStatus("This episode couldn't be loaded. Try again.");
+      return false;
+    }
+    if (abort.signal.aborted) {
+      result.release();
+      return false;
+    }
+
+    this.loaded = result;
+    this.engine.setEpisode({ src: result.src, segments: result.segments, state: result.state, ...about });
+    this._resume();
+    this.onStatus(result.message);
+    if (autoplay && result.state === "matched") await this.play();
+    return result.state === "matched";
+  }
+
+  _resume() {
+    const saved = this.sync?.findPlayback(this.episode);
+    if (!saved || saved.played || !(saved.positionMs > 0)) return;
+    const ms = this.loaded.alignment ? phoneToBrowserMs(this.loaded.alignment, saved.positionMs) : saved.positionMs;
+    this.engine.startAt(ms / 1000);
+  }
+
+  async play({ userChoseUnfiltered = false } = {}) {
+    const episode = this.episode;
+    try {
+      const started = await this.engine.play({ userChoseUnfiltered });
+      if (started || episode !== this.episode) return started;
+      const state = this.engine.filterState;
+      if (state === "unscanned" && this.engine.hasAudio) {
+        this.onStatus("This episode isn't filtered. To hear it anyway, choose Play without filtering.");
+      } else if (state === "error" && this.episode) {
+        this.onStatus("This episode couldn't be loaded. Choose it again to retry.");
+      }
+      return false;
+    } catch (err) {
+      if (episode !== this.episode || err?.name === "AbortError") return false;
+      this.onStatus(err?.name === "NotAllowedError" ? "Ready. Press play to start." : "Playback failed. Choose the episode again to retry.");
+      return false;
+    }
+  }
+
+  /** The cloud's link lasts 15 minutes. Gets a new one and carries on, once per link. */
+  async handleAudioError() {
+    if (this.loaded?.kind !== "signed" || this._renewed || !this.episode) return false;
+    const { episode, loaded } = this;
+    this._renewed = true;
+    const at = this.engine.lastTimeSec;
+    const url = await this.api
+      .getSignedAudioUrl(this.sync?.findSegments(episode)?.file_sha256)
+      .catch(() => null);
+    if (!url || episode !== this.episode || loaded !== this.loaded) return false;
+    this.engine.setEpisode({
+      src: url,
+      segments: loaded.segments,
+      state: "matched",
+      title: episode.title || "Episode",
+      artist: episode.showTitle || "",
+      artwork: episode.imageUrl || "",
+    });
+    this.engine.startAt(at);
+    const started = await this.play();
+    // It worked, so the next link that runs out may be renewed too.
+    if (started) this._renewed = false;
+    return started;
+  }
+
+  _record(played) {
+    const audio = this.engine.audio;
+    const browserMs = Math.round((audio.currentTime || 0) * 1000);
+    const alignment = this.loaded.alignment;
+    const seconds = Number.isFinite(audio.duration) ? audio.duration : 0;
+    const durationMs = Math.round(
+      alignment && this.loaded.kind === "aligned" ? browserToPhoneMs(alignment, seconds * 1000) : seconds * 1000
+    );
+    return {
+      feedUrl: this.episode.feedUrl,
+      guid: this.episode.guid,
+      title: this.episode.title || "",
+      showTitle: this.episode.showTitle || "",
+      imageUrl: this.episode.imageUrl || "",
+      audioUrl: this.episode.audioUrl || "",
+      positionMs: Math.round(alignment ? browserToPhoneMs(alignment, browserMs) : browserMs),
+      durationMs,
+      played,
+      // Without a comparison, this copy's times can differ from the phone's by the length of an ad.
+      approximate: !alignment,
+      listenedAt: this.now(),
+    };
+  }
+
+  savePosition() {
+    if (!this.sync || !this.loaded || !this.episode?.feedUrl || !this.episode?.guid || !this.engine.hasStarted) return;
+    const record = this._record(false);
+    if (record.positionMs <= 0 || Math.abs(record.positionMs - this._lastSavedMs) < 1000) return;
+    if (record.durationMs > 0 && record.positionMs >= record.durationMs - FINISHED_MARGIN_MS) return; // "ended" saves this.
+    this._lastSavedMs = record.positionMs;
+    this._lastSavedAt = this.now();
+    this.sync.savePlayback(this.episode, record);
+  }
+
+  _finished() {
+    const episode = this.episode;
+    if (!episode || !this.loaded) return;
+    if (this.sync && episode.feedUrl && episode.guid) {
+      this.sync.savePlayback(episode, { ...this._record(true), positionMs: 0 });
+    }
+    this.onFinished(episode);
+  }
+}

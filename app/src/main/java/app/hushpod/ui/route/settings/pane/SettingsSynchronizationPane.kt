@@ -619,6 +619,14 @@ fun SettingsSynchronizationPane(
                                 )
                             }
                         }
+
+                        item {
+                            Spacer(Modifier.height(16.dp))
+                        }
+
+                        item {
+                            app.hushpod.ui.websync.WebSyncSettingsSection()
+                        }
                     }
                 }
             }

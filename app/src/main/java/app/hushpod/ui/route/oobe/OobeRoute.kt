@@ -73,10 +73,9 @@ import app.hushpod.billing.HushCastCloudFeature
 import app.hushpod.manager.PodcastManager
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
+import app.hushpod.ui.qr.QrScanResult
+import app.hushpod.ui.qr.rememberQrScanner
 import app.hushpod.ui.theme.AppMotion
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -379,6 +378,32 @@ fun OobeRoute(
         }
     }
 
+    val scanWorkerQr = rememberQrScanner { result ->
+        when (result) {
+            is QrScanResult.Found -> {
+                val parsed = OobeWorkerPairingParser.parse(result.text)
+                if (parsed == null) {
+                    workerStatus = resources.getString(R.string.oobe_status_qr_unrecognized)
+                    workerBusy = false
+                } else {
+                    workerUrl = parsed.url
+                    if (parsed.token.isNotBlank()) workerToken = parsed.token
+                    verifyWorker(parsed.url, parsed.token.ifBlank { workerToken })
+                }
+            }
+
+            QrScanResult.Cancelled -> {
+                workerStatus = resources.getString(R.string.oobe_status_qr_cancelled)
+                workerBusy = false
+            }
+
+            is QrScanResult.Unavailable -> {
+                workerStatus = resources.getString(R.string.oobe_status_qr_unavailable)
+                workerBusy = false
+            }
+        }
+    }
+
     val prevStep = OobeStepNavigator.previousStep(currentStep, selectedAiMode)
     BackHandler(enabled = !finishing && prevStep != null) {
         prevStep?.let { currentStep = it }
@@ -523,30 +548,7 @@ fun OobeRoute(
                         onScanQr = {
                             workerBusy = true
                             workerStatus = resources.getString(R.string.oobe_status_opening_scanner)
-                            val options = GmsBarcodeScannerOptions.Builder()
-                                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                                .build()
-                            GmsBarcodeScanning.getClient(context, options)
-                                .startScan()
-                                .addOnSuccessListener { barcode ->
-                                    val parsed = OobeWorkerPairingParser.parse(barcode.rawValue.orEmpty())
-                                    if (parsed == null) {
-                                        workerStatus = resources.getString(R.string.oobe_status_qr_unrecognized)
-                                        workerBusy = false
-                                    } else {
-                                        workerUrl = parsed.url
-                                        if (parsed.token.isNotBlank()) workerToken = parsed.token
-                                        verifyWorker(parsed.url, parsed.token.ifBlank { workerToken })
-                                    }
-                                }
-                                .addOnCanceledListener {
-                                    workerStatus = resources.getString(R.string.oobe_status_qr_cancelled)
-                                    workerBusy = false
-                                }
-                                .addOnFailureListener {
-                                    workerStatus = resources.getString(R.string.oobe_status_qr_unavailable)
-                                    workerBusy = false
-                                }
+                            scanWorkerQr()
                         },
                         onFindOnWifi = {
                             workerBusy = true

@@ -86,7 +86,10 @@ object WordMatcher {
      * again once after an update (see App).  2: words inside longer words, compounds, any
      * asterisk-masked word, "-ies" plurals, hyphenated words, names guarded ([WordForms]).
      */
-    const val MATCHER_VERSION = 4
+    const val MATCHER_VERSION = 5
+
+    /** Max pre-pad extension into a silence/gap before a matched word (never enters previous word). */
+    const val MAX_PRE_GAP_EXTENSION_MS = 300L
 
     private val SAFE_CONTRACTIONS = setOf("he'll", "he\u2019ll")
 
@@ -283,8 +286,12 @@ object WordMatcher {
                 val prevEndMs = (prev.end * 1000.0).roundToLong()
                 val prevDurMs = ((prev.end - prev.start) * 1000.0).roundToLong().coerceAtLeast(0L)
                 val gapMs = (rawStartMs - prevEndMs).coerceAtLeast(0L)
-                val maxOverlap = maxOf(minOverlapFloor, prevDurMs / 4L)
-                minOf(prePadMs, gapMs + maxOverlap)
+                if (prePadMs > 0L && gapMs > prePadMs) {
+                    minOf(gapMs, MAX_PRE_GAP_EXTENSION_MS)
+                } else {
+                    val maxOverlap = maxOf(minOverlapFloor, prevDurMs / 4L)
+                    minOf(prePadMs, gapMs + maxOverlap)
+                }
             } else {
                 prePadMs
             }

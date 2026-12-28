@@ -474,6 +474,10 @@ interface PodcastEpisodeDao {
     suspend fun getNewEpisodesUnplayedSync(limit: Int = 100): List<PodcastEpisodeBundle>
 
     @Transaction
+    @Query("SELECT * FROM podcastEpisode WHERE origin=:origin AND guid=:guid LIMIT 1")
+    suspend fun getSyncByOriginAndGuid(origin: String, guid: String): PodcastEpisodeBundle?
+
+    @Transaction
     @Query("SELECT * FROM podcastEpisode WHERE origin=:origin AND audioUrl=:audioUrl")
     suspend fun getSyncByOriginAndAudioUrl(origin: String, audioUrl: String): PodcastEpisodeBundle?
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qr_scan_hint">Kamerayı QR koduna doğrultun.</string>
+    <string name="qr_camera_refused">HushPod kodu taramak için kameraya ihtiyaç duyar. Görüntüler asla kaydedilmez veya gönderilmez.</string>
+    <string name="qr_camera_allow">Kameraya izin ver</string>
+    <string name="qr_scan_close">Kapat</string>
+</resources>
