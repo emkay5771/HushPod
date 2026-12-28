@@ -1,0 +1,7 @@
+test
+test/**
+.wrangler
+.wrangler/**
+wrangler.jsonc
+.assetsignore
+.DS_Store

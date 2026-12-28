@@ -1,0 +1,29 @@
+{
+  "name": "hushpod-web",
+  "compatibility_date": "2026-12-09",
+  "assets": {
+    "directory": ".",
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [
+    {
+      "pattern": "play.hushpod.app",
+      "custom_domain": true
+    }
+  ],
+  "env": {
+    "staging": {
+      "name": "hushpod-web-staging",
+      "assets": {
+        "directory": ".",
+        "not_found_handling": "single-page-application"
+      },
+      "routes": [
+        {
+          "pattern": "beta.hushpod.app",
+          "custom_domain": true
+        }
+      ]
+    }
+  }
+}
