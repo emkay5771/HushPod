@@ -841,6 +841,7 @@ fun Main(
                 quiet = !settingUp && PendingBrowserLink.code == null && !fiveTabHintPending,
                 onOpenListen = ::openListening
             )
+            app.hushpod.billing.OutOfHoursChoice(quiet = !settingUp && PendingBrowserLink.code == null)
         }
     }
 

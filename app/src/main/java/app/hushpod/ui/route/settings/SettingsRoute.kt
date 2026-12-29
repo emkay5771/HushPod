@@ -136,6 +136,7 @@ fun SettingsRoute(
     val entitlementState = entitlementRepo?.entitlementState?.collectAsStateWithLifecycle()?.value
     var showMembershipSheet by remember { mutableStateOf(false) }
     var showPaywallSheet by remember { mutableStateOf(false) }
+    var showTopUp by remember { mutableStateOf(false) }
     LaunchedEffect(entitlementRepo) {
         entitlementRepo?.refreshEntitlement()
     }
@@ -177,7 +178,8 @@ fun SettingsRoute(
                                 showPaywallSheet = true
                             }
                         },
-                        modifier = Modifier.padding(bottom = 14.dp)
+                        modifier = Modifier.padding(bottom = 14.dp),
+                        onTopUp = { showTopUp = true }
                     )
                 }
             }
@@ -566,6 +568,11 @@ fun SettingsRoute(
         PaywallSheet(
             visible = showPaywallSheet,
             onDismiss = { showPaywallSheet = false }
+        )
+        PaywallSheet(
+            visible = showTopUp,
+            topUp = true,
+            onDismiss = { showTopUp = false }
         )
     }
 }

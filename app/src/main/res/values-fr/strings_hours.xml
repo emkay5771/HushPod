@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hours_none_left">Plus d\'heures</string>
+    <string name="hours_top_up">Recharger</string>
+    <string name="hours_top_up_subtitle">Les heures de recharge n\'expirent pas tant que votre compte est actif.</string>
+    <string name="hours_out_card">Vous pouvez toujours filtrer sur ce téléphone.</string>
+    <string name="hours_out_title">Vous n\'avez plus d\'heures cloud</string>
+    <string name="hours_out_title_short">Pas assez d\'heures cloud</string>
+    <string name="hours_out_saved_title">« %1$s » est enregistré, mais pas encore filtré.</string>
+    <string name="hours_out_kept">Cet épisode garde le filtrage qu\'il avait déjà.</string>
+    <string name="hours_out_left">Il vous reste %1$s, ce qui ne suffit pas.</string>
+    <string name="hours_renew">Vos heures se renouvellent le %1$s.</string>
+    <string name="hours_out_phone">Utiliser ce téléphone pour l\'instant</string>
+    <string name="hours_out_phone_desc">C\'est gratuit, mais plus lent, et cela utilise un peu de batterie. HushPod repassera au cloud quand vous aurez de nouveau des heures.</string>
+    <string name="hours_out_phone_desc_files">C\'est gratuit, mais plus lent. HushPod télécharge d\'abord les fichiers de filtrage en Wi-Fi (environ 520 Mo, une seule fois).</string>
+    <string name="hours_out_top_up_desc">Ajoutez 10 heures. Elles n\'expirent pas tant que votre compte est actif.</string>
+    <string name="hours_out_error">Pas assez d\'heures cloud</string>
+    <string name="hours_out_note_phone">Filtrage sur ce téléphone. Pas assez d\'heures cloud.</string>
+    <string name="hours_out_notice_phone">Téléchargé. Il ne restait pas assez d\'heures cloud, donc ce téléphone le filtre.</string>
+    <string name="hours_out_notice_charging">Téléchargé. Il ne restait pas assez d\'heures cloud, donc ce téléphone le filtrera pendant la charge.</string>
+    <string name="hours_out_notice_files">Téléchargé. Il ne restait pas assez d\'heures cloud. Ce téléphone le filtrera quand ses fichiers de filtrage seront prêts.</string>
+    <string name="hours_out_notice_choose">Téléchargé, mais pas encore filtré. Il ne restait pas assez d\'heures cloud. Touchez pour voir vos options.</string>
+    <string name="hours_out_notice_saved">Téléchargé, mais pas filtré. Il ne restait pas assez d\'heures cloud.</string>
+    <string name="hours_setting">Utiliser ce téléphone s\'il ne reste plus d\'heures</string>
+    <string name="hours_setting_desc">HushPod repassera au cloud quand vous aurez de nouveau des heures.</string>
+    <string name="hours_setting_desc_files">Télécharge les fichiers de filtrage en Wi-Fi (environ 520 Mo, une seule fois).</string>
+    <plurals name="hours_out_saved">
+        <item quantity="one">%1$d épisode est enregistré, mais pas encore filtré.</item>
+        <item quantity="many">%1$d épisodes sont enregistrés, mais pas encore filtrés.</item>
+        <item quantity="other">%1$d épisodes sont enregistrés, mais pas encore filtrés.</item>
+    </plurals>
+    <string name="filter_step_hours_phone">Pas assez d\'heures cloud. Filtrage sur ce téléphone</string>
+    <string name="filter_step_hours_charging">Pas assez d\'heures cloud. Ce téléphone le filtrera pendant la charge</string>
+    <string name="filter_step_hours_files">Pas assez d\'heures cloud. Ce téléphone le filtrera quand ses fichiers de filtrage seront prêts</string>
+    <string name="filter_step_hours_saved">Pas assez d\'heures cloud. Pas encore filtré</string>
+</resources>

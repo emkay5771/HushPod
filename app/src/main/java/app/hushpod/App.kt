@@ -32,6 +32,7 @@ class App : Application(), SingletonImageLoader.Factory {
             app.hushpod.api.sync.websync.WebSyncKeyStore(this).registerCloudAuthProvider()
             // Register DesktopWorkerClient.cloudTokenRefresher early for background WorkManager jobs.
             app.hushpod.billing.HushCastBillingGraph.entitlementRepository(this)
+            app.hushpod.billing.OutOfHours.start(this)
             MainScope().launch(kotlinx.coroutines.Dispatchers.IO) {
                 app.hushpod.api.sync.websync.WebSyncTriggers.start(this@App)
             }
@@ -84,6 +85,9 @@ class App : Application(), SingletonImageLoader.Factory {
                     }
                     MainScope().launch(kotlinx.coroutines.Dispatchers.IO) {
                         app.hushpod.api.sync.websync.WebSyncTriggers.onAppOpened(this@App)
+                    }
+                    MainScope().launch(kotlinx.coroutines.Dispatchers.IO) {
+                        app.hushpod.billing.OutOfHours.onAppOpened(this@App)
                     }
                 }
                 if (foregroundSyncScheduled) return

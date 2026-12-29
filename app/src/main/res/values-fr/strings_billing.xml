@@ -7,7 +7,7 @@
     <string name="billing_grace_suffix"> (Grâce)</string>
     <string name="billing_stale_suffix"> (Dernier état connu)</string>
     <string name="billing_hours_left">%1$s restantes</string>
-    <string name="billing_quota_exhausted">Heures cloud épuisées — rechargez ou passez à un forfait supérieur.</string>
+    <string name="billing_quota_exhausted">Vous avez utilisé toutes vos heures cloud.</string>
     <string name="billing_usage_summary">%1$s utilisées sur %2$s</string>
     <string name="billing_free_no_hours_summary">Pas encore d\'heures cloud. Un forfait ajoute le filtrage rapide et l\'écoute sur l\'ordinateur.</string>
     <string name="appearance_app_icon_change_title">Changer l\'icône de l\'application ?</string>

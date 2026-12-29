@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hours_none_left">No hours left</string>
+    <string name="hours_top_up">Top up</string>
+    <string name="hours_top_up_subtitle">Top-up hours don\'t expire while your account is active.</string>
+    <string name="hours_out_card">You can still filter on this phone.</string>
+    <string name="hours_out_title">You\'re out of cloud hours</string>
+    <string name="hours_out_title_short">Not enough cloud hours</string>
+    <string name="hours_out_saved_title">“%1$s” is saved, but not filtered yet.</string>
+    <string name="hours_out_kept">This episode keeps the filtering it already has.</string>
+    <string name="hours_out_left">You have %1$s left, which isn\'t enough.</string>
+    <string name="hours_renew">Your hours renew on %1$s.</string>
+    <string name="hours_out_phone">Use this phone for now</string>
+    <string name="hours_out_phone_desc">It\'s free, but slower, and it uses some battery. HushPod goes back to the cloud when you have hours again.</string>
+    <string name="hours_out_phone_desc_files">It\'s free, but slower. HushPod first downloads its filter files over Wi-Fi (about 520 MB, once).</string>
+    <string name="hours_out_top_up_desc">Add 10 hours. They don\'t expire while your account is active.</string>
+    <string name="hours_out_error">Not enough cloud hours</string>
+    <string name="hours_out_note_phone">Filtering on this phone. Not enough cloud hours left.</string>
+    <string name="hours_out_notice_phone">Downloaded. There weren\'t enough cloud hours left, so this phone is filtering it.</string>
+    <string name="hours_out_notice_charging">Downloaded. There weren\'t enough cloud hours left, so this phone will filter it while charging.</string>
+    <string name="hours_out_notice_files">Downloaded. There weren\'t enough cloud hours left, so this phone will filter it when its filter files are ready.</string>
+    <string name="hours_out_notice_choose">Downloaded, but not filtered yet. There weren\'t enough cloud hours left. Tap to see your options.</string>
+    <string name="hours_out_notice_saved">Downloaded, but not filtered. There weren\'t enough cloud hours left.</string>
+    <string name="hours_setting">Use this phone when hours run out</string>
+    <string name="hours_setting_desc">HushPod goes back to the cloud when you have hours again.</string>
+    <string name="hours_setting_desc_files">Downloads the filter files over Wi-Fi (about 520 MB, once).</string>
+    <plurals name="hours_out_saved">
+        <item quantity="one">%1$d episode is saved, but not filtered yet.</item>
+        <item quantity="other">%1$d episodes are saved, but not filtered yet.</item>
+    </plurals>
+    <string name="filter_step_hours_phone">Not enough cloud hours. Filtering on this phone</string>
+    <string name="filter_step_hours_charging">Not enough cloud hours. This phone will filter it while charging</string>
+    <string name="filter_step_hours_files">Not enough cloud hours. This phone will filter it when its filter files are ready</string>
+    <string name="filter_step_hours_saved">Not enough cloud hours. Not filtered yet</string>
+</resources>

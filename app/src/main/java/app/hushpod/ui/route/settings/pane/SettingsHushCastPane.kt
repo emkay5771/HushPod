@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Power
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
@@ -71,6 +72,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -1131,7 +1133,8 @@ fun SettingsHushCastPane(
                                                 modifier = Modifier.weight(1f)
                                             ) {
                                                 Text(
-                                                    if (cloudEntitlement.hasActiveCloudAccess) "Upgrade / Top up"
+                                                    if (cloudEntitlement.isQuotaExhausted) stringResource(R.string.hours_top_up)
+                                                    else if (cloudEntitlement.hasPlan) "Upgrade / Top up"
                                                     else "Start free trial / Subscribe"
                                                 )
                                             }
@@ -1171,6 +1174,25 @@ fun SettingsHushCastPane(
                                         }
                                     }
                                 }
+                            }
+                        }
+
+                        if (workerMode == WorkerMode.HUSHCAST_CLOUD && cloudEntitlement.hasPlan) {
+                            row { pos ->
+                                val usePhone by remember(context) { HushCastPrefs.phoneWhenOutOfHoursFlow(context) }
+                                    .collectAsState(initial = HushCastPrefs.isPhoneWhenOutOfHours(context))
+                                SettingsSwitchListItem(
+                                    checked = usePhone,
+                                    onCheckedChange = { app.hushpod.billing.OutOfHours.usePhone(context, it) },
+                                    icon = { Icon(Icons.Rounded.Smartphone, contentDescription = null) },
+                                    label = stringResource(R.string.hours_setting),
+                                    description = stringResource(
+                                        if (remember(modelsReady) { modelManager.areWordMuteModelsReady() }) R.string.hours_setting_desc
+                                        else R.string.hours_setting_desc_files
+                                    ),
+                                    index = pos.index,
+                                    count = pos.count
+                                )
                             }
                         }
 
@@ -1722,6 +1744,7 @@ fun SettingsHushCastPane(
 
     app.hushpod.billing.PaywallSheet(
         visible = showPaywallSheet,
+        topUp = cloudEntitlement.isQuotaExhausted,
         onDismiss = { showPaywallSheet = false },
         onPlanActivated = {
             scope.launch { entitlementRepo.refreshEntitlement() }

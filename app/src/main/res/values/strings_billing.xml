@@ -35,7 +35,7 @@
     <string name="billing_grace_suffix"> (Grace)</string>
     <string name="billing_stale_suffix"> (Last known)</string>
     <string name="billing_hours_left">%1$s left</string>
-    <string name="billing_quota_exhausted">Cloud hours used up — top up or upgrade to continue.</string>
+    <string name="billing_quota_exhausted">You\'ve used all your cloud hours.</string>
     <string name="billing_usage_summary">%1$s used of %2$s</string>
     <string name="billing_free_no_hours_summary">No cloud hours yet. A plan adds fast filtering and listening on your computer.</string>
     <string name="appearance_app_icon_change_title">Change app icon?</string>

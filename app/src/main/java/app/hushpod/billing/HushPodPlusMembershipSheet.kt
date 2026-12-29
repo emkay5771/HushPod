@@ -105,7 +105,7 @@ fun formatMembershipDuration(
     }
 }
 
-private fun formatEpochDate(context: Context, epochSec: Long): String =
+internal fun formatEpochDate(context: Context, epochSec: Long): String =
     DateFormat.getMediumDateFormat(context).format(Date(epochSec * 1000L))
 
 private fun membershipTierName(planId: String): String = when (planId) {
@@ -124,6 +124,7 @@ fun HushPodPlusSettingsCard(
     entitlement: CloudEntitlementState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onTopUp: () -> Unit = onClick,
 ) {
     val context = LocalContext.current
     val isMember = entitlement.hasPlan
@@ -237,7 +238,7 @@ fun HushPodPlusSettingsCard(
                         ) {
                             Text(
                                 text = if (entitlement.isQuotaExhausted) {
-                                    stringResource(R.string.billing_cloud_hours_used_up)
+                                    stringResource(R.string.hours_none_left)
                                 } else {
                                     stringResource(
                                         R.string.billing_hours_left,
@@ -287,11 +288,33 @@ fun HushPodPlusSettingsCard(
                         }
                     }
 
+                    if (entitlement.isQuotaExhausted) {
+                        Text(
+                            text = listOfNotNull(
+                                hoursRenewText(entitlement),
+                                stringResource(R.string.hours_out_card),
+                            ).joinToString(" "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onPrimaryContainer.copy(alpha = 0.85f)
+                        )
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (entitlement.isQuotaExhausted) {
+                            Button(onClick = onTopUp) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bolt,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.hours_top_up))
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
                         Text(
                             text = stringResource(R.string.billing_member_view_benefits),
                             style = MaterialTheme.typography.labelLarge,

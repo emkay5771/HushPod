@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hours_none_left">Keine Stunden</string>
+    <string name="hours_top_up">Aufladen</string>
+    <string name="hours_top_up_subtitle">Zusatzstunden verfallen nicht, solange dein Konto aktiv ist.</string>
+    <string name="hours_out_card">Du kannst weiterhin auf diesem Handy filtern.</string>
+    <string name="hours_out_title">Deine Cloud-Stunden sind aufgebraucht</string>
+    <string name="hours_out_title_short">Nicht genug Cloud-Stunden</string>
+    <string name="hours_out_saved_title">„%1$s“ ist gespeichert, aber noch nicht gefiltert.</string>
+    <string name="hours_out_kept">Diese Folge bleibt so gefiltert wie bisher.</string>
+    <string name="hours_out_left">Du hast noch %1$s, das reicht nicht.</string>
+    <string name="hours_renew">Deine Stunden erneuern sich am %1$s.</string>
+    <string name="hours_out_phone">Vorerst dieses Handy nutzen</string>
+    <string name="hours_out_phone_desc">Das ist kostenlos, dauert aber länger und braucht etwas Akku. Sobald du wieder Stunden hast, nutzt HushPod wieder die Cloud.</string>
+    <string name="hours_out_phone_desc_files">Das ist kostenlos, dauert aber länger. HushPod lädt zuerst einmalig die Filterdateien über WLAN (etwa 520 MB).</string>
+    <string name="hours_out_top_up_desc">10 Stunden hinzufügen. Sie verfallen nicht, solange dein Konto aktiv ist.</string>
+    <string name="hours_out_error">Nicht genug Cloud-Stunden</string>
+    <string name="hours_out_note_phone">Dieses Handy filtert. Nicht genug Cloud-Stunden übrig.</string>
+    <string name="hours_out_notice_phone">Heruntergeladen. Die Cloud-Stunden haben nicht gereicht, deshalb filtert dieses Handy.</string>
+    <string name="hours_out_notice_charging">Heruntergeladen. Die Cloud-Stunden haben nicht gereicht, deshalb filtert dieses Handy beim Laden.</string>
+    <string name="hours_out_notice_files">Heruntergeladen. Die Cloud-Stunden haben nicht gereicht. Dieses Handy filtert, sobald die Filterdateien da sind.</string>
+    <string name="hours_out_notice_choose">Heruntergeladen, aber noch nicht gefiltert. Die Cloud-Stunden haben nicht gereicht. Tippe, um deine Möglichkeiten zu sehen.</string>
+    <string name="hours_out_notice_saved">Heruntergeladen, aber nicht gefiltert. Die Cloud-Stunden haben nicht gereicht.</string>
+    <string name="hours_setting">Ohne Stunden dieses Handy nutzen</string>
+    <string name="hours_setting_desc">Sobald du wieder Stunden hast, nutzt HushPod wieder die Cloud.</string>
+    <string name="hours_setting_desc_files">Lädt die Filterdateien einmalig über WLAN (etwa 520 MB).</string>
+    <plurals name="hours_out_saved">
+        <item quantity="one">%1$d Folge ist gespeichert, aber noch nicht gefiltert.</item>
+        <item quantity="other">%1$d Folgen sind gespeichert, aber noch nicht gefiltert.</item>
+    </plurals>
+    <string name="filter_step_hours_phone">Nicht genug Cloud-Stunden. Dieses Handy filtert</string>
+    <string name="filter_step_hours_charging">Nicht genug Cloud-Stunden. Dieses Handy filtert die Folge beim Laden</string>
+    <string name="filter_step_hours_files">Nicht genug Cloud-Stunden. Dieses Handy filtert, sobald die Filterdateien da sind</string>
+    <string name="filter_step_hours_saved">Nicht genug Cloud-Stunden. Noch nicht gefiltert</string>
+</resources>

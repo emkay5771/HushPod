@@ -62,6 +62,7 @@ class EpisodeAnalysisWorker(
         val db = AutoMuteDatabase.getInstance(applicationContext)
         val audioFile = File(audioPath)
         val displayTitle = episodeTitle.ifBlank { "Filtering an episode" }
+        val note = inputData.getString(KEY_NOTE)?.takeIf { it.isNotBlank() }
         val notificationId = NOTIFICATION_ID_BASE + (episodeId.hashCode() and 0x0FFF)
 
         if (inputData.getBoolean(KEY_REALIGN_ONLY, false)) {
@@ -87,7 +88,7 @@ class EpisodeAnalysisWorker(
         return analysisSemaphore.withPermit {
             queuedBehind = countQueuedBehind()
             runCatching {
-                setForeground(createForegroundInfo(notificationId, displayTitle, "Filtering…", 0))
+                setForeground(createForegroundInfo(notificationId, displayTitle, note ?: "Filtering…", 0))
             }
 
             val analyzer = AutoMuteAnalyzer(applicationContext, db)
@@ -124,7 +125,7 @@ class EpisodeAnalysisWorker(
                                 queuedBehind = countQueuedBehind()
                             }
                             runCatching {
-                                setForegroundAsync(createForegroundInfo(notificationId, displayTitle, p.stage, clampedPct))
+                                setForegroundAsync(createForegroundInfo(notificationId, displayTitle, note ?: p.stage, clampedPct))
                             }
                         }
                     }
@@ -370,6 +371,8 @@ class EpisodeAnalysisWorker(
         const val KEY_FEED_TRANSCRIPT_PATH = "feed_transcript_path"
         const val KEY_FEED_TRANSCRIPT_MIME = "feed_transcript_mime"
         const val KEY_REALIGN_ONLY = "realign_only"
+        /** Why the phone is doing this one, in the user's language. Shown instead of the step. */
+        const val KEY_NOTE = "note"
 
         /** Tag prefix carrying [requestSignature] on every analysis request (R2). */
         internal const val SIGNATURE_TAG_PREFIX = "sig:"
@@ -461,7 +464,8 @@ class EpisodeAnalysisWorker(
             actionMode: MuteActionMode = MuteActionMode.HARD_SILENCE,
             episodeTitle: String? = null,
             feedTranscriptRaw: String? = null,
-            feedTranscriptMime: String = ""
+            feedTranscriptMime: String = "",
+            note: String? = null
         ) {
             val constraints = Constraints.Builder()
                 .setRequiresCharging(true)
@@ -483,7 +487,8 @@ class EpisodeAnalysisWorker(
                         KEY_QUICK_MODE to quickMode,
                         KEY_ACTION_MODE to actionMode.name,
                         KEY_FEED_TRANSCRIPT_PATH to transcriptPath,
-                        KEY_FEED_TRANSCRIPT_MIME to feedTranscriptMime
+                        KEY_FEED_TRANSCRIPT_MIME to feedTranscriptMime,
+                        KEY_NOTE to note
                     )
                 )
                 .build()
@@ -505,7 +510,8 @@ class EpisodeAnalysisWorker(
             episodeTitle: String? = null,
             feedTranscriptRaw: String? = null,
             feedTranscriptMime: String = "",
-            force: Boolean = false
+            force: Boolean = false,
+            note: String? = null
         ) {
             val chargingOnly = HushCastPrefs.isAnalyzeOnlyWhileCharging(context)
             val transcriptPath = stageTranscriptFile(context, episodeId, feedTranscriptRaw)
@@ -522,7 +528,8 @@ class EpisodeAnalysisWorker(
                         KEY_QUICK_MODE to quickMode,
                         KEY_ACTION_MODE to actionMode.name,
                         KEY_FEED_TRANSCRIPT_PATH to transcriptPath,
-                        KEY_FEED_TRANSCRIPT_MIME to feedTranscriptMime
+                        KEY_FEED_TRANSCRIPT_MIME to feedTranscriptMime,
+                        KEY_NOTE to note
                     )
                 )
             if (chargingOnly) {

@@ -55,11 +55,12 @@ class DownloadManager {
                         current?.badge == app.hushpod.automute.dsp.ReadinessBadge.READY.name
                     if (!alreadyDone && current?.badge != app.hushpod.automute.dsp.ReadinessBadge.ANALYZING.name) {
                         dao.upsertStatus(
-                            app.hushpod.automute.storage.EpisodeAnalysisStatusEntity(
-                                episodeId = episodeId,
+                            // Keeps the rest of the row, so earlier results can come back if this doesn't work out.
+                            (current ?: app.hushpod.automute.storage.EpisodeAnalysisStatusEntity(episodeId = episodeId)).copy(
                                 badge = app.hushpod.automute.dsp.ReadinessBadge.ANALYZING.name,
                                 progressPercent = 0,
-                                stageLabel = "Queued…"
+                                stageLabel = "Queued…",
+                                errorMessage = null
                             )
                         )
                     }

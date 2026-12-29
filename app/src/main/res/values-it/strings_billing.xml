@@ -7,7 +7,7 @@
     <string name="billing_grace_suffix"> (Tolleranza)</string>
     <string name="billing_stale_suffix"> (Ultimo dato noto)</string>
     <string name="billing_hours_left">%1$s rimanenti</string>
-    <string name="billing_quota_exhausted">Ore cloud esaurite — ricarica o passa a un piano superiore per continuare.</string>
+    <string name="billing_quota_exhausted">Hai usato tutte le tue ore cloud.</string>
     <string name="billing_usage_summary">%1$s usate su %2$s</string>
     <string name="billing_free_no_hours_summary">Nessuna ora cloud ancora. Un piano aggiunge il filtro veloce e l\'ascolto sul computer.</string>
     <string name="appearance_app_icon_change_title">Cambiare l\'icona dell\'app?</string>

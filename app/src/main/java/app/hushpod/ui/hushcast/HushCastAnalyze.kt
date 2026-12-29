@@ -39,11 +39,15 @@ object HushCastAnalyze {
         episodeId: String,
         actionMode: MuteActionMode,
         reprocessStage: String? = null,
-        forceCloudReprocess: Boolean = false
+        forceCloudReprocess: Boolean = false,
+        /** Use this phone although the cloud is set up, because there aren't enough hours. */
+        onThisPhone: Boolean = false,
+        /** Shown in the notification: why the phone is doing it. */
+        note: String? = null
     ): Outcome = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         // The worker is used only when it's switched on and has an address (same rule everywhere).
-        if (HushCastPrefs.isWorkerActive(appContext)) {
+        if (!onThisPhone && HushCastPrefs.isWorkerActive(appContext)) {
             val dao = AutoMuteDatabase.getInstance(appContext).dao()
             val existing = dao.getStatus(episodeId)
             dao.upsertStatus(
@@ -86,6 +90,16 @@ object HushCastAnalyze {
                     errorMessage = null
                 )
             )
+        } else if (onThisPhone) {
+            val dao = AutoMuteDatabase.getInstance(appContext).dao()
+            dao.getStatus(episodeId)?.let {
+                dao.upsertStatus(
+                    it.copy(
+                        stageLabel = "Not enough cloud hours. This phone will filter it while charging",
+                        errorMessage = null
+                    )
+                )
+            }
         }
         // The publisher's transcript, when the feed has one, saves a full Whisper pass.  Bounded so
         // the tap's confirmation never waits long on a slow server.
@@ -102,7 +116,8 @@ object HushCastAnalyze {
             feedTranscriptMime = feedTranscript?.mime ?: bundle.episode.transcriptType,
             // A different queued job (e.g. auto-download's charging-only one) or an errored job is
             // replaced; an identical one that is already running is kept, so a second tap doesn't restart it.
-            force = hadError
+            force = hadError,
+            note = note
         )
         if (waitingForCharger) Outcome.WAITING_FOR_CHARGER else Outcome.STARTED_ON_DEVICE
     }

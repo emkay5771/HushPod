@@ -43,6 +43,10 @@ private val Steps: List<Pair<String, Int>> = listOf(
     "Your computer isn't connected. Turn it on in Settings to filter this episode" to R.string.filter_step_off_settings,
     "Your computer isn't connected. This phone will filter it while charging" to R.string.filter_step_off_charging,
     "Your computer isn't connected. Filtering on this phone" to R.string.filter_step_off_phone,
+    "Not enough cloud hours. Filtering on this phone" to R.string.filter_step_hours_phone,
+    "Not enough cloud hours. This phone will filter it while charging" to R.string.filter_step_hours_charging,
+    "Not enough cloud hours. This phone will filter it when its filter files are ready" to R.string.filter_step_hours_files,
+    "Not enough cloud hours. Not filtered yet" to R.string.filter_step_hours_saved,
 )
 
 private val Place = Regex("""\((\d+) (ahead|in queue)\)""")

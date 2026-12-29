@@ -7,7 +7,7 @@
     <string name="billing_grace_suffix"> (Kulanzfrist)</string>
     <string name="billing_stale_suffix"> (Letzter Stand)</string>
     <string name="billing_hours_left">Noch %1$s</string>
-    <string name="billing_quota_exhausted">Cloud-Stunden aufgebraucht — lade nach oder wechsle zu einem höheren Tarif.</string>
+    <string name="billing_quota_exhausted">Du hast alle Cloud-Stunden genutzt.</string>
     <string name="billing_usage_summary">%1$s von %2$s genutzt</string>
     <string name="billing_free_no_hours_summary">Noch keine Cloud-Stunden. Mit einem Tarif bekommst du schnelles Filtern und kannst am Computer hören.</string>
     <string name="appearance_app_icon_change_title">App-Symbol ändern?</string>

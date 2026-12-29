@@ -7,7 +7,7 @@
     <string name="billing_grace_suffix"> (Gracia)</string>
     <string name="billing_stale_suffix"> (Último dato)</string>
     <string name="billing_hours_left">Quedan %1$s</string>
-    <string name="billing_quota_exhausted">Horas en la nube agotadas — recarga o mejora tu plan para continuar.</string>
+    <string name="billing_quota_exhausted">Has usado todas tus horas en la nube.</string>
     <string name="billing_usage_summary">%1$s usadas de %2$s</string>
     <string name="billing_free_no_hours_summary">Aún no tienes horas en la nube. Un plan añade filtrado rápido y escucha en el ordenador.</string>
     <string name="appearance_app_icon_change_title">¿Cambiar el icono de la app?</string>

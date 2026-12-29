@@ -43,6 +43,10 @@ class PodcastEpisodeDownloadWork(
 
     private var lastProgressUpdate = 0L
 
+    /** Set when the cloud turned the episode down because there weren't enough hours. */
+    var outOfHours: app.hushpod.billing.OutOfHoursStep? = null
+        private set
+
     suspend fun doWork(
         episodeId: String,
         downloadMethod: app.hushpod.automute.engine.DownloadAnalysisMethod = app.hushpod.automute.engine.DownloadAnalysisMethod.AUTO,
@@ -127,6 +131,8 @@ class PodcastEpisodeDownloadWork(
                 }
                 // Set when the worker was asked for but is switched off: the phone does it instead.
                 var workerOffFallback = false
+                // Once there's a file to filter, the user can choose how to go on.
+                var tellOutOfHours: () -> Unit = {}
 
                 if (shouldTryDesktop) {
                     app.hushpod.automute.worker.EpisodeAnalysisWorker.cancelEpisode(context, episodeId)
@@ -163,10 +169,48 @@ class PodcastEpisodeDownloadWork(
                         return@withPermit outcome
                     }
                     if (quotaExceeded) {
-                        runCatching {
-                            app.hushpod.billing.HushCastBillingGraph.entitlementRepository(context).refreshEntitlement()
+                        val plans = app.hushpod.billing.HushCastBillingGraph.entitlementRepository(context)
+                        runCatching { plans.refreshEntitlement() }
+                        val plan = plans.entitlementState.value
+                        val cloudOnly = effectiveDownloadMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP
+                        val dao = app.hushpod.automute.storage.AutoMuteDatabase.getInstance(context).dao()
+                        val earlier = existingStatus?.takeIf {
+                            wasAlreadyDownloaded && it.fileSha256.isNotBlank() && dao.getWordIndex(it.fileSha256) != null
                         }
-                        if (effectiveDownloadMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP) {
+                        val step = app.hushpod.billing.outOfHoursStep(
+                            isAuto = isAuto,
+                            cloudOnly = cloudOnly,
+                            alreadyFiltered = earlier != null,
+                            usePhone = app.hushpod.automute.engine.HushCastPrefs.isPhoneWhenOutOfHours(context),
+                            phoneReady = app.hushpod.automute.engine.ModelManager(context).areWordMuteModelsReady(),
+                            hasPlan = plan.hasPlan
+                        )
+                        Log.i("HushCastDesktop", "Not enough cloud hours for $episodeId (auto=$isAuto): $step")
+                        outOfHours = step
+                        tellOutOfHours = {
+                            outOfHours = app.hushpod.billing.OutOfHours.turnedDown(
+                                context = context,
+                                episodeId = episodeId,
+                                secondsLeft = plan.remainingSeconds,
+                                step = step,
+                                asked = cloudOnly && !isAuto && plan.hasPlan
+                            )
+                        }
+                        if (earlier != null) {
+                            // The attempt replaced the row, so put back what was there.
+                            dao.upsertStatus(
+                                earlier.copy(
+                                    badge = app.hushpod.automute.dsp.ReadinessBadge.READY.name,
+                                    progressPercent = 100,
+                                    stageLabel = "Ready",
+                                    errorMessage = null
+                                )
+                            )
+                        }
+                        if (step == app.hushpod.billing.OutOfHoursStep.KEEP_RESULTS ||
+                            step == app.hushpod.billing.OutOfHoursStep.STOP
+                        ) {
+                            tellOutOfHours()
                             db.podcastEpisodeDownloads().setState(
                                 episodeId,
                                 if (wasAlreadyDownloaded) PodcastEpisodeDownloadState.DOWNLOADED.value
@@ -177,7 +221,7 @@ class PodcastEpisodeDownloadWork(
                             return@withPermit outcome
                         }
                     }
-                    if (effectiveDownloadMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP) {
+                    if (outOfHours == null && effectiveDownloadMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP) {
                         db.podcastEpisodeDownloads().setState(
                             episodeId,
                             if (wasAlreadyDownloaded) PodcastEpisodeDownloadState.DOWNLOADED.value
@@ -197,7 +241,7 @@ class PodcastEpisodeDownloadWork(
                 }
 
                 /** Writes a short note on the episode's status row, unless it's already Ready. */
-                suspend fun noteStatus(note: String) {
+                suspend fun noteStatus(note: String, error: String? = null) {
                     runCatching {
                         val dao = app.hushpod.automute.storage.AutoMuteDatabase.getInstance(context).dao()
                         val current = dao.getStatus(episodeId)
@@ -212,6 +256,7 @@ class PodcastEpisodeDownloadWork(
                                     },
                                     progressPercent = 0,
                                     stageLabel = note,
+                                    errorMessage = if (outOfHours != null) error else current?.errorMessage,
                                     updatedAt = System.currentTimeMillis()
                                 )
                         )
@@ -236,10 +281,24 @@ class PodcastEpisodeDownloadWork(
                     app.hushpod.background.PlaybackService.notifyEpisodeDownloaded(episodeId)
 
                     val canAnalyzeOnDevice = app.hushpod.automute.engine.ModelManager(context).areWordMuteModelsReady()
-                    if (effectiveDownloadMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.SKIP_ANALYSIS || !canAnalyzeOnDevice) {
+                    val saveUnfiltered = outOfHours?.savesUnfiltered == true
+                    if (effectiveDownloadMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.SKIP_ANALYSIS ||
+                        !canAnalyzeOnDevice || saveUnfiltered
+                    ) {
                         app.hushpod.automute.worker.EpisodeAnalysisWorker.cancelEpisode(context, episodeId)
                         if (workerOffFallback) {
                             noteStatus("Your computer isn't connected. Turn it on in Settings to filter this episode")
+                        }
+                        if (saveUnfiltered) {
+                            noteStatus(
+                                if (outOfHours == app.hushpod.billing.OutOfHoursStep.WAIT_FOR_FILES) {
+                                    "Not enough cloud hours. This phone will filter it when its filter files are ready"
+                                } else {
+                                    "Not enough cloud hours. Not filtered yet"
+                                },
+                                error = context.getString(app.hushpod.R.string.hours_out_error)
+                            )
+                            tellOutOfHours()
                         }
                     } else {
                         val sha256 = withContext(Dispatchers.IO) {
@@ -261,9 +320,18 @@ class PodcastEpisodeDownloadWork(
                             val feedTranscript = app.hushpod.api.download.FeedTranscriptFetcher
                                 .fetchBestForAnalysis(episode)
                             val chargingOnly = app.hushpod.automute.engine.HushCastPrefs.isAnalyzeOnlyWhileCharging(context)
+                            // The notification says why it's this phone's turn.
+                            val note = if (outOfHours != null) {
+                                context.getString(app.hushpod.R.string.hours_out_note_phone)
+                            } else {
+                                null
+                            }
                             if (isAuto && chargingOnly) {
                                 if (workerOffFallback) {
                                     noteStatus("Your computer isn't connected. This phone will filter it while charging")
+                                }
+                                if (outOfHours != null) {
+                                    noteStatus("Not enough cloud hours. This phone will filter it while charging")
                                 }
                                 app.hushpod.automute.worker.EpisodeAnalysisWorker.enqueueBackgroundCharging(
                                     context = context,
@@ -272,11 +340,18 @@ class PodcastEpisodeDownloadWork(
                                     knownSha256 = sha256,
                                     episodeTitle = episode.title,
                                     feedTranscriptRaw = feedTranscript?.raw,
-                                    feedTranscriptMime = feedTranscript?.mime ?: episode.transcriptType
+                                    feedTranscriptMime = feedTranscript?.mime ?: episode.transcriptType,
+                                    note = note
                                 )
                             } else {
                                 if (workerOffFallback) {
                                     noteStatus("Your computer isn't connected. Filtering on this phone")
+                                }
+                                if (outOfHours != null) {
+                                    noteStatus(
+                                        if (chargingOnly) "Not enough cloud hours. This phone will filter it while charging"
+                                        else "Not enough cloud hours. Filtering on this phone"
+                                    )
                                 }
                                 app.hushpod.automute.worker.EpisodeAnalysisWorker.enqueueAnalyzeNow(
                                     context = context,
@@ -285,7 +360,8 @@ class PodcastEpisodeDownloadWork(
                                     knownSha256 = sha256,
                                     episodeTitle = episode.title,
                                     feedTranscriptRaw = feedTranscript?.raw,
-                                    feedTranscriptMime = feedTranscript?.mime ?: episode.transcriptType
+                                    feedTranscriptMime = feedTranscript?.mime ?: episode.transcriptType,
+                                    note = note
                                 )
                             }
                         }
@@ -293,7 +369,7 @@ class PodcastEpisodeDownloadWork(
                     return DownloadWorkOutcome.Success
                 }
 
-                if (workerOffFallback && wasAlreadyDownloaded && file.length() > 0L) {
+                if ((workerOffFallback || outOfHours != null) && wasAlreadyDownloaded && file.length() > 0L) {
                     // Already on the phone: no need to download the audio again.
                     outcome = finishLocalFile()
                     stateHandled = true

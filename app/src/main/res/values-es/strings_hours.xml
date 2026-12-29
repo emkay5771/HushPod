@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hours_none_left">Sin horas</string>
+    <string name="hours_top_up">Recargar</string>
+    <string name="hours_top_up_subtitle">Las horas de recarga no caducan mientras tu cuenta siga activa.</string>
+    <string name="hours_out_card">Puedes seguir filtrando en este teléfono.</string>
+    <string name="hours_out_title">No te quedan horas en la nube</string>
+    <string name="hours_out_title_short">No hay suficientes horas en la nube</string>
+    <string name="hours_out_saved_title">«%1$s» está guardado, pero aún no está filtrado.</string>
+    <string name="hours_out_kept">Este episodio conserva el filtrado que ya tenía.</string>
+    <string name="hours_out_left">Te quedan %1$s, y no es suficiente.</string>
+    <string name="hours_renew">Tus horas se renuevan el %1$s.</string>
+    <string name="hours_out_phone">Usar este teléfono por ahora</string>
+    <string name="hours_out_phone_desc">Es gratis, pero más lento, y gasta algo de batería. HushPod volverá a la nube cuando tengas horas de nuevo.</string>
+    <string name="hours_out_phone_desc_files">Es gratis, pero más lento. Antes, HushPod descarga una sola vez los archivos de filtrado por wifi (unos 520 MB).</string>
+    <string name="hours_out_top_up_desc">Añade 10 horas. No caducan mientras tu cuenta siga activa.</string>
+    <string name="hours_out_error">No hay suficientes horas en la nube</string>
+    <string name="hours_out_note_phone">Filtrando en este teléfono. No quedan suficientes horas en la nube.</string>
+    <string name="hours_out_notice_phone">Descargado. No quedaban suficientes horas en la nube, así que lo filtra este teléfono.</string>
+    <string name="hours_out_notice_charging">Descargado. No quedaban suficientes horas en la nube, así que este teléfono lo filtrará mientras se carga.</string>
+    <string name="hours_out_notice_files">Descargado. No quedaban suficientes horas en la nube. Este teléfono lo filtrará cuando tenga los archivos de filtrado.</string>
+    <string name="hours_out_notice_choose">Descargado, pero aún sin filtrar. No quedaban suficientes horas en la nube. Toca para ver tus opciones.</string>
+    <string name="hours_out_notice_saved">Descargado, pero sin filtrar. No quedaban suficientes horas en la nube.</string>
+    <string name="hours_setting">Usar este teléfono si no quedan horas</string>
+    <string name="hours_setting_desc">HushPod volverá a la nube cuando tengas horas de nuevo.</string>
+    <string name="hours_setting_desc_files">Descarga una sola vez los archivos de filtrado por wifi (unos 520 MB).</string>
+    <plurals name="hours_out_saved">
+        <item quantity="one">%1$d episodio está guardado, pero aún no está filtrado.</item>
+        <item quantity="many">%1$d episodios están guardados, pero aún no están filtrados.</item>
+        <item quantity="other">%1$d episodios están guardados, pero aún no están filtrados.</item>
+    </plurals>
+    <string name="filter_step_hours_phone">No hay suficientes horas en la nube. Filtrando en este teléfono</string>
+    <string name="filter_step_hours_charging">No hay suficientes horas en la nube. Este teléfono lo filtrará mientras se carga</string>
+    <string name="filter_step_hours_files">No hay suficientes horas en la nube. Este teléfono lo filtrará cuando tenga los archivos de filtrado</string>
+    <string name="filter_step_hours_saved">No hay suficientes horas en la nube. Aún sin filtrar</string>
+</resources>

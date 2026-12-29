@@ -38,6 +38,7 @@ object HushCastPrefs {
     private const val KEY_DESKTOP_FINGERPRINT = "desktop_worker_cert_fp"
     private const val KEY_AUTO_DOWNLOAD_METHOD = "auto_download_analysis_method"
     private const val KEY_MUTE_TIMING_PRECISION = "mute_timing_precision"
+    private const val KEY_PHONE_WHEN_OUT_OF_HOURS = "phone_when_out_of_hours"
 
     private const val KEY_WORKER_MODE = "worker_mode_v1"
     private const val KEY_CLOUD_BASE_URL = "cloud_base_url"
@@ -440,6 +441,17 @@ object HushCastPrefs {
     fun setAutoDownloadMethod(context: Context, method: DownloadAnalysisMethod) {
         prefs(context).edit().putString(KEY_AUTO_DOWNLOAD_METHOD, method.name).apply()
     }
+
+    /** Filter on this phone, without asking, while there are no cloud hours left. */
+    fun isPhoneWhenOutOfHours(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_PHONE_WHEN_OUT_OF_HOURS, false)
+
+    fun setPhoneWhenOutOfHours(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_PHONE_WHEN_OUT_OF_HOURS, enabled).apply()
+    }
+
+    fun phoneWhenOutOfHoursFlow(context: Context): Flow<Boolean> =
+        prefsFlow(context) { isPhoneWhenOutOfHours(context) }
 
     fun getMuteTimingPrecision(context: Context): MuteTimingPrecision {
         val raw = prefs(context).getString(KEY_MUTE_TIMING_PRECISION, null)

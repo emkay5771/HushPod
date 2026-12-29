@@ -68,6 +68,8 @@ import kotlinx.coroutines.launch
 fun PaywallSheet(
     visible: Boolean,
     onDismiss: () -> Unit,
+    /** Opened to add hours: they come first, without the introduction to Plus. */
+    topUp: Boolean = false,
     onPlanActivated: (CloudEntitlementState) -> Unit = {},
     onSelectLocalFree: () -> Unit = {}
 ) {
@@ -88,7 +90,7 @@ fun PaywallSheet(
     var selectedPlanId by remember(entitlement.planId, entitlement.isQuotaExhausted) {
         mutableStateOf(
             when {
-                entitlement.isQuotaExhausted -> HushCastPlans.PLAN_TOPUP_10H
+                topUp || entitlement.isQuotaExhausted -> HushCastPlans.PLAN_TOPUP_10H
                 else -> HushCastPlans.PLAN_PLUS
             }
         )
@@ -151,19 +153,21 @@ fun PaywallSheet(
                     markSize = 26.dp
                 )
                 Text(
-                    text = stringResource(R.string.billing_cloud_subtitle),
+                    text = stringResource(if (topUp) R.string.hours_top_up_subtitle else R.string.billing_cloud_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            PlusComparisonCard()
-            Text(
-                text = stringResource(R.string.billing_compare_self_hosted_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
+            if (!topUp) {
+                PlusComparisonCard()
+                Text(
+                    text = stringResource(R.string.billing_compare_self_hosted_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            }
 
             if (entitlement.status == "ACTIVE" || entitlement.status == "GRACE" || entitlement.totalAvailableSeconds > 0) {
                 CloudUsageMeterCard(entitlement = entitlement)
@@ -203,7 +207,8 @@ fun PaywallSheet(
                 plans = plans,
                 selectedPlanId = selectedPlanId,
                 currentPlanId = entitlement.planId,
-                showTopUpSection = entitlement.hasActiveCloudAccess || entitlement.isQuotaExhausted,
+                showTopUpSection = topUp || entitlement.hasActiveCloudAccess || entitlement.isQuotaExhausted,
+                topUpFirst = topUp,
                 enabled = !busy,
                 onSelect = {
                     selectedPlanId = it
@@ -547,13 +552,33 @@ fun PlanPicker(
     selectedPlanId: String,
     currentPlanId: String?,
     showTopUpSection: Boolean = true,
+    topUpFirst: Boolean = false,
     enabled: Boolean = true,
     onSelect: (String) -> Unit
 ) {
     val subscriptions = plans.filter { it.kind == BillingKind.SUBSCRIPTION || it.kind == BillingKind.TRIAL }
     val topUps = plans.filter { it.kind == BillingKind.TOPUP }
 
+    @Composable
+    fun TopUps() {
+        PlanSectionLabel(stringResource(R.string.billing_section_topup))
+        topUps.forEach { plan ->
+            PlanOptionRow(
+                plan = plan,
+                selected = plan.id == selectedPlanId,
+                isCurrent = false,
+                enabled = enabled,
+                onSelect = onSelect
+            )
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (topUpFirst && topUps.isNotEmpty()) {
+            TopUps()
+            Spacer(Modifier.height(2.dp))
+            if (subscriptions.isNotEmpty()) PlanSectionLabel(stringResource(R.string.billing_section_monthly))
+        }
         if (subscriptions.isNotEmpty()) {
             subscriptions.forEach { plan ->
                 PlanOptionRow(
@@ -565,18 +590,9 @@ fun PlanPicker(
                 )
             }
         }
-        if (topUps.isNotEmpty() && (showTopUpSection || subscriptions.isEmpty())) {
+        if (!topUpFirst && topUps.isNotEmpty() && (showTopUpSection || subscriptions.isEmpty())) {
             Spacer(Modifier.height(2.dp))
-            PlanSectionLabel(stringResource(R.string.billing_section_topup))
-            topUps.forEach { plan ->
-                PlanOptionRow(
-                    plan = plan,
-                    selected = plan.id == selectedPlanId,
-                    isCurrent = false,
-                    enabled = enabled,
-                    onSelect = onSelect
-                )
-            }
+            TopUps()
         }
     }
 }
@@ -699,11 +715,7 @@ fun CloudUsageMeterCard(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = if (hasQuota && entitlement.isQuotaExhausted) {
-            MaterialTheme.colorScheme.errorContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -723,11 +735,7 @@ fun CloudUsageMeterCard(
                         imageVector = Icons.Rounded.Bolt,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
-                        tint = if (hasQuota && entitlement.isQuotaExhausted) {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        }
+                        tint = MaterialTheme.colorScheme.primary
                     )
                     val suffix = when {
                         entitlement.isGrace -> stringResource(R.string.billing_grace_suffix)
@@ -772,11 +780,7 @@ fun CloudUsageMeterCard(
                         )
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (hasQuota && entitlement.isQuotaExhausted) {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
                 if (onActionClick != null && !actionLabel.isNullOrBlank()) {

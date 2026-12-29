@@ -129,7 +129,7 @@ class PodcastEpisodeDownloadWorker(
                         val resolvedTitle = lastTitle.ifBlank {
                             db.podcastEpisodes().getSyncNullable(episodeId)?.episode?.title.orEmpty()
                         }
-                        postDownloadCompleteNotification(episodeId, resolvedTitle, method)
+                        postDownloadCompleteNotification(episodeId, resolvedTitle, method, worker.outOfHours)
                     }
                     Result.success()
                 }
@@ -335,16 +335,31 @@ class PodcastEpisodeDownloadWorker(
         )
     }
 
+    /** Says what happens next, and that it's because of the hours. */
+    private fun outOfHoursNotice(step: app.hushpod.billing.OutOfHoursStep): Int = when (step) {
+        app.hushpod.billing.OutOfHoursStep.FILTER_ON_PHONE ->
+            if (app.hushpod.automute.engine.HushCastPrefs.isAnalyzeOnlyWhileCharging(applicationContext)) {
+                app.hushpod.R.string.hours_out_notice_charging
+            } else {
+                app.hushpod.R.string.hours_out_notice_phone
+            }
+        app.hushpod.billing.OutOfHoursStep.WAIT_FOR_FILES -> app.hushpod.R.string.hours_out_notice_files
+        app.hushpod.billing.OutOfHoursStep.ASK -> app.hushpod.R.string.hours_out_notice_choose
+        else -> app.hushpod.R.string.hours_out_notice_saved
+    }
+
     private suspend fun postDownloadCompleteNotification(
         episodeId: String,
         title: String,
-        method: app.hushpod.automute.engine.DownloadAnalysisMethod
+        method: app.hushpod.automute.engine.DownloadAnalysisMethod,
+        outOfHours: app.hushpod.billing.OutOfHoursStep? = null
     ) {
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         ensureNotificationChannels(applicationContext)
 
-        val statusText = when (method) {
-            app.hushpod.automute.engine.DownloadAnalysisMethod.SKIP_ANALYSIS -> "Download complete"
+        val statusText = when {
+            outOfHours != null -> applicationContext.getString(outOfHoursNotice(outOfHours))
+            method == app.hushpod.automute.engine.DownloadAnalysisMethod.SKIP_ANALYSIS -> "Download complete"
             else -> {
                 val stage = runCatching {
                     app.hushpod.automute.storage.AutoMuteDatabase.getInstance(applicationContext)
@@ -374,6 +389,7 @@ class PodcastEpisodeDownloadWorker(
         val builder = NotificationCompat.Builder(applicationContext, DOWNLOAD_COMPLETE_CHANNEL_ID)
             .setContentTitle(title.ifBlank { "Episode ready" })
             .setContentText(statusText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(statusText))
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
