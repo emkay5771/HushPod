@@ -23,7 +23,7 @@
     <string name="oobe_mode_title">HushPod bölümleri nerede filtrelesin?</string>
     <string name="oobe_mode_body">Bunu istediğiniz zaman Ayarlar\'dan değiştirebilirsiniz.</string>
     <string name="oobe_mode_device_title">Bu telefonda</string>
-    <string name="oobe_mode_device_badge">Ücretsiz · gizli</string>
+    <string name="oobe_mode_device_badge">Ücretsiz ve gizli</string>
     <string name="oobe_mode_device_body">Wi-Fi üzerinden tek seferlik %1$s indirmeden sonra çevrimdışı çalışır.</string>
     <string name="oobe_mode_cloud_title">HushPod Plus</string>
     <string name="oobe_mode_cloud_badge">7 gün ücretsiz · İstediğiniz zaman iptal</string>

@@ -23,7 +23,7 @@
     <string name="oobe_mode_title">Where should HushPod filter episodes?</string>
     <string name="oobe_mode_body">You can change this anytime in Settings.</string>
     <string name="oobe_mode_device_title">On this phone</string>
-    <string name="oobe_mode_device_badge">Free · private</string>
+    <string name="oobe_mode_device_badge">Free &amp; private</string>
     <string name="oobe_mode_device_body">Works offline after a one-time %1$s download over Wi-Fi.</string>
     <string name="oobe_mode_cloud_title">HushPod Plus</string>
     <string name="oobe_mode_cloud_badge">7-day free trial · Cancel anytime</string>
