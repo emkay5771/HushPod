@@ -1,6 +1,7 @@
 package app.hushpod.api.sync.websync
 
 import android.content.Context
+import android.util.Log
 import app.hushpod.automute.engine.HushCastPrefs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -107,9 +108,12 @@ class WebSyncManager(
     suspend fun approveBrowser(qr: QrPayload): ApprovalResult = withContext(Dispatchers.IO) {
         val secret = keyStore.loadAccountSecret() ?: return@withContext ApprovalResult(null)
         val pairingCode = WebSyncCrypto.generatePairingCode()
-        val envelope = runCatching {
+        val envelope = try {
             WebSyncCrypto.wrapSyncKeyForBrowser(WebSyncCrypto.deriveSyncKey(secret), qr.webPubKeyBase64, qr.sessionId)
-        }.getOrNull() ?: return@withContext ApprovalResult(null)
+        } catch (e: Exception) {
+            Log.w("WebSync", "wrapSyncKeyForBrowser failed: ${e.javaClass.simpleName}: ${e.message}")
+            return@withContext ApprovalResult(null)
+        }
         val res = orNull {
             session.call { api, token -> api.approvePair(token, qr.sessionId, envelope, WebSyncCrypto.sha256Hex(pairingCode)) }
         }
@@ -118,7 +122,10 @@ class WebSyncManager(
                 WebSyncWorker.enqueueNow(appContext)
                 ApprovalResult(pairingCode)
             }
-            else -> ApprovalResult(null, expired = res != null && res.code in setOf(404, 409, 410))
+            else -> {
+                Log.w("WebSync", "approvePair failed: HTTP ${res?.code}")
+                ApprovalResult(null, expired = res != null && res.code in setOf(404, 409, 410))
+            }
         }
     }
 
@@ -164,7 +171,8 @@ class WebSyncManager(
         block()
     } catch (e: CancellationException) {
         throw e
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.w("WebSync", "API call failed: ${e.javaClass.simpleName}: ${e.message}")
         null
     }
 

@@ -60,7 +60,8 @@ class WebSyncWorker(
             val keyStore = WebSyncKeyStore(context)
             if (!BuildConfig.HUSHCAST_CLOUD_ENABLED || !keyStore.isOn) return WebSyncEngine.Outcome.OK
             // One sync service at a time: gpodder or Nextcloud would undo what this one does.
-            if (SettingsRepository(context).sync.enable.first()) {
+            val syncPrefs = SettingsRepository(context).sync
+            if (syncPrefs.enable.first() && syncPrefs.auth.first().isNotBlank()) {
                 keyStore.lastSyncStatus = WebSyncStatus.OTHER_SYNC_ON
                 return WebSyncEngine.Outcome.OK
             }

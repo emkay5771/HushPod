@@ -2,9 +2,12 @@ package app.hushpod.api.sync.websync
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.security.InvalidAlgorithmParameterException
 import java.security.KeyFactory
+import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
+import java.security.NoSuchAlgorithmException
 import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.spec.NamedParameterSpec
@@ -132,9 +135,7 @@ object WebSyncCrypto {
             "Expected 32-byte raw X25519 public key, got ${browserPubRaw.size} bytes"
         }
 
-        val kpg = KeyPairGenerator.getInstance("XDH")
-        kpg.initialize(NamedParameterSpec.X25519, rng)
-        val ephPair = kpg.generateKeyPair()
+        val ephPair = generateX25519KeyPair()
         val phonePubSpki = ephPair.public.encoded
         val phonePubRaw = extractRawX25519PublicKey(phonePubSpki)
         val phonePubB64 = b64Enc.encodeToString(phonePubRaw)
@@ -192,6 +193,24 @@ object WebSyncCrypto {
         return cipher.doFinal(b64Dec.decode(ctB64))
     }
 
+    internal fun generateX25519KeyPair(): KeyPair {
+        return try {
+            // Android Conscrypt (API 33+) and JDK 17 both support "X25519" directly without
+            // initialize(NamedParameterSpec), which Conscrypt's OpenSSLXDHKeyPairGenerator rejects.
+            KeyPairGenerator.getInstance("X25519").generateKeyPair()
+        } catch (_: NoSuchAlgorithmException) {
+            val kpg = KeyPairGenerator.getInstance("XDH")
+            try {
+                kpg.initialize(NamedParameterSpec.X25519, rng)
+            } catch (_: InvalidAlgorithmParameterException) {
+                // Conscrypt's XDH generator defaults to X25519 and rejects AlgorithmParameterSpec.
+            } catch (_: UnsupportedOperationException) {
+                // Same fallback on providers that ignore parameter specs for X25519.
+            }
+            kpg.generateKeyPair()
+        }
+    }
+
     internal fun extractRawX25519PublicKey(spki: ByteArray): ByteArray {
         require(spki.size == X25519_SPKI_PREFIX.size + X25519_RAW_BYTES) {
             "Unexpected X25519 SPKI length: ${spki.size}"
@@ -201,8 +220,17 @@ object WebSyncCrypto {
 
     private fun deriveX25519SharedSecret(privateKey: PrivateKey, peerPubRaw: ByteArray): ByteArray {
         val spki = X25519_SPKI_PREFIX + peerPubRaw
-        val peerPubKey = KeyFactory.getInstance("XDH").generatePublic(X509EncodedKeySpec(spki))
-        val ka = KeyAgreement.getInstance("XDH")
+        val kf = try {
+            KeyFactory.getInstance("X25519")
+        } catch (_: NoSuchAlgorithmException) {
+            KeyFactory.getInstance("XDH")
+        }
+        val peerPubKey = kf.generatePublic(X509EncodedKeySpec(spki))
+        val ka = try {
+            KeyAgreement.getInstance("X25519")
+        } catch (_: NoSuchAlgorithmException) {
+            KeyAgreement.getInstance("XDH")
+        }
         ka.init(privateKey)
         ka.doPhase(peerPubKey, true)
         return ka.generateSecret()
