@@ -4,20 +4,30 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,21 +52,30 @@ import kotlinx.coroutines.launch
 
 private data class ShownKey(val key: String, val isNew: Boolean)
 
-/** Web Sync in the Synchronization settings. Only the gpodder note shows in builds without the cloud. */
+/** Web Sync in the Synchronization settings. Renders only in builds with the cloud enabled. */
 @Composable
-fun WebSyncSettingsSection(modifier: Modifier = Modifier) {
+fun WebSyncSettingsSection(
+    modifier: Modifier = Modifier,
+    otherSyncEnabled: Boolean = false,
+    otherSyncSignedIn: Boolean = false,
+    onTurnOffOtherSync: () -> Unit = {},
+) {
+    if (!BuildConfig.HUSHCAST_CLOUD_ENABLED) return
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            text = stringResource(R.string.web_sync_gpodder_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        WebSyncCard(
+            otherSyncEnabled = otherSyncEnabled,
+            otherSyncSignedIn = otherSyncSignedIn,
+            onTurnOffOtherSync = onTurnOffOtherSync,
         )
-        if (BuildConfig.HUSHCAST_CLOUD_ENABLED) WebSyncCard()
     }
 }
 
 @Composable
-private fun WebSyncCard() {
+private fun WebSyncCard(
+    otherSyncEnabled: Boolean,
+    otherSyncSignedIn: Boolean,
+    onTurnOffOtherSync: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val keyStore = remember(context) { WebSyncKeyStore(context) }
@@ -71,6 +90,7 @@ private fun WebSyncCard() {
     var pendingLink by remember { mutableStateOf<WebSyncManager.QrPayload?>(null) }
     var recovering by remember { mutableStateOf(false) }
     var confirmingOff by remember { mutableStateOf(false) }
+    var confirmingSwitchToWeb by remember { mutableStateOf(false) }
 
     /** Runs one action at a time. */
     fun run(action: suspend () -> Unit) {
@@ -82,6 +102,22 @@ private fun WebSyncCard() {
                 action()
             } finally {
                 busy = false
+            }
+        }
+    }
+
+    fun enableWebSync() {
+        run {
+            when (val result = manager.enable()) {
+                is WebSyncManager.EnableResult.On -> {
+                    isOn = true
+                    if (!keyStore.recoveryKeySaved) shownKey = ShownKey(result.recoveryKey, isNew = false)
+                }
+                is WebSyncManager.EnableResult.Failed -> message = when (result.problem) {
+                    WebSyncManager.EnableProblem.UNREADABLE_KEY -> R.string.web_sync_error_key_unreadable
+                    WebSyncManager.EnableProblem.NO_PLAN -> R.string.web_sync_error_plan
+                    WebSyncManager.EnableProblem.FAILED -> R.string.web_sync_error_connection
+                }
             }
         }
     }
@@ -117,25 +153,55 @@ private fun WebSyncCard() {
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy,
                     onClick = {
-                        run {
-                            when (val result = manager.enable()) {
-                                is WebSyncManager.EnableResult.On -> {
-                                    isOn = true
-                                    if (!keyStore.recoveryKeySaved) shownKey = ShownKey(result.recoveryKey, isNew = false)
-                                }
-                                is WebSyncManager.EnableResult.Failed -> message = when (result.problem) {
-                                    WebSyncManager.EnableProblem.UNREADABLE_KEY -> R.string.web_sync_error_key_unreadable
-                                    WebSyncManager.EnableProblem.NO_PLAN -> R.string.web_sync_error_plan
-                                    WebSyncManager.EnableProblem.FAILED -> R.string.web_sync_error_connection
-                                }
+                        when {
+                            otherSyncEnabled && otherSyncSignedIn -> confirmingSwitchToWeb = true
+                            otherSyncEnabled -> {
+                                onTurnOffOtherSync()
+                                enableWebSync()
                             }
+                            else -> enableWebSync()
                         }
                     },
                 ) { Text(stringResource(R.string.web_sync_enable)) }
             } else {
-                SyncStatus(keyStore)
+                if (otherSyncEnabled) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.web_sync_status_other),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                            FilledTonalButton(
+                                enabled = !busy,
+                                onClick = {
+                                    onTurnOffOtherSync()
+                                    keyStore.lastSyncStatus = WebSyncStatus.WAITING
+                                    WebSyncWorker.enqueueNow(context)
+                                },
+                            ) {
+                                Text(stringResource(R.string.web_sync_resume_switch))
+                            }
+                        }
+                    }
+                } else {
+                    SyncStatus(keyStore)
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(modifier = Modifier.weight(1f), enabled = !busy, onClick = { linking = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.QrCodeScanner,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.web_sync_link_browser))
                     }
                     OutlinedButton(modifier = Modifier.weight(1f), enabled = !busy, onClick = showKey) {
@@ -171,7 +237,7 @@ private fun WebSyncCard() {
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(enabled = !busy, onClick = { WebSyncWorker.enqueueNow(context) }) {
+                    TextButton(enabled = !busy && !otherSyncEnabled, onClick = { WebSyncWorker.enqueueNow(context) }) {
                         Text(stringResource(R.string.web_sync_sync_now))
                     }
                     TextButton(enabled = !busy, onClick = { confirmingOff = true }) {
@@ -214,6 +280,24 @@ private fun WebSyncCard() {
                 shownKey = ShownKey(key, isNew = true)
             },
             onDismiss = { recovering = false },
+        )
+    }
+
+    if (confirmingSwitchToWeb) {
+        AlertDialog(
+            onDismissRequest = { confirmingSwitchToWeb = false },
+            title = { Text(stringResource(R.string.sync_switch_to_web_title)) },
+            text = { Text(stringResource(R.string.sync_switch_to_web_message)) },
+            confirmButton = {
+                Button(onClick = {
+                    confirmingSwitchToWeb = false
+                    onTurnOffOtherSync()
+                    enableWebSync()
+                }) { Text(stringResource(R.string.sync_switch_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingSwitchToWeb = false }) { Text(stringResource(R.string.web_sync_cancel)) }
+            },
         )
     }
 
@@ -278,7 +362,7 @@ private fun WebSyncCard() {
 @Composable
 private fun SyncStatus(keyStore: WebSyncKeyStore) {
     var status by remember { mutableStateOf(keyStore.lastSyncStatus) }
-    var lastSyncAt by remember { mutableStateOf(keyStore.lastSyncAtMs) }
+    var lastSyncAt by remember { mutableLongStateOf(keyStore.lastSyncAtMs) }
     LaunchedEffect(keyStore) {
         while (true) {
             status = keyStore.lastSyncStatus

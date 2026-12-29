@@ -388,6 +388,14 @@
     <string name="web_sync_status_waiting">Waiting for the first sync</string>
     <string name="web_sync_status_failed">The last sync didn\'t finish. HushPod will try again.</string>
     <string name="web_sync_status_other">Paused while gpodder or Nextcloud sync is on.</string>
+    <string name="sync_section_other">gpodder &amp; Nextcloud</string>
+    <string name="sync_other_enable">Use gpodder or Nextcloud</string>
+    <string name="sync_switch_to_web_title">Switch to Web Sync?</string>
+    <string name="sync_switch_to_web_message">Only one sync service can run at a time. Turning on Web Sync will turn off gpodder or Nextcloud sync.</string>
+    <string name="sync_switch_to_other_title">Switch to gpodder or Nextcloud?</string>
+    <string name="sync_switch_to_other_message">Only one sync service can run at a time. Web Sync will pause while gpodder or Nextcloud sync is on.</string>
+    <string name="sync_switch_confirm">Switch</string>
+    <string name="web_sync_resume_switch">Turn off gpodder &amp; resume</string>
     <string name="web_sync_error_connection">Couldn\'t reach HushPod Cloud. Try again.</string>
     <string name="web_sync_error_plan">Web Sync needs an active plan or trial.</string>
     <string name="web_sync_error_key_unreadable">This phone can\'t read its saved account key. Use your recovery key to get back in.</string>

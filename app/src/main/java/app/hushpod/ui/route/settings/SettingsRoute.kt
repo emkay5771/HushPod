@@ -343,8 +343,10 @@ fun SettingsRoute(
                             )
                         },
                         label = stringResource(R.string.route_settings_synchronization),
-                        trailingContent = {
-                            ExperimentalBadge()
+                        trailingContent = if (!BuildConfig.HUSHCAST_CLOUD_ENABLED) {
+                            { ExperimentalBadge() }
+                        } else {
+                            null
                         },
                         index = pos.index,
                         count = pos.count,

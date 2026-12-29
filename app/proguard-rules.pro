@@ -22,3 +22,13 @@
 -keep class com.android.billingclient.** { *; }
 -dontwarn com.android.billingclient.**
 -keep class app.hushpod.billing.** { *; }
+
+# Keep ML Kit / Google Code Scanner & reflective component registrars under R8 Full Mode
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_code_scanner.** { *; }
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+    public <init>();
+}
+-keep class com.google.android.datatransport.cct.CctBackendFactory {
+    public <init>();
+}

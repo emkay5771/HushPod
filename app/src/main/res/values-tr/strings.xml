@@ -371,6 +371,14 @@
     <string name="web_sync_status_waiting">İlk senkronizasyon bekleniyor</string>
     <string name="web_sync_status_failed">Son senkronizasyon tamamlanmadı. HushPod yeniden deneyecek.</string>
     <string name="web_sync_status_other">gpodder veya Nextcloud senkronizasyonu açıkken duraklatılır.</string>
+    <string name="sync_section_other">gpodder ve Nextcloud</string>
+    <string name="sync_other_enable">gpodder veya Nextcloud kullan</string>
+    <string name="sync_switch_to_web_title">Web Senkronizasyonu\'na geçilsin mi?</string>
+    <string name="sync_switch_to_web_message">Aynı anda yalnızca bir senkronizasyon hizmeti çalışabilir. Web Senkronizasyonu\'nu açmak gpodder veya Nextcloud senkronizasyonunu kapatır.</string>
+    <string name="sync_switch_to_other_title">gpodder veya Nextcloud\'a geçilsin mi?</string>
+    <string name="sync_switch_to_other_message">Aynı anda yalnızca bir senkronizasyon hizmeti çalışabilir. gpodder veya Nextcloud açıkken Web Senkronizasyonu duraklatılır.</string>
+    <string name="sync_switch_confirm">Geç</string>
+    <string name="web_sync_resume_switch">gpodder\'ı kapat ve sürdür</string>
     <string name="web_sync_error_connection">HushPod Cloud\'a ulaşılamadı. Yeniden deneyin.</string>
     <string name="web_sync_error_plan">Web Senkronizasyonu için etkin bir plan veya deneme gerekir.</string>
     <string name="web_sync_error_key_unreadable">Bu telefon kayıtlı hesap anahtarını okuyamıyor. Yeniden girmek için kurtarma anahtarınızı kullanın.</string>

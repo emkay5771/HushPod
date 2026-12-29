@@ -386,6 +386,14 @@
     <string name="web_sync_status_waiting">Warten auf die erste Synchronisierung</string>
     <string name="web_sync_status_failed">Die letzte Synchronisierung wurde nicht beendet. HushPod versucht es erneut.</string>
     <string name="web_sync_status_other">Pausiert, solange gpodder oder Nextcloud synchronisiert.</string>
+    <string name="sync_section_other">gpodder &amp; Nextcloud</string>
+    <string name="sync_other_enable">gpodder oder Nextcloud verwenden</string>
+    <string name="sync_switch_to_web_title">Zu Web-Sync wechseln?</string>
+    <string name="sync_switch_to_web_message">Es kann immer nur ein Synchronisierungsdienst aktiv sein. Wenn du Web-Sync einschaltest, wird gpodder oder Nextcloud deaktiviert.</string>
+    <string name="sync_switch_to_other_title">Zu gpodder oder Nextcloud wechseln?</string>
+    <string name="sync_switch_to_other_message">Es kann immer nur ein Synchronisierungsdienst aktiv sein. Web-Sync pausiert, solange gpodder oder Nextcloud aktiv ist.</string>
+    <string name="sync_switch_confirm">Wechseln</string>
+    <string name="web_sync_resume_switch">gpodder ausschalten &amp; fortsetzen</string>
     <string name="web_sync_error_connection">HushPod Cloud ist nicht erreichbar. Versuche es erneut.</string>
     <string name="web_sync_error_plan">Web-Sync braucht ein aktives Abo oder eine Testphase.</string>
     <string name="web_sync_error_key_unreadable">Dieses Telefon kann den gespeicherten Kontoschlüssel nicht lesen. Verwende deinen Wiederherstellungsschlüssel.</string>

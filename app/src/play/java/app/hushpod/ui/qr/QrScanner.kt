@@ -16,11 +16,15 @@ fun rememberQrScanner(onResult: (QrScanResult) -> Unit): () -> Unit {
     val currentOnResult by rememberUpdatedState(onResult)
     return remember(context) {
         {
-            val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-            GmsBarcodeScanning.getClient(context, options).startScan()
-                .addOnSuccessListener { currentOnResult(QrScanResult.Found(it.rawValue.orEmpty())) }
-                .addOnCanceledListener { currentOnResult(QrScanResult.Cancelled) }
-                .addOnFailureListener { currentOnResult(QrScanResult.Unavailable(it.message)) }
+            try {
+                val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+                GmsBarcodeScanning.getClient(context, options).startScan()
+                    .addOnSuccessListener { currentOnResult(QrScanResult.Found(it.rawValue.orEmpty())) }
+                    .addOnCanceledListener { currentOnResult(QrScanResult.Cancelled) }
+                    .addOnFailureListener { currentOnResult(QrScanResult.Unavailable(it.message)) }
+            } catch (t: Throwable) {
+                currentOnResult(QrScanResult.Unavailable(t.message))
+            }
         }
     }
 }
