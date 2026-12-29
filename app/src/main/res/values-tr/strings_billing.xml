@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="billing_cloud_title">HushPod Cloud</string>
-    <string name="billing_cloud_subtitle">HushPod Plus; özel simgeler, ek temalar ve hızlı bulut filtreleme ekler — pil tüketimi veya büyük indirmeler yok.</string>
+    <string name="billing_cloud_subtitle">HushPod Plus; web oynatma ve eşitleme, özel simgeler, ek temalar ve hızlı bulut filtreleme ekler — pil tüketimi veya büyük indirmeler yok.</string>
     <string name="billing_selected">Seçili</string>
     <string name="billing_current_badge">Mevcut</string>
     <string name="billing_grace_suffix"> (Ek süre)</string>
@@ -69,13 +69,14 @@
     <string name="billing_compare_chapters">Bölümler</string>
     <string name="billing_compare_chapters_free">Temel konular</string>
     <string name="billing_compare_chapters_plus">YZ başlıklı</string>
-    <string name="billing_compare_summaries">Bölüm özetleri</string>
-    <string name="billing_compare_summaries_plus">Dahil</string>
+    <string name="billing_compare_web_sync">Web oynatma ve eşitleme</string>
+    <string name="billing_compare_web_sync_free">Yalnızca telefon</string>
+    <string name="billing_compare_web_sync_plus">Dahil</string>
     <string name="billing_compare_battery">Pil ve depolama</string>
     <string name="billing_compare_battery_free">520 MB indirme</string>
     <string name="billing_compare_battery_plus">Sıfır telefon yükü</string>
     <string name="billing_compare_icons">Simgeler ve temalar</string>
     <string name="billing_compare_icons_free">2 simge</string>
     <string name="billing_compare_icons_plus">17 simge + tema</string>
-    <string name="billing_compare_self_hosted_note">Kendi masaüstü veya Modal worker\'ınızı barındırmak da YZ başlıklı bölümler, özetler ve uzaktan işleme içerir.</string>
+    <string name="billing_compare_self_hosted_note">Kendi masaüstü veya Modal worker\'ınızı barındırmak YZ başlıklı bölümler ve uzaktan işleme içerir. Cihazlar arası eşitleme ve web oynatma HushPod Plus gerektirir.</string>
 </resources>

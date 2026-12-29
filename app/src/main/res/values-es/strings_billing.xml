@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="billing_cloud_title">HushPod Cloud</string>
-    <string name="billing_cloud_subtitle">HushPod Plus añade iconos personalizados, temas adicionales y filtrado rápido en la nube — sin gastar batería ni grandes descargas.</string>
+    <string name="billing_cloud_subtitle">HushPod Plus añade reproducción web y sincronización, iconos personalizados, temas adicionales y filtrado rápido en la nube — sin gastar batería ni grandes descargas.</string>
     <string name="billing_selected">Seleccionado</string>
     <string name="billing_current_badge">Actual</string>
     <string name="billing_grace_suffix"> (Gracia)</string>
@@ -69,13 +69,14 @@
     <string name="billing_compare_chapters">Capítulos</string>
     <string name="billing_compare_chapters_free">Temas básicos</string>
     <string name="billing_compare_chapters_plus">Titulados con IA</string>
-    <string name="billing_compare_summaries">Resúmenes</string>
-    <string name="billing_compare_summaries_plus">Incluido</string>
+    <string name="billing_compare_web_sync">Reproducción web y sinc.</string>
+    <string name="billing_compare_web_sync_free">Solo móvil</string>
+    <string name="billing_compare_web_sync_plus">Incluido</string>
     <string name="billing_compare_battery">Batería y espacio</string>
     <string name="billing_compare_battery_free">Descarga de 520 MB</string>
     <string name="billing_compare_battery_plus">Cero uso móvil</string>
     <string name="billing_compare_icons">Iconos y temas</string>
     <string name="billing_compare_icons_free">2 iconos</string>
     <string name="billing_compare_icons_plus">Los 17 + temas</string>
-    <string name="billing_compare_self_hosted_note">Alojar tu propio worker de escritorio o Modal también incluye capítulos con IA, resúmenes y procesamiento remoto.</string>
+    <string name="billing_compare_self_hosted_note">Alojar tu propio worker de escritorio o Modal incluye capítulos con IA y procesamiento remoto. La sincronización entre dispositivos y la reproducción web requieren HushPod Plus.</string>
 </resources>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="billing_cloud_title">HushPod Cloud</string>
-    <string name="billing_cloud_subtitle">HushPod Plus ajoute des icônes personnalisées, des thèmes supplémentaires et un filtrage cloud rapide — sans vider la batterie ni gros téléchargements.</string>
+    <string name="billing_cloud_subtitle">HushPod Plus ajoute la lecture web et la synchro, des icônes personnalisées, des thèmes supplémentaires et un filtrage cloud rapide — sans vider la batterie ni gros téléchargements.</string>
     <string name="billing_selected">Sélectionné</string>
     <string name="billing_current_badge">Actuel</string>
     <string name="billing_grace_suffix"> (Grâce)</string>
@@ -69,13 +69,14 @@
     <string name="billing_compare_chapters">Chapitres</string>
     <string name="billing_compare_chapters_free">Sujets de base</string>
     <string name="billing_compare_chapters_plus">Titrés par IA</string>
-    <string name="billing_compare_summaries">Résumés</string>
-    <string name="billing_compare_summaries_plus">Inclus</string>
+    <string name="billing_compare_web_sync">Lecture web et synchro</string>
+    <string name="billing_compare_web_sync_free">Téléphone seul</string>
+    <string name="billing_compare_web_sync_plus">Inclus</string>
     <string name="billing_compare_battery">Batterie &amp; stockage</string>
     <string name="billing_compare_battery_free">Téléchargement 520 Mo</string>
     <string name="billing_compare_battery_plus">Zéro charge mobile</string>
     <string name="billing_compare_icons">Icônes &amp; thèmes</string>
     <string name="billing_compare_icons_free">2 icônes</string>
     <string name="billing_compare_icons_plus">Les 17 + thèmes</string>
-    <string name="billing_compare_self_hosted_note">Héberger votre propre worker de bureau ou Modal inclut aussi les chapitres IA, les résumés et le traitement à distance.</string>
+    <string name="billing_compare_self_hosted_note">Héberger votre propre worker de bureau ou Modal inclut les chapitres IA et le traitement à distance. La synchro entre appareils et la lecture web nécessitent HushPod Plus.</string>
 </resources>

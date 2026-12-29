@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="billing_cloud_title">HushPod Cloud</string>
-    <string name="billing_cloud_subtitle">HushPod Plus bietet eigene Symbole, zusätzliche Designs und schnelles Cloud-Filtering — ohne Akkuverbrauch oder große Downloads.</string>
+    <string name="billing_cloud_subtitle">HushPod Plus bietet Web-Wiedergabe &amp; Sync, eigene Symbole, zusätzliche Designs und schnelles Cloud-Filtering — ohne Akkuverbrauch oder große Downloads.</string>
     <string name="billing_selected">Ausgewählt</string>
     <string name="billing_current_badge">Aktuell</string>
     <string name="billing_grace_suffix"> (Kulanzfrist)</string>
@@ -69,13 +69,14 @@
     <string name="billing_compare_chapters">Kapitel</string>
     <string name="billing_compare_chapters_free">Basis-Themen</string>
     <string name="billing_compare_chapters_plus">KI-betitelt</string>
-    <string name="billing_compare_summaries">Zusammenfassungen</string>
-    <string name="billing_compare_summaries_plus">Enthalten</string>
+    <string name="billing_compare_web_sync">Web-Wiedergabe &amp; Sync</string>
+    <string name="billing_compare_web_sync_free">Nur Handy</string>
+    <string name="billing_compare_web_sync_plus">Enthalten</string>
     <string name="billing_compare_battery">Akku &amp; Speicher</string>
     <string name="billing_compare_battery_free">520 MB Download</string>
     <string name="billing_compare_battery_plus">Null Handy-Last</string>
     <string name="billing_compare_icons">Symbole &amp; Designs</string>
     <string name="billing_compare_icons_free">2 Symbole</string>
     <string name="billing_compare_icons_plus">Alle 17 + Designs</string>
-    <string name="billing_compare_self_hosted_note">Ein eigener Desktop- oder Modal-Worker bietet ebenfalls KI-Kapitel, Zusammenfassungen und Remote-Verarbeitung.</string>
+    <string name="billing_compare_self_hosted_note">Ein eigener Desktop- oder Modal-Worker bietet KI-Kapitel und Remote-Verarbeitung. Geräte-Sync und Web-Wiedergabe benötigen HushPod Plus.</string>
 </resources>

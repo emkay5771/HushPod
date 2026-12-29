@@ -39,7 +39,7 @@ fun PlusLaunchBannerSheet(
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Cloud scans, better chapters & Web Sync are here",
+                text = "Cloud scans, better chapters & web playback are here",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
@@ -54,7 +54,7 @@ fun PlusLaunchBannerSheet(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    text = "• Encrypted Web Sync — scan a QR code to listen on your computer with the same ad skips, bleeps, and follow-along transcripts.",
+                    text = "• Listen on the web — scan a QR code to play on your computer with the same queue, ad skips, and bleeps.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(

@@ -45,6 +45,7 @@ import app.hushpod.api.sync.websync.WebSyncKeyStore
 import app.hushpod.api.sync.websync.WebSyncManager
 import app.hushpod.api.sync.websync.WebSyncStatus
 import app.hushpod.api.sync.websync.WebSyncWorker
+import app.hushpod.billing.HushPodPlusBadge
 import app.hushpod.ui.qr.QrScanResult
 import app.hushpod.ui.qr.rememberQrScanner
 import kotlinx.coroutines.delay
@@ -137,11 +138,17 @@ private fun WebSyncCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = stringResource(R.string.web_sync_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.web_sync_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                HushPodPlusBadge(label = stringResource(R.string.billing_plus_badge))
+            }
             Text(
                 text = stringResource(R.string.web_sync_subtitle),
                 style = MaterialTheme.typography.bodySmall,

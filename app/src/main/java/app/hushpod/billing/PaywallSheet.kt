@@ -460,9 +460,9 @@ private fun PlusComparisonCard() {
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             ComparisonRow(
-                feature = stringResource(R.string.billing_compare_summaries),
-                freeValue = "—",
-                plusValue = stringResource(R.string.billing_compare_summaries_plus)
+                feature = stringResource(R.string.billing_compare_web_sync),
+                freeValue = stringResource(R.string.billing_compare_web_sync_free),
+                plusValue = stringResource(R.string.billing_compare_web_sync_plus)
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             ComparisonRow(
