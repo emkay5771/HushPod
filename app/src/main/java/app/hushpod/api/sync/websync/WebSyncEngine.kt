@@ -29,9 +29,12 @@ interface WebSyncLocal {
         data class Saved(val missing: Set<String>) : QueueSaved
     }
 
+    data class CurrentEpisode(val item: SyncQueueItem, val playedAtMs: Long)
+
     suspend fun records(types: Set<String>): List<LocalRecord>
     suspend fun apply(type: String, rawKey: String, payload: JSONObject, deleted: Boolean): Applied
-    suspend fun currentEpisode(): SyncQueueItem? = null
+    /** The phone's current episode and when it was last playing here. */
+    suspend fun currentEpisode(): CurrentEpisode? = null
     suspend fun queue(): List<SyncQueueItem>
     suspend fun replaceQueue(expected: List<String>, items: List<SyncQueueItem>): QueueSaved
 }
@@ -306,10 +309,13 @@ class WebSyncEngine(
                 JSONObject(json)
             }
             val remoteItems = remoteQueueObj?.optJSONArray("items")?.objects().orEmpty().mapNotNull(SyncQueueItem::parse)
-            val remoteCurrent = remoteQueueObj?.optJSONObject("current")?.let(SyncQueueItem::parse)
+            val remoteCurrent = remoteQueueObj?.optJSONObject("current")?.toString()
+            val remoteCurrentAt = remoteQueueObj?.optLong("currentAt") ?: 0L
 
-            val localCurrent = local.currentEpisode()
-            val nextCurrent = localCurrent ?: remoteCurrent
+            // The device that played last decides, also when it finished the episode and left nothing.
+            val phoneCurrent = local.currentEpisode()?.takeIf { it.playedAtMs >= remoteCurrentAt }
+            val nextCurrent = phoneCurrent?.item?.json ?: remoteCurrent
+            val nextCurrentAt = phoneCurrent?.playedAtMs ?: remoteCurrentAt
 
             val localItems = local.queue()
             val localKeys = localItems.map { it.key }
@@ -339,10 +345,11 @@ class WebSyncEngine(
                 }
             }
 
-            if (items.map { it.json } != remoteItems.map { it.json } || nextCurrent?.json != remoteCurrent?.json) {
+            if (items.map { it.json } != remoteItems.map { it.json } || nextCurrent != remoteCurrent) {
                 val json = JSONObject()
                     .put("items", JSONArray(items.map { JSONObject(it.json) }))
-                    .apply { if (nextCurrent != null) put("current", JSONObject(nextCurrent.json)) }
+                    .put("current", nextCurrent?.let(::JSONObject) ?: JSONObject.NULL)
+                    .put("currentAt", nextCurrentAt)
                     .toString()
                 val post = remote.postQueue(revision, WebSyncCrypto.compressAndEncrypt(syncKey, json))
                 if (post.code == 409) return@repeat // another device saved first: join with that one too

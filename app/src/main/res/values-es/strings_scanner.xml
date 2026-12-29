@@ -63,19 +63,19 @@
     <string name="scanner_a11y_menu">Menú de Scanner</string>
     <string name="scanner_a11y_enabled">Activado</string>
     <string name="scanner_menu_reorder_stations">Reordenar emisoras…</string>
-    <string name="scanner_menu_import_link">Importar enlace de emisora…</string>
-    <string name="scanner_menu_import_file">Importar .hushstation.json…</string>
+    <string name="scanner_menu_import_link">Añadir una emisora con un enlace…</string>
+    <string name="scanner_menu_import_file">Añadir una emisora desde un archivo…</string>
     <string name="scanner_show_playlists">Mostrar listas en Scanner</string>
     <string name="scanner_menu_edit_playlist">Editar la configuración de la lista…</string>
     <string name="scanner_menu_dial_layout">Diseño del dial…</string>
     <string name="scanner_menu_settings">Configuración de Scanner</string>
     <string name="scanner_menu_turn_off">Desactivar Scanner</string>
-    <string name="scanner_import_file_error">No se pudo leer ese archivo .hushstation.json.</string>
+    <string name="scanner_import_file_error">Ese archivo no es una emisora de HushPod o está dañado.</string>
 
     <!-- Import station link dialog -->
-    <string name="scanner_import_link_title">Importar enlace de emisora</string>
-    <string name="scanner_import_link_label">Enlace de emisora o JSON</string>
-    <string name="scanner_import_link_error">No se pudo leer ese enlace de emisora o JSON.</string>
+    <string name="scanner_import_link_title">Añadir una emisora con un enlace</string>
+    <string name="scanner_import_link_label">Enlace de la emisora</string>
+    <string name="scanner_import_link_error">Ese enlace de emisora no funciona. Cópialo entero e inténtalo de nuevo.</string>
     <string name="scanner_import_link_preview">Vista previa</string>
 
     <!-- Dial layout dialog and the three layouts (also the Settings chips) -->
@@ -174,7 +174,7 @@
     <string name="scanner_settings_section_feel">Sensación del dial</string>
     <string name="scanner_settings_dial_layout_description">Elige cómo cambias de emisora</string>
     <string name="scanner_settings_sounds">Sonidos del dial</string>
-    <string name="scanner_settings_sounds_description">Reproduce clics suaves y un tono al fijar una emisora</string>
+    <string name="scanner_settings_sounds_description">Clics suaves al sintonizar y un sonido al llegar a una emisora</string>
     <string name="scanner_settings_haptics">Respuesta háptica</string>
     <string name="scanner_settings_haptics_description">Vibra con cada paso del dial y al fijar una emisora</string>
     <string name="scanner_settings_animations">Animaciones del dial</string>
@@ -210,7 +210,7 @@
     <string name="scanner_turn_off_body">Las emisoras y listas de Scanner se conservan, y puedes volver a activar Scanner cuando quieras en Configuración → Scanner.</string>
     <string name="scanner_turn_off_confirm">Desactivar</string>
     <string name="scanner_tabs_full_title">Las emisoras de Scanner están listas</string>
-    <string name="scanner_tabs_full_body">Tu barra inferior ya tiene 5 pestañas personalizadas, así que no hemos cambiado tu diseño. Puedes añadir Scanner a la barra inferior cuando quieras en Configuración → Apariencia → Navigation, o gestionar las emisoras en Configuración → Scanner.</string>
+    <string name="scanner_tabs_full_body">Tu barra inferior ya tiene 5 pestañas personalizadas, así que no hemos cambiado tu diseño. Puedes añadir Scanner a la barra inferior cuando quieras en Configuración → Diseño, o gestionar las emisoras en Configuración → Scanner.</string>
     <string name="scanner_tabs_full_customize">Personalizar pestañas</string>
     <string name="scanner_tabs_full_got_it">Entendido</string>
 
@@ -271,4 +271,5 @@
         <item quantity="many">%1$d podcasts de serie</item>
         <item quantity="other">%1$d podcasts de serie</item>
     </plurals>
+    <string name="scanner_layout_thumb_arc">Dial grande</string>
 </resources>

@@ -21,13 +21,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -125,7 +126,7 @@ fun HushPodPlusSettingsCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val isMember = entitlement.hasActiveCloudAccess
+    val isMember = entitlement.hasPlan
     val cs = MaterialTheme.colorScheme
 
     val cardBorder = if (isMember) {
@@ -235,10 +236,14 @@ fun HushPodPlusSettingsCard(
                             color = cs.primary.copy(alpha = 0.14f),
                         ) {
                             Text(
-                                text = stringResource(
-                                    R.string.billing_hours_left,
-                                    formatCloudDuration(entitlement.remainingSeconds)
-                                ),
+                                text = if (entitlement.isQuotaExhausted) {
+                                    stringResource(R.string.billing_cloud_hours_used_up)
+                                } else {
+                                    stringResource(
+                                        R.string.billing_hours_left,
+                                        formatCloudDuration(entitlement.remainingSeconds)
+                                    )
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = cs.primary,
@@ -367,6 +372,7 @@ fun HushPodPlusMembershipSheet(
     onOpenPaywall: () -> Unit,
     onOpenWebSync: () -> Unit,
     onOpenAppearance: () -> Unit,
+    onOpenSounds: () -> Unit,
 ) {
     if (!visible) return
     val context = LocalContext.current
@@ -549,7 +555,7 @@ fun HushPodPlusMembershipSheet(
                     iconTint = cs.onPrimaryContainer,
                 )
                 MembershipBenefitRow(
-                    icon = Icons.Rounded.Devices,
+                    icon = Icons.Rounded.Computer,
                     title = stringResource(R.string.billing_member_benefit_web_title),
                     description = stringResource(R.string.billing_member_benefit_web_desc),
                     containerColor = cs.tertiaryContainer,
@@ -560,7 +566,7 @@ fun HushPodPlusMembershipSheet(
                     }
                 )
                 MembershipBenefitRow(
-                    icon = Icons.Rounded.AutoAwesome,
+                    icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
                     title = stringResource(R.string.billing_member_benefit_chapters_title),
                     description = stringResource(R.string.billing_member_benefit_chapters_desc),
                     containerColor = cs.secondaryContainer,
@@ -575,6 +581,17 @@ fun HushPodPlusMembershipSheet(
                     onClick = {
                         onDismiss()
                         onOpenAppearance()
+                    }
+                )
+                MembershipBenefitRow(
+                    icon = Icons.Rounded.MusicNote,
+                    title = stringResource(R.string.billing_member_benefit_sounds_title),
+                    description = stringResource(R.string.billing_member_benefit_sounds_desc),
+                    containerColor = cs.tertiaryContainer.copy(alpha = 0.78f),
+                    iconTint = cs.onTertiaryContainer,
+                    onClick = {
+                        onDismiss()
+                        onOpenSounds()
                     }
                 )
             }

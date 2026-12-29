@@ -43,6 +43,10 @@ enum class PodcastEpisodesFilter(
 
 @Dao
 interface PodcastEpisodeDao {
+    /** Lengths in seconds, in no particular order. Episodes without a known length are left out. */
+    @Query("SELECT duration FROM podcastEpisode WHERE id IN (:ids) AND duration > 0")
+    suspend fun durationsSync(ids: List<String>): List<Int>
+
     @Transaction
     @Query("SELECT * FROM podcastEpisode WHERE origin=:origin ORDER BY pubDate DESC")
     fun all(origin: String): Flow<List<PodcastEpisodeBundle>>

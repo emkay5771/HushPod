@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { StreamingFingerprinter, computeFingerprint, parseFingerprintBytes } from "../src/fingerprint.js";
+import { StreamingFingerprinter, computeFingerprint, parseFingerprintBytes } from "../src/audioMatch.js";
 
 const { cases } = JSON.parse(readFileSync(new URL("../../shared/fingerprint-test-cases.json", import.meta.url), "utf8"));
 

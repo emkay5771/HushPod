@@ -3,7 +3,7 @@
 // Messages out: { type: "ready" }, { type: "result", alignment } or { type: "error", message }
 
 import { alignFingerprints } from "./alignment.js";
-import { StreamingFingerprinter, parseFingerprintBytes } from "./fingerprint.js";
+import { StreamingFingerprinter, parseFingerprintBytes } from "./audioMatch.js";
 
 let phone = null;
 let browser = null;

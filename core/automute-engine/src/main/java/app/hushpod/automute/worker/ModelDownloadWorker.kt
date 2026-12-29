@@ -37,7 +37,7 @@ class ModelDownloadWorker(
         val manager = ModelManager(applicationContext)
 
         runCatching {
-            setForeground(createForegroundInfo("Preparing model download…", 0))
+            setForeground(createForegroundInfo("Preparing the download…", 0))
         }
 
         // Overall progress for screens that watch this work (the setup wizard): files already on
@@ -106,14 +106,14 @@ class ModelDownloadWorker(
         nm.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "HushPod Model Downloads",
+                "Filter file downloads",
                 NotificationManager.IMPORTANCE_LOW
             )
         )
         val cancelIntent = WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
         val clamped = progress.coerceIn(0, 100)
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setContentTitle("Downloading HushPod AI Models")
+            .setContentTitle("Downloading the filter files")
             .setContentText(label)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)

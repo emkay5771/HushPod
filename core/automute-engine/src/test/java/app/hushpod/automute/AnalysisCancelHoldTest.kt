@@ -23,7 +23,7 @@ class AnalysisCancelHoldTest {
     @Test
     fun cancelledRecently_isHeld() {
         assertTrue(EpisodeAnalysisWorker.isHeldByUserCancel(status("Cancelled", now - hour), now))
-        assertTrue(EpisodeAnalysisWorker.isHeldByUserCancel(status("Cancelled (Word-Mute Ready)", now - 11 * hour), now))
+        assertTrue(EpisodeAnalysisWorker.isHeldByUserCancel(status("Cancelled (words ready)", now - 11 * hour), now))
     }
 
     @Test

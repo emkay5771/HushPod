@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Colors -->
+    <string name="look_color_wallpaper">Hintergrundbild</string>
+    <string name="look_color_icon">Symbolfarben</string>
+    <string name="look_color_teal">Petrol</string>
+    <string name="look_color_purple">Lila</string>
+    <string name="look_color_indigo">Indigo</string>
+    <string name="look_color_ocean">Ozean</string>
+    <string name="look_color_emerald">Smaragd</string>
+    <string name="look_color_amber">Bernstein</string>
+    <string name="look_color_coral">Koralle</string>
+    <string name="look_color_rose">Rosé</string>
+    <string name="look_color_gold">Gold</string>
+    <string name="look_color_brick">Ziegelrot</string>
+    <string name="look_color_copper">Kupfer</string>
+    <string name="look_color_amber_glow">Bernsteinglut</string>
+    <string name="look_color_custom">Eigene</string>
+    <!-- Backgrounds -->
+    <string name="look_background_default">Standard</string>
+    <string name="look_background_dim">Gedimmt</string>
+    <string name="look_background_black">Schwarz</string>
+    <string name="look_background_midnight">Nacht</string>
+    <string name="look_background_warm">Warm</string>
+    <string name="look_background_forest">Wald</string>
+    <string name="look_background_paper">Papier</string>
+    <string name="look_background_mist">Nebel</string>
+    <string name="look_background_sage">Salbei</string>
+    <!-- Color styles and contrast -->
+    <string name="look_style_tonal">Tonal</string>
+    <string name="look_style_vibrant">Kräftig</string>
+    <string name="look_style_expressive">Ausdrucksstark</string>
+    <string name="look_style_neutral">Neutral</string>
+    <string name="look_contrast_standard">Standard</string>
+    <string name="look_contrast_medium">Mittel</string>
+    <string name="look_contrast_high">Hoch</string>
+    <!-- Appearance -->
+    <string name="appearance_mode_automatic">Automatisch</string>
+    <string name="appearance_mode_automatic_short">Auto</string>
+    <string name="appearance_mode_light">Hell</string>
+    <string name="appearance_mode_dark">Dunkel</string>
+    <string name="appearance_preview">Vorschau des Startbildschirms in diesen Farben</string>
+    <string name="appearance_theme">Design</string>
+    <string name="appearance_theme_desc">Legt Farben und Hintergrund fest</string>
+    <string name="appearance_your_themes">Deine Designs</string>
+    <string name="appearance_customize">Anpassen</string>
+    <string name="appearance_customize_desc">Jede Farbe, jeder Hintergrund und Kontrast</string>
+    <!-- Customize -->
+    <string name="customize_color">Farbe</string>
+    <string name="customize_color_desc">Für Schaltflächen und Akzente</string>
+    <string name="customize_color_wallpaper_hint">Ändert sich mit deinem Hintergrundbild</string>
+    <string name="customize_color_icon_hint">Ändert sich mit deinem App-Symbol</string>
+    <string name="customize_light_background">Heller Hintergrund</string>
+    <string name="customize_light_background_desc">Für den hellen Modus</string>
+    <string name="customize_dark_background">Dunkler Hintergrund</string>
+    <string name="customize_dark_background_desc">Für den dunklen Modus</string>
+    <string name="customize_style">Farbstil</string>
+    <string name="customize_contrast">Kontrast</string>
+    <string name="customize_not_with_wallpaper">Nicht bei Farben vom Hintergrundbild</string>
+    <string name="customize_custom_color">Eigene Farbe</string>
+    <string name="customize_hue">Farbton</string>
+    <string name="customize_suggested">Vorschläge</string>
+    <string name="customize_hex">Hex-Farbe</string>
+    <string name="customize_hex_error">Sechs Zeichen, 0–9 und A–F</string>
+    <!-- Saved themes -->
+    <string name="theme_save">Design speichern</string>
+    <string name="theme_save_as_new">Neu speichern</string>
+    <string name="theme_update">Aktualisieren</string>
+    <string name="theme_edited">Bearbeitet</string>
+    <string name="theme_rename_title">Design umbenennen</string>
+    <string name="theme_rename">Umbenennen</string>
+    <string name="theme_rename_named">%1$s umbenennen</string>
+    <string name="theme_delete_named">%1$s löschen</string>
+    <string name="theme_name">Name</string>
+    <string name="theme_name_first">Mein Design</string>
+    <string name="theme_name_taken">Du hast schon ein Design mit diesem Namen.</string>
+    <string name="theme_saved">%1$s gespeichert. Du findest es unter Darstellung bei deinen Designs.</string>
+    <string name="theme_renamed">Umbenannt in %1$s</string>
+    <string name="theme_updated">%1$s aktualisiert</string>
+    <string name="theme_deleted">%1$s gelöscht</string>
+    <string name="theme_not_saved">Deine gespeicherten Designs ließen sich nicht öffnen. Es wurde nichts geändert.</string>
+    <!-- Plus -->
+    <string name="plus_divider_locked">Mit Plus</string>
+    <string name="plus_divider_unlocked">Mit Plus freigeschaltet</string>
+    <string name="plus_preview">Das ist eine Vorschau. %1$s gibt es mit Plus.</string>
+    <string name="plus_needed_for">%1$s gibt es mit Plus</string>
+    <string name="plus_needed_save_theme">Eigene Designs speichern gibt es mit Plus</string>
+    <string name="plus_needed_custom_color">Eigene Farben wählen gibt es mit Plus</string>
+    <!-- Layout -->
+    <string name="settings_layout">Layout</string>
+    <string name="settings_layout_desc">Start, untere Tabs, Reihenfolge der Episoden</string>
+    <string name="layout_startup">Start</string>
+    <string name="layout_startup_screen">Startbildschirm</string>
+    <string name="layout_playlist">Playlist: %1$s</string>
+    <string name="layout_episodes">Episoden</string>
+    <string name="layout_group_seasons">Standardmäßig nach Staffel gruppieren</string>
+    <string name="layout_group_seasons_desc">Wenn ein Podcast Staffeln hat</string>
+    <string name="layout_serial">Fortlaufende Podcasts</string>
+    <string name="layout_serial_desc">Älteste Episode zuerst und nach Staffel gruppiert</string>
+    <string name="layout_newest_first">Neueste zuerst</string>
+    <string name="layout_oldest_first">Älteste zuerst</string>
+    <string name="layout_episode_order">Reihenfolge der Episoden</string>
+    <string name="layout_match_episodes">Wie die Episoden</string>
+    <string name="layout_newest_season">Neueste Staffel zuerst</string>
+    <string name="layout_oldest_season">Älteste Staffel zuerst</string>
+    <string name="layout_season_order">Reihenfolge der Staffeln</string>
+    <string name="layout_tabs">Untere Navigationsleiste</string>
+    <string name="layout_tabs_desc">2 bis 5 Tabs anzeigen und sortieren</string>
+    <string name="layout_move_up">%1$s nach oben</string>
+    <string name="layout_move_down">%1$s nach unten</string>
+    <string name="layout_close">Schließen</string>
+    <string name="player_look">Player</string>
+    <string name="player_artwork_colors">Player in Coverfarben</string>
+    <string name="player_artwork_colors_desc">Player und Podcastseiten übernehmen die Farben des Covers</string>
+    <string name="player_blur_background">Unscharfes Cover als Hintergrund</string>
+    <string name="player_blur_background_desc">Das Cover weichgezeichnet hinter dem Player zeigen</string>
+    <string name="player_blur_sheets">Hintergrund weichzeichnen</string>
+    <string name="player_blur_sheets_desc">Den Player hinter Tempo, Sleeptimer, HushPod und „Als Nächstes“ weichzeichnen</string>
+    <string name="player_blur_unavailable">Gerade nicht verfügbar</string>
+</resources>

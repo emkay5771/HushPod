@@ -1,16 +1,28 @@
 package app.hushpod.background
 
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import app.hushpod.SoundChoice
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.AdSkipEvent
 import app.hushpod.automute.dsp.AdSkipPlaybackObserver
 import app.hushpod.automute.dsp.AutoMuteAudioProcessor
 import app.hushpod.automute.dsp.MuteActionMode
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Minimal bridge between :core:automute-engine and Podium's PlaybackService / UI.
@@ -47,17 +59,6 @@ object HushCastEngineBridge {
             autoMuteProcessor.isEnabled = value
         }
 
-    /** Built-in tone for the BEEP mute mode. */
-    var bleepStyle: app.hushpod.automute.dsp.BleepStyle
-        get() = autoMuteProcessor.bleepStyle
-        set(value) {
-            autoMuteProcessor.bleepStyle = value
-        }
-
-    /** Built-in sound for skipped ads, used when no custom skip sound is chosen. */
-    @Volatile
-    var skipSound: app.hushpod.SkipSound = app.hushpod.SkipSound.WHOOSH
-
     var volumeBoostEnabled: Boolean
         get() = autoMuteProcessor.volumeBoostEnabled
         set(value) {
@@ -81,8 +82,14 @@ object HushCastEngineBridge {
     @Volatile
     var sponsorSkipSoundEnabled: Boolean = false
 
+    /** What plays when an ad is skipped. */
     @Volatile
-    var sponsorSkipSoundUri: String? = null
+    var adSound: SoundChoice = SoundChoice.Skip(app.hushpod.SkipSound.WHOOSH)
+
+    /** What covers a muted word; [loadWordSound] changes it. */
+    @Volatile
+    var wordSound: SoundChoice = SoundChoice.Tone(app.hushpod.automute.dsp.BleepStyle.DEFAULT)
+        private set
 
     @Volatile
     var currentEpisodeId: String? = null
@@ -267,160 +274,161 @@ object HushCastEngineBridge {
             ?: setOf("sponsor_ad")
         volumeBoostEnabled = settingsRepository.behavior.volumeBoost.firstOrNull() ?: false
         sponsorSkipSoundEnabled = settingsRepository.hushCast.sponsorSkipSoundEnabled.firstOrNull() ?: false
-        sponsorSkipSoundUri = settingsRepository.hushCast.sponsorSkipSoundUri.firstOrNull()
-        bleepStyle = settingsRepository.hushCast.bleepStyle.firstOrNull() ?: app.hushpod.automute.dsp.BleepStyle.DEFAULT
-        skipSound = settingsRepository.hushCast.skipSound.firstOrNull() ?: app.hushpod.SkipSound.WHOOSH
-        val muteUri = settingsRepository.hushCast.muteCustomSoundUri.firstOrNull()
+        adSound = settingsRepository.hushCast.adSound.firstOrNull() ?: adSound
         if (context != null) {
-            loadCustomMuteSound(context, muteUri)
+            settingsRepository.hushCast.wordSound.firstOrNull()?.let { loadWordSound(context, it) }
         }
     }
 
-    fun loadCustomMuteSound(context: android.content.Context, uriString: String?) {
-        if (uriString.isNullOrBlank()) {
-            autoMuteProcessor.setCustomSoundPcm(null)
-            return
+    private val wordSoundLock = Any()
+    private var wordSoundLoads = 0
+
+    /**
+     * Gets [choice] ready to cover muted words. Files are read in the background; a file that can't
+     * be read, or was deleted, leaves the tone.
+     */
+    fun loadWordSound(context: android.content.Context, choice: SoundChoice) {
+        val load = synchronized(wordSoundLock) {
+            wordSound = choice
+            if (choice is SoundChoice.Tone) autoMuteProcessor.bleepStyle = choice.style
+            if (choice.muteMode == MuteActionMode.BEEP) autoMuteProcessor.setCustomSoundPcm(null)
+            ++wordSoundLoads
         }
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            val decoded = decodeUriToMonoPcm(context, android.net.Uri.parse(uriString))
-            if (decoded != null) {
-                autoMuteProcessor.setCustomSoundPcm(decoded.first, decoded.second)
-            } else {
-                autoMuteProcessor.setCustomSoundPcm(null)
+        if (choice.muteMode == MuteActionMode.BEEP) return
+        val appContext = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            val decoded = when (choice) {
+                is SoundChoice.Pack -> readRawSound(appContext, choice.sound.rawRes)
+                is SoundChoice.Own -> decodeUriToMonoPcm(appContext, android.net.Uri.parse(choice.uri))
+                else -> null
+            }
+            // Someone trying one sound after another ends up with the last one, not the slowest one.
+            synchronized(wordSoundLock) {
+                if (load == wordSoundLoads) autoMuteProcessor.setCustomSoundPcm(decoded?.first, decoded?.second ?: 44100)
             }
         }
     }
+
+    /** The app's own sounds are already as loud as the tone, so they aren't turned down like added ones. */
+    private fun readRawSound(context: android.content.Context, resId: Int): Pair<FloatArray, Int>? = runCatching {
+        val bytes = context.resources.openRawResource(resId).use { it.readBytes() }
+        app.hushpod.automute.dsp.WavDecoder.decode(bytes)?.let { it.samples to it.sampleRateHz }
+    }.getOrNull()
 
     fun playSponsorSkipIndicator(context: android.content.Context, forceTest: Boolean = false) {
         if (!forceTest && !sponsorSkipSoundEnabled) return
-        val customUri = sponsorSkipSoundUri
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            if (!customUri.isNullOrBlank()) {
-                val played = runCatching {
-                    val mp = android.media.MediaPlayer().apply {
-                        setAudioAttributes(
-                            android.media.AudioAttributes.Builder()
-                                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
-                                .build()
-                        )
-                        setDataSource(context, android.net.Uri.parse(customUri))
-                        setVolume(0.75f, 0.75f)
-                        prepare()
-                        setOnCompletionListener { it.release() }
-                        setOnErrorListener { player, _, _ -> player.release(); true }
-                        start()
-                    }
-                    mp != null
-                }.getOrDefault(false)
-                if (played) return@launch
+        val choice = adSound
+        CoroutineScope(Dispatchers.IO).launch {
+            if (playClip { setSkipSource(context, choice) }) return@launch
+            playClip { setSkipSource(context, SoundChoice.Skip(app.hushpod.SkipSound.WHOOSH)) }
+        }
+    }
+
+    /** Plays a short clip to the end. False when it can't be played. */
+    private fun playClip(setSource: MediaPlayer.() -> Unit): Boolean {
+        val player = MediaPlayer()
+        return runCatching {
+            player.setAudioAttributes(clipAttributes)
+            player.setSource()
+            player.setOnCompletionListener { it.release() }
+            player.setOnErrorListener { p, _, _ -> p.release(); true }
+            player.prepare()
+            player.start()
+        }.onFailure { player.release() }.isSuccess
+    }
+
+    private val clipAttributes: AudioAttributes
+        get() = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
+    private fun MediaPlayer.setSkipSource(context: android.content.Context, choice: SoundChoice) {
+        when (choice) {
+            is SoundChoice.Own -> {
+                setDataSource(context, android.net.Uri.parse(choice.uri))
+                setVolume(0.75f, 0.75f)
             }
-            playBuiltInSkipSound(context, skipSound)
-        }
-    }
-
-    /** Plays one built-in skip sound (a short clip in res/raw, mastered below speech level). */
-    fun playBuiltInSkipSound(context: android.content.Context, sound: app.hushpod.SkipSound) {
-        val resId = when (sound) {
-            app.hushpod.SkipSound.WHOOSH -> app.hushpod.R.raw.skip_whoosh
-            app.hushpod.SkipSound.TWO_NOTE -> app.hushpod.R.raw.skip_two_note
-        }
-        runCatching {
-            val afd = context.resources.openRawResourceFd(resId) ?: return
-            android.media.MediaPlayer().apply {
-                setAudioAttributes(
-                    android.media.AudioAttributes.Builder()
-                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                afd.use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
-                setOnCompletionListener { it.release() }
-                setOnErrorListener { player, _, _ -> player.release(); true }
-                prepare()
-                start()
-            }
-        }
-    }
-
-    /** "Test" button for a custom sound. */
-    private var customPreviewPlayer: android.media.MediaPlayer? = null
-    private val previewHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
-    private val stopCustomPreview = Runnable { releaseCustomPreview() }
-
-    @Synchronized
-    private fun releaseCustomPreview() {
-        customPreviewPlayer?.let { runCatching { it.stop() }; runCatching { it.release() } }
-        customPreviewPlayer = null
-    }
-
-    /**
-     * Settings "Test" button for a custom mute sound.  A long file (someone picked a song) is cut off
-     * after 5 seconds, and a second tap replaces the first preview instead of playing over it.
-     */
-    fun previewCustomSound(context: android.content.Context, uri: String) {
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            previewHandler.removeCallbacks(stopCustomPreview)
-            releaseCustomPreview()
-            runCatching {
-                val player = android.media.MediaPlayer().apply {
-                    setAudioAttributes(
-                        android.media.AudioAttributes.Builder()
-                            .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                    setDataSource(context.applicationContext, android.net.Uri.parse(uri))
-                    setOnCompletionListener { releaseCustomPreview() }
-                    setOnErrorListener { _, _, _ -> releaseCustomPreview(); true }
-                    prepare()
+            is SoundChoice.Pack -> setRawSource(context, choice.sound.rawRes)
+            is SoundChoice.Skip -> setRawSource(
+                context,
+                when (choice.sound) {
+                    app.hushpod.SkipSound.WHOOSH -> app.hushpod.R.raw.skip_whoosh
+                    app.hushpod.SkipSound.TWO_NOTE -> app.hushpod.R.raw.skip_two_note
                 }
-                synchronized(this@HushCastEngineBridge) { customPreviewPlayer = player }
-                player.start()
-                previewHandler.postDelayed(stopCustomPreview, 5_000L)
-            }.onFailure { releaseCustomPreview() }
+            )
+            is SoundChoice.Tone -> error("Tones are for words")
         }
     }
 
-    /** Settings "Test" button for a skip sound. */
-    fun previewSkipSound(context: android.content.Context, sound: app.hushpod.SkipSound) {
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            playBuiltInSkipSound(context.applicationContext, sound)
+    private fun MediaPlayer.setRawSource(context: android.content.Context, resId: Int) {
+        context.resources.openRawResourceFd(resId).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+    }
+
+    private val previewScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var preview: Job? = null
+
+    /**
+     * Plays [choice] once, for the play buttons. A second tap replaces the first sound instead of
+     * playing over it, and a long file (someone picked a song) stops after 5 seconds.
+     */
+    @Synchronized
+    fun previewSound(context: android.content.Context, choice: SoundChoice) {
+        preview?.cancel()
+        preview = previewScope.launch {
+            runCatching {
+                if (choice is SoundChoice.Tone) {
+                    previewTone(choice.style)
+                } else {
+                    previewClip { setSkipSource(context.applicationContext, choice) }
+                }
+            }
+        }
+    }
+
+    private suspend fun previewClip(setSource: MediaPlayer.() -> Unit) {
+        val player = MediaPlayer()
+        try {
+            val ended = CompletableDeferred<Unit>()
+            player.setAudioAttributes(clipAttributes)
+            player.setSource()
+            player.setVolume(1f, 1f)
+            player.setOnCompletionListener { ended.complete(Unit) }
+            player.setOnErrorListener { _, _, _ -> ended.complete(Unit); true }
+            player.prepare()
+            currentCoroutineContext().ensureActive() // Another sound was tapped while this one opened.
+            player.start()
+            withTimeoutOrNull(5_000L) { ended.await() }
+        } finally {
+            player.release()
         }
     }
 
     /**
-     * Settings "Test" button for a mute tone.  Uses the same generator as playback
-     * ([app.hushpod.automute.dsp.BleepTone]), so it sounds exactly like a muted word.
+     * Uses the same generator as playback ([app.hushpod.automute.dsp.BleepTone]), so it sounds
+     * exactly like a muted word.
      */
-    fun previewBleep(style: app.hushpod.automute.dsp.BleepStyle) {
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            runCatching {
-                val sampleRate = 44100
-                val samples = app.hushpod.automute.dsp.BleepTone.renderPreview(style, sampleRate, durationMs = 600)
-                val track = android.media.AudioTrack.Builder()
-                    .setAudioAttributes(
-                        android.media.AudioAttributes.Builder()
-                            .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                    .setAudioFormat(
-                        android.media.AudioFormat.Builder()
-                            .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
-                            .setSampleRate(sampleRate)
-                            .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
-                            .build()
-                    )
-                    .setBufferSizeInBytes(samples.size * 2)
-                    .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+    private suspend fun previewTone(style: app.hushpod.automute.dsp.BleepStyle) {
+        val sampleRate = 44100
+        val samples = app.hushpod.automute.dsp.BleepTone.renderPreview(style, sampleRate, durationMs = 600)
+        val track = android.media.AudioTrack.Builder()
+            .setAudioAttributes(clipAttributes)
+            .setAudioFormat(
+                android.media.AudioFormat.Builder()
+                    .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
                     .build()
-                track.write(samples, 0, samples.size)
-                track.play()
-                kotlinx.coroutines.delay(600L + 300L)
-                runCatching { track.stop() }
-                track.release()
-            }
+            )
+            .setBufferSizeInBytes(samples.size * 2)
+            .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+            .build()
+        try {
+            track.write(samples, 0, samples.size)
+            track.play()
+            delay(600L + 300L)
+        } finally {
+            track.release()
         }
     }
 

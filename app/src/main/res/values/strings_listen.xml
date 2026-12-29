@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_sync_row_linked">Linked to %1$s</string>
+    <plurals name="web_sync_row_linked_many">
+        <item quantity="one">Linked to %1$d browser</item>
+        <item quantity="other">Linked to %1$d browsers</item>
+    </plurals>
+    <string name="web_sync_paste_action">Paste the code instead</string>
+    <string name="web_sync_paste_message">Copy the code at %1$s, then paste it here.</string>
+    <string name="plus_launch_message">Filtering on your phone will always be free. Plus adds a few extras:</string>
+    <string name="plus_launch_listen">Listen on your computer and pick up where you left off</string>
+    <string name="plus_launch_cloud">Episodes filtered fast, without using your phone\'s battery</string>
+    <string name="plus_launch_looks">Every icon and theme, and themes you make yourself</string>
+    <string name="plus_launch_sounds">More sounds for muted words and skipped ads</string>
+    <string name="listen_offer_message">It\'s part of your plan. Open %1$s on your computer and scan the code it shows. Your shows and progress come along.</string>
+    <string name="listen_offer_action">Set it up</string>
+    <string name="sync_interval">How often to sync</string>
+    <string name="sync_interval_manual">Only when I tap Sync now</string>
+    <plurals name="sync_interval_minutes">
+        <item quantity="one">Every %1$d minute</item>
+        <item quantity="other">Every %1$d minutes</item>
+    </plurals>
+    <plurals name="sync_interval_hours">
+        <item quantity="one">Every hour</item>
+        <item quantity="other">Every %1$d hours</item>
+    </plurals>
+    <string name="computer_link_title">Connect to this computer?</string>
+    <string name="computer_link_message">%1$s\n\nIt will receive the episodes it filters.</string>
+    <string name="computer_link_confirm">Connect</string>
+    <string name="computer_link_error_title">Couldn\'t connect</string>
+    <string name="computer_link_error">That link isn\'t safe to use. Scan the code on your computer again.</string>
+    <string name="station_link_error">That station link doesn\'t work. Ask for a new one.</string>
+    <string name="station_file_error">Couldn\'t open that station file. It may be damaged or too big.</string>
+</resources>

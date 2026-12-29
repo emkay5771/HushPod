@@ -9,10 +9,8 @@ import kotlin.math.sin
  * Built-in mute sounds for the BEEP mode. [SOFT] is the default; [CLASSIC] is the original
  * 1 kHz TV-style bleep. Levels are set against typical podcast speech (about -20 dBFS RMS).
  */
-enum class BleepStyle(val label: String, val description: String) {
-    SOFT("Soft tone", "Lower and quieter than the classic bleep"),
-    WARM("Warm boop", "A rounder tone with soft harmonics"),
-    CLASSIC("Classic bleep", "The original 1,000 Hz TV-style bleep");
+enum class BleepStyle {
+    SOFT, WARM, CLASSIC;
 
     companion object {
         val DEFAULT = SOFT

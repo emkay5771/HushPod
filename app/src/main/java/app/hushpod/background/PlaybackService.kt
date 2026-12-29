@@ -171,6 +171,7 @@ class PlaybackService : MediaLibraryService() {
     private val updatePlayStateHandler: Handler = Handler(Looper.getMainLooper())
     private val updatePlayStateRunnable = Runnable {
         if (mediaSession?.player?.isPlaying != true) return@Runnable
+        rememberPlayedNow()
         enqueueUpdatePlayState()
         updatePlayState()
     }
@@ -471,20 +472,10 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         scope.launch {
-            settingsRepository.hushCast.sponsorSkipSoundUri.distinctUntilChanged().collect {
-                HushCastEngineBridge.sponsorSkipSoundUri = it
-            }
+            settingsRepository.hushCast.adSound.collect { HushCastEngineBridge.adSound = it }
         }
         scope.launch {
-            settingsRepository.hushCast.bleepStyle.distinctUntilChanged().collect { HushCastEngineBridge.bleepStyle = it }
-        }
-        scope.launch {
-            settingsRepository.hushCast.skipSound.distinctUntilChanged().collect { HushCastEngineBridge.skipSound = it }
-        }
-        scope.launch {
-            settingsRepository.hushCast.muteCustomSoundUri.distinctUntilChanged().collect {
-                HushCastEngineBridge.loadCustomMuteSound(this@PlaybackService, it)
-            }
+            settingsRepository.hushCast.wordSound.collect { HushCastEngineBridge.loadWordSound(this@PlaybackService, it) }
         }
         scope.launch {
             combine(
@@ -1178,6 +1169,10 @@ class PlaybackService : MediaLibraryService() {
     private fun enqueueUpdatePlayState() {
         updatePlayStateHandler.removeCallbacks(updatePlayStateRunnable)
         updatePlayStateHandler.postDelayed(updatePlayStateRunnable, 60 * 1000L)
+    }
+
+    private fun rememberPlayedNow() {
+        PlaybackStatePrefs.savePlayedAt(this, getEpisodeId() ?: return)
     }
 
     private fun updatePlayState() {
@@ -2193,6 +2188,7 @@ class PlaybackService : MediaLibraryService() {
                     HushCastEngineBridge.clearPendingUndo()
                     speedItemKey.value = SpeedItemKey(mediaItem?.getOrigin(), epId)
                     onEpisodeStarted(mediaItem)
+                    if (mediaSession?.player?.isPlaying == true) rememberPlayedNow()
                 }
                 mediaSession?.let { session ->
                     onUpdateNotification(session, session.player.playWhenReady)
@@ -2331,6 +2327,7 @@ class PlaybackService : MediaLibraryService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 // S11: on-device analysis runs on half the threads while audio plays.
                 app.hushpod.automute.engine.AnalysisThrottle.playbackActive = isPlaying
+                rememberPlayedNow()
                 if (isPlaying) {
                     val mediaId = exoPlayer.currentMediaItem?.mediaId
                     if (intelligentPlaybackResumptionEnabled &&

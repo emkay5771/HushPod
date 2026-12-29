@@ -1,3 +1,4 @@
+import { RECORDED } from "../src/muteSounds.js";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { test } from "node:test";
@@ -37,6 +38,7 @@ test("everything the page needs is saved for offline use", () => {
   };
   follow("./src/app.js");
   for (const [, file] of readFileSync(new URL("index.html", root), "utf8").matchAll(/url\("(\.\/fonts\/[^"]+)"\)/g)) used.add(file);
+  for (const id of Object.keys(RECORDED)) used.add(`./sounds/${id}.wav`);
   assert.ok(used.size > 15);
   for (const path of used) assert.ok(saved.includes(path), `${path} isn't in sw.js`);
 });

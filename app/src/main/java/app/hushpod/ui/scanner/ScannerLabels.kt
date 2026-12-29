@@ -362,7 +362,7 @@ fun skipReturnNow(dayStartHour: Int): SkipReturn = SkipReturn.at(System.currentT
 
 // ---- Audio check ----
 
-/** The confirmation after retrying a held episode's audio check (translated; HushCastAnalyze.retryMessage is English). */
+/** The confirmation after retrying a held episode's audio check. */
 @StringRes
 fun audioCheckRetryMessageRes(outcome: HushCastAnalyze.Outcome): Int = when (outcome) {
     HushCastAnalyze.Outcome.NEEDS_DOWNLOAD -> R.string.scanner_check_downloading_first

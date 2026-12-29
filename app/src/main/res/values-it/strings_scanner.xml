@@ -63,19 +63,19 @@
     <string name="scanner_a11y_menu">Menu Scanner</string>
     <string name="scanner_a11y_enabled">Attivo</string>
     <string name="scanner_menu_reorder_stations">Riordina stazioni…</string>
-    <string name="scanner_menu_import_link">Importa link stazione…</string>
-    <string name="scanner_menu_import_file">Importa .hushstation.json…</string>
+    <string name="scanner_menu_import_link">Aggiungi una stazione da un link…</string>
+    <string name="scanner_menu_import_file">Aggiungi una stazione da un file…</string>
     <string name="scanner_show_playlists">Mostra le playlist in Scanner</string>
     <string name="scanner_menu_edit_playlist">Modifica impostazioni playlist…</string>
     <string name="scanner_menu_dial_layout">Layout della manopola…</string>
     <string name="scanner_menu_settings">Impostazioni di Scanner</string>
     <string name="scanner_menu_turn_off">Disattiva Scanner</string>
-    <string name="scanner_import_file_error">Impossibile leggere questo file .hushstation.json.</string>
+    <string name="scanner_import_file_error">Questo file non è una stazione HushPod, oppure è danneggiato.</string>
 
     <!-- Import station link dialog -->
-    <string name="scanner_import_link_title">Importa link stazione</string>
-    <string name="scanner_import_link_label">Link stazione o JSON</string>
-    <string name="scanner_import_link_error">Impossibile leggere questo link stazione o JSON.</string>
+    <string name="scanner_import_link_title">Aggiungi una stazione da un link</string>
+    <string name="scanner_import_link_label">Link della stazione</string>
+    <string name="scanner_import_link_error">Questo link della stazione non funziona. Copialo per intero e riprova.</string>
     <string name="scanner_import_link_preview">Anteprima</string>
 
     <!-- Dial layout dialog and the three layouts (also the Settings chips) -->
@@ -174,7 +174,7 @@
     <string name="scanner_settings_section_feel">Sensazione della manopola</string>
     <string name="scanner_settings_dial_layout_description">Scegli come passare da una stazione all’altra</string>
     <string name="scanner_settings_sounds">Suoni della manopola</string>
-    <string name="scanner_settings_sounds_description">Riproduce clic leggeri e un suono quando si aggancia una stazione</string>
+    <string name="scanner_settings_sounds_description">Clic leggeri durante la sintonia e un suono quando arrivi su una stazione</string>
     <string name="scanner_settings_haptics">Feedback aptico</string>
     <string name="scanner_settings_haptics_description">Vibra a ogni scatto della manopola e quando si aggancia una stazione</string>
     <string name="scanner_settings_animations">Animazioni della manopola</string>
@@ -210,7 +210,7 @@
     <string name="scanner_turn_off_body">Le stazioni e le playlist di Scanner restano salvate e puoi riattivare Scanner in qualsiasi momento da Impostazioni → Scanner.</string>
     <string name="scanner_turn_off_confirm">Disattiva</string>
     <string name="scanner_tabs_full_title">Le stazioni di Scanner sono pronte</string>
-    <string name="scanner_tabs_full_body">La barra in basso ha già 5 schede personalizzate, quindi non abbiamo modificato il layout. Puoi aggiungere Scanner alla barra in basso in qualsiasi momento da Impostazioni → Aspetto → Navigation, oppure gestire le stazioni da Impostazioni → Scanner.</string>
+    <string name="scanner_tabs_full_body">La barra in basso ha già 5 schede personalizzate, quindi non abbiamo modificato il layout. Puoi aggiungere Scanner alla barra in basso in qualsiasi momento da Impostazioni → Layout, oppure gestire le stazioni da Impostazioni → Scanner.</string>
     <string name="scanner_tabs_full_customize">Personalizza schede</string>
     <string name="scanner_tabs_full_got_it">Ho capito</string>
 
@@ -271,4 +271,5 @@
         <item quantity="many">%1$d podcast seriali</item>
         <item quantity="other">%1$d podcast seriali</item>
     </plurals>
+    <string name="scanner_layout_thumb_arc">Manopola grande</string>
 </resources>

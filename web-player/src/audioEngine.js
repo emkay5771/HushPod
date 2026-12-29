@@ -5,9 +5,10 @@
 // - Scales scheduled delays by audio.playbackRate.
 // - Enforces the safety rule: never auto-play unready/unscanned audio unless user opts in.
 
+import { knownSound, readSound, TONES } from "./muteSounds.js";
+
 const FADE_SEC = 0.005;
 const DUCK_LEVEL = 0.1;
-const BLEEP_FREQ_HZ = 1000;
 const LOOKAHEAD_SEC = 0.25;
 /** Browsers slow timers to about once a second in a background tab, so look further ahead there. */
 const HIDDEN_LOOKAHEAD_SEC = 2.5;
@@ -45,7 +46,7 @@ export function mergeWordSegments(segments) {
 }
 
 export class HushAudioEngine {
-  constructor(audioEl, { onSkip, onStateChange, onError } = {}) {
+  constructor(audioEl, { onSkip, onStateChange, onError, loadSound = readSound } = {}) {
     this.audio = audioEl;
     this.onSkip = onSkip || (() => {});
     this.onStateChange = onStateChange || (() => {});
@@ -72,7 +73,10 @@ export class HushAudioEngine {
     this.undoBypassIndex = null;
     this._timer = null;
     this._scheduledBleeps = new Set();
-    this._activeOscs = new Set();
+    this._activeSounds = new Set();
+    this.muteSound = "soft";
+    this._loadSound = loadSound;
+    this._recorded = new Map();
 
     // Fix #10: Cancel schedule on seek/pause/ratechange/waiting, and pause timer while buffering.
     for (const ev of ["seeking", "seeked", "ratechange", "pause"]) {
@@ -135,16 +139,64 @@ export class HushAudioEngine {
     if (!this.audio.paused) this._tick();
   }
 
+  /** The sound the phone covers words with. It plays when words are filtered the same way as there. */
+  async setMuteSound(id) {
+    const sound = knownSound(id);
+    if (sound !== this.muteSound) {
+      this.muteSound = sound;
+      this.resetSchedule();
+      if (!this.audio.paused) this._tick();
+    }
+    if (TONES[sound] || this._recorded.has(sound)) return;
+    this._recorded.set(sound, null); // Being read. The soft tone plays until it's here.
+    try {
+      this._recorded.set(sound, await this._loadSound(sound));
+    } catch {
+      this._recorded.delete(sound); // Tried again after the next sync.
+    }
+  }
+
+  /** Covers a word from [startAt] for [durSec]. Recorded sounds repeat until the word ends, like on the phone. */
+  _coverWord(startAt, durSec, inside) {
+    const sound = this.wordMode === "match" ? this.muteSound : "soft";
+    const recorded = this._recorded.get(sound);
+    const tone = TONES[sound] ?? TONES.soft;
+    const fade = Math.min(recorded ? FADE_SEC : tone.fadeSec, durSec / 2);
+    const level = this.ctx.createGain();
+    let source;
+    if (recorded) {
+      source = this.ctx.createBufferSource();
+      source.buffer = recorded;
+      source.loop = true;
+    } else {
+      source = this.ctx.createOscillator();
+      const base = tone.partials[0][0];
+      const sines = new Float32Array(1 + tone.partials.at(-1)[0] / base);
+      for (const [hz, amount] of tone.partials) sines[hz / base] = amount;
+      source.setPeriodicWave(this.ctx.createPeriodicWave(new Float32Array(sines.length), sines, { disableNormalization: true }));
+      source.frequency.value = base;
+    }
+    level.gain.setValueAtTime(inside ? 1 : 0, startAt);
+    if (!inside) level.gain.linearRampToValueAtTime(1, startAt + fade);
+    level.gain.setValueAtTime(1, startAt + durSec - fade);
+    level.gain.linearRampToValueAtTime(0, startAt + durSec);
+    source.connect(level).connect(this.outNode);
+    this._activeSounds.add(source);
+    source.onended = () => this._activeSounds.delete(source);
+    source.start(startAt);
+    source.stop(startAt + durSec + 0.02);
+  }
+
   resetSchedule() {
     this._scheduledBleeps.clear();
     if (this.gainNode && this.ctx) {
       this.gainNode.gain.cancelScheduledValues(this.ctx.currentTime);
       this.gainNode.gain.setValueAtTime(1.0, this.ctx.currentTime);
     }
-    for (const osc of this._activeOscs) {
-      try { osc.stop(); } catch {}
+    for (const sound of this._activeSounds) {
+      try { sound.stop(); } catch {}
     }
-    this._activeOscs.clear();
+    this._activeSounds.clear();
   }
 
   setEpisode({ src, segments = [], state = "matched", title = "", artist = "", artwork = "" }) {
@@ -260,8 +312,11 @@ export class HushAudioEngine {
 
     for (let i = 0; i < this.segments.length; i++) {
       const seg = this.segments[i];
-      if (seg.action === "skip" || seg.action === "micro_skip") {
-        if (!this.skipAds) continue;
+      // A word the phone cuts out is still a word, so it follows the word filter and its setting here.
+      const isWord = seg.action !== "skip" && seg.action !== "mark";
+      if (isWord ? !this.filterWords : !this.skipAds) continue;
+      const action = isWord && this.wordMode !== "match" ? this.wordMode : seg.action;
+      if (action === "skip" || action === "micro_skip") {
         if (nowMs >= seg.start_ms && nowMs < seg.end_ms) {
           if (this.undoBypassIndex === i) continue; // Bypass once after user taps Undo
           this.lastSkipStartSec = seg.start_ms / 1000;
@@ -271,9 +326,7 @@ export class HushAudioEngine {
         } else if (this.undoBypassIndex === i && (nowMs < seg.start_ms - 500 || nowMs >= seg.end_ms)) {
           this.undoBypassIndex = null;
         }
-      } else if (seg.action === "bleep" || seg.action === "mute" || seg.action === "volume_duck") {
-        if (!this.filterWords) continue;
-        const effectiveAction = this.wordMode === "match" ? seg.action : this.wordMode;
+      } else if (action === "bleep" || action === "mute" || action === "volume_duck") {
         const inside = nowMs >= seg.start_ms && nowMs < seg.end_ms;
         const upcoming = seg.start_ms >= nowMs && seg.start_ms <= lookaheadMs;
         if (!this._scheduledBleeps.has(i) && (inside || upcoming)) {
@@ -282,7 +335,7 @@ export class HushAudioEngine {
           const remainingMs = inside ? seg.end_ms - nowMs : seg.end_ms - seg.start_ms;
           const durSec = Math.max(0.05, remainingMs / 1000 / rate);
           const startAt = ctxNow + delaySec;
-          const targetGain = effectiveAction === "volume_duck" ? DUCK_LEVEL : 0.0;
+          const targetGain = action === "volume_duck" ? DUCK_LEVEL : 0.0;
 
           if (inside) {
             // Mute immediately if playback started or sought inside a filtered word.
@@ -294,23 +347,7 @@ export class HushAudioEngine {
           this.gainNode.gain.setValueAtTime(targetGain, startAt + Math.max(0, durSec - FADE_SEC));
           this.gainNode.gain.linearRampToValueAtTime(1.0, startAt + durSec);
 
-          if (effectiveAction === "bleep") {
-            const osc = this.ctx.createOscillator();
-            const bGain = this.ctx.createGain();
-            osc.type = "sine";
-            osc.frequency.value = BLEEP_FREQ_HZ;
-            bGain.gain.setValueAtTime(inside ? 0.18 : 0.0001, startAt);
-            if (!inside) {
-              bGain.gain.linearRampToValueAtTime(0.18, startAt + Math.min(FADE_SEC, durSec / 2));
-            }
-            bGain.gain.setValueAtTime(0.18, startAt + Math.max(0, durSec - FADE_SEC));
-            bGain.gain.linearRampToValueAtTime(0.0001, startAt + durSec);
-            osc.connect(bGain).connect(this.outNode);
-            this._activeOscs.add(osc);
-            osc.onended = () => this._activeOscs.delete(osc);
-            osc.start(startAt);
-            osc.stop(startAt + durSec + 0.02);
-          }
+          if (action === "bleep") this._coverWord(startAt, durSec, inside);
         }
       }
     }

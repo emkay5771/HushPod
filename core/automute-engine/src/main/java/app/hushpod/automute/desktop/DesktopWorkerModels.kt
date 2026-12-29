@@ -153,7 +153,7 @@ object DesktopWorkerStatusText {
         healthQueuePosition: Int? = null
     ): String? {
         if (queuedForMs < COLD_START_AFTER_MS) return null
-        val base = if (isCloud) "Starting the cloud GPU…" else "Waiting for the worker…"
+        val base = if (isCloud) "Waiting for the cloud to start…" else "Waiting for your computer…"
         return when {
             jobQueuePosition > 0 -> "$base ($jobQueuePosition ahead)"
             healthQueuePosition != null && healthQueuePosition > 0 -> "$base ($healthQueuePosition in queue)"

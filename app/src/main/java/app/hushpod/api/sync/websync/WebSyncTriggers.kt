@@ -58,6 +58,7 @@ object WebSyncTriggers {
             combine(
                 settings.hushCast.wordMutingEnabled,
                 settings.hushCast.muteActionMode,
+                settings.hushCast.wordSound,
                 settings.hushCast.adPolicyMode,
                 settings.hushCast.adAutoSkipScope,
                 settings.hushCast.adAutoSkipClasses,

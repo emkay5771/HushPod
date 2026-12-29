@@ -45,8 +45,8 @@
     <string name="station_editor_duration_minutes">%1$d min</string>
     <string name="station_editor_editor_title">Modifica stazione</string>
     <string name="station_editor_episode_length">Durata dell’episodio</string>
-    <string name="station_editor_export_chooser_title">Salva .hushstation.json</string>
-    <string name="station_editor_export_file">Esporta file</string>
+    <string name="station_editor_export_chooser_title">Salva il file della stazione</string>
+    <string name="station_editor_export_file">Salva come file</string>
     <string name="station_editor_fallback_another_station">Un’altra stazione</string>
     <string name="station_editor_fallback_keep_playing">Continua a riprodurre</string>
     <string name="station_editor_fallback_stop">Interrompi la riproduzione</string>
@@ -129,7 +129,6 @@
     <string name="station_editor_selected">Selezionato</string>
     <string name="station_editor_serial">Seriale</string>
     <string name="station_editor_share">Condividi</string>
-    <string name="station_editor_share_link">Condividi il link della stazione</string>
     <string name="station_editor_share_subject">%1$s · una stazione Scanner su HushPod</string>
     <string name="station_editor_share_text">Sintonizzati sulla mia stazione “%1$s” su HushPod:\n%2$s</string>
     <string name="station_editor_share_title">Condividi “%1$s”</string>
@@ -194,10 +193,5 @@
         <item quantity="one">%1$d feed privato è stato escluso per proteggere il tuo link personale.</item>
         <item quantity="many">%1$d feed privati sono stati esclusi per proteggere i tuoi link personali.</item>
         <item quantity="other">%1$d feed privati sono stati esclusi per proteggere i tuoi link personali.</item>
-    </plurals>
-    <plurals name="station_editor_share_public_shows">
-        <item quantity="one">%1$d podcast pubblico · Link e file .hushstation.json</item>
-        <item quantity="many">%1$d podcast pubblici · Link e file .hushstation.json</item>
-        <item quantity="other">%1$d podcast pubblici · Link e file .hushstation.json</item>
     </plurals>
 </resources>

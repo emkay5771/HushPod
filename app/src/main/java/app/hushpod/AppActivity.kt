@@ -23,13 +23,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation3.runtime.NavKey
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import app.hushpod.api.sync.websync.WebSyncManager
 import app.hushpod.background.PlaybackService
+import app.hushpod.billing.HushCastCloudFeature
 import app.hushpod.manager.DatabaseManager
 import app.hushpod.scanner.HushStationSharePayload
 import app.hushpod.scanner.StationPortabilityManager
@@ -39,7 +42,9 @@ import app.hushpod.ui.extractDeepLink
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
 import app.hushpod.ui.navigation.parseStartupDestination
+import app.hushpod.ui.theme.AppIconManager
 import app.hushpod.ui.vm.MediaPlayerViewModel
+import app.hushpod.ui.websync.PendingBrowserLink
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +58,6 @@ import java.net.URI
 
 private data class PendingWorkerPairing(
     val url: String,
-    val host: String,
     val token: String
 )
 
@@ -96,9 +100,12 @@ class AppActivity : ComponentActivity() {
         lifecycleScope.launch {
             val loaded = withTimeoutOrNull(STARTUP_SETTINGS_TIMEOUT_MS) {
                 // Existing users updating to this version keep their settings and skip the wizard.
-                settingsRepository.hushCast.markOobeDoneForUpdatedInstallOnce(
-                    isUpdatedInstall() && hasExistingUse()
-                )
+                val updated = isUpdatedInstall()
+                val used = hasExistingUse()
+                settingsRepository.hushCast.markOobeDoneForUpdatedInstallOnce(updated && used)
+                settingsRepository.appearance.migrateLookOnce(isExistingUser = updated || used) {
+                    AppIconManager.currentIcon(this@AppActivity).themeSeedColorHex
+                }
                 settingsRepository.scanner.migrateCustomBottomBarOnce()
                 val dest = settingsRepository.appearance.startupDestination.first()
                 val scannerOn = settingsRepository.scanner.scannerEnabled.first()
@@ -118,6 +125,7 @@ class AppActivity : ComponentActivity() {
         }
 
         if (savedInstanceState == null) {
+            handleBrowserLinkIntent(intent)
             handleWorkerPairingIntent(intent)
             handleShareOrImportIntent(intent)
         }
@@ -158,18 +166,16 @@ class AppActivity : ComponentActivity() {
                     onConsumePendingStationImport = { pendingStationImport = null }
                 )
 
-                if (app.hushpod.billing.HushCastCloudFeature.enabled && isOobeCompleted) {
+                if (HushCastCloudFeature.enabled && isOobeCompleted) {
                     app.hushpod.ui.websync.RecoveryKeyReminder()
                 }
 
                 pendingPairing?.let { pairing ->
                     AlertDialog(
                         onDismissRequest = { pendingPairing = null },
-                        title = { Text("Pair desktop worker?") },
+                        title = { Text(stringResource(R.string.computer_link_title)) },
                         text = {
-                            Text(
-                                "Allow HushPod to send episode titles and audio URLs to:\n\n${pairing.host}\n\n(${pairing.url})"
-                            )
+                            Text(stringResource(R.string.computer_link_message, pairing.url))
                         },
                         confirmButton = {
                             Button(
@@ -187,12 +193,12 @@ class AppActivity : ComponentActivity() {
                                     pendingPairing = null
                                 }
                             ) {
-                                Text("Pair")
+                                Text(stringResource(R.string.computer_link_confirm))
                             }
                         },
                         dismissButton = {
                             TextButton(onClick = { pendingPairing = null }) {
-                                Text("Cancel")
+                                Text(stringResource(android.R.string.cancel))
                             }
                         }
                     )
@@ -201,11 +207,11 @@ class AppActivity : ComponentActivity() {
                 pairingErrorMessage?.let { msg ->
                     AlertDialog(
                         onDismissRequest = { pairingErrorMessage = null },
-                        title = { Text("Invalid worker link") },
+                        title = { Text(stringResource(R.string.computer_link_error_title)) },
                         text = { Text(msg) },
                         confirmButton = {
                             TextButton(onClick = { pairingErrorMessage = null }) {
-                                Text("OK")
+                                Text(stringResource(android.R.string.ok))
                             }
                         }
                     )
@@ -246,8 +252,23 @@ class AppActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleBrowserLinkIntent(intent)
         handleWorkerPairingIntent(intent)
         handleShareOrImportIntent(intent)
+    }
+
+    /** Opens the listening screen with the code a browser showed. The person still has to tap Link there. */
+    private fun handleBrowserLinkIntent(intent: Intent?) {
+        val link = intent?.dataString?.trim() ?: return
+        if (!WebSyncManager.isBrowserLink(link)) return
+        intent.data = null
+        if (!HushCastCloudFeature.enabled) return
+        val code = WebSyncManager.parseQrPayload(link)
+        if (code != null) {
+            PendingBrowserLink.code = code
+        } else {
+            android.widget.Toast.makeText(this, R.string.web_sync_error_code, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun handleShareOrImportIntent(intent: Intent?) {
@@ -270,7 +291,7 @@ class AppActivity : ComponentActivity() {
                 } else {
                     android.widget.Toast.makeText(
                         this@AppActivity,
-                        "Invalid or corrupted station link",
+                        getString(R.string.station_link_error),
                         android.widget.Toast.LENGTH_LONG
                     ).show()
                 }
@@ -298,7 +319,7 @@ class AppActivity : ComponentActivity() {
                     } else {
                         android.widget.Toast.makeText(
                             this@AppActivity,
-                            "Invalid or corrupted station link",
+                            getString(R.string.station_link_error),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     }
@@ -322,7 +343,7 @@ class AppActivity : ComponentActivity() {
                 is StationFileParseResult.CorruptJson -> {
                     android.widget.Toast.makeText(
                         this@AppActivity,
-                        "Could not read station file (corrupt or too large)",
+                        getString(R.string.station_file_error),
                         android.widget.Toast.LENGTH_LONG
                     ).show()
                 }
@@ -394,18 +415,17 @@ class AppActivity : ComponentActivity() {
         val scheme = parsed?.scheme?.lowercase()
         val host = parsed?.host?.trim().orEmpty()
         if (parsed == null || host.isBlank() || (scheme != "https" && scheme != "http")) {
-            pairingErrorMessage = "The pairing URL must use https:// or a private LAN http:// address."
+            pairingErrorMessage = getString(R.string.computer_link_error)
             return
         }
 
         if (scheme == "http" && !isPrivateLanOrLocalHost(host)) {
-            pairingErrorMessage = "Plain http:// is only allowed for local/private LAN hosts. Use https:// for \"$host\"."
+            pairingErrorMessage = getString(R.string.computer_link_error)
             return
         }
 
         pendingPairing = PendingWorkerPairing(
             url = rawUrl,
-            host = host,
             token = token
         )
     }

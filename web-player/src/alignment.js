@@ -4,7 +4,7 @@
 // copy after the first different ad. The fingerprints show which parts are the same and how far
 // each one moved. Everything here is plain calculation, so it is tested without a browser.
 
-import { FRAME_MS } from "./fingerprint.js";
+import { FRAME_MS } from "./audioMatch.js";
 
 const MAX_BIT_DIFFERENCES = 3;
 const MIN_VOTES = 12;

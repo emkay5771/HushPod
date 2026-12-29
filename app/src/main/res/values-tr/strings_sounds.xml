@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sound_mute_title">Kelime sesi</string>
+    <string name="sound_skip_title">Atlama sesi</string>
+    <string name="sound_soft_tone">Yumuşak ton</string>
+    <string name="sound_soft_tone_about">Klasik bipten daha pes ve sessiz</string>
+    <string name="sound_warm_boop">Sıcak ton</string>
+    <string name="sound_warm_boop_about">Daha dolgun ve yumuşak bir ton</string>
+    <string name="sound_classic_bleep">Klasik bip</string>
+    <string name="sound_classic_bleep_about">Televizyondaki gibi 1.000 Hz bip sesi</string>
+    <string name="sound_whoosh">Vınlama</string>
+    <string name="sound_whoosh_about">Hafifçe yükselen bir ses</string>
+    <string name="sound_two_note">İki yumuşak nota</string>
+    <string name="sound_two_note_about">Yükselen iki hafif nota</string>
+    <string name="sound_default">Varsayılan · %1$s</string>
+    <string name="sound_quack">Vak</string>
+    <string name="sound_quack_about">Gerçek bir ördekten</string>
+    <string name="sound_drop">Su damlası</string>
+    <string name="sound_drop_about">İki hızlı damla</string>
+    <string name="sound_glass">Cam</string>
+    <string name="sound_glass_about">İki hafif dokunuş</string>
+    <string name="sound_pluck">Tel</string>
+    <string name="sound_pluck_about">Çekilen iki tel</string>
+    <string name="sound_drum">Davul</string>
+    <string name="sound_drum_about">İki yumuşak vuruş</string>
+    <string name="sound_dial">Radyo düğmesi</string>
+    <string name="sound_dial_about">Radyo düğmesinin tıkırtısı</string>
+    <string name="sound_static">Radyo cızırtısı</string>
+    <string name="sound_static_about">İki istasyon arasında</string>
+    <string name="sound_chord">Sıcak akor</string>
+    <string name="sound_chord_about">Birlikte birkaç yumuşak nota</string>
+    <string name="sound_own_about">Özel ses</string>
+    <string name="sound_locked">Bu ses Plus ile gelir</string>
+    <string name="sound_add">Özel ses ekle</string>
+    <string name="sound_add_locked">Kendi seslerinizi eklemek Plus ile gelir</string>
+    <string name="sound_see_plans">Planları gör</string>
+    <string name="sound_play">%1$s çal</string>
+    <string name="sound_more">%1$s için diğer seçenekler</string>
+    <string name="sound_rename">Yeniden adlandır</string>
+    <string name="sound_name_title">Sese ad ver</string>
+    <string name="sound_rename_title">Sesi yeniden adlandır</string>
+    <string name="sound_name_label">Sesin adı</string>
+</resources>

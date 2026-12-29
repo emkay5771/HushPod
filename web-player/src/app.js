@@ -14,19 +14,25 @@ import { appFor, detectPhone } from "./device.js";
 import { secureUrl } from "./episodeLoader.js";
 import { parseFeed } from "./feed.js";
 import { clearSyncKeys, loadSyncKeys, saveSyncKeys } from "./keyStore.js";
-import { escapeHtml, filterSummary, formatDay, formatLength, formatTime, linkProblem, segmentKind, segmentLine, segmentName, skippedText } from "./labels.js";
-import { FOLDER_COLORS, folderColor, folderOf, inProgress, libraryCards, moveShow, newFolder, nextInStation, safeColor, showsIn, sortedShows, stationEpisodes } from "./library.js";
+import { escapeHtml, filterBadge, formatDay, formatLength, formatTime, linkProblem, planInfo, segmentKind, segmentLine, segmentName, skippedLine, skippedText, wordActionName } from "./labels.js";
+import { FOLDER_COLORS, comingUp, folderColor, folderOf, inProgress, libraryCards, moveShow, newFolder, nextInStation, safeColor, showsIn, sortedShows, stationEpisodes } from "./library.js";
 import { PlayerController } from "./playerController.js";
 import { Popout } from "./popout.js";
 import { renderQrSvg } from "./qr.js";
 import { chaptersIn, readChapters, renderNotes } from "./showNotes.js";
+import { pairingLink } from "./pairingLink.js";
 import { SyncLoop } from "./syncLoop.js";
-import { formatCueText, loadTranscript } from "./transcript.js";
-import { $, ICON, artHtml, flyArt, LINKED_ICON, makeSortable, mosaicHtml, redrawSliding, setArt, setHtml, spinArrow, waveHtml } from "./ui.js";
+import { soundName } from "./muteSounds.js";
+import { formatCueText, HIDDEN_WORD, loadTranscript, speakerName, transcriptLines } from "./transcript.js";
+import { $, ICON, artHtml, calm, flyArt, LINKED_ICON, makeSortable, mosaicHtml, redrawSliding, setArt, setHtml, spinArrow, waveHtml } from "./ui.js";
 
 const MAX_EPISODES_SHOWN = 100;
 const FEED_KEPT_MS = 15 * 60 * 1000;
 const EMPTY = { subscriptions: [], queue: [], currentEpisode: null, playback: [], folders: [], stations: [], filterProfile: null };
+/** The same names the phone uses. It can also cut a word out, which this page has no button for. */
+const MODE_NAMES = { bleep: "Bleep", mute: "Mute", volume_duck: "Lower volume", micro_skip: "Cut" };
+const FILTERS_READY = "The filters for this episode are ready.";
+const PLAY_RIGHT_AWAY_KEY = "hp_play_right_away";
 const FILTER_PREFS_KEY = "hp_filter_prefs";
 
 function loadFilterPrefs() {
@@ -47,6 +53,9 @@ let transcriptCues = [];
 let transcriptFollow = true;
 let activeCueIndex = -1;
 let transcriptReqId = 0;
+let panelWanted = null; // The panel picked under the player, kept from one episode to the next.
+let controlsAway = false; // Scrolled out of sight on Now Playing, so the small bar takes over.
+const narrow = window.matchMedia("(max-width: 780px)");
 
 let pairState = null; // { sessionId, claimSecret, privateKey, publicKeyBase64 }
 let pairTimer = null;
@@ -105,7 +114,7 @@ const player = new PlayerController({
   onFinished: playNext,
 });
 const popout = new Popout(audioEl, {
-  read: () => ({ episode: player.episode, state: engine.filterState, hasAudio: engine.hasAudio, paused: audioEl.paused }),
+  read: () => ({ episode: player.episode, state: player.playsUnfiltered ? "unfiltered" : engine.filterState, hasAudio: engine.hasAudio, paused: audioEl.paused }),
   actions: { toggle: () => togglePlay(), unfiltered: () => player.play({ userChoseUnfiltered: true }), jump: (seconds) => jump(seconds) },
 });
 
@@ -156,7 +165,7 @@ function leavePlayer() {
   popout.close();
   $("mini").hidden = true;
   $("currentPlayingBox").hidden = true;
-  $("transcriptCard").hidden = true;
+  $("plusMark").hidden = true;
   transcriptCues = [];
   activeCueIndex = -1;
   $("mood").replaceChildren();
@@ -198,7 +207,7 @@ async function startPairing(message = "") {
     const keypair = await generatePairingKeypair();
     const { data } = await api.pairStart(keypair.publicKeyBase64, await sha256Hex(claimSecret), detectBrowserName());
     pairState = { sessionId: data.sessionId, claimSecret, privateKey: keypair.privateKey, publicKeyBase64: keypair.publicKeyBase64 };
-    const code = JSON.stringify({ s: data.sessionId, k: keypair.publicKeyBase64 });
+    const code = pairingLink(data.sessionId, keypair.publicKeyBase64);
     $("qrPayload").innerHTML = renderQrSvg(code, { sizePx: 216 });
     $("qrPayload").dataset.payload = code;
     $("copyCodeBtn").disabled = false;
@@ -234,7 +243,7 @@ function drawCode() {
   });
 }
 
-/** For phones that can't scan. The code alone links nothing: the phone still has to approve it. */
+/** For phones that can't scan. The link alone links nothing: the phone still has to approve it. */
 async function copyPairingCode() {
   const code = $("qrPayload").dataset.payload;
   const note = $("pairStatus");
@@ -243,8 +252,8 @@ async function copyPairingCode() {
     await navigator.clipboard.writeText(code);
     note.style.overflowWrap = "";
     note.textContent = phone
-      ? "Copied. Now open HushPod and paste it under Link a browser."
-      : "Copied. Send it to your phone, then paste it under Link a browser.";
+      ? "Copied. Now open HushPod and paste it under Settings, Link another device."
+      : "Copied. Send it to your phone and open it there.";
   } catch {
     // Some browsers refuse the clipboard, so show the text to copy by hand.
     note.textContent = code;
@@ -273,7 +282,7 @@ async function submitPairingCode() {
     const pair = pairState;
     const { status, data } = await api.pairClaim(pair.sessionId, pair.claimSecret, code);
     if (status === 202 || data.status === "pending") {
-      note.textContent = "Your phone hasn't approved this yet. Scan the QR code and tap Link on your phone.";
+      note.textContent = "Your phone hasn't approved this yet. Scan the QR code and say yes on your phone.";
       return;
     }
     // Keep the key before telling the server it arrived. The browser can use it but never read it back.
@@ -313,7 +322,6 @@ async function submitPairingCode() {
 
 /** Starts syncing. The page behind the linking screen fills in meanwhile. */
 function prepareSync(keys) {
-  $("syncLabel").textContent = session.deviceName || "This browser";
   setSyncText("Connecting…");
   setHtml($("queueList"), `<div class="skeleton"></div>`.repeat(5));
   setHtml($("sideList"), `<div class="skeleton"></div>`.repeat(4));
@@ -322,6 +330,18 @@ function prepareSync(keys) {
   syncLoop = new SyncLoop(api, keys, { onStateChange: renderSnapshot, onSyncResult: renderSyncResult });
   player.sync = syncLoop;
   syncLoop.start();
+  loadPlan();
+}
+
+/** The plus beside the name, and the membership in Settings. */
+async function loadPlan() {
+  const { data } = await api.getEntitlement().catch(() => ({}));
+  if (!data || !session) return;
+  const plan = planInfo(data);
+  $("plusMark").hidden = $("planMark").hidden = !plan.active;
+  $("plan").hidden = false;
+  $("planName").textContent = plan.name;
+  $("planDetails").textContent = plan.details.join(" · ");
 }
 
 function setSyncText(text) {
@@ -337,13 +357,13 @@ function renderSyncResult({ ok, error }) {
     setSyncText("Up to date");
     return;
   }
-  if (error?.code === "FEATURE_DISABLED") setSyncText("Your plan doesn't include Web Sync");
+  if (error?.code === "FEATURE_DISABLED") setSyncText("Needs HushPod Plus");
   else {
     const minutes = Math.round((Date.now() - lastSyncedAt) / 60000);
     setSyncText(!lastSyncedAt ? "Can't sync right now" : minutes < 1 ? "Can't sync right now" : `Last synced ${minutes} min ago`);
   }
   if (!hasSynced) {
-    const text = error?.code === "FEATURE_DISABLED" ? "Your plan doesn't include Web Sync." : "Can't reach HushPod right now. Your shows will appear when it's back.";
+    const text = error?.code === "FEATURE_DISABLED" ? "Listening in a browser needs HushPod Plus. You can get it in the app on your phone." : "Can't reach HushPod right now. Your shows will appear when it's back.";
     for (const id of ["queueList", "progressList", "stationList", "libraryList"]) setHtml($(id), `<p class="empty">${text}</p>`);
     setHtml($("sideList"), "");
   }
@@ -393,14 +413,25 @@ function goTo(next, { remember = true } = {}) {
   });
   document.querySelectorAll(".tab-panel").forEach((panel) => panel.classList.toggle("active", panel.id === `tab-${next}`));
   $("stage").scrollTop = 0;
-  const showMini = Boolean(player.episode) && next !== "player";
-  $("mini").hidden = !showMini;
-  document.body.classList.toggle("has-mini", showMini);
-  if (next === "player") fitNotes();
+  controlsAway = false;
+  renderMini();
   renderQueue(); // The time left has moved on since it was last on screen.
   if (next === "progress") renderProgress();
   if (next === "stations") renderStations();
   renderRail();
+}
+
+/** The bar at the bottom, whenever the player's own controls aren't on screen. */
+function renderMini() {
+  const show = Boolean(player.episode) && (tab !== "player" || controlsAway);
+  $("mini").hidden = !show;
+  $("miniPlayerBtn").hidden = tab === "player";
+  document.body.classList.toggle("has-mini", show);
+}
+
+function openPlayer() {
+  if (tab === "player") $("stage").scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" });
+  else flyArt($("miniArt"), $("epArt"), () => goTo("player"));
 }
 
 // ---- Lists ----
@@ -458,6 +489,7 @@ function renderSnapshot(next) {
   renderStations({ animate: first });
   renderLibrary({ animate: first });
   renderRail();
+  syncFilterControls();
   if (openShow) {
     renderShowHead();
     renderEpisodes();
@@ -480,6 +512,7 @@ function renderSnapshot(next) {
   if (waitingForScan && player.episode && engine.filterState === "unscanned" && syncLoop?.findSegments(player.episode)) {
     openEpisode(player.episode, { autoplay: false, stay: true });
   }
+  if (player.episode) renderFilterState(engine.filterState); // It may be playing without them, and can switch now.
 }
 
 async function manualSync() {
@@ -546,7 +579,7 @@ function renderQueue({ animate = false } = {}) {
 /** What plays next, beside every page except Up Next itself. In a station, that's the station's own list. */
 function renderSide({ animate = false } = {}) {
   const station = stationById(playingStationId);
-  sideItems = station ? stationEpisodes(station, (e) => isPlayed(e) && !isCurrent(e)) : snapshot.queue;
+  sideItems = comingUp(station ? stationEpisodes(station, (e) => isPlayed(e) && !isCurrent(e)) : snapshot.queue, isCurrent);
   document.body.classList.toggle("no-side", hasSynced && (tab === "queue" || !sideItems.length));
   if (!hasSynced) return;
   const left = sideItems.reduce((sum, item) => sum + timeLeft(item), 0);
@@ -556,7 +589,7 @@ function renderSide({ animate = false } = {}) {
     .map((item, index) => {
       const { percent, played } = progressOf(item);
       const filter = filterText(item, { always: true });
-      return `<button class="side-item${isCurrent(item) ? " current" : ""}" data-play="${index}">
+      return `<button class="side-item" data-play="${index}">
         ${artHtml(item.imageUrl, item.showTitle, coverHtml(item))}
         <span><span class="sub cut" style="display:block;">${escapeHtml(item.showTitle)}</span><strong>${escapeHtml(item.title || "Episode")}</strong></span>
         ${percent > 0 && !played ? `<span class="row-bar"><i style="width:${percent}%"></i></span>` : ""}
@@ -894,6 +927,7 @@ function playNext(finished) {
   const at = snapshot.queue.findIndex((item) => sameEpisode(item, finished));
   const next = station ? nextInStation(station, finished, isPlayed) : at < 0 ? null : snapshot.queue[at + 1];
   if (at >= 0) changeQueue((items) => items.filter((item) => !sameEpisode(item, finished)));
+  syncLoop?.setCurrentEpisode(null).catch(() => {}); // Or the other devices would offer it again.
   if (next) openEpisode(next, { stay: true });
 }
 
@@ -1027,10 +1061,11 @@ async function openEpisode(episode, { autoplay = true, stay = false, from = null
     renderStationChip();
     renderSide();
     flyArt(from, $("epArt"), () => goTo("player"));
-    if (audioEl.paused && engine.filterState !== "unscanned") player.play();
+    if (audioEl.paused && (engine.filterState !== "unscanned" || player.playsUnfiltered)) player.play();
     return;
   }
   waitingForScan = !syncLoop?.findSegments(episode);
+  if (!isCurrent(episode)) $("skipToast").classList.remove("show"); // Its button is about the last one.
   let opening;
   const start = () => {
     opening = player.open(episode, { autoplay });
@@ -1076,7 +1111,7 @@ async function loadEpisodeTranscript(episode) {
   const reqId = ++transcriptReqId;
   transcriptCues = [];
   activeCueIndex = -1;
-  $("transcriptCard").hidden = true;
+  renderPanels();
   const scan = syncLoop?.findSegments(episode);
   if (!scan?.file_sha256 || !syncLoop?.keys) return;
   const result = await loadTranscript(scan.file_sha256, {
@@ -1086,8 +1121,9 @@ async function loadEpisodeTranscript(episode) {
   }).catch(() => null);
   if (reqId !== transcriptReqId || !isCurrent(episode) || !result?.cues?.length) return;
   transcriptCues = result.cues;
-  $("transcriptCard").hidden = false;
+  transcriptFollow = true;
   renderTranscript();
+  renderPanels();
 }
 
 function renderTranscript() {
@@ -1095,34 +1131,90 @@ function renderTranscript() {
     setHtml($("transcriptList"), "");
     return;
   }
-  const q = ($("transcriptSearch").value || "").trim().toLowerCase();
-  const html = transcriptCues
-    .map((cue, i) => {
+  const q = $("transcriptSearch").value.trim().toLowerCase();
+  let lastSpeaker = "";
+  const html = transcriptLines(transcriptCues, engine.segments, engine)
+    .map(({ cue: i, skipped }) => {
+      if (skipped) return q ? "" : `<div class="skipped-line"><span class="time">${formatTime(skipped.start_ms / 1000)}</span>${skippedLine(skipped)}</div>`;
+      const cue = transcriptCues[i];
       const text = formatCueText(cue, engine.segments, engine.filterWords);
-      if (q && !text.toLowerCase().includes(q)) return "";
-      const active = i === activeCueIndex ? " now" : "";
-      return `<button class="cue${active}" data-cue="${i}"><span class="time">${formatTime(cue.startSec)}</span><span>${escapeHtml(text)}</span></button>`;
+      const speaker = speakerName(cue);
+      if (q && !`${speaker}\n${text}`.toLowerCase().includes(q)) return "";
+      const label = speaker && speaker !== lastSpeaker ? `<span class="speaker">${speaker}</span>` : "";
+      lastSpeaker = speaker;
+      const shown = escapeHtml(text).replaceAll(HIDDEN_WORD, `<span class="hidden-word">${wordsAre(cue)}</span>`);
+      return `<button class="cue${i === activeCueIndex ? " now" : ""}" data-cue="${i}"><span class="time">${formatTime(cue.startSec)}</span><span>${label}${shown}</span></button>`;
     })
-    .filter(Boolean)
     .join("");
   setHtml($("transcriptList"), html || `<p class="empty" style="margin:8px;">No matching lines.</p>`);
+  renderBackToNow();
+}
+
+/** "bleeped", "muted" and so on, for the filtered words of a line. */
+function wordsAre(cue) {
+  const word = engine.segments.find((s) => segmentKind(s) === "word" && s.end_ms > cue.startSec * 1000 - 200 && s.start_ms < cue.endSec * 1000 + 200);
+  return word ? wordActionName(word, engine.wordMode).toLowerCase() : "filtered";
 }
 
 function markTranscriptCue() {
-  if (!transcriptCues.length || $("transcriptCard").hidden) return;
+  if (!transcriptCues.length || $("panel-transcript").hidden) return;
   const now = engine.hasAudio ? audioEl.currentTime : -1;
   const idx = now >= 0 ? transcriptCues.findLastIndex((c) => now >= c.startSec) : -1;
   if (idx === activeCueIndex) return;
   activeCueIndex = idx;
   const list = $("transcriptList");
-  list.querySelectorAll(".cue.now").forEach((el) => el.classList.remove("now"));
-  if (idx < 0) return;
-  const el = list.querySelector(`.cue[data-cue="${idx}"]`);
-  if (!el) return;
-  el.classList.add("now");
-  if (transcriptFollow && !audioEl.paused) {
-    el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  list.querySelector(".cue.now")?.classList.remove("now");
+  list.querySelector(`.cue[data-cue="${idx}"]`)?.classList.add("now");
+  followTranscript();
+}
+
+/** Keeps the line being spoken in view. Only the list moves, never the page. */
+function followTranscript({ glide = true } = {}) {
+  const list = $("transcriptList");
+  const line = list.querySelector(".cue.now");
+  if (line && transcriptFollow && !$("transcriptSearch").value && list.clientHeight) {
+    list.scrollTo({ top: line.offsetTop - list.clientHeight / 3, behavior: glide && !calm() ? "smooth" : "auto" });
   }
+  renderBackToNow();
+}
+
+function setFollow(on) {
+  transcriptFollow = on;
+  followTranscript();
+}
+
+/** Only once you've scrolled away from what's playing. */
+function renderBackToNow() {
+  $("backToNowBtn").classList.toggle("show", !transcriptFollow && !$("transcriptSearch").value && Boolean($("transcriptList").querySelector(".cue.now")));
+}
+
+/** One panel at a time under the player. Panels with nothing in them have no tab. */
+function renderPanels() {
+  const has = {
+    transcript: transcriptCues.length > 0 && engine.filterState === "matched", // Its times and hidden words need the filters.
+    notes: $("notes").childElementCount > 0,
+    chapters: chapters.length > 0 && narrow.matches, // They have a place of their own beside the panel on wider screens.
+    filtered: $("filteredList").childElementCount > 0,
+  };
+  const open = has[panelWanted] ? panelWanted : Object.keys(has).find((name) => has[name]);
+  for (const name of Object.keys(has)) {
+    const button = $(`tab-${name}`);
+    button.hidden = !has[name];
+    button.setAttribute("aria-selected", String(name === open));
+    button.tabIndex = name === open ? 0 : -1;
+    $(`panel-${name}`).hidden = name !== open;
+  }
+  $("panel").hidden = !open;
+  $("transcriptSearch").hidden = open !== "transcript";
+  $("chaptersCard").hidden = !chapters.length || narrow.matches;
+  $("episodeInfo").classList.toggle("two", Boolean(open) && !$("chaptersCard").hidden);
+  if (open === "transcript") followTranscript({ glide: false });
+}
+
+function openPanel(name) {
+  panelWanted = name;
+  renderPanels();
+  markTranscriptCue();
 }
 
 function renderEpisode(episode) {
@@ -1137,17 +1229,14 @@ function renderEpisode(episode) {
   $("miniTitle").textContent = episode.title || "Episode";
   $("nowPlaying").hidden = false;
   $("nothingPlaying").hidden = true;
-  $("notesCard").hidden = true;
-  $("filtered").open = false;
-  $("transcriptCard").hidden = true;
+  $("notes").replaceChildren();
   $("transcriptSearch").value = "";
   transcriptCues = [];
   activeCueIndex = -1;
   showChapters(syncedChaptersFor(episode));
   renderStationChip();
   document.title = `${episode.title || "Episode"} · HushPod`;
-  $("mini").hidden = tab === "player";
-  document.body.classList.toggle("has-mini", tab !== "player");
+  renderMini();
   renderTime();
 }
 
@@ -1177,19 +1266,13 @@ async function loadNotes(episode) {
   if (!isCurrent(episode)) return;
   const found = feed?.episodes.find((e) => e.guid === episode.guid);
   $("epDay").textContent = found?.publishedAt ? `· ${formatDay(found.publishedAt)}` : "";
-  $("notesCard").hidden = !renderNotes(found?.notes, $("notes"), (seconds) => {
-    if (!engine.hasAudio) return;
-    audioEl.currentTime = seconds;
-    if (audioEl.paused) player.play();
-    $("stage").scrollTo({ top: 0, behavior: "smooth" });
-  });
+  renderNotes(found?.notes, $("notes"), seekTo);
+  $("notes").scrollTop = 0;
   const lines = [...$("notes").children];
   const listed = chaptersIn(lines.map((p) => p.textContent));
   const syncedChaps = syncedChaptersFor(episode);
   if (syncedChaps.length) {
     showChapters(syncedChaps);
-    $("notes").classList.add("short");
-    fitNotes();
     return;
   }
   let list = found?.chaptersUrl ? await loadChapters(found.chaptersUrl) : [];
@@ -1200,11 +1283,8 @@ async function loadNotes(episode) {
     const before = lines[listed[0].line - 1];
     if (before && /:$/.test(before.textContent.trim())) before.remove();
     listed.forEach((c) => lines[c.line].remove());
-    if (!$("notes").childElementCount) $("notesCard").hidden = true;
   }
   showChapters(list);
-  $("notes").classList.add("short");
-  fitNotes();
 }
 
 async function loadChapters(url) {
@@ -1218,9 +1298,9 @@ async function loadChapters(url) {
 
 function showChapters(list) {
   chapters = list;
-  $("chaptersCard").hidden = !list.length;
-  $("episodeInfo").classList.toggle("two", list.length > 0 && !$("notesCard").hidden);
-  setHtml($("chapters"), list.map((c, i) => `<button class="chapter" data-chapter="${i}"><span class="time">${formatTime(c.seconds)}</span><span>${escapeHtml(c.title)}</span></button>`).join(""));
+  const html = list.map((c, i) => `<button class="chapter" data-chapter="${i}"><span class="time">${formatTime(c.seconds)}</span><span>${escapeHtml(c.title)}</span></button>`).join("");
+  document.querySelectorAll(".chapters").forEach((el) => setHtml(el, html));
+  renderPanels();
   renderChapterTicks();
   markChapter();
 }
@@ -1239,20 +1319,10 @@ function renderChapterTicks() {
   setHtml(el, ticks);
 }
 
-function markChapter() {
-  if (!chapters.length) return;
-  const now = engine.hasAudio ? chapters.findLastIndex((c) => audioEl.currentTime >= c.seconds) : -1;
-  [...$("chapters").children].forEach((el, i) => el.classList.toggle("now", i === now));
-}
-
-/** "Show more" only when there is more. */
-function fitNotes() {
-  const notes = $("notes");
-  if ($("notesCard").hidden || tab !== "player" || !notes.classList.contains("short")) return;
-  const long = notes.scrollHeight > notes.clientHeight + 4;
-  $("notesMore").hidden = !long;
-  $("notesMore").textContent = "Show more";
-  if (!long) notes.classList.remove("short");
+function markChapter(seconds = audioEl.currentTime) {
+  const now = engine.hasAudio ? chapters.findLastIndex((c) => seconds >= c.seconds) : -1;
+  $("chapterNow").textContent = chapters[now]?.title ?? "";
+  document.querySelectorAll(".chapters").forEach((list) => [...list.children].forEach((el, i) => el.classList.toggle("now", i === now)));
 }
 
 function setMessage(text) {
@@ -1264,12 +1334,17 @@ function renderFilterState(state) {
   const episode = player?.episode;
   if (!episode) return;
   const busy = state === "preparing";
-  const unfiltered = state === "unscanned" && engine.hasAudio;
+  const unfiltered = state === "unscanned" && engine.hasAudio && !player.playsUnfiltered;
   const badge = $("filterBadge");
   badge.hidden = busy;
-  badge.className = `chip${state === "matched" ? " ok" : ""}`;
-  badge.textContent = state === "matched" ? "Filtered" : state === "error" ? "Couldn't load" : "Not filtered";
+  const { text: label, ok } = filterBadge(state, engine);
+  badge.className = `chip${ok ? " ok" : ""}`;
+  badge.textContent = label;
 
+  // Switching stops the sound for a moment, so offer it instead of cutting in.
+  const canSwitch = waitingForScan && state === "unfiltered" && Boolean(syncLoop?.findSegments(episode));
+  if (canSwitch) $("playerStatus").textContent = FILTERS_READY;
+  $("useFiltersBtn").hidden = !canSwitch;
   const text = $("playerStatus").textContent;
   $("message").hidden = !text;
   $("messageSpinner").hidden = !busy;
@@ -1301,35 +1376,85 @@ function renderMarks() {
           .join("")
       : ""
   );
-  const summary = on ? filterSummary(engine.segments) : [];
-  const LEGEND = { skip: "Skipped", word: "Words", mark: "Possible ad" };
-  setHtml($("legend"), summary.map((s) => `<span><i class="${s.kind}"></i>${LEGEND[s.kind]}</span>`).join(""));
-  const lines = on ? engine.segments.filter(segmentKind) : [];
-  $("filtered").hidden = !lines.length;
-  $("filteredTitle").textContent = "What was filtered";
-  $("filteredHint").textContent = summary.map((s) => s.text).join(" · ");
-  const html = lines.map((s) => {
-    const { kind, time, action, name } = segmentLine(s);
-    return `<button class="seg-row" data-from="${s.start_ms}"><span class="time">${time}</span><span class="chip ${kind}">${action}</span><span>${escapeHtml(name)}</span></button>`;
-  });
-  setHtml($("filteredList"), html.join(""));
+  const found = engine.filterState === "matched" ? engine.segments.filter(segmentKind) : [];
+  const count = (kind) => found.filter((s) => segmentKind(s) === kind).length || "";
+  $("adCount").textContent = count("skip");
+  $("wordCount").textContent = count("word");
+  setHtml(
+    $("filteredList"),
+    found
+      .map((s) => {
+        const { kind, time, action, name } = segmentLine(s, engine);
+        return `<button class="seg-row" data-from="${s.start_ms}"><span class="time">${time}</span><span class="chip ${kind}">${action}</span><span>${escapeHtml(name)}</span></button>`;
+      })
+      .join("")
+  );
+  renderPanels();
   renderChapterTicks();
 }
 
 function syncFilterControls() {
   $("toggleSkipAds").setAttribute("aria-pressed", String(filterPrefs.skipAds));
   $("toggleFilterWords").setAttribute("aria-pressed", String(filterPrefs.filterWords));
-  $("wordModeSelect").value = filterPrefs.wordMode;
-  $("wordModeSelect").disabled = !filterPrefs.filterWords;
+  const { muteAction, muteSound } = snapshot.filterProfile ?? {};
+  engine.setMuteSound(muteSound);
+  const phoneMode = (muteAction === "bleep" && soundName(muteSound)) || MODE_NAMES[muteAction];
+  $("phoneMode").textContent = phoneMode ? `${phoneMode}, right now` : "What you chose in the app";
+  $("wordModeName").textContent = filterPrefs.wordMode === "match" ? (phoneMode ?? "Same as phone") : MODE_NAMES[filterPrefs.wordMode];
+  $("wordMenu").querySelectorAll("[data-mode]").forEach((btn) => btn.setAttribute("aria-checked", String(btn.dataset.mode === filterPrefs.wordMode)));
 }
 
 function applyFilterPrefs(next) {
   filterPrefs = { ...filterPrefs, ...next };
   localStorage.setItem(FILTER_PREFS_KEY, JSON.stringify(filterPrefs));
   engine.setFilterPrefs(filterPrefs);
+  renderFilterState(engine.filterState);
   syncFilterControls();
-  renderMarks();
   renderTranscript();
+  followTranscript({ glide: false });
+}
+
+/** How filtered words sound, beside the button that turns them on. */
+function toggleWordMenu(open) {
+  const menu = $("wordMenu");
+  if (menu.hidden !== open) return;
+  menu.hidden = !open;
+  $("wordModeBtn").setAttribute("aria-expanded", String(open));
+  if (open) menu.querySelector('[aria-checked="true"]')?.focus();
+}
+
+function connectWordMenu() {
+  const menu = $("wordMenu");
+  const button = $("wordModeBtn");
+  button.addEventListener("click", () => toggleWordMenu(menu.hidden));
+  menu.addEventListener("click", (e) => {
+    const mode = e.target.closest("[data-mode]")?.dataset.mode;
+    if (!mode) return;
+    toggleWordMenu(false);
+    button.focus();
+    applyFilterPrefs({ wordMode: mode, filterWords: true });
+  });
+  menu.addEventListener("keydown", (e) => {
+    const items = [...menu.querySelectorAll("[data-mode]")];
+    const at = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") items.at((at + (e.key === "ArrowDown" ? 1 : -1)) % items.length).focus();
+    else if (e.key === "Escape") {
+      toggleWordMenu(false);
+      button.focus();
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  // Clicking anywhere else, or tabbing away, closes it.
+  document.addEventListener("pointerdown", (e) => !e.target.closest("#wordPill") && toggleWordMenu(false));
+  $("wordPill").addEventListener("focusout", (e) => e.relatedTarget && !$("wordPill").contains(e.relatedTarget) && toggleWordMenu(false));
+}
+
+function seekTo(seconds) {
+  if (!engine.hasAudio) return;
+  audioEl.currentTime = seconds;
+  setFollow(true);
+  if (audioEl.paused) player.play();
 }
 
 function renderTime() {
@@ -1343,10 +1468,11 @@ function renderTime() {
   const percent = known ? Math.min(100, (now / duration) * 100) : 0;
   $("timeline").style.setProperty("--at", percent);
   $("mini").style.setProperty("--at", percent);
-  markChapter();
+  markChapter(now);
   markTranscriptCue();
   $("timeNow").textContent = formatTime(now);
-  $("timeTotal").textContent = formatTime(known ? duration : (player.episode?.durationMs || NaN) / 1000);
+  const total = known ? duration : (player.episode?.durationMs || NaN) / 1000;
+  $("timeLeft").textContent = `${total > now ? "-" : ""}${formatTime(Math.max(0, total - now))}`;
   bar.setAttribute("aria-valuetext", known ? `${formatTime(now)} of ${formatTime(duration)}` : "");
   $("miniSub").textContent = [player.episode?.showTitle, known ? `${formatTime(duration - now)} left` : ""].filter(Boolean).join(" · ");
 }
@@ -1465,18 +1591,11 @@ function confirmFirst(title, text, action) {
 function openDeviceDialog() {
   $("deviceName").value = session?.deviceName || detectBrowserName();
   $("deviceNote").textContent = "";
-  $("hoursMeta").textContent = "";
   $("deviceSync").textContent = syncText;
   $("themeSelect").value = localStorage.getItem("hp_theme") || "dark";
+  $("playRightAway").checked = player.playRightAway;
   $("deviceDialog").showModal();
-  api
-    .getEntitlement()
-    .then(({ data }) => {
-      if (typeof data.remainingSeconds !== "number") return;
-      const hours = Math.round(data.remainingSeconds / 360) / 10;
-      $("hoursMeta").textContent = `${hours} ${hours === 1 ? "hour" : "hours"} of cloud filtering left`;
-    })
-    .catch(() => {});
+  loadPlan();
 }
 
 async function saveDeviceName() {
@@ -1486,7 +1605,6 @@ async function saveDeviceName() {
     try {
       const { data } = await api.renameDevice(session.deviceId, name);
       saveSession({ ...session, deviceName: data.deviceName });
-      $("syncLabel").textContent = data.deviceName;
     } catch {
       $("deviceNote").textContent = "Couldn't save the name. Try again.";
       return;
@@ -1546,11 +1664,25 @@ function connectPage() {
       else goTo(next);
     })
   );
-  for (const id of ["miniOpen", "miniPlayerBtn"]) on(id, "click", () => flyArt($("miniArt"), $("epArt"), () => goTo("player")));
+  for (const id of ["miniOpen", "miniPlayerBtn"]) on(id, "click", openPlayer);
+  new IntersectionObserver(
+    ([entry]) => {
+      controlsAway = tab === "player" && !entry.isIntersecting;
+      renderMini();
+    },
+    { root: $("stage") }
+  ).observe($("transport"));
   on("settingsBtn", "click", openDeviceDialog);
   on("themeSelect", "change", (e) => {
     localStorage.setItem("hp_theme", e.target.value);
     window.dispatchEvent(new Event("hp-theme"));
+  });
+  player.playRightAway = localStorage.getItem(PLAY_RIGHT_AWAY_KEY) === "1";
+  on("playRightAway", "change", (e) => {
+    player.playRightAway = e.target.checked;
+    localStorage.setItem(PLAY_RIGHT_AWAY_KEY, e.target.checked ? "1" : "0");
+    if (player.playsUnfiltered) $("playerStatus").textContent = ""; // It said to wait.
+    renderFilterState(engine.filterState);
   });
   on("deviceForm", "submit", (e) => {
     e.preventDefault();
@@ -1561,32 +1693,38 @@ function connectPage() {
   on("dialogSyncBtn", "click", manualSync);
   on("toggleSkipAds", "click", () => applyFilterPrefs({ skipAds: !filterPrefs.skipAds }));
   on("toggleFilterWords", "click", () => applyFilterPrefs({ filterWords: !filterPrefs.filterWords }));
-  on("wordModeSelect", "change", (e) => applyFilterPrefs({ wordMode: e.target.value }));
+  connectWordMenu();
   engine.setFilterPrefs(filterPrefs);
   syncFilterControls();
   pick("currentPlayingBox", "data-current", (_i, btn) => {
     if (snapshot.currentEpisode) openEpisode(snapshot.currentEpisode, { from: btn.querySelector(".art") });
   });
-  pick("transcriptList", "data-cue", (i) => {
-    const cue = transcriptCues[i];
-    if (!cue || !engine.hasAudio) return;
-    audioEl.currentTime = cue.startSec;
-    if (audioEl.paused) player.play();
+  pick("transcriptList", "data-cue", (i) => transcriptCues[i] && seekTo(transcriptCues[i].startSec));
+  on("transcriptSearch", "input", () => {
+    renderTranscript();
+    followTranscript({ glide: false });
   });
-  on("transcriptSearch", "input", () => renderTranscript());
-  on("transcriptFollowBtn", "click", () => {
-    transcriptFollow = !transcriptFollow;
-    $("transcriptFollowBtn").setAttribute("aria-pressed", String(transcriptFollow));
-    if (transcriptFollow && activeCueIndex >= 0) {
-      $("transcriptList").querySelector(`.cue[data-cue="${activeCueIndex}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }
+  on("backToNowBtn", "click", () => setFollow(true));
+  // Reading somewhere else: leave the list where it was put.
+  for (const event of ["wheel", "touchmove"]) $("transcriptList").addEventListener(event, () => setFollow(false), { passive: true });
+  on("transcriptList", "pointerdown", (e) => e.target === e.currentTarget && setFollow(false)); // The scrollbar.
+  on("transcriptList", "keydown", (e) => ["PageUp", "PageDown", "Home", "End"].includes(e.key) && setFollow(false));
+
+  const tabs = document.querySelector('.tabs [role="tablist"]');
+  tabs.addEventListener("click", (e) => {
+    const button = e.target.closest("[data-panel]");
+    if (button) openPanel(button.dataset.panel);
   });
-  $("transcriptList").addEventListener("wheel", () => {
-    if (transcriptFollow) {
-      transcriptFollow = false;
-      $("transcriptFollowBtn").setAttribute("aria-pressed", "false");
-    }
-  }, { passive: true });
+  tabs.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const shown = [...tabs.children].filter((b) => !b.hidden);
+    const next = shown.at((shown.indexOf(document.activeElement) + (e.key === "ArrowRight" ? 1 : -1)) % shown.length);
+    openPanel(next.dataset.panel);
+    next.focus();
+    e.preventDefault();
+    e.stopPropagation(); // Elsewhere the arrows jump in the episode.
+  });
+  narrow.addEventListener("change", renderPanels);
   document.querySelectorAll("dialog [data-close]").forEach((btn) => btn.addEventListener("click", () => btn.closest("dialog").close()));
   on("confirmYes", "click", () => $("confirmDialog").close("yes"));
 
@@ -1683,17 +1821,13 @@ function connectPage() {
     btn.innerHTML = btn.dataset.jump < 0 ? ICON.back : ICON.ahead;
     btn.addEventListener("click", () => jump(Number(btn.dataset.jump)));
   });
+  on("useFiltersBtn", "click", () => openEpisode(player.episode, { stay: true, autoplay: !audioEl.paused }));
   on("playUnfilteredBtn", "click", () => player.play({ userChoseUnfiltered: true }));
   on("addForFilterBtn", "click", () => {
     addToQueue(player.episode);
     setMessage("Added to Up Next. This page will be ready once your phone has filtered it.");
   });
-  const seekTo = (seconds) => {
-    if (!engine.hasAudio) return;
-    audioEl.currentTime = seconds;
-    if (audioEl.paused) player.play();
-  };
-  pick("chapters", "data-chapter", (i) => seekTo(chapters[i].seconds));
+  pick("episodeInfo", "data-chapter", (i) => seekTo(chapters[i].seconds));
   // Start a few seconds early, so you can hear what happens there.
   pick("filteredList", "data-from", (ms) => seekTo(Math.max(0, ms / 1000 - 4)));
   const volume = $("volume");
@@ -1704,10 +1838,6 @@ function connectPage() {
     localStorage.setItem("hp_volume", volume.value);
   });
   on("muteBtn", "click", toggleMute);
-  on("notesMore", "click", () => {
-    const open = $("notes").classList.toggle("short");
-    $("notesMore").textContent = open ? "Show more" : "Show less";
-  });
   on("toastBtn", "click", () => {
     const action = toastAction;
     hideToast();
@@ -1832,8 +1962,8 @@ function connectPage() {
 }
 
 connectPage();
-// A phone can't scan its own screen, so copying the code comes first there.
-if (phone) $("copyCodeBtn").textContent = "HushPod on this phone? Copy the code";
+// A phone can't scan its own screen, so copying the link comes first there.
+if (phone) $("copyCodeBtn").textContent = "HushPod on this phone? Copy the link";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 const saved = loadSavedSession();
 const keys = saved && (await loadSyncKeys().catch(() => null));

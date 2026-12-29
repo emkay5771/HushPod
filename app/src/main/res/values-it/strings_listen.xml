@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_sync_row_linked">Collegato a %1$s</string>
+    <plurals name="web_sync_row_linked_many">
+        <item quantity="one">Collegato a %1$d browser</item>
+        <item quantity="many">Collegato a %1$d browser</item>
+        <item quantity="other">Collegato a %1$d browser</item>
+    </plurals>
+    <string name="web_sync_paste_action">Incolla il codice</string>
+    <string name="web_sync_paste_message">Copia il codice da %1$s e incollalo qui.</string>
+    <string name="plus_launch_message">Il filtraggio sul telefono sarà sempre gratis. Plus aggiunge qualche extra:</string>
+    <string name="plus_launch_listen">Ascolta sul computer e riprendi da dove eri rimasto</string>
+    <string name="plus_launch_cloud">Episodi filtrati in fretta, senza usare la batteria del telefono</string>
+    <string name="plus_launch_looks">Tutte le icone e i temi, anche quelli creati da te</string>
+    <string name="plus_launch_sounds">Più suoni per le parole silenziate e le pubblicità saltate</string>
+    <string name="listen_offer_message">È incluso nel tuo piano. Apri %1$s sul computer e scansiona il codice mostrato. I tuoi podcast e i progressi ti seguono.</string>
+    <string name="listen_offer_action">Configura</string>
+    <string name="sync_interval">Frequenza di sincronizzazione</string>
+    <string name="sync_interval_manual">Solo quando tocco Sincronizza ora</string>
+    <plurals name="sync_interval_minutes">
+        <item quantity="one">Ogni %1$d minuto</item>
+        <item quantity="many">Ogni %1$d minuti</item>
+        <item quantity="other">Ogni %1$d minuti</item>
+    </plurals>
+    <plurals name="sync_interval_hours">
+        <item quantity="one">Ogni ora</item>
+        <item quantity="many">Ogni %1$d ore</item>
+        <item quantity="other">Ogni %1$d ore</item>
+    </plurals>
+    <string name="computer_link_title">Collegare questo computer?</string>
+    <string name="computer_link_message">%1$s\n\nRiceverà gli episodi che filtra.</string>
+    <string name="computer_link_confirm">Collega</string>
+    <string name="computer_link_error_title">Impossibile collegarsi</string>
+    <string name="computer_link_error">Questo link non è sicuro. Scansiona di nuovo il codice sul computer.</string>
+    <string name="station_link_error">Questo link alla stazione non funziona. Chiedine uno nuovo.</string>
+    <string name="station_file_error">Impossibile aprire il file della stazione. Forse è danneggiato o troppo grande.</string>
+</resources>

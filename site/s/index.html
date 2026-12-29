@@ -7,7 +7,7 @@
   <title>Scanner Station — HushPod</title>
   <meta name="description" content="Tune in to this shared Scanner podcast station in HushPod — clean, ad-free podcast radio on Android.">
   <meta property="og:title" content="Shared Scanner Station — HushPod">
-  <meta property="og:description" content="Open this podcast station in HushPod or download the open .hushstation.json station file.">
+  <meta property="og:description" content="Open this podcast station in HushPod, or save it as a file.">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/svg+xml" href="../icon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -322,13 +322,13 @@
 
   <main>
     <div id="loadingState" class="error-box">
-      <p>Decoding Scanner station…</p>
+      <p>Opening the station…</p>
     </div>
 
     <div id="errorState" class="error-box" hidden>
-      <h1 style="font-size:1.25rem;margin-bottom:0.5rem;">Invalid or empty station link</h1>
+      <h1 style="font-size:1.25rem;margin-bottom:0.5rem;">This station link doesn’t work</h1>
       <p style="color:var(--on-surface-variant);margin-bottom:1.1rem;">
-        This link is missing its station data fragment after <code>#</code>, or the link was truncated when pasted.
+        Part of the link is missing. Ask for it again, and copy all of it.
       </p>
       <a class="btn btn-primary" href="../">Explore HushPod</a>
     </div>
@@ -347,7 +347,7 @@
 
         <div class="cta-row">
           <a id="openInAppBtn" class="btn btn-primary" href="hushpod://station">Open in HushPod</a>
-          <button id="downloadJsonBtn" class="btn btn-tonal" type="button">Download .hushstation.json</button>
+          <button id="downloadJsonBtn" class="btn btn-tonal" type="button">Save as a file</button>
           <button id="copyLinkBtn" class="btn btn-outlined" type="button">Copy link</button>
         </div>
 
@@ -368,7 +368,7 @@
       </div>
 
       <p class="privacy-note">
-        Decoded locally in your browser from the URL <code>#</code> fragment — nothing in this station link is sent to HushPod servers.
+        The whole station is inside the link itself. Opening it doesn’t send it to HushPod.
       </p>
     </section>
   </main>

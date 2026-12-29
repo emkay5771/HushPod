@@ -26,6 +26,10 @@ import app.hushpod.ui.route.settings.pane.SettingsPrivacyKey
 import app.hushpod.ui.route.settings.pane.SettingsPrivacyPane
 import app.hushpod.ui.route.settings.pane.SettingsScannerKey
 import app.hushpod.ui.route.settings.pane.SettingsScannerPane
+import app.hushpod.ui.route.settings.pane.SettingsLayoutKey
+import app.hushpod.ui.route.settings.pane.SettingsLayoutPane
+import app.hushpod.ui.route.settings.pane.SettingsListenKey
+import app.hushpod.ui.route.settings.pane.SettingsListenPane
 import app.hushpod.ui.route.settings.pane.SettingsSynchronizationKey
 import app.hushpod.ui.route.settings.pane.SettingsSynchronizationPane
 import kotlinx.serialization.Serializable
@@ -87,6 +91,14 @@ fun SettingsPane(
             )
         }
 
+        is SettingsLayoutKey -> {
+            SettingsLayoutPane(
+                navigationIcon = {
+                    NavigationIcon()
+                }
+            )
+        }
+
         is SettingsHushCastKey -> {
             val isHub = contentKey.section == app.hushpod.ui.route.settings.pane.HushCastSettingsSection.HUB
             SettingsHushCastPane(
@@ -136,6 +148,14 @@ fun SettingsPane(
 
         is SettingsDownloadsAndStorageKey -> {
             SettingsDownloadsAndStoragePane(
+                navigationIcon = {
+                    NavigationIcon()
+                }
+            )
+        }
+
+        is SettingsListenKey -> {
+            SettingsListenPane(
                 navigationIcon = {
                     NavigationIcon()
                 }

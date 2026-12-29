@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_sync_row_linked">Bağlı: %1$s</string>
+    <plurals name="web_sync_row_linked_many">
+        <item quantity="one">%1$d tarayıcıya bağlı</item>
+        <item quantity="other">%1$d tarayıcıya bağlı</item>
+    </plurals>
+    <string name="web_sync_paste_action">Bunun yerine kodu yapıştır</string>
+    <string name="web_sync_paste_message">%1$s adresindeki kodu kopyalayıp buraya yapıştırın.</string>
+    <string name="plus_launch_message">Telefonunuzda filtreleme her zaman ücretsiz olacak. Plus şunları ekler:</string>
+    <string name="plus_launch_listen">Bilgisayarınızda kaldığınız yerden dinleyin</string>
+    <string name="plus_launch_cloud">Bölümler telefonunuzun pilini harcamadan hızla filtrelenir</string>
+    <string name="plus_launch_looks">Tüm simgeler ve temalar, kendi oluşturduklarınız dahil</string>
+    <string name="plus_launch_sounds">Susturulan sözler ve atlanan reklamlar için daha fazla ses</string>
+    <string name="listen_offer_message">Planınıza dahil. Bilgisayarınızda %1$s adresini açıp gösterilen kodu tarayın. Podcast\'leriniz ve ilerlemeniz de gelir.</string>
+    <string name="listen_offer_action">Kur</string>
+    <string name="sync_interval">Eşitleme sıklığı</string>
+    <string name="sync_interval_manual">Yalnızca Şimdi eşitle\'ye dokununca</string>
+    <plurals name="sync_interval_minutes">
+        <item quantity="one">%1$d dakikada bir</item>
+        <item quantity="other">%1$d dakikada bir</item>
+    </plurals>
+    <plurals name="sync_interval_hours">
+        <item quantity="one">Saatte bir</item>
+        <item quantity="other">%1$d saatte bir</item>
+    </plurals>
+    <string name="computer_link_title">Bu bilgisayara bağlanılsın mı?</string>
+    <string name="computer_link_message">%1$s\n\nFiltrelediği bölümler bu bilgisayara gönderilir.</string>
+    <string name="computer_link_confirm">Bağlan</string>
+    <string name="computer_link_error_title">Bağlanılamadı</string>
+    <string name="computer_link_error">Bu bağlantı güvenli değil. Bilgisayarınızdaki kodu yeniden tarayın.</string>
+    <string name="station_link_error">Bu istasyon bağlantısı çalışmıyor. Yenisini isteyin.</string>
+    <string name="station_file_error">Bu istasyon dosyası açılamadı. Bozuk veya çok büyük olabilir.</string>
+</resources>

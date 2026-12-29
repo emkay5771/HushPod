@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sound_mute_title">Ton für stumme Wörter</string>
+    <string name="sound_skip_title">Ton beim Überspringen</string>
+    <string name="sound_soft_tone">Sanfter Ton</string>
+    <string name="sound_soft_tone_about">Tiefer und leiser als der klassische Piepton</string>
+    <string name="sound_warm_boop">Warmer Ton</string>
+    <string name="sound_warm_boop_about">Ein runderer, weicher Klang</string>
+    <string name="sound_classic_bleep">Klassischer Piepton</string>
+    <string name="sound_classic_bleep_about">Der Piepton mit 1.000 Hz, wie im Fernsehen</string>
+    <string name="sound_whoosh">Wusch</string>
+    <string name="sound_whoosh_about">Ein sanftes, ansteigendes Rauschen</string>
+    <string name="sound_two_note">Zwei sanfte Töne</string>
+    <string name="sound_two_note_about">Zwei leise, ansteigende Töne</string>
+    <string name="sound_default">Standard · %1$s</string>
+    <string name="sound_quack">Quaken</string>
+    <string name="sound_quack_about">Von einer echten Ente</string>
+    <string name="sound_drop">Wassertropfen</string>
+    <string name="sound_drop_about">Zwei schnelle Tropfen</string>
+    <string name="sound_glass">Glas</string>
+    <string name="sound_glass_about">Zweimal leicht angestoßen</string>
+    <string name="sound_pluck">Zupfen</string>
+    <string name="sound_pluck_about">Zwei gezupfte Saiten</string>
+    <string name="sound_drum">Trommel</string>
+    <string name="sound_drum_about">Zwei leise Schläge</string>
+    <string name="sound_dial">Senderknopf</string>
+    <string name="sound_dial_about">Das Klicken eines Radioknopfs</string>
+    <string name="sound_static">Radiorauschen</string>
+    <string name="sound_static_about">Zwischen zwei Sendern</string>
+    <string name="sound_chord">Warmer Akkord</string>
+    <string name="sound_chord_about">Ein paar sanfte Töne zusammen</string>
+    <string name="sound_own_about">Eigener Ton</string>
+    <string name="sound_locked">Dieser Ton ist in Plus enthalten</string>
+    <string name="sound_add">Eigenen Ton hinzufügen</string>
+    <string name="sound_add_locked">Eigene Töne sind in Plus enthalten</string>
+    <string name="sound_see_plans">Tarife ansehen</string>
+    <string name="sound_play">%1$s abspielen</string>
+    <string name="sound_more">Weitere Optionen für %1$s</string>
+    <string name="sound_rename">Umbenennen</string>
+    <string name="sound_name_title">Eigenen Ton benennen</string>
+    <string name="sound_rename_title">Eigenen Ton umbenennen</string>
+    <string name="sound_name_label">Name des Tons</string>
+</resources>

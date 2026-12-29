@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -76,7 +77,6 @@ import app.hushpod.ui.route.settings.SettingsPaneKey
 import app.hushpod.ui.vm.LoginState
 import app.hushpod.ui.vm.SettingsSynchronizationViewModel
 import app.hushpod.ui.vm.SettingsViewModel
-import app.hushpod.ui.websync.WebSyncSettingsSection
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -156,8 +156,6 @@ fun SettingsSynchronizationPane(
         )
     }
 
-    val otherSyncHeader = stringResource(R.string.sync_section_other)
-
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -200,22 +198,9 @@ fun SettingsSynchronizationPane(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
         ) {
-            if (BuildConfig.HUSHCAST_CLOUD_ENABLED) {
-                item(key = "web_sync") {
-                    WebSyncSettingsSection(
-                        otherSyncEnabled = enable.value,
-                        otherSyncSignedIn = auth.value.isNotEmpty(),
-                        onTurnOffOtherSync = {
-                            scope.launch { vm.repository.sync.setEnable(false) }
-                        }
-                    )
-                }
-            }
-
             settingsGroup(
-                header = otherSyncHeader,
                 key = "other_sync",
-                spaceAbove = if (BuildConfig.HUSHCAST_CLOUD_ENABLED) 24.dp else 0.dp
+                spaceAbove = 0.dp
             ) {
                 row { pos ->
                     SettingsSwitchListItem(
@@ -275,14 +260,7 @@ fun SettingsSynchronizationPane(
                         row { pos ->
                             val intervalMinutes = vm.repository.sync.intervalMinutes.collectAsState(60)
                             val showIntervalPicker = remember { mutableStateOf(false) }
-                            val intervalLabel = when (intervalMinutes.value) {
-                                0 -> "Manual only"
-                                15 -> "Every 15 minutes"
-                                60 -> "Every hour"
-                                360 -> "Every 6 hours"
-                                1440 -> "Every 24 hours"
-                                else -> "Every ${intervalMinutes.value} minutes"
-                            }
+                            val intervalLabel = syncIntervalLabel(intervalMinutes.value)
 
                             SettingsListItem(
                                 modifier = Modifier.animateItem(
@@ -290,7 +268,7 @@ fun SettingsSynchronizationPane(
                                     placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                                     fadeOutSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
                                 ),
-                                label = "Sync interval",
+                                label = stringResource(R.string.sync_interval),
                                 description = intervalLabel,
                                 index = pos.index,
                                 count = pos.count,
@@ -298,19 +276,13 @@ fun SettingsSynchronizationPane(
                             )
 
                             if (showIntervalPicker.value) {
-                                val options = listOf(
-                                    0 to "Manual only",
-                                    15 to "Every 15 minutes",
-                                    60 to "Every hour",
-                                    360 to "Every 6 hours",
-                                    1440 to "Every 24 hours"
-                                )
+                                val options = listOf(0, 15, 60, 360, 1440)
                                 AlertDialog(
                                     onDismissRequest = { showIntervalPicker.value = false },
-                                    title = { Text("Sync interval") },
+                                    title = { Text(stringResource(R.string.sync_interval)) },
                                     text = {
                                         Column {
-                                            options.forEach { (mins, label) ->
+                                            options.forEach { mins ->
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
@@ -336,7 +308,7 @@ fun SettingsSynchronizationPane(
                                                         onClick = null,
                                                         modifier = Modifier.padding(14.dp)
                                                     )
-                                                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                                                    Text(syncIntervalLabel(mins), style = MaterialTheme.typography.bodyMedium)
                                                 }
                                             }
                                         }
@@ -344,7 +316,7 @@ fun SettingsSynchronizationPane(
                                     confirmButton = {},
                                     dismissButton = {
                                         TextButton(onClick = { showIntervalPicker.value = false }) {
-                                            Text("Cancel")
+                                            Text(stringResource(android.R.string.cancel))
                                         }
                                     }
                                 )
@@ -589,4 +561,11 @@ fun SettingsSynchronizationPane(
             }
         }
     }
+}
+
+@Composable
+private fun syncIntervalLabel(minutes: Int): String = when {
+    minutes == 0 -> stringResource(R.string.sync_interval_manual)
+    minutes % 60 == 0 -> pluralStringResource(R.plurals.sync_interval_hours, minutes / 60, minutes / 60)
+    else -> pluralStringResource(R.plurals.sync_interval_minutes, minutes, minutes)
 }

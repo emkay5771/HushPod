@@ -57,7 +57,6 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Done
@@ -136,6 +135,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -227,6 +227,7 @@ fun MediaPlayerBottomSheet(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     val haptic = LocalHapticFeedback.current
     val adaptiveInfo = currentWindowAdaptiveInfo()
@@ -531,7 +532,7 @@ fun MediaPlayerBottomSheet(
                 app.hushpod.ui.hushcast.HushCastAnalyze.Outcome.WAITING_FOR_CHARGER ->
                     android.widget.Toast.makeText(
                         context,
-                        app.hushpod.ui.hushcast.HushCastAnalyze.message(outcome),
+                        resources.getString(app.hushpod.ui.scanner.audioCheckMessageRes(outcome)),
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                 else -> Unit
@@ -2835,7 +2836,7 @@ fun MediaPlayerBottomSheet(
             title = {
                 Text(
                     when (ts) {
-                        is TranscriptLoadState.Transcribing -> "Transcribing… ${ts.progressPercent}%"
+                        is TranscriptLoadState.Transcribing -> stringResource(R.string.filter_working, ts.progressPercent)
                         is TranscriptLoadState.NotProcessed -> if (ts.isDownloaded) "No transcript yet" else "Download to get a transcript"
                         else -> "Transcript"
                     }
@@ -2844,9 +2845,9 @@ fun MediaPlayerBottomSheet(
             text = {
                 Text(
                     when (ts) {
-                        is TranscriptLoadState.Transcribing -> "HushPod is currently transcribing this episode."
+                        is TranscriptLoadState.Transcribing -> stringResource(R.string.filter_transcript_working)
                         is TranscriptLoadState.NotProcessed -> if (ts.isDownloaded) {
-                            "Process this episode with HushPod to generate a synced transcript."
+                            stringResource(R.string.filter_transcript_offer)
                         } else {
                             "Download this episode to generate a synced transcript."
                         }
@@ -2863,7 +2864,7 @@ fun MediaPlayerBottomSheet(
                                 if (ts.isDownloaded) triggerAnalyzeNow() else triggerDownloadNow()
                             }
                         ) {
-                            Text(if (ts.isDownloaded) "Process" else "Download")
+                            Text(if (ts.isDownloaded) stringResource(R.string.filter_action) else "Download")
                         }
                     }
                     else -> {
@@ -2886,8 +2887,8 @@ fun MediaPlayerBottomSheet(
     if (showNotDownloadedDialog) {
         AlertDialog(
             onDismissRequest = { showNotDownloadedDialog = false },
-            title = { Text("Download and process this episode?") },
-            text = { Text("HushPod needs the episode on your phone to transcribe it and find ads.") },
+            title = { Text(stringResource(R.string.filter_needs_download_title)) },
+            text = { Text(stringResource(R.string.filter_needs_download_body)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -2907,7 +2908,7 @@ fun MediaPlayerBottomSheet(
                         }
                     }
                 ) {
-                    Text("Download & process")
+                    Text(stringResource(R.string.filter_download_episode))
                 }
             },
             dismissButton = {
@@ -3517,7 +3518,7 @@ private fun PlayerNotesContent(
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Text(
-                            text = "AI summary",
+                            text = "Summary",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -3808,12 +3809,13 @@ private fun PlayerActionToolbar(
                     }
 
                     if ((action == PlayerToolbarAction.HUSHCAST || action == PlayerToolbarAction.ANALYZE) && analysisPercent != null) {
-                        // R16: processing progress traced around the HushPod icon (1.0.27 behavior).
+                        // R16: progress traced around the HushPod icon (1.0.27 behavior).
+                        val analyzingLabel = stringResource(R.string.filter_working, analysisPercent)
                         CircularProgressIndicator(
                             progress = { (analysisPercent / 100f).coerceAtLeast(0.03f) },
                             modifier = Modifier
                                 .size(36.dp)
-                                .semantics { contentDescription = "HushPod, processing $analysisPercent%" },
+                                .semantics { contentDescription = analyzingLabel },
                             strokeWidth = 2.5.dp
                         )
                     }

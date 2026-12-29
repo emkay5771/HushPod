@@ -7,7 +7,7 @@
 
 import { MIN_COVERAGE, identicalAlignment, mapSegments } from "./alignment.js";
 import { decryptBlob, hmacKeyHash, sha256Hex } from "./crypto.js";
-import { SAMPLE_RATE } from "./fingerprint.js";
+import { SAMPLE_RATE } from "./audioMatch.js";
 import { indexMp3, mp3Pieces } from "./mp3Frames.js";
 
 const MAX_DOWNLOAD_BYTES = 400 * 1024 * 1024;
@@ -46,7 +46,7 @@ async function download(url, { signal, onProgress, fetchImpl }) {
     resp = await fetchImpl(url, { signal, credentials: "omit", referrerPolicy: "no-referrer" });
   } catch (err) {
     if (signal?.aborted) throw err;
-    throw new LoadError("BLOCKED", "This show doesn't let browsers download its episodes, so it can't be filtered here. Listen on your phone instead.");
+    throw new LoadError("BLOCKED", "This episode couldn't be downloaded here. If you use an ad blocker, turn it off for this page and try again. Otherwise the show only allows it in apps, so listen on your phone.");
   }
   if (!resp.ok) throw new LoadError("DOWNLOAD_FAILED", "This episode couldn't be downloaded. Try again later.");
   const total = Number(resp.headers.get("content-length")) || 0;

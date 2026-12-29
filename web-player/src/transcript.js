@@ -4,8 +4,11 @@
 import { phoneToBrowserMs } from "./alignment.js";
 import { decryptBlob, gunzipBytes, hmacKeyHash } from "./crypto.js";
 
-const WORD_ACTIONS = new Set(["bleep", "mute", "volume_duck"]);
+const WORD_ACTIONS = new Set(["bleep", "mute", "volume_duck", "micro_skip"]);
 const decoder = new TextDecoder();
+
+/** Stands in for a filtered word. The page shows what happened to it instead. */
+export const HIDDEN_WORD = "••••";
 
 /**
  * Normalizes a WordIndexBlob ({ words, segments }) into playable cues mapped to the browser timeline.
@@ -107,12 +110,34 @@ export function formatCueText(cue, segments = [], maskWords = true) {
         const hit = wordSegs.some((s) => we > s.start_ms + 20 && ws < s.end_ms - 20);
         if (!hit) return w.text;
         const punct = w.text.match(/[.,!?;:"')\]}]+$/)?.[0] || "";
-        return `••••${punct}`;
+        return `${HIDDEN_WORD}${punct}`;
       })
       .join(" ")
       .replace(/\s+/g, " ")
+      .replace(/••••(?: ••••)+/g, HIDDEN_WORD) // Several in a row read better as one.
       .trim();
   }
 
-  return cue.text;
+  // Without word times there's no telling which word it is, so hide the line.
+  return HIDDEN_WORD;
+}
+
+/** The name the phone gives a speaker too. The scan counts from 0. */
+export function speakerName(cue) {
+  return cue?.speaker == null ? "" : `Speaker ${cue.speaker + 1}`;
+}
+
+/**
+ * The transcript as it plays: [{ cue: 0 }, { skipped: segment }, …]. Lines inside a part that's skipped are
+ * left out, with one entry in their place.
+ */
+export function transcriptLines(cues, segments = [], { skipAds = true } = {}) {
+  const lines = cues.map((c, index) => ({ at: (c.startSec + c.endSec) * 500, cue: index }));
+  if (!skipAds) return lines.map(({ cue }) => ({ cue }));
+  const skips = segments.filter((s) => s.action === "skip");
+  return lines
+    .filter(({ at }) => !skips.some((s) => at >= s.start_ms && at < s.end_ms))
+    .concat(skips.map((skipped) => ({ at: skipped.start_ms, skipped })))
+    .sort((a, b) => a.at - b.at)
+    .map(({ at: _at, ...line }) => line);
 }

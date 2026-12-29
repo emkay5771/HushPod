@@ -45,8 +45,8 @@
     <string name="station_editor_duration_minutes">%1$d dk</string>
     <string name="station_editor_editor_title">İstasyonu düzenle</string>
     <string name="station_editor_episode_length">Bölüm uzunluğu</string>
-    <string name="station_editor_export_chooser_title">.hushstation.json kaydet</string>
-    <string name="station_editor_export_file">Dosyayı dışa aktar</string>
+    <string name="station_editor_export_chooser_title">İstasyon dosyasını kaydet</string>
+    <string name="station_editor_export_file">Dosya olarak kaydet</string>
     <string name="station_editor_fallback_another_station">Başka bir istasyon</string>
     <string name="station_editor_fallback_keep_playing">Çalmaya devam et</string>
     <string name="station_editor_fallback_stop">Çalmayı durdur</string>
@@ -129,7 +129,6 @@
     <string name="station_editor_selected">Seçildi</string>
     <string name="station_editor_serial">Dizi</string>
     <string name="station_editor_share">Paylaş</string>
-    <string name="station_editor_share_link">İstasyon bağlantısını paylaş</string>
     <string name="station_editor_share_subject">%1$s · HushPod’da bir Scanner istasyonu</string>
     <string name="station_editor_share_text">HushPod’daki “%1$s” istasyonumu dinleyin:\n%2$s</string>
     <string name="station_editor_share_title">“%1$s” paylaş</string>
@@ -187,9 +186,5 @@
     <plurals name="station_editor_share_private_feeds_left_out">
         <item quantity="one">Kişisel akış bağlantınızı korumak için %1$d özel akış dışarıda bırakıldı.</item>
         <item quantity="other">Kişisel akış bağlantılarınızı korumak için %1$d özel akış dışarıda bırakıldı.</item>
-    </plurals>
-    <plurals name="station_editor_share_public_shows">
-        <item quantity="one">%1$d herkese açık podcast · Bağlantı ve .hushstation.json dosyası</item>
-        <item quantity="other">%1$d herkese açık podcast · Bağlantı ve .hushstation.json dosyası</item>
     </plurals>
 </resources>

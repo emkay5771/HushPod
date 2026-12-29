@@ -1,11 +1,12 @@
 package app.hushpod.ui.hushcast
 
+import app.hushpod.SoundChoice
 import app.hushpod.automute.dsp.MuteActionMode
 
 /**
  * One name per mute mode, used by Settings, the player's HushCast sheet and episode rows, so the
  * same mode never has three different names.  BEEP and CUSTOM_SOUND are both shown as "Sound":
- * which sound plays is picked from one "Mute sound" list (built-in tones, then custom sounds).
+ * which sound plays is picked from one "Mute sound" list ([SoundRow]).
  */
 object HushCastLabels {
 
@@ -38,15 +39,7 @@ object HushCastLabels {
     fun isSound(mode: MuteActionMode): Boolean =
         mode == MuteActionMode.BEEP || mode == MuteActionMode.CUSTOM_SOUND
 
-    /**
-     * The mode to save when the user picks [mode] from [userModes].  "Sound" means the chosen
-     * custom sound when one is selected ([customSoundUri] set), otherwise the built-in tone.
-     * Picking a built-in tone clears [customSoundUri], so it is only set while a custom sound is
-     * the selection.
-     */
-    fun resolveUserChoice(mode: MuteActionMode, customSoundUri: String?): MuteActionMode = when {
-        !isSound(mode) -> mode
-        !customSoundUri.isNullOrBlank() -> MuteActionMode.CUSTOM_SOUND
-        else -> MuteActionMode.BEEP
-    }
+    /** The mode to save when the user picks [mode] from [userModes]: "Sound" plays the [sound] they chose last. */
+    fun resolveUserChoice(mode: MuteActionMode, sound: SoundChoice): MuteActionMode =
+        if (isSound(mode)) sound.muteMode else mode
 }

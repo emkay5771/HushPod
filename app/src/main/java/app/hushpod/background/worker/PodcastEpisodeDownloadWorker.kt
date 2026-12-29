@@ -208,7 +208,7 @@ class PodcastEpisodeDownloadWorker(
                             st.copy(
                                 badge = app.hushpod.automute.dsp.ReadinessBadge.NOT_PROCESSED.name,
                                 progressPercent = 0,
-                                stageLabel = "Failed",
+                                stageLabel = "Couldn't filter this episode",
                                 errorMessage = e.message ?: e.javaClass.simpleName
                             )
                         )
@@ -254,18 +254,17 @@ class PodcastEpisodeDownloadWorker(
         } else clamped
         val anyAnalysis = isAnalysis || snapshot.any { it.isAnalysis }
         val notifTitle = if (isConsolidated) {
-            if (anyAnalysis) "Processing $activeCount episodes" else "Downloading $activeCount episodes"
+            if (anyAnalysis) applicationContext.resources.getQuantityString(app.hushpod.R.plurals.filter_notification_many, activeCount, activeCount) else "Downloading $activeCount episodes"
         } else {
             displayTitle
         }
         val notifText = if (isConsolidated) {
             "$displayTitle · ${activeCount - 1} more active"
         } else {
-            sourceLabel
+            app.hushpod.ui.hushcast.filterStepText(applicationContext, sourceLabel)
         }
         val isQueued = !isConsolidated && (
             sourceLabel.contains("queue", ignoreCase = true) ||
-                sourceLabel.contains("starting gpu", ignoreCase = true) ||
                 sourceLabel.contains("waiting", ignoreCase = true)
             )
         val chipText = when {
@@ -354,7 +353,7 @@ class PodcastEpisodeDownloadWorker(
                         ?.stageLabel
                 }.getOrNull()
                 if (!stage.isNullOrBlank() && stage.startsWith("Ready", ignoreCase = true)) {
-                    "Download & AI analysis complete • $stage"
+                    applicationContext.getString(app.hushpod.R.string.filter_notification_ready)
                 } else {
                     "Download complete"
                 }
@@ -401,7 +400,7 @@ class PodcastEpisodeDownloadWorker(
                 val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 val downloadChannel = NotificationChannel(
                     DOWNLOAD_CHANNEL_ID,
-                    "Episode Downloads & Analysis",
+                    context.getString(app.hushpod.R.string.filter_notification_channel),
                     // Android 16 (API 36) requires IMPORTANCE_DEFAULT+ to promote Live Activity
                     // progress chips; silence sound/vibration so updates stay unobtrusive.
                     NotificationManager.IMPORTANCE_DEFAULT

@@ -13,6 +13,18 @@ export function playbackKey(feedUrl, guid) {
   return `${feedUrl}\n${guid}`;
 }
 
+const readCurrent = (parsed) => ({
+  episode: parsed?.current && typeof parsed.current === "object" ? parsed.current : null,
+  // Older versions of the app don't say when.
+  at: Number.isFinite(parsed?.currentAt) ? parsed.currentAt : null,
+});
+
+/** The device that played last decides what's current. */
+function newerCurrent(mine, theirs) {
+  if (theirs.at === null) return { episode: theirs.episode, at: 0 };
+  return theirs.at >= mine.at ? theirs : mine;
+}
+
 export class SyncLoop {
   constructor(api, keys, { onStateChange, onSyncResult } = {}) {
     this.api = api;
@@ -29,11 +41,16 @@ export class SyncLoop {
     this.stations = new Map();
     this.queue = [];
     this.currentEpisode = null;
+    /** When the current episode was last played or finished, on whichever device did it last. */
+    this.currentAt = 0;
     this.filterProfile = null;
     this._timer = null;
     this._pulling = null;
+    this._changedMeanwhile = false;
+    this._queuePush = Promise.resolve();
     this._started = false;
     this._ws = null;
+    this._connecting = null;
     this._wsReconnectTimer = null;
     this._wsBackoffMs = 2000;
     this._wsOpen = false;
@@ -50,6 +67,7 @@ export class SyncLoop {
     this.stations.clear();
     this.queue = [];
     this.currentEpisode = null;
+    this.currentAt = 0;
     this.filterProfile = null;
     localStorage.removeItem("hp_last_seq");
     localStorage.removeItem("hp_queue_rev");
@@ -85,14 +103,19 @@ export class SyncLoop {
   connectEvents() {
     if (!this._started || typeof WebSocket === "undefined" || typeof this.api?.getEventsTicket !== "function") return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    if (this._connecting) return; // Already waiting for a ticket.
     if (this._ws && (this._ws.readyState === WebSocket.OPEN || this._ws.readyState === WebSocket.CONNECTING)) return;
     clearTimeout(this._wsReconnectTimer);
     this._wsReconnectTimer = null;
+    const attempt = {};
+    this._connecting = attempt;
 
     this.api
       .getEventsTicket()
       .then(({ data }) => {
-        if (!this._started || !data?.ticket || !this.api?.eventsWsUrl) return;
+        if (this._connecting !== attempt) return; // Stopped, or started again, meanwhile.
+        this._connecting = null;
+        if (!data?.ticket || !this.api?.eventsWsUrl) return;
         const ws = new WebSocket(this.api.eventsWsUrl(data.ticket));
         this._ws = ws;
         ws.addEventListener("open", () => {
@@ -103,7 +126,7 @@ export class SyncLoop {
         ws.addEventListener("message", (event) => {
           try {
             const msg = JSON.parse(String(event.data || ""));
-            if (msg?.type === "sync") this.pullAll().catch(() => {});
+            if (msg?.type === "sync") this._pullChange();
           } catch {
             // Ignore non-JSON frames such as "pong".
           }
@@ -126,7 +149,8 @@ export class SyncLoop {
         });
       })
       .catch(() => {
-        if (!this._started) return;
+        if (this._connecting !== attempt) return;
+        this._connecting = null;
         const wait = this._wsBackoffMs;
         this._wsBackoffMs = Math.min(30000, this._wsBackoffMs * 2);
         clearTimeout(this._wsReconnectTimer);
@@ -137,6 +161,7 @@ export class SyncLoop {
   disconnectEvents() {
     clearTimeout(this._wsReconnectTimer);
     this._wsReconnectTimer = null;
+    this._connecting = null;
     this._wsOpen = false;
     if (this._ws) {
       const ws = this._ws;
@@ -157,8 +182,17 @@ export class SyncLoop {
       )
       .finally(() => {
         this._pulling = null;
+        if (!this._changedMeanwhile) return;
+        this._changedMeanwhile = false;
+        if (this._started) this.pullAll().catch(() => {});
       });
     return this._pulling;
+  }
+
+  /** Another device saved something. The sync that's running may already be past it, so look once more after it. */
+  _pullChange() {
+    if (this._pulling) this._changedMeanwhile = true;
+    else this.pullAll().catch(() => {});
   }
 
   async _pullAll() {
@@ -196,7 +230,7 @@ export class SyncLoop {
       try {
         const parsed = await decryptAndDecompress(this.keys.aesKey, data.payload);
         if (Array.isArray(parsed?.items)) this.queue = parsed.items;
-        this.currentEpisode = parsed?.current && typeof parsed.current === "object" ? parsed.current : null;
+        this._setCurrent(newerCurrent(this._current(), readCurrent(parsed)));
       } catch {
         // Never overwrite a newer queue we could not decrypt.
       }
@@ -216,20 +250,34 @@ export class SyncLoop {
     return (data.accepted || 0) > 0;
   }
 
-  async pushQueueWithReapply(buildNextQueue, maxRetries = 3) {
+  _current() {
+    return { episode: this.currentEpisode, at: this.currentAt };
+  }
+
+  _setCurrent({ episode, at }) {
+    this.currentEpisode = episode;
+    this.currentAt = at;
+  }
+
+  /** One at a time: finishing an episode changes the list and what's playing at once. */
+  pushQueueWithReapply(buildNextQueue, maxRetries = 3) {
+    const push = this._queuePush.then(() => this._pushQueue(buildNextQueue, maxRetries));
+    this._queuePush = push.catch(() => {});
+    return push;
+  }
+
+  async _pushQueue(buildNextQueue, maxRetries) {
     if (!this.keys?.aesKey) return false;
     let remoteItems = this.queue;
-    let remoteCurrent = this.currentEpisode;
     let expectedRev = this.queueRevision;
     for (let i = 0; i < maxRetries; i++) {
       const nextItems = buildNextQueue(remoteItems);
-      const body = { items: nextItems };
-      if (remoteCurrent) body.current = remoteCurrent;
+      const { episode, at } = this._current();
+      const body = { items: nextItems, current: episode, currentAt: at };
       const encrypted = await compressAndEncrypt(this.keys.aesKey, body);
       try {
         const { data } = await this.api.postQueue(expectedRev, encrypted);
         this.queue = nextItems;
-        this.currentEpisode = remoteCurrent;
         this.queueRevision = data.revision;
         localStorage.setItem("hp_queue_rev", String(this.queueRevision));
         this.onStateChange(this.snapshot());
@@ -239,12 +287,13 @@ export class SyncLoop {
           expectedRev = err.data?.revision ?? expectedRev;
           if (err.data?.payload === null) {
             remoteItems = [];
-            remoteCurrent = null;
           } else if (typeof err.data?.payload === "string") {
             try {
               const parsed = await decryptAndDecompress(this.keys.aesKey, err.data.payload);
               remoteItems = Array.isArray(parsed?.items) ? parsed.items : [];
-              remoteCurrent = parsed?.current && typeof parsed.current === "object" ? parsed.current : remoteCurrent;
+              const theirs = readCurrent(parsed);
+              // Without a time there's nothing to compare, and what was just done here is the best guess.
+              if (theirs.at !== null || !at) this._setCurrent(newerCurrent(this._current(), theirs));
             } catch {
               return false; // Refuse to overwrite undecryptable newer queue.
             }
@@ -258,8 +307,14 @@ export class SyncLoop {
     return false;
   }
 
+  /** Tells the other devices what's playing here, or with null that it's finished. */
   async setCurrentEpisode(episode) {
-    if (!episode?.feedUrl || !episode?.guid) return false;
+    if (!episode) {
+      if (!this.currentEpisode) return true;
+      this._setCurrent({ episode: null, at: Date.now() });
+      return this.pushQueueWithReapply((items) => items);
+    }
+    if (!episode.feedUrl || !episode.guid) return false;
     const clean = {
       episodeId: episode.episodeId || "",
       guid: episode.guid,
@@ -272,7 +327,7 @@ export class SyncLoop {
       fileSha256: episode.fileSha256 || null,
       scanned: Boolean(episode.scanned || this.findSegments(episode)),
     };
-    this.currentEpisode = clean;
+    this._setCurrent({ episode: clean, at: Date.now() });
     return this.pushQueueWithReapply((items) => items);
   }
 

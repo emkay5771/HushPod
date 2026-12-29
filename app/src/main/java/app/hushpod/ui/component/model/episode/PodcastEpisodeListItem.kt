@@ -388,7 +388,7 @@ fun PodcastEpisodeListItem(
                             val pct = downloadProgress?.percent
                             val label = downloadProgress?.sourceLabel.orEmpty()
                             val statusText = when {
-                                label.isNotBlank() && (downloadProgress?.totalBytes ?: -1L) <= 0L -> label
+                                label.isNotBlank() && (downloadProgress?.totalBytes ?: -1L) <= 0L -> app.hushpod.ui.hushcast.filterStepText(context, label)
                                 pct != null && pct >= 0 -> "Downloading $pct%"
                                 else -> "Downloading…"
                             }
@@ -403,7 +403,7 @@ fun PodcastEpisodeListItem(
                         isAnalyzing -> {
                             val pct = analysisStatus?.progressPercent ?: 0
                             Text(
-                                text = "Processing $pct%",
+                                text = stringResource(R.string.filter_working, pct),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.primary,
@@ -607,7 +607,7 @@ fun episodeRowStateDescription(
         isDownloaded -> parts += "downloaded"
     }
     when {
-        isAnalyzing -> parts += "HushPod processing"
+        isAnalyzing -> parts += "filtering"
         isProcessed -> parts += "HushPod ready"
     }
     return parts.joinToString(", ")

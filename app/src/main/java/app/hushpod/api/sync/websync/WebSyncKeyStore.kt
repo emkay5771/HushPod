@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import org.json.JSONArray
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -120,6 +121,17 @@ class WebSyncKeyStore(context: Context) {
         get() = prefs.getBoolean(KEY_RECOVERY_SAVED, false)
         set(value) = prefs.edit().putBoolean(KEY_RECOVERY_SAVED, value).apply()
 
+    /** Set once there's something to lose: a browser was linked, or the account was moved here. */
+    var recoveryKeyDue: Boolean
+        get() = prefs.getBoolean(KEY_RECOVERY_DUE, false)
+        set(value) = prefs.edit().putBoolean(KEY_RECOVERY_DUE, value).apply()
+
+    /** The browsers that were linked when the list was last read, for the Settings row. */
+    var linkedBrowserNames: List<String>
+        get() = runCatching { JSONArray(prefs.getString(KEY_BROWSER_NAMES, null)).let { a -> List(a.length(), a::getString) } }
+            .getOrDefault(emptyList())
+        set(value) = prefs.edit().putString(KEY_BROWSER_NAMES, JSONArray(value).toString()).apply()
+
     /** Forgets the key and everything else, after the cloud account was deleted. */
     fun clear() {
         prefs.edit().clear().commit()
@@ -179,5 +191,7 @@ class WebSyncKeyStore(context: Context) {
         private const val KEY_LAST_SYNC_STATUS = "last_sync_status"
         private const val KEY_PURGE_BEFORE = "purge_files_before"
         private const val KEY_RECOVERY_SAVED = "recovery_key_saved"
+        private const val KEY_RECOVERY_DUE = "recovery_key_due"
+        private const val KEY_BROWSER_NAMES = "linked_browser_names"
     }
 }

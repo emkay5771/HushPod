@@ -14,7 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * What a user tap on "Process episode", "Re-process episode" or an Up Next row's analyze
+ * What a user tap on "Filter this episode", "Filter again" or an Up Next row's filter
  * button does.  One place, so every entry point routes the same way:
  *  - an active worker (switched on, with an address) gets the job, forced to re-process;
  *  - otherwise a downloaded episode is analyzed on the phone, replacing any queued job;
@@ -82,7 +82,7 @@ object HushCastAnalyze {
                 (existing ?: EpisodeAnalysisStatusEntity(episodeId = episodeId)).copy(
                     badge = ReadinessBadge.ANALYZING.name,
                     progressPercent = 0,
-                    stageLabel = "Starting analysis…",
+                    stageLabel = "Starting to filter…",
                     errorMessage = null
                 )
             )
@@ -108,7 +108,7 @@ object HushCastAnalyze {
     }
 
     /**
-     * "Cancel processing": stops on-device analysis and the worker job (the cloud job used to keep
+     * "Stop filtering": stops on-device analysis and the worker job (the cloud job used to keep
      * running, and billing, after a cancel), then puts the badge back to what's usable.
      */
     suspend fun cancel(context: Context, episodeId: String) = withContext(Dispatchers.IO) {
@@ -181,21 +181,6 @@ object HushCastAnalyze {
             else -> Unit
         }
         outcome
-    }
-
-    /** What [retryHeldCheck] tells the listener. */
-    fun retryMessage(outcome: Outcome): String = when (outcome) {
-        Outcome.NEEDS_DOWNLOAD -> "Downloading, then checking the audio"
-        Outcome.WAITING_FOR_CHARGER -> "Will check when the phone is charging · Skip ep to move on"
-        else -> message(outcome)
-    }
-
-    /** A short confirmation to show after [start]. */
-    fun message(outcome: Outcome): String = when (outcome) {
-        Outcome.SENT_TO_WORKER -> "Sent to your HushPod worker"
-        Outcome.STARTED_ON_DEVICE -> "Analyzing on this phone"
-        Outcome.WAITING_FOR_CHARGER -> "Will analyze when the phone is charging"
-        Outcome.NEEDS_DOWNLOAD -> "Download the episode first"
     }
 
     private const val FEED_TRANSCRIPT_TIMEOUT_MS = 6_000L

@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Colors -->
+    <string name="look_color_wallpaper">Fond d\'écran</string>
+    <string name="look_color_icon">Icône</string>
+    <string name="look_color_teal">Bleu canard</string>
+    <string name="look_color_purple">Violet</string>
+    <string name="look_color_indigo">Indigo</string>
+    <string name="look_color_ocean">Océan</string>
+    <string name="look_color_emerald">Émeraude</string>
+    <string name="look_color_amber">Ambre</string>
+    <string name="look_color_coral">Corail</string>
+    <string name="look_color_rose">Rose</string>
+    <string name="look_color_gold">Or</string>
+    <string name="look_color_brick">Brique</string>
+    <string name="look_color_copper">Cuivre</string>
+    <string name="look_color_amber_glow">Lueur ambrée</string>
+    <string name="look_color_custom">Personnalisé</string>
+    <!-- Backgrounds -->
+    <string name="look_background_default">Normal</string>
+    <string name="look_background_dim">Tamisé</string>
+    <string name="look_background_black">Noir</string>
+    <string name="look_background_midnight">Minuit</string>
+    <string name="look_background_warm">Chaud</string>
+    <string name="look_background_forest">Forêt</string>
+    <string name="look_background_paper">Papier</string>
+    <string name="look_background_mist">Brume</string>
+    <string name="look_background_sage">Sauge</string>
+    <!-- Color styles and contrast -->
+    <string name="look_style_tonal">Tonal</string>
+    <string name="look_style_vibrant">Vif</string>
+    <string name="look_style_expressive">Expressif</string>
+    <string name="look_style_neutral">Neutre</string>
+    <string name="look_contrast_standard">Standard</string>
+    <string name="look_contrast_medium">Moyen</string>
+    <string name="look_contrast_high">Élevé</string>
+    <!-- Appearance -->
+    <string name="appearance_mode_automatic">Automatique</string>
+    <string name="appearance_mode_automatic_short">Auto</string>
+    <string name="appearance_mode_light">Clair</string>
+    <string name="appearance_mode_dark">Sombre</string>
+    <string name="appearance_preview">Aperçu de l\'écran d\'accueil avec ces couleurs</string>
+    <string name="appearance_theme">Thème</string>
+    <string name="appearance_theme_desc">Définit vos couleurs et l\'arrière-plan</string>
+    <string name="appearance_your_themes">Vos thèmes</string>
+    <string name="appearance_customize">Personnaliser</string>
+    <string name="appearance_customize_desc">Couleur, arrière-plan et contraste au choix</string>
+    <!-- Customize -->
+    <string name="customize_color">Couleur</string>
+    <string name="customize_color_desc">Pour les boutons et les accents</string>
+    <string name="customize_color_wallpaper_hint">Change avec votre fond d\'écran</string>
+    <string name="customize_color_icon_hint">Change avec l\'icône de l\'application</string>
+    <string name="customize_light_background">Arrière-plan clair</string>
+    <string name="customize_light_background_desc">Utilisé en mode clair</string>
+    <string name="customize_dark_background">Arrière-plan sombre</string>
+    <string name="customize_dark_background_desc">Utilisé en mode sombre</string>
+    <string name="customize_style">Style de couleur</string>
+    <string name="customize_contrast">Contraste</string>
+    <string name="customize_not_with_wallpaper">Non utilisé avec les couleurs du fond d\'écran</string>
+    <string name="customize_custom_color">Couleur personnalisée</string>
+    <string name="customize_hue">Teinte</string>
+    <string name="customize_suggested">Suggestions</string>
+    <string name="customize_hex">Couleur hexadécimale</string>
+    <string name="customize_hex_error">Utilisez six caractères, 0–9 et A–F</string>
+    <!-- Saved themes -->
+    <string name="theme_save">Enregistrer le thème</string>
+    <string name="theme_save_as_new">Enregistrer comme nouveau</string>
+    <string name="theme_update">Mettre à jour</string>
+    <string name="theme_edited">Modifié</string>
+    <string name="theme_rename_title">Renommer le thème</string>
+    <string name="theme_rename">Renommer</string>
+    <string name="theme_rename_named">Renommer %1$s</string>
+    <string name="theme_delete_named">Supprimer %1$s</string>
+    <string name="theme_name">Nom</string>
+    <string name="theme_name_first">Mon thème</string>
+    <string name="theme_name_taken">Vous avez déjà un thème portant ce nom.</string>
+    <string name="theme_saved">%1$s enregistré. Il est avec vos thèmes dans Apparence.</string>
+    <string name="theme_renamed">Renommé en %1$s</string>
+    <string name="theme_updated">%1$s mis à jour</string>
+    <string name="theme_deleted">%1$s supprimé</string>
+    <string name="theme_not_saved">Impossible d\'ouvrir vos thèmes enregistrés. Rien n\'a été modifié.</string>
+    <!-- Plus -->
+    <string name="plus_divider_locked">Avec Plus</string>
+    <string name="plus_divider_unlocked">Débloqué avec Plus</string>
+    <string name="plus_preview">Ceci est un aperçu. %1$s est inclus dans Plus.</string>
+    <string name="plus_needed_for">%1$s est inclus dans Plus</string>
+    <string name="plus_needed_save_theme">Enregistrer vos propres thèmes est inclus dans Plus</string>
+    <string name="plus_needed_custom_color">Choisir votre propre couleur est inclus dans Plus</string>
+    <!-- Layout -->
+    <string name="settings_layout">Disposition</string>
+    <string name="settings_layout_desc">Démarrage, onglets du bas, ordre des épisodes</string>
+    <string name="layout_startup">Démarrage</string>
+    <string name="layout_startup_screen">Écran de démarrage</string>
+    <string name="layout_playlist">Playlist : %1$s</string>
+    <string name="layout_episodes">Épisodes</string>
+    <string name="layout_group_seasons">Grouper par saison par défaut</string>
+    <string name="layout_group_seasons_desc">Quand un podcast a des saisons</string>
+    <string name="layout_serial">Podcasts à suivre</string>
+    <string name="layout_serial_desc">Du plus ancien au plus récent, groupés par saison</string>
+    <string name="layout_newest_first">Plus récents d\'abord</string>
+    <string name="layout_oldest_first">Plus anciens d\'abord</string>
+    <string name="layout_episode_order">Ordre des épisodes</string>
+    <string name="layout_match_episodes">Comme les épisodes</string>
+    <string name="layout_newest_season">Saison la plus récente d\'abord</string>
+    <string name="layout_oldest_season">Saison la plus ancienne d\'abord</string>
+    <string name="layout_season_order">Ordre des saisons</string>
+    <string name="layout_tabs">Barre de navigation du bas</string>
+    <string name="layout_tabs_desc">Affichez de 2 à 5 onglets et changez leur ordre</string>
+    <string name="layout_move_up">Monter %1$s</string>
+    <string name="layout_move_down">Descendre %1$s</string>
+    <string name="layout_close">Fermer</string>
+    <string name="player_look">Lecteur</string>
+    <string name="player_artwork_colors">Lecteur aux couleurs de la pochette</string>
+    <string name="player_artwork_colors_desc">Reprend les couleurs de la pochette dans le lecteur et les pages des podcasts</string>
+    <string name="player_blur_background">Pochette floutée en fond</string>
+    <string name="player_blur_background_desc">Affiche la pochette floutée derrière le lecteur</string>
+    <string name="player_blur_sheets">Flou derrière les panneaux</string>
+    <string name="player_blur_sheets_desc">Floute le lecteur derrière les panneaux de vitesse, de minuterie, HushPod et de file d\'attente</string>
+    <string name="player_blur_unavailable">Pas disponible pour le moment</string>
+</resources>

@@ -312,3 +312,36 @@ test("the volume and mute cover the bleeps too, not only the show", async () => 
   assert.equal(engine.outNode.gain.value, 0.4);
   engine.pause();
 });
+
+test("a word the phone cuts out follows the word filter, not the ad filter", async () => {
+  const cut = { ...matched("a"), segments: [{ start_ms: 1000, end_ms: 1500, action: "micro_skip", label: "word" }] };
+  const at = async (prefs) => {
+    const { controller, engine, audio } = setup({ a: cut });
+    engine.unlock();
+    await controller.open(A, { autoplay: true });
+    engine.setFilterPrefs(prefs);
+    audio.currentTime = 1.1;
+    engine._tick();
+    return audio.currentTime;
+  };
+  assert.equal(await at({ skipAds: false, filterWords: true }), 1.5);
+  assert.equal(await at({ skipAds: true, filterWords: false }), 1.1);
+  assert.equal(await at({ skipAds: true, filterWords: true, wordMode: "mute" }), 1.1);
+});
+
+test("Play right away starts an episode that isn't filtered yet, and only that kind", async () => {
+  const { controller, engine, audio } = setup({ a: unscanned("a"), b: unscanned("b") });
+  // The phone has filtered B, but it couldn't be lined up here. That stays the listener's choice.
+  controller.sync = { findSegments: (e) => (e === B ? {} : null), findPlayback: () => null, savePlayback() {} };
+  engine.unlock();
+  assert.equal(await controller.open(A, { autoplay: true }), false);
+  assert.equal(audio.paused, true);
+
+  controller.playRightAway = true;
+  assert.equal(await controller.open(A, { autoplay: true }), true);
+  assert.equal(audio.paused, false);
+  assert.equal(engine.filterState, "unfiltered"); // The page still says it isn't filtered.
+
+  assert.equal(await controller.open(B, { autoplay: true }), false);
+  assert.equal(audio.paused, true);
+});

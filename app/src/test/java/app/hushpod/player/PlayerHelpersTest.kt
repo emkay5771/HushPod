@@ -1,6 +1,9 @@
 package app.hushpod.player
 
+import app.hushpod.PackSound
+import app.hushpod.SoundChoice
 import app.hushpod.automute.dsp.AdWindow
+import app.hushpod.automute.dsp.BleepStyle
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.engine.Segment
 import app.hushpod.automute.engine.Word
@@ -24,16 +27,18 @@ import org.junit.Test
 
 class PlayerHelpersTest {
 
-    // Item 20: "Sound" follows the custom-sound selection.
+    // Item 20: "Sound" follows the sound picked last.
     @Test
-    fun `sound choice is the custom sound only while one is selected`() {
-        assertEquals(MuteActionMode.CUSTOM_SOUND, HushCastLabels.resolveUserChoice(MuteActionMode.BEEP, "content://sound"))
-        assertEquals(MuteActionMode.BEEP, HushCastLabels.resolveUserChoice(MuteActionMode.BEEP, null))
-        assertEquals(MuteActionMode.BEEP, HushCastLabels.resolveUserChoice(MuteActionMode.BEEP, ""))
-        assertEquals(MuteActionMode.BEEP, HushCastLabels.resolveUserChoice(MuteActionMode.CUSTOM_SOUND, null))
+    fun `sound mode follows the sound that was picked`() {
+        val added = SoundChoice.Own("content://sound")
+        val tone = SoundChoice.Tone(BleepStyle.SOFT)
+        assertEquals(MuteActionMode.CUSTOM_SOUND, HushCastLabels.resolveUserChoice(MuteActionMode.BEEP, added))
+        assertEquals(MuteActionMode.CUSTOM_SOUND, HushCastLabels.resolveUserChoice(MuteActionMode.BEEP, SoundChoice.Pack(PackSound.QUACK)))
+        assertEquals(MuteActionMode.BEEP, HushCastLabels.resolveUserChoice(MuteActionMode.BEEP, tone))
+        assertEquals(MuteActionMode.BEEP, HushCastLabels.resolveUserChoice(MuteActionMode.CUSTOM_SOUND, tone))
         // Non-sound modes are saved as picked.
-        assertEquals(MuteActionMode.HARD_SILENCE, HushCastLabels.resolveUserChoice(MuteActionMode.HARD_SILENCE, "content://sound"))
-        assertEquals(MuteActionMode.VOLUME_DUCK, HushCastLabels.resolveUserChoice(MuteActionMode.VOLUME_DUCK, null))
+        assertEquals(MuteActionMode.HARD_SILENCE, HushCastLabels.resolveUserChoice(MuteActionMode.HARD_SILENCE, added))
+        assertEquals(MuteActionMode.VOLUME_DUCK, HushCastLabels.resolveUserChoice(MuteActionMode.VOLUME_DUCK, tone))
     }
 
     // Item 2: the shared episode-page view model's data is ignored for other episodes.

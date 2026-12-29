@@ -23,6 +23,11 @@ export function formatDay(time, now = new Date()) {
   if (ago === 0) return "Today";
   if (ago === 1) return "Yesterday";
   if (ago > 1 && ago < 7) return `${ago} days ago`;
+  return formatDate(time, now);
+}
+
+function formatDate(time, now) {
+  const day = new Date(time);
   return day.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(day.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
 }
 
@@ -47,6 +52,38 @@ export function skippedText(segment) {
   return `Skipped ${name} (${formatTime((segment.end_ms - segment.start_ms) / 1000)})`;
 }
 
+/** Stands in the transcript for a part that isn't played. */
+export function skippedLine(segment) {
+  const seconds = (segment.end_ms - segment.start_ms) / 1000;
+  const length = seconds < 60 ? `${Math.max(1, Math.round(seconds))} sec` : formatLength(seconds * 1000);
+  const name = segment.unchecked ? null : PART_NAMES[segment.label]?.replace(/^an? /, "");
+  if (name) return `${name[0].toUpperCase()}${name.slice(1)} skipped (${length})`;
+  return segment.unchecked ? `${length} skipped, not checked by your phone` : `${length} of ads skipped`;
+}
+
+/** Beside the title: whether what you hear is filtered. Turning a filter off here counts too. */
+export function filterBadge(state, { skipAds = true, filterWords = true } = {}) {
+  if (state === "error") return { text: "Couldn't load", ok: false };
+  if (state !== "matched") return { text: "Not filtered", ok: false };
+  if (skipAds && filterWords) return { text: "Filtered", ok: true };
+  if (!skipAds && !filterWords) return { text: "Filters off", ok: false };
+  return { text: skipAds ? "Words not filtered" : "Ads not skipped", ok: false };
+}
+
+const PLAN_NAMES = { lite: "Lite", plus: "Standard", standard: "Standard", pro: "Pro" };
+
+/** The membership, for Settings. `active` is what shows the plus beside the name. */
+export function planInfo(entitlement, now = new Date()) {
+  const { planId, status, isTrial, autoRenewing, periodEndEpochSec, remainingSeconds } = entitlement ?? {};
+  const active = planId in PLAN_NAMES && (status === "ACTIVE" || status === "GRACE");
+  const hours = Math.round((remainingSeconds || 0) / 360) / 10;
+  const left = `${hours} ${hours === 1 ? "hour" : "hours"} of cloud filtering left`;
+  if (!active) return { active, name: "Free", details: hours ? [left] : [] };
+  const day = periodEndEpochSec && formatDate(periodEndEpochSec * 1000, now);
+  const until = !day ? "" : autoRenewing ? `${isTrial ? "First payment" : "Renews"} ${day}` : `Ends ${day}`;
+  return { active, name: `HushPod Plus ${PLAN_NAMES[planId]}${isTrial ? ", free trial" : ""}`, details: [until, left].filter(Boolean) };
+}
+
 /** Named when you point at a mark on the timeline. */
 export function segmentName(segment) {
   const kind = segmentKind(segment);
@@ -65,30 +102,21 @@ export function segmentKind(segment) {
 
 const ACTION_NAMES = { skip: "Skipped", bleep: "Bleeped", mute: "Muted", micro_skip: "Cut", volume_duck: "Lowered", mark: "Not skipped" };
 
-/** One line in the list of what was filtered. */
-export function segmentLine(segment) {
-  return {
-    kind: segmentKind(segment),
-    time: `${formatTime(segment.start_ms / 1000)}${segment.end_ms - segment.start_ms < 2000 ? "" : ` – ${formatTime(segment.end_ms / 1000)}`}`,
-    action: ACTION_NAMES[segment.action] ?? "Filtered",
-    name: segmentName(segment).replace(/, skipped$/, ""),
-  };
+/** What this browser does with a filtered word, as "Bleeped". The phone chose, unless something else was picked here. */
+export function wordActionName(segment, wordMode = "match") {
+  return ACTION_NAMES[wordMode === "match" ? segment.action : wordMode] ?? "Filtered";
 }
 
-/** What the filters do in this episode, as [{ kind, text }]. */
-export function filterSummary(segments) {
-  const of = (kind) => segments.filter((s) => segmentKind(s) === kind);
-  const skips = of("skip");
-  const words = of("word").length;
-  const marks = of("mark").length;
-  const out = [];
-  if (skips.length) {
-    const total = skips.reduce((sum, s) => sum + s.end_ms - s.start_ms, 0);
-    out.push({ kind: "skip", text: `${skips.length} ${skips.length === 1 ? "part" : "parts"} skipped (${formatTime(total / 1000)})` });
-  }
-  if (words) out.push({ kind: "word", text: `Words filtered in ${words} ${words === 1 ? "place" : "places"}` });
-  if (marks) out.push({ kind: "mark", text: `${marks} possible ${marks === 1 ? "ad" : "ads"}, not skipped` });
-  return out;
+/** One line in the list of what was filtered, as it plays with the filters set like this. */
+export function segmentLine(segment, { skipAds = true, filterWords = true, wordMode = "match" } = {}) {
+  const kind = segmentKind(segment);
+  const off = (kind === "skip" && !skipAds) || (kind === "word" && !filterWords);
+  return {
+    kind: off ? "off" : kind,
+    time: `${formatTime(segment.start_ms / 1000)}${segment.end_ms - segment.start_ms < 2000 ? "" : ` – ${formatTime(segment.end_ms / 1000)}`}`,
+    action: off ? "Plays" : kind === "word" ? wordActionName(segment, wordMode) : ACTION_NAMES[segment.action],
+    name: segmentName(segment).replace(/, skipped$/, ""),
+  };
 }
 
 /** What went wrong while linking, and whether a new QR code is needed. */

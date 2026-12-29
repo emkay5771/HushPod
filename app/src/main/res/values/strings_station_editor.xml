@@ -45,8 +45,8 @@
     <string name="station_editor_duration_minutes">%1$dm</string>
     <string name="station_editor_editor_title">Edit station</string>
     <string name="station_editor_episode_length">Episode length</string>
-    <string name="station_editor_export_chooser_title">Save .hushstation.json</string>
-    <string name="station_editor_export_file">Export file</string>
+    <string name="station_editor_export_chooser_title">Save station file</string>
+    <string name="station_editor_export_file">Save as a file</string>
     <string name="station_editor_fallback_another_station">Another station</string>
     <string name="station_editor_fallback_keep_playing">Keep playing</string>
     <string name="station_editor_fallback_stop">Stop playing</string>
@@ -129,7 +129,6 @@
     <string name="station_editor_selected">Selected</string>
     <string name="station_editor_serial">Serial</string>
     <string name="station_editor_share">Share</string>
-    <string name="station_editor_share_link">Share station link</string>
     <string name="station_editor_share_subject">%1$s · a Scanner station on HushPod</string>
     <string name="station_editor_share_text">Tune in to my “%1$s” station on HushPod:\n%2$s</string>
     <string name="station_editor_share_title">Share “%1$s”</string>
@@ -187,9 +186,5 @@
     <plurals name="station_editor_share_private_feeds_left_out">
         <item quantity="one">%1$d private feed was left out to protect your personal feed link.</item>
         <item quantity="other">%1$d private feeds were left out to protect your personal feed links.</item>
-    </plurals>
-    <plurals name="station_editor_share_public_shows">
-        <item quantity="one">%1$d public show · Link and .hushstation.json file</item>
-        <item quantity="other">%1$d public shows · Link and .hushstation.json file</item>
     </plurals>
 </resources>

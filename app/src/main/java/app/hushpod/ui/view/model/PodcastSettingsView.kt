@@ -343,11 +343,11 @@ fun PodcastSettingsView(
                         position = pos,
                         icon = Icons.Rounded.Speed,
                         label = "Playback speed",
-                        description = "Override the global playback speed for this podcast"
+                        description = stringResource(R.string.podcast_speed_desc)
                     ) {
                         ChoiceChips(
                             options = listOf(
-                                0f to "Global (${formatSettingsPlaybackSpeed(globalSpeed)})",
+                                0f to stringResource(R.string.podcast_speed_default, formatSettingsPlaybackSpeed(globalSpeed)),
                                 0.8f to "0.8x",
                                 1.0f to "1.0x",
                                 1.2f to "1.2x",
@@ -376,7 +376,7 @@ fun PodcastSettingsView(
                         position = pos,
                         icon = Icons.Rounded.Shield,
                         label = "Mute words",
-                        description = "Override global word muting for this podcast"
+                        description = stringResource(R.string.podcast_mute_desc)
                     ) {
                         ChoiceChips(
                             options = listOf<Pair<Boolean?, String>>(
@@ -411,7 +411,7 @@ fun PodcastSettingsView(
                         position = pos,
                         icon = Icons.Rounded.FastForward,
                         label = "Sponsor skipping",
-                        description = "Choose how HushPod handles sponsor segments in this podcast"
+                        description = stringResource(R.string.podcast_ads_desc)
                     ) {
                         ChoiceChips(
                             options = listOf<Pair<AdPolicyMode?, String>>(
@@ -454,8 +454,8 @@ fun PodcastSettingsView(
                         icon = {
                             Icon(Icons.Rounded.FileDownload, contentDescription = null)
                         },
-                        label = "Download direct (skip auto-processing)",
-                        description = "Download episodes directly without queuing HushPod processing automatically",
+                        label = stringResource(R.string.filter_download_only),
+                        description = stringResource(R.string.podcast_no_filter_desc),
                         index = pos.index,
                         count = pos.count
                     )
@@ -469,7 +469,7 @@ fun PodcastSettingsView(
                         position = pos,
                         icon = Icons.Rounded.Radio,
                         label = "Show type",
-                        description = "Controls how Scanner picks episodes from this podcast"
+                        description = stringResource(R.string.podcast_show_type_desc)
                     ) {
                         ChoiceChips(
                             options = app.hushpod.api.db.model.PodcastShowTypeOverride.entries.map { it to it.label },
@@ -495,11 +495,11 @@ fun PodcastSettingsView(
                         icon = {
                             Icon(Icons.Rounded.Lock, contentDescription = null)
                         },
-                        label = "Private / member feed",
+                        label = stringResource(R.string.podcast_private),
                         description = if (autoDetectedPrivate) {
-                            "Private token detected in feed URL — automatically excluded when sharing stations"
+                            stringResource(R.string.podcast_private_detected)
                         } else {
-                            "Exclude this feed URL whenever you share a Scanner station link or file"
+                            stringResource(R.string.podcast_private_desc)
                         },
                         index = pos.index,
                         count = pos.count

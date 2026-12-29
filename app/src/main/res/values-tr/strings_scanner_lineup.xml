@@ -82,10 +82,10 @@
     <string name="lineup_shield_failed">Ses kontrolü başarısız oldu</string>
     <string name="lineup_shield_word_mute">Kelimeler kontrol edildi</string>
     <string name="lineup_shield_queued">Sırada</string>
-    <string name="lineup_shield_checking">İşleniyor</string>
-    <string name="lineup_shield_checking_percent">İşleniyor, %%%1$d</string>
+    <string name="lineup_shield_checking">Filtreleniyor</string>
+    <string name="lineup_shield_checking_percent">Filtreleniyor, %%%1$d</string>
     <string name="lineup_shield_ready">Filtrelendi</string>
-    <string name="lineup_check_sent_to_worker">HushPod çalışanınıza gönderildi</string>
+    <string name="lineup_check_sent_to_worker">Filtrelenmek üzere gönderildi</string>
     <string name="lineup_check_started_on_device">Ses bu telefonda kontrol ediliyor</string>
     <string name="lineup_check_waiting_for_charger">Telefon şarj olurken ses kontrol edilecek</string>
 
@@ -103,8 +103,8 @@
     <string name="lineup_item_badge_hushed">Filtrelendi</string>
     <string name="lineup_item_badge_word_mute">Kelimeler kontrol edildi</string>
     <string name="lineup_item_badge_queued">Sırada</string>
-    <string name="lineup_item_badge_processing">İşleniyor</string>
-    <string name="lineup_item_queued_for_worker">HushPod çalışanınız için sırada</string>
-    <string name="lineup_item_process">HushPod ile işle</string>
+    <string name="lineup_item_badge_processing">Filtreleniyor</string>
+    <string name="lineup_item_queued_for_worker">Filtrelenmeyi bekliyor</string>
+    <string name="lineup_item_process">HushPod ile filtrele</string>
     <string name="lineup_item_remove">Çıkar</string>
 </resources>

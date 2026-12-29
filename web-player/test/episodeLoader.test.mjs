@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { computeFingerprint } from "../src/fingerprint.js";
+import { computeFingerprint } from "../src/audioMatch.js";
 import { deriveHmacKey, encryptBlob, hmacKeyHash, importSyncAesKey, sha256Hex } from "../src/crypto.js";
 import { loadEpisode, readSegments, secureUrl } from "../src/episodeLoader.js";
 
@@ -66,7 +66,7 @@ test("a host that blocks browsers gets a plain explanation", async () => {
     })
   );
   assert.equal(result.state, "unscanned");
-  assert.match(result.message, /doesn't let browsers/);
+  assert.match(result.message, /ad blocker.*only allows it in apps/);
 });
 
 test("a different file is compared, and its bleeps move", async () => {

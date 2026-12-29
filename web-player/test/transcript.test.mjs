@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { deriveHmacKey, encryptBlob, hmacKeyHash, importSyncAesKey } from "../src/crypto.js";
-import { buildTranscriptCues, formatCueText, loadTranscript } from "../src/transcript.js";
+import { buildTranscriptCues, formatCueText, loadTranscript, speakerName, transcriptLines} from "../src/transcript.js";
 
 async function gzipJson(obj) {
   const bytes = new TextEncoder().encode(JSON.stringify(obj));
@@ -61,4 +61,24 @@ test("buildTranscriptCues falls back to grouping words when segments are absent"
   assert.equal(cues.length, 2);
   assert.equal(cues[0].text, "First line.");
   assert.equal(cues[1].text, "Second line.");
+});
+
+test("lines inside a skipped part give way to one line about it", () => {
+  const cues = [[0, 8], [8, 20], [20, 68], [68, 75]].map(([startSec, endSec]) => ({ startSec, endSec, text: "x" }));
+  const ad = { start_ms: 8000, end_ms: 68_000, action: "skip" };
+  assert.deepEqual(transcriptLines(cues, [ad]), [{ cue: 0 }, { skipped: ad }, { cue: 3 }]);
+  assert.deepEqual(transcriptLines(cues, [ad], { skipAds: false }), [{ cue: 0 }, { cue: 1 }, { cue: 2 }, { cue: 3 }]);
+  assert.deepEqual(transcriptLines(cues, [{ ...ad, action: "mark" }]).length, 4);
+});
+
+test("a word that's cut out is hidden too, and without word times the whole line is", () => {
+  const cue = { startSec: 0, endSec: 2, text: "a darn thing", words: [{ startSec: 0, endSec: 0.4, text: "a" }, { startSec: 0.5, endSec: 1, text: "darn" }, { startSec: 1.1, endSec: 2, text: "thing" }] };
+  const cut = [{ start_ms: 500, end_ms: 1000, action: "micro_skip" }];
+  assert.equal(formatCueText(cue, cut), "a •••• thing");
+  assert.equal(formatCueText({ ...cue, words: [] }, cut), "••••");
+});
+
+test("speakers have the names the phone uses, and none when the scan didn't tell them apart", () => {
+  const cues = buildTranscriptCues({ words: [], segments: [{ start: 0, end: 5, text: "Hi", speaker: 0 }, { start: 5, end: 9, text: "Hello", speaker: 1 }, { start: 9, end: 12, text: "Bye" }] });
+  assert.deepEqual(cues.map(speakerName), ["Speaker 1", "Speaker 2", ""]);
 });

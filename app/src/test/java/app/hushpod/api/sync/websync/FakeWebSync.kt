@@ -99,6 +99,7 @@ class FakeLibrary : WebSyncLocal {
     val stations = LinkedHashMap<String, String>()
     var upNext = listOf<String>()
     var current: String? = null
+    var currentPlayedAt = 0L
     /** Feeds that don't answer right now. */
     val downFeeds = mutableSetOf<String>()
     var beforeReplace: () -> Unit = {}
@@ -143,7 +144,8 @@ class FakeLibrary : WebSyncLocal {
         return WebSyncLocal.Applied.SAVED
     }
 
-    override suspend fun currentEpisode(): SyncQueueItem? = current?.let(::item)
+    override suspend fun currentEpisode(): WebSyncLocal.CurrentEpisode? =
+        current?.let { WebSyncLocal.CurrentEpisode(item(it), currentPlayedAt) }
 
     override suspend fun queue(): List<SyncQueueItem> = upNext.map(::item)
 

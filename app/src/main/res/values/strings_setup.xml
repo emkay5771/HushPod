@@ -17,7 +17,7 @@
     <string name="oobe_feature_mute_body">Silence, lower or beep over profanity and words you add.</string>
     <string name="oobe_feature_skip_title">Skip sponsors and ads</string>
     <string name="oobe_feature_skip_body">Jump past host-read ads and sponsor breaks automatically.</string>
-    <string name="oobe_feature_private_title">Private by design</string>
+    <string name="oobe_feature_private_title">Keep it private</string>
     <string name="oobe_feature_private_body">The AI runs on your phone, for free. No audio is uploaded.</string>
     <string name="oobe_feature_private_body_cloud">Run the AI on your phone for free, or use HushPod Cloud or your own computer.</string>
     <string name="oobe_mode_title">Where should HushPod filter episodes?</string>
@@ -27,7 +27,7 @@
     <string name="oobe_mode_device_body">Works offline after a one-time %1$s download over Wi-Fi.</string>
     <string name="oobe_mode_cloud_title">HushPod Plus</string>
     <string name="oobe_mode_cloud_badge">7-day free trial · Cancel anytime</string>
-    <string name="oobe_mode_cloud_body">Fast cloud filtering, web playback &amp; sync, custom icons &amp; themes — no battery or storage used on your phone.</string>
+    <string name="oobe_mode_cloud_body">Our servers do the filtering, so there\'s no big download and your phone saves its battery. You can also listen on your computer.</string>
     <string name="oobe_mode_cloud_plans">See plans and the free trial</string>
     <string name="oobe_mode_computer_title">Your own computer</string>
     <string name="oobe_mode_computer_badge">Advanced</string>
@@ -162,7 +162,7 @@
     <string name="oobe_quality_balanced_desc_other">Best mix of speed and accuracy for this phone — catches words reliably without long waits.</string>
     <string name="oobe_quality_best_desc_flagship">Catches fast or quiet words best with cleaner transcripts, but takes about 2–3× longer and uses more battery.</string>
     <string name="oobe_quality_best_desc_entry">Requires a newer, faster phone with more memory so episodes don\'t take too long to filter.</string>
-    <string name="oobe_quality_best_desc_everyday">Requires a newer flagship phone — on this phone it would filter slower than listening speed.</string>
+    <string name="oobe_quality_best_desc_everyday">Needs a newer, faster phone. On this one, an episode would take longer to filter than to play.</string>
     <string name="oobe_quality_warn_balanced_on_entry_title">May filter slowly on this phone</string>
     <string name="oobe_quality_warn_balanced_on_entry_body">Your phone has limited memory for Balanced. Episodes may take longer and warm up your phone — works best while plugged in.</string>
     <string name="oobe_quality_warn_fast_on_capable_title">Lower word-filtering accuracy</string>
@@ -170,10 +170,10 @@
     <string name="oobe_quality_warn_best_on_flagship_title">Slower filtering and higher battery use</string>
     <string name="oobe_quality_warn_best_on_flagship_body">Best accuracy takes about 30–35 minutes per hour of audio and uses more battery. Turning on “Filter only while charging” works great with this option.</string>
     <string name="oobe_models_skip_button">Skip for now</string>
-    <string name="oobe_models_skip_hint">You can download on-device AI or connect a cloud or computer server anytime in Settings.</string>
+    <string name="oobe_models_skip_hint">You can download the filter files, or use HushPod Cloud or your own computer, anytime in Settings.</string>
     <string name="oobe_step_scanner">Scanner stations</string>
     <string name="oobe_scanner_title">Personal radio stations</string>
-    <string name="oobe_scanner_body">Scanner turns your podcasts into one-tap channels—like Morning Commute or Family Carpool—each with its own Clean Audio profile.</string>
+    <string name="oobe_scanner_body">Scanner turns your podcasts into radio stations, like Morning Commute or Family Carpool. Each station has its own filters.</string>
     <string name="oobe_scanner_enable_title">Enable Scanner tab</string>
     <string name="oobe_scanner_enable_body">Adds the Scanner dial to your bottom bar and Android Auto. You can turn it off anytime.</string>
     <string name="oobe_scanner_starters_title">Create starter stations (optional)</string>

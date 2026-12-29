@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -106,6 +107,7 @@ fun PodcastEpisodeDetailView(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val uriHandler = LocalUriHandler.current
     val episode = bundle.episode
 
@@ -376,9 +378,9 @@ fun PodcastEpisodeDetailView(
                                     }
                                 }
                             )
-                            // I13: one entry, routed like every other "Process" button.
+                            // I13: one entry, routed like every other "Filter" button.
                             DropdownMenuItem(
-                                text = { Text("Process episode") },
+                                text = { Text(stringResource(R.string.filter_episode)) },
                                 onClick = {
                                     showMoreMenu = false
                                     downloadScope.launch {
@@ -393,7 +395,7 @@ fun PodcastEpisodeDetailView(
                                         } else {
                                             android.widget.Toast.makeText(
                                                 downloadContext,
-                                                app.hushpod.ui.hushcast.HushCastAnalyze.message(outcome),
+                                                resources.getString(app.hushpod.ui.scanner.audioCheckMessageRes(outcome)),
                                                 android.widget.Toast.LENGTH_SHORT
                                             ).show()
                                         }
@@ -507,7 +509,7 @@ fun PodcastEpisodeDetailView(
                 !detailAnalysisStatus?.stageLabel.isNullOrBlank()
             ) {
                 Text(
-                    text = detailAnalysisStatus!!.stageLabel,
+                    text = app.hushpod.ui.hushcast.filterStepText(context, detailAnalysisStatus!!.stageLabel),
                     style = Typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
@@ -517,8 +519,8 @@ fun PodcastEpisodeDetailView(
             if (showNeedsDownloadDialog) {
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = { showNeedsDownloadDialog = false },
-                    title = { Text("Download and process this episode?") },
-                    text = { Text("HushPod needs the episode on your phone to transcribe it and find ads.") },
+                    title = { Text(stringResource(R.string.filter_needs_download_title)) },
+                    text = { Text(stringResource(R.string.filter_needs_download_body)) },
                     confirmButton = {
                         androidx.compose.material3.Button(
                             onClick = {
@@ -538,7 +540,7 @@ fun PodcastEpisodeDetailView(
                                 }
                             }
                         ) {
-                            Text("Download & process")
+                            Text(stringResource(R.string.filter_download_episode))
                         }
                     },
                     dismissButton = {

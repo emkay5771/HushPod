@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The ready-made themes -->
+    <string name="theme_after_hours" translatable="false">After Hours</string>
+    <string name="theme_newsprint" translatable="false">Newsprint</string>
+    <string name="theme_pine" translatable="false">Pine</string>
+    <string name="theme_amber_dial" translatable="false">Amber Dial</string>
+    <!-- Colors -->
+    <string name="look_color_wallpaper">Wallpaper</string>
+    <string name="look_color_icon">Icon colors</string>
+    <string name="look_color_teal">Teal</string>
+    <string name="look_color_purple">Purple</string>
+    <string name="look_color_indigo">Indigo</string>
+    <string name="look_color_ocean">Ocean</string>
+    <string name="look_color_emerald">Emerald</string>
+    <string name="look_color_amber">Amber</string>
+    <string name="look_color_coral">Coral</string>
+    <string name="look_color_rose">Rose</string>
+    <string name="look_color_gold">Gold</string>
+    <string name="look_color_brick">Brick</string>
+    <string name="look_color_copper">Copper</string>
+    <string name="look_color_amber_glow">Amber glow</string>
+    <string name="look_color_custom">Custom</string>
+    <!-- Backgrounds -->
+    <string name="look_background_default">Default</string>
+    <string name="look_background_dim">Dim</string>
+    <string name="look_background_black">Black</string>
+    <string name="look_background_midnight">Midnight</string>
+    <string name="look_background_warm">Warm</string>
+    <string name="look_background_forest">Forest</string>
+    <string name="look_background_paper">Paper</string>
+    <string name="look_background_mist">Mist</string>
+    <string name="look_background_sage">Sage</string>
+    <!-- Color styles and contrast -->
+    <string name="look_style_tonal">Tonal</string>
+    <string name="look_style_vibrant">Vibrant</string>
+    <string name="look_style_expressive">Expressive</string>
+    <string name="look_style_neutral">Neutral</string>
+    <string name="look_contrast_standard">Standard</string>
+    <string name="look_contrast_medium">Medium</string>
+    <string name="look_contrast_high">High</string>
+    <!-- Appearance -->
+    <string name="appearance_mode_automatic">Automatic</string>
+    <string name="appearance_mode_automatic_short">Auto</string>
+    <string name="appearance_mode_light">Light</string>
+    <string name="appearance_mode_dark">Dark</string>
+    <string name="appearance_preview">Preview of the Home screen in these colors</string>
+    <string name="appearance_theme">Theme</string>
+    <string name="appearance_theme_desc">Sets your colors and background</string>
+    <string name="appearance_your_themes">Your themes</string>
+    <string name="appearance_customize">Customize</string>
+    <string name="appearance_customize_desc">Any color, background and contrast</string>
+    <!-- Customize -->
+    <string name="customize_color">Color</string>
+    <string name="customize_color_desc">For buttons and highlights</string>
+    <string name="customize_color_wallpaper_hint">Changes with your wallpaper</string>
+    <string name="customize_color_icon_hint">Changes with your app icon</string>
+    <string name="customize_light_background">Light background</string>
+    <string name="customize_light_background_desc">Used in light mode</string>
+    <string name="customize_dark_background">Dark background</string>
+    <string name="customize_dark_background_desc">Used in dark mode</string>
+    <string name="customize_style">Color style</string>
+    <string name="customize_contrast">Contrast</string>
+    <string name="customize_not_with_wallpaper">Not used with Wallpaper colors</string>
+    <string name="customize_custom_color">Custom color</string>
+    <string name="customize_hue">Hue</string>
+    <string name="customize_suggested">Suggested</string>
+    <string name="customize_hex">Hex color</string>
+    <string name="customize_hex_error">Use six characters, 0–9 and A–F</string>
+    <!-- Saved themes -->
+    <string name="theme_save">Save theme</string>
+    <string name="theme_save_as_new">Save as new</string>
+    <string name="theme_update">Update</string>
+    <string name="theme_edited">Edited</string>
+    <string name="theme_rename_title">Rename theme</string>
+    <string name="theme_rename">Rename</string>
+    <string name="theme_rename_named">Rename %1$s</string>
+    <string name="theme_delete_named">Delete %1$s</string>
+    <string name="theme_name">Name</string>
+    <string name="theme_name_first">My theme</string>
+    <string name="theme_name_taken">You already have a theme with this name.</string>
+    <string name="theme_saved">%1$s saved. It\'s with your themes in Appearance.</string>
+    <string name="theme_renamed">Renamed to %1$s</string>
+    <string name="theme_updated">%1$s updated</string>
+    <string name="theme_deleted">%1$s deleted</string>
+    <string name="theme_not_saved">Your saved themes couldn\'t be opened, so nothing was changed.</string>
+    <!-- Plus -->
+    <string name="plus_divider_locked">With Plus</string>
+    <string name="plus_divider_unlocked">Unlocked with Plus</string>
+    <string name="plus_preview">This is a preview. %1$s comes with Plus.</string>
+    <string name="plus_needed_for">%1$s comes with Plus</string>
+    <string name="plus_needed_save_theme">Saving your own themes comes with Plus</string>
+    <string name="plus_needed_custom_color">Choosing your own color comes with Plus</string>
+    <!-- Layout -->
+    <string name="settings_layout">Layout</string>
+    <string name="settings_layout_desc">Startup, bottom tabs, episode order</string>
+    <string name="layout_startup">Startup</string>
+    <string name="layout_startup_screen">Startup screen</string>
+    <string name="layout_playlist">Playlist: %1$s</string>
+    <string name="layout_episodes">Episodes</string>
+    <string name="layout_group_seasons">Group by season by default</string>
+    <string name="layout_group_seasons_desc">When a show has seasons</string>
+    <string name="layout_serial">Serial show defaults</string>
+    <string name="layout_serial_desc">Open serial shows oldest first and grouped by season</string>
+    <string name="layout_newest_first">Newest first</string>
+    <string name="layout_oldest_first">Oldest first</string>
+    <string name="layout_episode_order">Default episode order</string>
+    <string name="layout_match_episodes">Match episode order</string>
+    <string name="layout_newest_season">Newest season first</string>
+    <string name="layout_oldest_season">Oldest season first</string>
+    <string name="layout_season_order">Season order</string>
+    <string name="layout_tabs">Bottom navigation bar</string>
+    <string name="layout_tabs_desc">Show 2–5 tabs and reorder them</string>
+    <string name="layout_move_up">Move %1$s up</string>
+    <string name="layout_move_down">Move %1$s down</string>
+    <string name="layout_close">Close</string>
+    <string name="player_look">Player</string>
+    <string name="player_artwork_colors">Color player from artwork</string>
+    <string name="player_artwork_colors_desc">Use each episode\'s artwork colors in the player and podcast pages</string>
+    <string name="player_blur_background">Blurred artwork background</string>
+    <string name="player_blur_background_desc">Show the artwork, softly blurred, behind the player</string>
+    <string name="player_blur_sheets">Blur behind sheets</string>
+    <string name="player_blur_sheets_desc">Blur the player behind the speed, sleep timer, HushPod and Up Next sheets</string>
+    <string name="player_blur_unavailable">Not available right now</string>
+</resources>

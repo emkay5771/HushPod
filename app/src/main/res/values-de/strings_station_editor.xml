@@ -45,8 +45,8 @@
     <string name="station_editor_duration_minutes">%1$d Min.</string>
     <string name="station_editor_editor_title">Sender bearbeiten</string>
     <string name="station_editor_episode_length">Episodenlänge</string>
-    <string name="station_editor_export_chooser_title">.hushstation.json speichern</string>
-    <string name="station_editor_export_file">Datei exportieren</string>
+    <string name="station_editor_export_chooser_title">Senderdatei speichern</string>
+    <string name="station_editor_export_file">Als Datei speichern</string>
     <string name="station_editor_fallback_another_station">Anderer Sender</string>
     <string name="station_editor_fallback_keep_playing">Weiter abspielen</string>
     <string name="station_editor_fallback_stop">Wiedergabe beenden</string>
@@ -129,7 +129,6 @@
     <string name="station_editor_selected">Ausgewählt</string>
     <string name="station_editor_serial">Serie</string>
     <string name="station_editor_share">Teilen</string>
-    <string name="station_editor_share_link">Senderlink teilen</string>
     <string name="station_editor_share_subject">%1$s · ein Scanner-Sender auf HushPod</string>
     <string name="station_editor_share_text">Schalte meinen Sender „%1$s“ auf HushPod ein:\n%2$s</string>
     <string name="station_editor_share_title">„%1$s“ teilen</string>
@@ -187,9 +186,5 @@
     <plurals name="station_editor_share_private_feeds_left_out">
         <item quantity="one">%1$d privater Feed wurde weggelassen, um deinen persönlichen Feed-Link zu schützen.</item>
         <item quantity="other">%1$d private Feeds wurden weggelassen, um deine persönlichen Feed-Links zu schützen.</item>
-    </plurals>
-    <plurals name="station_editor_share_public_shows">
-        <item quantity="one">%1$d öffentlicher Podcast · Link und .hushstation.json-Datei</item>
-        <item quantity="other">%1$d öffentliche Podcasts · Link und .hushstation.json-Datei</item>
     </plurals>
 </resources>

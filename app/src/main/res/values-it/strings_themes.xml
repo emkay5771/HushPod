@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Colors -->
+    <string name="look_color_wallpaper">Sfondo</string>
+    <string name="look_color_icon">Colori dell\'icona</string>
+    <string name="look_color_teal">Ottanio</string>
+    <string name="look_color_purple">Viola</string>
+    <string name="look_color_indigo">Indaco</string>
+    <string name="look_color_ocean">Oceano</string>
+    <string name="look_color_emerald">Smeraldo</string>
+    <string name="look_color_amber">Ambra</string>
+    <string name="look_color_coral">Corallo</string>
+    <string name="look_color_rose">Rosa</string>
+    <string name="look_color_gold">Oro</string>
+    <string name="look_color_brick">Mattone</string>
+    <string name="look_color_copper">Rame</string>
+    <string name="look_color_amber_glow">Bagliore ambra</string>
+    <string name="look_color_custom">Personalizzato</string>
+    <!-- Backgrounds -->
+    <string name="look_background_default">Normale</string>
+    <string name="look_background_dim">Tenue</string>
+    <string name="look_background_black">Nero</string>
+    <string name="look_background_midnight">Notte</string>
+    <string name="look_background_warm">Caldo</string>
+    <string name="look_background_forest">Foresta</string>
+    <string name="look_background_paper">Carta</string>
+    <string name="look_background_mist">Foschia</string>
+    <string name="look_background_sage">Salvia</string>
+    <!-- Color styles and contrast -->
+    <string name="look_style_tonal">Tonale</string>
+    <string name="look_style_vibrant">Vivace</string>
+    <string name="look_style_expressive">Espressivo</string>
+    <string name="look_style_neutral">Neutro</string>
+    <string name="look_contrast_standard">Standard</string>
+    <string name="look_contrast_medium">Medio</string>
+    <string name="look_contrast_high">Alto</string>
+    <!-- Appearance -->
+    <string name="appearance_mode_automatic">Automatico</string>
+    <string name="appearance_mode_automatic_short">Auto</string>
+    <string name="appearance_mode_light">Chiaro</string>
+    <string name="appearance_mode_dark">Scuro</string>
+    <string name="appearance_preview">Anteprima della schermata Home con questi colori</string>
+    <string name="appearance_theme">Tema</string>
+    <string name="appearance_theme_desc">Imposta i colori e lo sfondo</string>
+    <string name="appearance_your_themes">I tuoi temi</string>
+    <string name="appearance_customize">Personalizza</string>
+    <string name="appearance_customize_desc">Qualsiasi colore, sfondo e contrasto</string>
+    <!-- Customize -->
+    <string name="customize_color">Colore</string>
+    <string name="customize_color_desc">Per pulsanti e dettagli</string>
+    <string name="customize_color_wallpaper_hint">Cambia con il tuo sfondo</string>
+    <string name="customize_color_icon_hint">Cambia con l\'icona dell\'app</string>
+    <string name="customize_light_background">Sfondo chiaro</string>
+    <string name="customize_light_background_desc">Usato in modalità chiara</string>
+    <string name="customize_dark_background">Sfondo scuro</string>
+    <string name="customize_dark_background_desc">Usato in modalità scura</string>
+    <string name="customize_style">Stile del colore</string>
+    <string name="customize_contrast">Contrasto</string>
+    <string name="customize_not_with_wallpaper">Non usato con i colori dello sfondo</string>
+    <string name="customize_custom_color">Colore personalizzato</string>
+    <string name="customize_hue">Tonalità</string>
+    <string name="customize_suggested">Suggeriti</string>
+    <string name="customize_hex">Colore esadecimale</string>
+    <string name="customize_hex_error">Usa sei caratteri, 0–9 e A–F</string>
+    <!-- Saved themes -->
+    <string name="theme_save">Salva tema</string>
+    <string name="theme_save_as_new">Salva come nuovo</string>
+    <string name="theme_update">Aggiorna</string>
+    <string name="theme_edited">Modificato</string>
+    <string name="theme_rename_title">Rinomina tema</string>
+    <string name="theme_rename">Rinomina</string>
+    <string name="theme_rename_named">Rinomina %1$s</string>
+    <string name="theme_delete_named">Elimina %1$s</string>
+    <string name="theme_name">Nome</string>
+    <string name="theme_name_first">Il mio tema</string>
+    <string name="theme_name_taken">Hai già un tema con questo nome.</string>
+    <string name="theme_saved">%1$s salvato. Lo trovi tra i tuoi temi in Aspetto.</string>
+    <string name="theme_renamed">Rinominato in %1$s</string>
+    <string name="theme_updated">%1$s aggiornato</string>
+    <string name="theme_deleted">%1$s eliminato</string>
+    <string name="theme_not_saved">Non è stato possibile aprire i temi salvati, quindi nulla è cambiato.</string>
+    <!-- Plus -->
+    <string name="plus_divider_locked">Con Plus</string>
+    <string name="plus_divider_unlocked">Sbloccato con Plus</string>
+    <string name="plus_preview">Questa è un\'anteprima. %1$s è incluso in Plus.</string>
+    <string name="plus_needed_for">%1$s è incluso in Plus</string>
+    <string name="plus_needed_save_theme">Salvare i tuoi temi è incluso in Plus</string>
+    <string name="plus_needed_custom_color">Scegliere il tuo colore è incluso in Plus</string>
+    <!-- Layout -->
+    <string name="settings_layout">Layout</string>
+    <string name="settings_layout_desc">Avvio, schede in basso, ordine degli episodi</string>
+    <string name="layout_startup">Avvio</string>
+    <string name="layout_startup_screen">Schermata iniziale</string>
+    <string name="layout_playlist">Playlist: %1$s</string>
+    <string name="layout_episodes">Episodi</string>
+    <string name="layout_group_seasons">Raggruppa per stagione</string>
+    <string name="layout_group_seasons_desc">Quando un podcast ha le stagioni</string>
+    <string name="layout_serial">Podcast a puntate</string>
+    <string name="layout_serial_desc">Dal più vecchio al più recente, raggruppati per stagione</string>
+    <string name="layout_newest_first">Prima i più recenti</string>
+    <string name="layout_oldest_first">Prima i più vecchi</string>
+    <string name="layout_episode_order">Ordine degli episodi</string>
+    <string name="layout_match_episodes">Come gli episodi</string>
+    <string name="layout_newest_season">Prima la stagione più recente</string>
+    <string name="layout_oldest_season">Prima la stagione più vecchia</string>
+    <string name="layout_season_order">Ordine delle stagioni</string>
+    <string name="layout_tabs">Barra di navigazione in basso</string>
+    <string name="layout_tabs_desc">Mostra da 2 a 5 schede e riordinale</string>
+    <string name="layout_move_up">Sposta %1$s in alto</string>
+    <string name="layout_move_down">Sposta %1$s in basso</string>
+    <string name="layout_close">Chiudi</string>
+    <string name="player_look">Lettore</string>
+    <string name="player_artwork_colors">Lettore con i colori della copertina</string>
+    <string name="player_artwork_colors_desc">Usa i colori della copertina nel lettore e nelle pagine dei podcast</string>
+    <string name="player_blur_background">Copertina sfocata sullo sfondo</string>
+    <string name="player_blur_background_desc">Mostra la copertina sfocata dietro il lettore</string>
+    <string name="player_blur_sheets">Sfoca dietro i pannelli</string>
+    <string name="player_blur_sheets_desc">Sfoca il lettore dietro i pannelli di velocità, timer, HushPod e coda</string>
+    <string name="player_blur_unavailable">Non disponibile al momento</string>
+</resources>

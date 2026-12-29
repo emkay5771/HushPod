@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sound_mute_title">Sonido para silenciar</string>
+    <string name="sound_skip_title">Sonido al saltar</string>
+    <string name="sound_soft_tone">Tono suave</string>
+    <string name="sound_soft_tone_about">Más grave y bajo que el pitido clásico</string>
+    <string name="sound_warm_boop">Tono cálido</string>
+    <string name="sound_warm_boop_about">Un tono más redondo y suave</string>
+    <string name="sound_classic_bleep">Pitido clásico</string>
+    <string name="sound_classic_bleep_about">El pitido original de 1000 Hz, como en la tele</string>
+    <string name="sound_whoosh">Fiu</string>
+    <string name="sound_whoosh_about">Un barrido suave que sube</string>
+    <string name="sound_two_note">Dos notas suaves</string>
+    <string name="sound_two_note_about">Dos notas suaves que suben</string>
+    <string name="sound_default">Predeterminado · %1$s</string>
+    <string name="sound_quack">Cuac</string>
+    <string name="sound_quack_about">De un pato de verdad</string>
+    <string name="sound_drop">Gota de agua</string>
+    <string name="sound_drop_about">Dos gotas rápidas</string>
+    <string name="sound_glass">Cristal</string>
+    <string name="sound_glass_about">Dos toques ligeros</string>
+    <string name="sound_pluck">Punteo</string>
+    <string name="sound_pluck_about">Dos cuerdas punteadas</string>
+    <string name="sound_drum">Tambor</string>
+    <string name="sound_drum_about">Dos golpes suaves</string>
+    <string name="sound_dial">Dial</string>
+    <string name="sound_dial_about">Los clics del dial de una radio</string>
+    <string name="sound_static">Ruido de radio</string>
+    <string name="sound_static_about">Entre dos emisoras</string>
+    <string name="sound_chord">Acorde cálido</string>
+    <string name="sound_chord_about">Varias notas suaves a la vez</string>
+    <string name="sound_own_about">Sonido propio</string>
+    <string name="sound_locked">Este sonido viene con Plus</string>
+    <string name="sound_add">Añadir un sonido propio</string>
+    <string name="sound_add_locked">Añadir tus propios sonidos viene con Plus</string>
+    <string name="sound_see_plans">Ver planes</string>
+    <string name="sound_play">Reproducir %1$s</string>
+    <string name="sound_more">Más opciones para %1$s</string>
+    <string name="sound_rename">Cambiar nombre</string>
+    <string name="sound_name_title">Pon nombre al sonido</string>
+    <string name="sound_rename_title">Cambiar el nombre del sonido</string>
+    <string name="sound_name_label">Nombre del sonido</string>
+</resources>

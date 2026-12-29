@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sound_mute_title">Son des mots masqués</string>
+    <string name="sound_skip_title">Son des pubs sautées</string>
+    <string name="sound_soft_tone">Son doux</string>
+    <string name="sound_soft_tone_about">Plus grave et plus discret que le bip classique</string>
+    <string name="sound_warm_boop">Son chaud</string>
+    <string name="sound_warm_boop_about">Un son plus rond et plus doux</string>
+    <string name="sound_classic_bleep">Bip classique</string>
+    <string name="sound_classic_bleep_about">Le bip d’origine à 1 000 Hz, comme à la télé</string>
+    <string name="sound_whoosh">Souffle</string>
+    <string name="sound_whoosh_about">Un léger souffle qui monte</string>
+    <string name="sound_two_note">Deux notes douces</string>
+    <string name="sound_two_note_about">Deux notes douces qui montent</string>
+    <string name="sound_default">Par défaut · %1$s</string>
+    <string name="sound_quack">Coin-coin</string>
+    <string name="sound_quack_about">D’un vrai canard</string>
+    <string name="sound_drop">Goutte d’eau</string>
+    <string name="sound_drop_about">Deux gouttes rapides</string>
+    <string name="sound_glass">Verre</string>
+    <string name="sound_glass_about">Deux petits coups légers</string>
+    <string name="sound_pluck">Corde pincée</string>
+    <string name="sound_pluck_about">Deux cordes pincées</string>
+    <string name="sound_drum">Tambour</string>
+    <string name="sound_drum_about">Deux petits coups doux</string>
+    <string name="sound_dial">Bouton de radio</string>
+    <string name="sound_dial_about">Les clics d’un bouton de radio</string>
+    <string name="sound_static">Grésillement radio</string>
+    <string name="sound_static_about">Entre deux stations</string>
+    <string name="sound_chord">Accord chaud</string>
+    <string name="sound_chord_about">Quelques notes douces ensemble</string>
+    <string name="sound_own_about">Son personnalisé</string>
+    <string name="sound_locked">Ce son est inclus dans Plus</string>
+    <string name="sound_add">Ajouter un son personnalisé</string>
+    <string name="sound_add_locked">L’ajout de vos propres sons est inclus dans Plus</string>
+    <string name="sound_see_plans">Voir les forfaits</string>
+    <string name="sound_play">Écouter %1$s</string>
+    <string name="sound_more">Plus d’options pour %1$s</string>
+    <string name="sound_rename">Renommer</string>
+    <string name="sound_name_title">Nommer le son</string>
+    <string name="sound_rename_title">Renommer le son</string>
+    <string name="sound_name_label">Nom du son</string>
+</resources>

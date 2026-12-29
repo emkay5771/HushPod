@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Colors -->
+    <string name="look_color_wallpaper">Duvar kağıdı</string>
+    <string name="look_color_icon">Simge renkleri</string>
+    <string name="look_color_teal">Camgöbeği</string>
+    <string name="look_color_purple">Mor</string>
+    <string name="look_color_indigo">Çivit mavisi</string>
+    <string name="look_color_ocean">Okyanus</string>
+    <string name="look_color_emerald">Zümrüt</string>
+    <string name="look_color_amber">Kehribar</string>
+    <string name="look_color_coral">Mercan</string>
+    <string name="look_color_rose">Gül</string>
+    <string name="look_color_gold">Altın</string>
+    <string name="look_color_brick">Tuğla</string>
+    <string name="look_color_copper">Bakır</string>
+    <string name="look_color_amber_glow">Kehribar ışıltısı</string>
+    <string name="look_color_custom">Özel</string>
+    <!-- Backgrounds -->
+    <string name="look_background_default">Normal</string>
+    <string name="look_background_dim">Loş</string>
+    <string name="look_background_black">Siyah</string>
+    <string name="look_background_midnight">Gece</string>
+    <string name="look_background_warm">Sıcak</string>
+    <string name="look_background_forest">Orman</string>
+    <string name="look_background_paper">Kâğıt</string>
+    <string name="look_background_mist">Sis</string>
+    <string name="look_background_sage">Adaçayı</string>
+    <!-- Color styles and contrast -->
+    <string name="look_style_tonal">Tonlu</string>
+    <string name="look_style_vibrant">Canlı</string>
+    <string name="look_style_expressive">Etkileyici</string>
+    <string name="look_style_neutral">Nötr</string>
+    <string name="look_contrast_standard">Standart</string>
+    <string name="look_contrast_medium">Orta</string>
+    <string name="look_contrast_high">Yüksek</string>
+    <!-- Appearance -->
+    <string name="appearance_mode_automatic">Otomatik</string>
+    <string name="appearance_mode_automatic_short">Oto</string>
+    <string name="appearance_mode_light">Açık</string>
+    <string name="appearance_mode_dark">Koyu</string>
+    <string name="appearance_preview">Ana ekranın bu renklerle önizlemesi</string>
+    <string name="appearance_theme">Tema</string>
+    <string name="appearance_theme_desc">Renkleri ve arka planı belirler</string>
+    <string name="appearance_your_themes">Temalarınız</string>
+    <string name="appearance_customize">Özelleştir</string>
+    <string name="appearance_customize_desc">Dilediğiniz renk, arka plan ve kontrast</string>
+    <!-- Customize -->
+    <string name="customize_color">Renk</string>
+    <string name="customize_color_desc">Düğmeler ve vurgular için</string>
+    <string name="customize_color_wallpaper_hint">Duvar kağıdınızla birlikte değişir</string>
+    <string name="customize_color_icon_hint">Uygulama simgenizle birlikte değişir</string>
+    <string name="customize_light_background">Açık arka plan</string>
+    <string name="customize_light_background_desc">Açık modda kullanılır</string>
+    <string name="customize_dark_background">Koyu arka plan</string>
+    <string name="customize_dark_background_desc">Koyu modda kullanılır</string>
+    <string name="customize_style">Renk stili</string>
+    <string name="customize_contrast">Kontrast</string>
+    <string name="customize_not_with_wallpaper">Duvar kağıdı renkleriyle kullanılmaz</string>
+    <string name="customize_custom_color">Özel renk</string>
+    <string name="customize_hue">Ton</string>
+    <string name="customize_suggested">Önerilenler</string>
+    <string name="customize_hex">Onaltılık renk</string>
+    <string name="customize_hex_error">0–9 ve A–F arasından altı karakter kullanın</string>
+    <!-- Saved themes -->
+    <string name="theme_save">Temayı kaydet</string>
+    <string name="theme_save_as_new">Yeni olarak kaydet</string>
+    <string name="theme_update">Güncelle</string>
+    <string name="theme_edited">Düzenlendi</string>
+    <string name="theme_rename_title">Temayı yeniden adlandır</string>
+    <string name="theme_rename">Yeniden adlandır</string>
+    <string name="theme_rename_named">%1$s temasını yeniden adlandır</string>
+    <string name="theme_delete_named">%1$s temasını sil</string>
+    <string name="theme_name">Ad</string>
+    <string name="theme_name_first">Temam</string>
+    <string name="theme_name_taken">Bu adda bir temanız zaten var.</string>
+    <string name="theme_saved">%1$s kaydedildi. Görünüm bölümünde temalarınızla birlikte.</string>
+    <string name="theme_renamed">Yeni adı: %1$s</string>
+    <string name="theme_updated">%1$s güncellendi</string>
+    <string name="theme_deleted">%1$s silindi</string>
+    <string name="theme_not_saved">Kayıtlı temalarınız açılamadı, bu yüzden hiçbir şey değiştirilmedi.</string>
+    <!-- Plus -->
+    <string name="plus_divider_locked">Plus ile</string>
+    <string name="plus_divider_unlocked">Plus ile açıldı</string>
+    <string name="plus_preview">Bu bir önizleme. %1$s, Plus ile gelir.</string>
+    <string name="plus_needed_for">%1$s, Plus ile gelir</string>
+    <string name="plus_needed_save_theme">Kendi temalarınızı kaydetmek Plus ile gelir</string>
+    <string name="plus_needed_custom_color">Kendi renginizi seçmek Plus ile gelir</string>
+    <!-- Layout -->
+    <string name="settings_layout">Düzen</string>
+    <string name="settings_layout_desc">Başlangıç, alt sekmeler, bölüm sırası</string>
+    <string name="layout_startup">Başlangıç</string>
+    <string name="layout_startup_screen">Başlangıç ekranı</string>
+    <string name="layout_playlist">Oynatma listesi: %1$s</string>
+    <string name="layout_episodes">Bölümler</string>
+    <string name="layout_group_seasons">Varsayılan olarak sezona göre grupla</string>
+    <string name="layout_group_seasons_desc">Podcast\'in sezonları varsa</string>
+    <string name="layout_serial">Dizi podcast\'ler</string>
+    <string name="layout_serial_desc">En eskiden başlar ve sezona göre gruplanır</string>
+    <string name="layout_newest_first">Önce en yeni</string>
+    <string name="layout_oldest_first">Önce en eski</string>
+    <string name="layout_episode_order">Bölüm sırası</string>
+    <string name="layout_match_episodes">Bölümlerle aynı</string>
+    <string name="layout_newest_season">Önce en yeni sezon</string>
+    <string name="layout_oldest_season">Önce en eski sezon</string>
+    <string name="layout_season_order">Sezon sırası</string>
+    <string name="layout_tabs">Alt gezinme çubuğu</string>
+    <string name="layout_tabs_desc">2–5 sekme gösterin ve sıralayın</string>
+    <string name="layout_move_up">%1$s sekmesini yukarı taşı</string>
+    <string name="layout_move_down">%1$s sekmesini aşağı taşı</string>
+    <string name="layout_close">Kapat</string>
+    <string name="player_look">Oynatıcı</string>
+    <string name="player_artwork_colors">Kapak renklerinde oynatıcı</string>
+    <string name="player_artwork_colors_desc">Oynatıcıda ve podcast sayfalarında kapağın renklerini kullanır</string>
+    <string name="player_blur_background">Arka planda bulanık kapak</string>
+    <string name="player_blur_background_desc">Kapağı oynatıcının arkasında bulanık gösterir</string>
+    <string name="player_blur_sheets">Panellerin arkasını bulanıklaştır</string>
+    <string name="player_blur_sheets_desc">Hız, uyku zamanlayıcısı, HushPod ve Sıradaki panellerinin arkasında oynatıcıyı bulanıklaştırır</string>
+    <string name="player_blur_unavailable">Şu anda kullanılamıyor</string>
+</resources>

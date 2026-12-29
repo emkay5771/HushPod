@@ -18,7 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Refresh
@@ -60,6 +60,7 @@ import app.hushpod.R
 import app.hushpod.automute.desktop.CloudEntitlementState
 import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.engine.WorkerMode
+import app.hushpod.ui.helper.LocalSettingsRepository
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -76,6 +77,7 @@ fun PaywallSheet(
     val resources = LocalResources.current
     val activity = remember(context) { context.findActivity() }
     val scope = rememberCoroutineScope()
+    val settings = LocalSettingsRepository.current.hushCast
     val entitlementRepo = remember(context) { HushCastBillingGraph.entitlementRepository(context) }
     val billingProvider = remember(context) { HushCastBillingGraph.billingProvider(context) }
 
@@ -111,6 +113,7 @@ fun PaywallSheet(
                     onSuccess = { restored ->
                         if (restored.hasActiveCloudAccess) {
                             useCloudAfterPurchase(context)
+                            settings.offerListening()
                             statusMessage = resources.getString(R.string.billing_active)
                             onPlanActivated(restored)
                             onDismiss()
@@ -250,15 +253,18 @@ fun PaywallSheet(
                         when (val result = billingProvider.launchPurchase(hostActivity, plan.id)) {
                             is PurchaseResult.Success -> {
                                 useCloudAfterPurchase(context)
+                                if (plan.kind != BillingKind.TOPUP) settings.offerListening()
                                 statusMessage = resources.getString(R.string.billing_active)
                                 onPlanActivated(result.entitlement)
                                 onDismiss()
                             }
                             is PurchaseResult.Pending -> {
+                                if (plan.kind != BillingKind.TOPUP && !entitlement.hasPlan) settings.waitForPlan()
                                 statusMessage = result.message ?: resources.getString(R.string.billing_purchase_pending)
                             }
                             is PurchaseResult.PendingExternalCheckout -> {
                                 awaitingExternalCheckout = true
+                                if (plan.kind != BillingKind.TOPUP && !entitlement.hasPlan) settings.waitForPlan()
                                 statusMessage = resources.getString(R.string.billing_pending_external)
                             }
                             PurchaseResult.Cancelled -> {
@@ -448,6 +454,18 @@ private fun PlusComparisonCard() {
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             ComparisonRow(
+                feature = stringResource(R.string.billing_compare_web_sync),
+                freeValue = stringResource(R.string.billing_compare_web_sync_free),
+                plusValue = stringResource(R.string.billing_compare_web_sync_plus)
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            ComparisonRow(
+                feature = stringResource(R.string.billing_compare_hours),
+                freeValue = stringResource(R.string.billing_compare_hours_free),
+                plusValue = stringResource(R.string.billing_compare_hours_plus)
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            ComparisonRow(
                 feature = stringResource(R.string.billing_compare_muting),
                 freeValue = stringResource(R.string.billing_compare_muting_free),
                 plusValue = stringResource(R.string.billing_compare_muting_plus)
@@ -460,12 +478,6 @@ private fun PlusComparisonCard() {
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             ComparisonRow(
-                feature = stringResource(R.string.billing_compare_web_sync),
-                freeValue = stringResource(R.string.billing_compare_web_sync_free),
-                plusValue = stringResource(R.string.billing_compare_web_sync_plus)
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-            ComparisonRow(
                 feature = stringResource(R.string.billing_compare_battery),
                 freeValue = stringResource(R.string.billing_compare_battery_free),
                 plusValue = stringResource(R.string.billing_compare_battery_plus)
@@ -475,6 +487,18 @@ private fun PlusComparisonCard() {
                 feature = stringResource(R.string.billing_compare_icons),
                 freeValue = stringResource(R.string.billing_compare_icons_free),
                 plusValue = stringResource(R.string.billing_compare_icons_plus)
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            ComparisonRow(
+                feature = stringResource(R.string.billing_compare_themes),
+                freeValue = stringResource(R.string.billing_compare_icons_free),
+                plusValue = stringResource(R.string.billing_compare_themes_plus)
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            ComparisonRow(
+                feature = stringResource(R.string.billing_compare_sounds),
+                freeValue = stringResource(R.string.billing_compare_icons_free),
+                plusValue = stringResource(R.string.billing_compare_sounds_plus)
             )
         }
     }
@@ -696,7 +720,7 @@ fun CloudUsageMeterCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = Icons.Rounded.Bolt,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                         tint = if (hasQuota && entitlement.isQuotaExhausted) {
@@ -779,7 +803,7 @@ private fun planDisplayName(planId: String): String = when (planId) {
     HushCastPlans.PLAN_LITE -> "HushPod Lite"
     HushCastPlans.PLAN_PLUS -> "HushPod Plus"
     HushCastPlans.PLAN_PRO -> "HushPod Pro"
-    HushCastPlans.PLAN_FREE -> "Free Local / BYO"
+    HushCastPlans.PLAN_FREE -> "Free version"
     else -> planId.replaceFirstChar { it.uppercaseChar() }
 }
 

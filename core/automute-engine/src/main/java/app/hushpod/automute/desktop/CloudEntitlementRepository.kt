@@ -44,6 +44,10 @@ data class CloudEntitlementState(
 
     val isQuotaExhausted: Boolean
         get() = (status == "ACTIVE" || status == "GRACE") && remainingSeconds <= 0
+
+    /** Has a plan, also when this month's hours are used up. */
+    val hasPlan: Boolean
+        get() = hasActiveCloudAccess || isQuotaExhausted
 }
 
 @Serializable

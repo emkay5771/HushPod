@@ -63,19 +63,19 @@
     <string name="scanner_a11y_menu">Menu Scanner</string>
     <string name="scanner_a11y_enabled">Activé</string>
     <string name="scanner_menu_reorder_stations">Réorganiser les stations…</string>
-    <string name="scanner_menu_import_link">Importer un lien de station…</string>
-    <string name="scanner_menu_import_file">Importer un fichier .hushstation.json…</string>
+    <string name="scanner_menu_import_link">Ajouter une station avec un lien…</string>
+    <string name="scanner_menu_import_file">Ajouter une station depuis un fichier…</string>
     <string name="scanner_show_playlists">Afficher les playlists dans Scanner</string>
     <string name="scanner_menu_edit_playlist">Modifier les paramètres de la playlist…</string>
     <string name="scanner_menu_dial_layout">Disposition du cadran…</string>
     <string name="scanner_menu_settings">Paramètres de Scanner</string>
     <string name="scanner_menu_turn_off">Désactiver Scanner</string>
-    <string name="scanner_import_file_error">Impossible de lire ce fichier .hushstation.json.</string>
+    <string name="scanner_import_file_error">Ce fichier n\'est pas une station HushPod, ou il est endommagé.</string>
 
     <!-- Import station link dialog -->
-    <string name="scanner_import_link_title">Importer un lien de station</string>
-    <string name="scanner_import_link_label">Lien de station ou JSON</string>
-    <string name="scanner_import_link_error">Impossible de lire ce lien de station ou ce JSON.</string>
+    <string name="scanner_import_link_title">Ajouter une station avec un lien</string>
+    <string name="scanner_import_link_label">Lien de la station</string>
+    <string name="scanner_import_link_error">Ce lien de station ne fonctionne pas. Copiez-le en entier et réessayez.</string>
     <string name="scanner_import_link_preview">Aperçu</string>
 
     <!-- Dial layout dialog and the three layouts (also the Settings chips) -->
@@ -174,7 +174,7 @@
     <string name="scanner_settings_section_feel">Ressenti du cadran</string>
     <string name="scanner_settings_dial_layout_description">Choisissez comment passer d’une station à l’autre</string>
     <string name="scanner_settings_sounds">Sons du cadran</string>
-    <string name="scanner_settings_sounds_description">Joue de légers clics et un carillon quand une station est captée</string>
+    <string name="scanner_settings_sounds_description">De légers clics pendant le réglage et un son à l\'arrivée sur une station</string>
     <string name="scanner_settings_haptics">Retour haptique</string>
     <string name="scanner_settings_haptics_description">Vibre à chaque cran du cadran et quand une station est captée</string>
     <string name="scanner_settings_animations">Animations du cadran</string>
@@ -210,7 +210,7 @@
     <string name="scanner_turn_off_body">Les stations et playlists de Scanner restent enregistrées, et vous pouvez réactiver Scanner à tout moment dans Paramètres → Scanner.</string>
     <string name="scanner_turn_off_confirm">Désactiver</string>
     <string name="scanner_tabs_full_title">Les stations Scanner sont prêtes</string>
-    <string name="scanner_tabs_full_body">Votre barre du bas contient déjà 5 onglets personnalisés, nous n’avons donc pas modifié sa disposition. Vous pouvez ajouter Scanner à la barre du bas à tout moment dans Paramètres → Apparence → Navigation, ou gérer les stations dans Paramètres → Scanner.</string>
+    <string name="scanner_tabs_full_body">Votre barre du bas contient déjà 5 onglets personnalisés, nous n’avons donc pas modifié sa disposition. Vous pouvez ajouter Scanner à la barre du bas à tout moment dans Paramètres → Disposition, ou gérer les stations dans Paramètres → Scanner.</string>
     <string name="scanner_tabs_full_customize">Personnaliser les onglets</string>
     <string name="scanner_tabs_full_got_it">Compris</string>
 
@@ -271,4 +271,5 @@
         <item quantity="many">%1$d podcasts en série</item>
         <item quantity="other">%1$d podcasts en série</item>
     </plurals>
+    <string name="scanner_layout_thumb_arc">Grand cadran</string>
 </resources>

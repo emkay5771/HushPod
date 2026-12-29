@@ -73,6 +73,7 @@ export class FakeAudioContext {
     this.destination = {};
     this.tones = [];
     this.oscillators = [];
+    this.clips = [];
     FakeAudioContext.last = this;
   }
   createGain() {
@@ -83,9 +84,17 @@ export class FakeAudioContext {
     return { connect: (x) => x };
   }
   createOscillator() {
-    const osc = { frequency: {}, connect: (x) => (osc.to = x), start: (at) => this.tones.push(at), stop() {} };
+    const osc = { frequency: {}, setPeriodicWave: (wave) => (osc.wave = wave), connect: (x) => (osc.to = x), start: (at) => this.tones.push(at), stop() {} };
     this.oscillators.push(osc);
     return osc;
+  }
+  createPeriodicWave(_cosines, sines, options) {
+    return { sines, options };
+  }
+  createBufferSource() {
+    const clip = { connect: (x) => (clip.to = x), start: (at) => (clip.startedAt = at), stop: (at) => (clip.stoppedAt = at ?? "now") };
+    this.clips.push(clip);
+    return clip;
   }
   async resume() {}
 }

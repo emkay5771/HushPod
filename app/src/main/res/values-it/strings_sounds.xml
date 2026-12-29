@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sound_mute_title">Suono per le parole</string>
+    <string name="sound_skip_title">Suono per gli annunci</string>
+    <string name="sound_soft_tone">Tono morbido</string>
+    <string name="sound_soft_tone_about">Più basso e discreto del bip classico</string>
+    <string name="sound_warm_boop">Tono caldo</string>
+    <string name="sound_warm_boop_about">Un tono più rotondo e morbido</string>
+    <string name="sound_classic_bleep">Bip classico</string>
+    <string name="sound_classic_bleep_about">Il bip originale a 1.000 Hz, come in TV</string>
+    <string name="sound_whoosh">Fruscio</string>
+    <string name="sound_whoosh_about">Un soffio leggero che sale</string>
+    <string name="sound_two_note">Due note morbide</string>
+    <string name="sound_two_note_about">Due note delicate che salgono</string>
+    <string name="sound_default">Predefinito · %1$s</string>
+    <string name="sound_quack">Qua qua</string>
+    <string name="sound_quack_about">Di una vera anatra</string>
+    <string name="sound_drop">Goccia d’acqua</string>
+    <string name="sound_drop_about">Due gocce veloci</string>
+    <string name="sound_glass">Vetro</string>
+    <string name="sound_glass_about">Due tocchi leggeri</string>
+    <string name="sound_pluck">Pizzicato</string>
+    <string name="sound_pluck_about">Due corde pizzicate</string>
+    <string name="sound_drum">Tamburo</string>
+    <string name="sound_drum_about">Due colpi leggeri</string>
+    <string name="sound_dial">Manopola</string>
+    <string name="sound_dial_about">Gli scatti della manopola di una radio</string>
+    <string name="sound_static">Fruscio radio</string>
+    <string name="sound_static_about">Tra due stazioni</string>
+    <string name="sound_chord">Accordo caldo</string>
+    <string name="sound_chord_about">Alcune note morbide insieme</string>
+    <string name="sound_own_about">Suono personalizzato</string>
+    <string name="sound_locked">Questo suono è incluso in Plus</string>
+    <string name="sound_add">Aggiungi un suono personalizzato</string>
+    <string name="sound_add_locked">Aggiungere i tuoi suoni è incluso in Plus</string>
+    <string name="sound_see_plans">Vedi piani</string>
+    <string name="sound_play">Riproduci %1$s</string>
+    <string name="sound_more">Altre opzioni per %1$s</string>
+    <string name="sound_rename">Rinomina</string>
+    <string name="sound_name_title">Dai un nome al suono</string>
+    <string name="sound_rename_title">Rinomina il suono</string>
+    <string name="sound_name_label">Nome del suono</string>
+</resources>

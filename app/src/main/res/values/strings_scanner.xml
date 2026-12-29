@@ -61,25 +61,25 @@
     <string name="scanner_a11y_menu">Scanner menu</string>
     <string name="scanner_a11y_enabled">Enabled</string>
     <string name="scanner_menu_reorder_stations">Reorder stations…</string>
-    <string name="scanner_menu_import_link">Import station link…</string>
-    <string name="scanner_menu_import_file">Import .hushstation.json…</string>
+    <string name="scanner_menu_import_link">Add a station from a link…</string>
+    <string name="scanner_menu_import_file">Add a station from a file…</string>
     <string name="scanner_show_playlists">Show playlists on Scanner</string>
     <string name="scanner_menu_edit_playlist">Edit playlist settings…</string>
     <string name="scanner_menu_dial_layout">Dial layout…</string>
     <string name="scanner_menu_settings">Scanner settings</string>
     <string name="scanner_menu_turn_off">Turn off Scanner</string>
-    <string name="scanner_import_file_error">Couldn\'t read that .hushstation.json file.</string>
+    <string name="scanner_import_file_error">That file isn\'t a HushPod station, or it\'s damaged.</string>
 
     <!-- Import station link dialog -->
-    <string name="scanner_import_link_title">Import station link</string>
-    <string name="scanner_import_link_label">Station link or JSON</string>
+    <string name="scanner_import_link_title">Add a station from a link</string>
+    <string name="scanner_import_link_label">Station link</string>
     <string name="scanner_import_link_placeholder" translatable="false">https://hushpod.app/s#…</string>
-    <string name="scanner_import_link_error">Couldn\'t read that station link or JSON.</string>
+    <string name="scanner_import_link_error">That station link doesn\'t work. Copy all of it and try again.</string>
     <string name="scanner_import_link_preview">Preview</string>
 
     <!-- Dial layout dialog and the three layouts (also the Settings chips) -->
     <string name="scanner_dial_layout_title">Dial layout</string>
-    <string name="scanner_layout_thumb_arc" translatable="false">Thumb-Arc Flywheel</string>
+    <string name="scanner_layout_thumb_arc">Big dial</string>
     <string name="scanner_layout_thumb_arc_description">Big corner dial with a radio display and preset bank</string>
     <string name="scanner_layout_jog" translatable="false">Band &amp; Jog-Wheel</string>
     <string name="scanner_layout_jog_description">Radio frequency band with a jog wheel</string>
@@ -174,7 +174,7 @@
     <string name="scanner_settings_section_feel">Tuner feel</string>
     <string name="scanner_settings_dial_layout_description">Choose how you tune between stations</string>
     <string name="scanner_settings_sounds">Tuning sounds</string>
-    <string name="scanner_settings_sounds_description">Play subtle clicks and a lock chime when tuning</string>
+    <string name="scanner_settings_sounds_description">Soft clicks while you tune, and a sound when you land on a station</string>
     <string name="scanner_settings_haptics">Haptic feedback</string>
     <string name="scanner_settings_haptics_description">Vibrate on dial ticks and station lock</string>
     <string name="scanner_settings_animations">Tuning animations</string>
@@ -208,7 +208,7 @@
     <string name="scanner_turn_off_body">Scanner stations and playlists will stay saved, and you can turn Scanner back on anytime in Settings → Scanner.</string>
     <string name="scanner_turn_off_confirm">Turn off</string>
     <string name="scanner_tabs_full_title">Scanner stations are ready</string>
-    <string name="scanner_tabs_full_body">Your bottom bar already has 5 custom tabs, so we kept your layout untouched. You can add Scanner to your bottom bar anytime in Settings → Appearance → Navigation, or manage stations in Settings → Scanner.</string>
+    <string name="scanner_tabs_full_body">Your bottom bar already has 5 custom tabs, so we kept your layout untouched. You can add Scanner to your bottom bar anytime in Settings → Layout, or manage stations in Settings → Scanner.</string>
     <string name="scanner_tabs_full_customize">Customize tabs</string>
     <string name="scanner_tabs_full_got_it">Got it</string>
 

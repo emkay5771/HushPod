@@ -76,13 +76,16 @@
     .view { display: none; flex: 1; min-height: 0; }
     .view.active { display: flex; animation: fade 0.3s; }
     .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; letter-spacing: -0.02em; }
+    .wordmark { display: flex; align-items: flex-start; gap: 2px; }
+    .plus-mark { display: block; width: 22px; height: 22px; margin-top: -5px; flex-shrink: 0; }
+    .plus-mark svg { display: block; }
     .brand img { width: 30px; height: 30px; border-radius: 9px; }
 
     /* Offering the app on a phone, and linking */
     .pair-view { align-items: center; justify-content: center; padding: 24px; overflow-y: auto; background: radial-gradient(ellipse 65% 50% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%); }
     .app-card { width: 100%; max-width: 420px; margin: auto; padding: 32px 28px; background: var(--card); border: 1px solid var(--border); border-radius: 24px; box-shadow: var(--shadow); text-align: center; }
     .app-card img { width: 72px; height: 72px; border-radius: 18px; margin-bottom: 18px; }
-    .app-card .btn { display: block; margin-top: 24px; padding: 13px 18px; font-size: 15px; text-decoration: none; }
+    .app-card .btn { display: block; width: 100%; margin-top: 24px; padding: 13px 18px; font-size: 15px; text-decoration: none; }
     .app-card .needs { margin-top: 10px; font-size: 13px; }
     .app-card .link { margin-top: 12px; padding: 10px; }
     .pair-card { width: 100%; max-width: 820px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; background: var(--card); border: 1px solid var(--border); border-radius: 24px; box-shadow: var(--shadow); overflow: hidden; }
@@ -128,9 +131,10 @@
     .rail { gap: 18px; border-right: 1px solid var(--border); }
     .side { gap: 10px; border-left: 1px solid var(--border); }
     .no-side .side { display: none; }
-    .sync-card { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; font-size: 12.5px; line-height: 1.4; }
+    .sync-card { display: flex; align-items: center; gap: 8px; padding: 10px 4px 10px 8px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; font-size: 12.5px; line-height: 1.4; }
     .sync-card div { min-width: 0; flex: 1; }
     .sync-card strong, .sync-card span { display: block; }
+    .sync-card strong { letter-spacing: -0.02em; }
     .sync-card span { color: var(--muted); font-size: 11.5px; }
     .sync-refresh { width: 30px; height: 30px; color: var(--muted); }
     .sync-refresh svg { width: 16px; height: 16px; }
@@ -138,10 +142,11 @@
     .dot { width: 8px; height: 8px; margin-left: 4px; flex-shrink: 0; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 4px color-mix(in srgb, var(--muted) 20%, transparent); transition: background 0.3s, box-shadow 0.3s; }
     .dot.ok { background: #34d399; box-shadow: 0 0 0 4px color-mix(in srgb, #34d399 20%, transparent); }
     .nav { display: flex; flex-direction: column; gap: 3px; }
-    .nav-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 9px 11px; border-radius: 10px; font-size: 13.5px; font-weight: 500; color: var(--muted); text-align: left; transition: color 0.15s, background 0.15s; }
+    .nav-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 11px; border-radius: 10px; font-size: 13.5px; font-weight: 500; color: var(--muted); text-align: left; transition: color 0.15s, background 0.15s; }
     .nav-item:hover { background: var(--mid); color: var(--fg); }
     .nav-item.active { background: var(--accent-box); color: var(--on-accent-box); font-weight: 600; }
-    .count { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .nav-icon { width: 18px; height: 18px; flex-shrink: 0; }
+    .count { margin-left: auto; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
     .rail h2 { padding: 0 11px; margin-bottom: 6px; font-size: 12px; color: var(--muted); }
     .show-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; border-radius: 10px; font-size: 13px; text-align: left; }
     .show-item:hover, .show-item.active { background: var(--mid); }
@@ -254,23 +259,28 @@
     .ep-show button { color: var(--accent); font-weight: 600; text-align: left; }
     .ep-show button:hover { text-decoration: underline; }
     .hero h1 { margin: 6px 0 10px; }
-    #tab-player .hero h1 { font-size: 27px; }
+    #tab-player .hero h1 { margin: 4px 0 10px; font-size: 27px; }
+    #tab-player .big { width: 112px; }
+    /* The controls stay put, and only the panels under them scroll. */
+    #tab-player.active { height: 100%; }
+    .now-playing { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
     .notice { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 14px 16px; background: var(--card); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 16px; font-size: 13.5px; line-height: 1.5; animation: rise 0.3s var(--ease); }
     .notice p { flex: 1; min-width: 200px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px 22px; }
-    .player-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 20px; align-items: center; }
+    .player-card { position: relative; z-index: 3; padding: 18px 22px 16px; }
+    .player-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; margin-top: 6px; }
     .play-btn { width: 62px; height: 62px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; flex-shrink: 0; box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 30%, transparent); transition: background 0.15s, transform 0.15s; }
     .play-btn:hover:not(:disabled) { background: var(--accent-hover); transform: scale(1.04); }
     .play-btn:active:not(:disabled) { transform: scale(0.96); }
     .play-btn svg { grid-area: 1 / 1; width: 27px; height: 27px; transition: opacity 0.15s, transform 0.2s var(--ease); }
     .play-btn .i-pause, .playing .play-btn .i-play { opacity: 0; transform: scale(0.7); }
     .playing .play-btn .i-pause { opacity: 1; transform: none; }
-    .transport { display: flex; align-items: center; gap: 8px; }
+    .transport { grid-column: 2; display: flex; align-items: center; gap: 8px; }
     .skip-btn { width: 46px; height: 46px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; color: var(--fg); transition: background 0.15s, transform 0.15s; }
     .skip-btn:hover:not(:disabled) { background: var(--mid); }
     .skip-btn:active:not(:disabled) { transform: scale(0.92); }
     .skip-btn svg { width: 34px; height: 34px; }
-    .timeline { position: relative; height: 82px; }
+    .timeline { position: relative; height: 78px; }
     .track { position: absolute; inset: 0; overflow: hidden; background: var(--low); border: 1px solid var(--border); border-radius: 14px; }
     .wave { position: absolute; inset: 0; display: flex; align-items: center; gap: 3px; }
     .wave i { flex: 1; min-width: 1px; height: calc(var(--h) * 1%); border-radius: 2px; background: color-mix(in srgb, var(--muted) 30%, transparent); }
@@ -285,26 +295,59 @@
     .seg.word { background: color-mix(in srgb, var(--word-bar) 72%, transparent); }
     .seg.mark { background: color-mix(in srgb, var(--mark-bar) 32%, transparent); border: dashed var(--mark-bar); border-width: 0 1px; }
     .seg.off { opacity: 0.22; }
-    .filter-bar { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
-    .filter-bar .label { color: var(--muted); font-size: 12px; font-weight: 600; margin-right: 4px; }
-    .pill-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--low); border: 1px solid var(--border); color: var(--muted); transition: background 0.15s, color 0.15s, border-color 0.15s; }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--low); border: 1px solid var(--border); color: var(--muted); transition: background 0.15s, color 0.15s, border-color 0.15s; }
     .pill-toggle:hover { background: var(--mid); color: var(--fg); }
-    .pill-toggle[aria-pressed="true"] { background: var(--ok-bg); color: var(--ok-fg); border-color: transparent; }
-    .pill-toggle[aria-pressed="true"] i { background: var(--ok-fg); }
     .pill-toggle i { width: 7px; height: 7px; border-radius: 50%; background: var(--outline); }
-    .filter-bar select { padding: 5px 8px; font-size: 12px; border-radius: 999px; }
+    .pill-toggle b { font-weight: 600; opacity: 0.75; font-variant-numeric: tabular-nums; }
+    .pill-toggle b:empty { display: none; }
+    /* Lit in the color its marks have on the timeline. */
+    .pill-toggle[aria-pressed="true"] { background: var(--skip-bg); color: var(--skip-fg); }
+    .pill-toggle[aria-pressed="true"] i { background: var(--skip-bar); }
+    .pill-toggle.words[aria-pressed="true"] { background: var(--word-bg); color: var(--word-fg); }
+    .pill-toggle.words[aria-pressed="true"] i { background: var(--word-bar); }
+    .split-pill { position: relative; display: inline-flex; }
+    .split-pill .pill-toggle { padding-right: 9px; border-radius: 999px 0 0 999px; }
+    .pill-more { display: flex; align-items: center; gap: 2px; padding: 7px 8px 7px 9px; border: 1px solid var(--border); border-left-color: color-mix(in srgb, var(--word-fg) 28%, transparent); border-radius: 0 999px 999px 0; background: var(--word-bg); color: var(--word-fg); font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .pill-more:hover { filter: brightness(1.12); }
+    [data-theme="light"] .pill-more:hover { filter: brightness(0.96); }
+    .pill-more svg { width: 15px; height: 15px; }
+    .words[aria-pressed="false"] + .pill-more { background: var(--low); color: var(--muted); border-left-color: var(--border); }
+    .menu { position: absolute; left: 0; top: calc(100% + 8px); z-index: 6; width: 250px; padding: 8px; background: var(--solid); border: 1px solid var(--outline); border-radius: 18px; box-shadow: var(--shadow); animation: rise 0.18s var(--ease); }
+    .menu-note { display: block; padding: 6px 10px; color: var(--muted); font-size: 12px; font-weight: 500; }
+    .menu button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 12px; font-size: 13.5px; text-align: left; }
+    .menu button:hover, .menu button:focus-visible { background: var(--mid); }
+    .menu strong, .menu small { display: block; }
+    .menu strong { font-weight: 600; }
+    .menu small { margin-top: 1px; color: var(--muted); font-size: 12px; }
+    .menu svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--accent); opacity: 0; }
+    .menu [aria-checked="true"] svg { opacity: 1; }
     .current-box { margin-bottom: 14px; }
     .current-box .label { font-size: 11.5px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 4px 6px; }
-    .transcript-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-    .transcript-head h2 { margin: 0; }
-    .transcript-head .tools { gap: 8px; }
-    .transcript-head .input { width: 200px; padding: 7px 12px; font-size: 12.5px; }
-    .transcript-head .btn[aria-pressed="true"] { background: var(--accent-box); border-color: transparent; color: var(--on-accent-box); }
-    .transcript-list { max-height: 360px; margin: 0 -10px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+    .panels { flex: 1; min-height: 270px; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); gap: 18px; }
+    .panels.two { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); }
+    .panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 0; overflow: hidden; animation: fade 0.3s; }
+    .panel > h2 { padding: 18px 20px 10px; }
+    .tabs { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 53px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+    .tabs [role="tablist"] { display: flex; gap: 4px; }
+    .tabs [role="tab"] { padding: 8px 12px; border-radius: 999px; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background 0.15s, color 0.15s; }
+    .tabs [role="tab"]:hover { background: var(--mid); color: var(--fg); }
+    .tabs [aria-selected="true"], .tabs [aria-selected="true"]:hover { background: var(--accent-box); color: var(--on-accent-box); }
+    .tabs .input { width: 158px; padding: 7px 13px; font-size: 12.5px; }
+    .tabs .narrow { display: none; }
+    .pane { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; animation: fade 0.2s; }
+    .scroll { position: relative; flex: 1; min-height: 0; padding: 8px 12px 14px; overflow-y: auto; scrollbar-width: thin; outline: none; }
     .cue { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 8px 10px; border-radius: 10px; font-size: 13.5px; line-height: 1.5; text-align: left; color: var(--muted); }
     .cue:hover { background: var(--mid); color: var(--fg); }
     .cue.now { background: var(--accent-box); color: var(--on-accent-box); font-weight: 500; }
     .cue .time { min-width: 46px; flex-shrink: 0; color: var(--accent); }
+    .speaker { display: block; margin-bottom: 2px; color: var(--accent); font-size: 11.5px; font-weight: 700; }
+    .hidden-word { padding: 1px 8px; border-radius: 7px; background: var(--word-bg); color: var(--word-fg); font-size: 0.86em; font-weight: 600; }
+    .skipped-line { display: flex; align-items: center; gap: 12px; padding: 7px 10px; color: var(--skip-fg); font-size: 12.5px; font-weight: 600; }
+    .skipped-line::after { content: ""; flex: 1; border-top: 1px dashed color-mix(in srgb, var(--skip-fg) 45%, transparent); }
+    .skipped-line .time { min-width: 46px; }
+    .back-to-now { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); box-shadow: var(--shadow); opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s; }
+    .back-to-now.show { opacity: 1; visibility: visible; }
     .chap-tick { position: absolute; top: 0; bottom: 0; width: 1.5px; margin-left: -0.75px; background: color-mix(in srgb, var(--fg) 26%, transparent); pointer-events: none; z-index: 1; }
     .shortcut-list { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 6px; }
     .shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13.5px; }
@@ -315,10 +358,11 @@
     #seekBar:disabled { cursor: default; }
     .timeline:has(#seekBar:focus-visible) .track { outline: 2px solid var(--accent); outline-offset: 3px; }
     .timeline:has(#seekBar:disabled) .playhead { display: none; }
-    .player-meta { grid-column: 2; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 12px; }
-    .times { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-    .times span:first-child { color: var(--fg); font-weight: 600; }
+    .times { display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; gap: 12px; margin-top: 9px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .times :first-child { color: var(--fg); font-weight: 600; }
+    .times :last-child { text-align: right; }
     .controls { display: flex; align-items: center; gap: 8px; }
+    .player-row .controls { grid-column: 3; justify-content: flex-end; }
     .jump { padding: 6px 11px; border-radius: 10px; background: var(--low); border: 1px solid var(--border); color: var(--muted); font-size: 12.5px; font-weight: 600; }
     .jump:hover:not(:disabled) { color: var(--fg); background: var(--mid); }
     .volume { display: flex; align-items: center; gap: 2px; color: var(--muted); }
@@ -329,34 +373,19 @@
     .volume .cross, .volume.off .sound { display: none; }
     .volume.off .cross { display: inline; }
     .volume input { width: 72px; accent-color: var(--accent); }
-    .legend { display: flex; gap: 14px; color: var(--muted); font-size: 11.5px; }
-    .legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; }
-    .legend .skip { background: var(--skip-bar); } .legend .word { background: var(--word-bar); } .legend .mark { background: var(--mark-bar); }
-    .split { display: grid; gap: 20px; }
-    .split.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
-    .split .card { animation: fade 0.3s; }
     .card h2 { margin-bottom: 12px; }
-    .chapters { max-height: 330px; margin: 0 -10px; overflow-y: auto; }
     .chapter { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 8px 10px; border-radius: 10px; font-size: 13.5px; line-height: 1.4; text-align: left; }
     .chapter:hover { background: var(--mid); }
     .chapter.now { background: var(--accent-box); color: var(--on-accent-box); font-weight: 600; }
     .chapter .time { min-width: 46px; flex-shrink: 0; color: var(--accent); }
     .time { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .scroll.notes { padding: 16px 22px; }
     .notes { color: var(--muted); font-size: 13.5px; line-height: 1.62; overflow-wrap: anywhere; }
     .notes p + p { margin-top: 10px; }
     .notes a { color: var(--accent); }
-    .notes.short { max-height: 236px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 65%, transparent); mask-image: linear-gradient(#000 65%, transparent); }
-    #notesMore { margin-top: 10px; }
     .time-link { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
     .time-link:hover { text-decoration: underline; }
-    .filtered { padding: 0; overflow: hidden; }
-    .filtered summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 22px; cursor: pointer; list-style: none; font-size: 14px; font-weight: 700; }
-    .filtered summary::-webkit-details-marker { display: none; }
-    .filtered summary:hover { background: var(--mid); }
-    .filtered summary .sub { flex: 1; font-size: 12.5px; font-weight: 500; text-align: right; }
-    .filtered summary::after { content: ""; width: 7px; height: 7px; flex-shrink: 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform 0.2s; }
-    .filtered[open] summary::after { transform: rotate(225deg) translate(-2px, -2px); }
-    .filtered-list { display: flex; flex-direction: column; gap: 6px; max-height: 380px; padding: 4px 18px 18px; overflow-y: auto; }
+    .filtered-list { display: flex; flex-direction: column; gap: 6px; padding: 12px; }
     .seg-row { display: grid; grid-template-columns: 124px 96px 1fr; align-items: center; gap: 12px; padding: 9px 12px; background: var(--low); border: 1px solid transparent; border-radius: 12px; font-size: 13.5px; text-align: left; }
     .seg-row:hover { background: var(--mid); border-color: var(--border); }
     .seg-row .time { color: var(--muted); }
@@ -381,6 +410,9 @@
     .has-mini .toast { bottom: 84px; }
 
     dialog { margin: auto; width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 40px); padding: 24px; background: var(--solid); color: var(--fg); border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow); overflow-y: auto; }
+    .plan { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; padding: 12px 14px; background: var(--low); border: 1px solid var(--border); border-radius: 14px; }
+    .plan .plus-mark { width: 22px; height: 22px; margin-top: 0; }
+    .plan strong, .plan .sub { display: block; font-size: 13.5px; }
     dialog[open] { animation: rise 0.22s var(--ease); }
     dialog::backdrop { background: rgba(9, 12, 20, 0.65); animation: fade 0.2s; }
     dialog h2 { font-size: 18px; margin-bottom: 6px; }
@@ -396,6 +428,13 @@
     .choice:hover { background: var(--mid); }
     .choice:has(:checked) { background: var(--accent-box); color: var(--on-accent-box); }
     .choice i { width: 14px; height: 14px; border-radius: 5px; background: var(--tint, var(--high)); }
+    .switch-row, .switch-row:hover, .switch-row:has(:checked) { justify-content: space-between; gap: 16px; margin-top: 18px; padding: 0; background: none; color: inherit; }
+    .switch-row strong, .switch-row .sub { display: block; margin: 0; }
+    .switch-row strong { font-size: 13px; font-weight: 600; }
+    .switch-row input { appearance: none; position: relative; flex: none; width: 42px; height: 24px; margin: 0; border-radius: 999px; background: var(--high); cursor: pointer; transition: background 0.15s; }
+    .switch-row input::before { content: ""; position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform 0.15s, background 0.15s; }
+    .switch-row input:checked { background: var(--accent); }
+    .switch-row input:checked::before { transform: translateX(18px); background: var(--card); }
     .choice input, .swatch input { accent-color: var(--accent); }
     .swatches { display: flex; gap: 10px; }
     .swatch { width: 36px; height: 36px; margin: 0 !important; border-radius: 12px; background: var(--tint); cursor: pointer; }
@@ -421,8 +460,20 @@
       #view-player.active, .no-side #view-player.active { grid-template-columns: 232px minmax(0, 1fr); }
       .side { display: none; }
     }
+    @media (min-width: 781px) and (max-width: 1330px) {
+      .now-playing { gap: 14px; }
+      #tab-player .big { width: 92px; border-radius: 18px; }
+      .timeline { height: 64px; }
+      .player-row { gap: 8px; }
+      .filter-bar { flex-wrap: nowrap; gap: 6px; }
+      .filter-bar i, #wordModeName, .volume input { display: none; }
+      .pill-toggle { padding: 7px 9px; }
+      .split-pill .pill-toggle { padding-right: 7px; }
+      .pill-more { padding: 7px 5px; }
+      .panels.two { grid-template-columns: minmax(0, 1fr) 224px; }
+      .tabs .input { width: 112px; }
+    }
     @media (max-width: 960px) {
-      .split.two { grid-template-columns: minmax(0, 1fr); }
       .stage { padding: 24px 22px 32px; }
     }
     @media (max-width: 780px) {
@@ -436,11 +487,13 @@
       .sync-card { padding: 0; border: none; background: none; max-width: 42%; font-size: 12px; }
       .sync-card strong, #railShows { display: none; }
       .rail-foot { margin: 0; }
-      #settingsBtn { width: auto; padding: 8px 10px; }
+      #settingsBtn { width: 40px; padding: 8px; justify-content: center; }
+      #settingsBtn span { display: none; }
       #shortcutsBtn { display: none; }
       .nav { order: 3; flex: 1 0 100%; flex-direction: row; gap: 2px; }
-      .nav-item { justify-content: center; padding: 9px 2px; font-size: 12.5px; white-space: nowrap; }
-      .nav .nav-item { flex: 1 1 auto; }
+      .nav-item { white-space: nowrap; }
+      .nav .nav-item { flex: 1 1 auto; flex-direction: column; gap: 4px; padding: 8px 2px; font-size: 11.5px; }
+      .nav .nav-icon { width: 21px; height: 21px; }
       .nav .count { display: none; }
       .stage { padding: 20px 16px 28px; }
       .tools, .tools .input { width: 100%; }
@@ -448,15 +501,27 @@
       .big { width: 92px; font-size: 32px; border-radius: 16px; }
       .hero { gap: 16px; align-items: flex-start; }
       .hero h1, #tab-player .hero h1 { font-size: 20px; }
+      #tab-player .big { width: 92px; }
       .card { padding: 18px 16px; }
-      .player-card { gap: 14px; justify-items: center; grid-template-columns: minmax(0, 1fr); }
-      .player-card .timeline { width: 100%; order: -1; height: 72px; }
-      .player-card .player-meta { grid-column: 1; width: 100%; }
-      .legend { flex-basis: 100%; justify-content: center; }
-      .filtered { padding: 0; }
-      .filtered summary { padding: 16px; flex-wrap: wrap; }
-      .filtered summary .sub { order: 3; flex-basis: 100%; text-align: left; }
-      .filtered-list { padding: 0 10px 12px; }
+      #panel { padding: 0; }
+      #tab-player.active { height: auto; }
+      .now-playing { flex: none; }
+      .player-card { padding: 16px 14px 14px; }
+      .player-row { grid-template-columns: minmax(0, 1fr) auto; gap: 12px 8px; }
+      .player-row .transport { grid-column: 1 / -1; grid-row: 1; justify-content: center; gap: 18px; }
+      .player-row .controls { grid-column: 2; }
+      .filter-bar { flex-wrap: nowrap; gap: 6px; }
+      #wordModeName { display: none; }
+      .pill-toggle { padding: 8px 9px; }
+      .split-pill .pill-toggle { padding-right: 7px; }
+      .pill-more { padding: 8px 6px 8px 5px; }
+      .menu { left: -90px; }
+      .panels, .panels.two { flex: none; min-height: 0; display: block; }
+      .tabs { overflow-x: auto; scrollbar-width: none; }
+      .tabs .input { display: none; }
+      .tabs .wide { display: none; }
+      .tabs .narrow { display: inline; }
+      .scroll { max-height: 62vh; }
       .seg-row { grid-template-columns: 1fr auto; gap: 4px 10px; }
       .seg-row > :last-child { grid-column: 1 / -1; }
       .grid { grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); gap: 16px 12px; }
@@ -482,6 +547,15 @@
   <div class="offline-banner" id="offlineBanner" role="status" hidden>You're offline. Reconnect to play more episodes.</div>
   <audio id="audioEl" preload="none" crossorigin="anonymous"></audio>
 
+  <section class="view pair-view" id="view-problem">
+    <div class="app-card">
+      <img src="./icon.svg" alt="" />
+      <h1>HushPod couldn't start</h1>
+      <p class="sub" style="margin-top:8px;">Something in this browser stopped part of the page from loading. It's usually an ad blocker. Turn it off for this page, then try again.</p>
+      <button class="btn primary" id="reloadBtn" type="button">Try again</button>
+    </div>
+  </section>
+
   <section class="view pair-view" id="view-app">
     <div class="app-card">
       <img src="./icon.svg" alt="" />
@@ -506,16 +580,16 @@
           </div>
         </div>
         <div class="time-pill" id="codeTime"></div>
-        <button class="link" id="copyCodeBtn" type="button" disabled>Can't scan? Copy the code</button>
+        <button class="link" id="copyCodeBtn" type="button" disabled>Can't scan? Copy a link</button>
         <p class="sub">No email or password. Your library is encrypted.</p>
       </div>
       <div class="pair-right">
         <div>
           <h1>Link this browser to your phone</h1>
           <ol class="steps">
-            <li><span class="step-num" aria-hidden="true">1</span><span>In HushPod, open <strong>Settings</strong>, then <strong>Synchronization</strong></span></li>
-            <li><span class="step-num" aria-hidden="true">2</span><span>Tap <strong>Link a browser</strong> and scan the QR code</span></li>
-            <li><span class="step-num" aria-hidden="true">3</span><span>Type the 6-digit code from your phone here</span></li>
+            <li><span class="step-num" aria-hidden="true">1</span><span>In HushPod on your phone, open <strong>Settings</strong>, then <strong>Link another device</strong></span></li>
+            <li><span class="step-num" aria-hidden="true">2</span><span>Tap <strong>Scan code</strong> and point it at this screen</span></li>
+            <li><span class="step-num" aria-hidden="true">3</span><span>Type the 6 digits your phone shows</span></li>
           </ol>
         </div>
         <form id="pairForm">
@@ -527,7 +601,7 @@
           <button class="btn primary" id="pairSubmitBtn" type="submit">Link browser</button>
           <p class="status" id="pairStatus" role="status" aria-live="polite"></p>
         </form>
-        <p class="sub pair-foot">You need HushPod on Android with a Plus or Pro plan.</p>
+        <p class="sub pair-foot">You need HushPod for Android with HushPod Plus.</p>
       </div>
     </div>
   </section>
@@ -535,25 +609,25 @@
   <section class="view" id="view-player">
     <div class="mood" id="mood" aria-hidden="true"></div>
     <aside class="rail">
-      <div class="brand"><img src="./icon.svg" alt="" /> HushPod</div>
+      <div class="brand"><img src="./icon.svg" alt="" /><span class="wordmark">HushPod<span class="plus-mark" id="plusMark" role="img" aria-label="HushPod Plus" title="HushPod Plus" hidden><svg viewBox="0 0 96 96" aria-hidden="true"><mask id="plusCut"><rect width="96" height="96" fill="#fff"/><path d="M37 59 59 37" stroke="#000" stroke-width="5" stroke-linecap="round"/></mask><g fill="var(--accent)"><circle cx="10" cy="48" r="6.5"/><rect x="17.5" y="37.5" width="17" height="21" rx="8.5"/><rect x="61.5" y="37.5" width="17" height="21" rx="8.5"/><circle cx="86" cy="48" r="6.5"/></g><rect x="40.5" y="15" width="15" height="66" rx="7.5" fill="var(--ok-fg)" mask="url(#plusCut)"/></svg></span></span></div>
       <div class="sync-card">
         <span class="dot" id="syncDot"></span>
-        <div><strong class="cut" id="syncLabel"></strong><span class="cut" id="syncSub">Connecting…</span></div>
+        <div><strong class="cut">Linked to your phone</strong><span class="cut" id="syncSub">Connecting…</span></div>
         <button class="icon-btn sync-refresh" id="syncNowBtn" type="button" title="Sync now" aria-label="Sync now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button>
       </div>
       <nav class="nav" aria-label="Main">
-        <button class="nav-item" data-tab="player">Now Playing</button>
-        <button class="nav-item active" data-tab="queue">Up Next<span class="count" id="queueCount"></span></button>
-        <button class="nav-item" data-tab="progress">In Progress<span class="count" id="progressCount"></span></button>
-        <button class="nav-item" data-tab="stations">Stations<span class="count" id="stationCount"></span></button>
-        <button class="nav-item" data-tab="library">Library</button>
+        <button class="nav-item" data-tab="player"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4M8 6.5v11M12 9v6M16 4.5v15M20 10v4"/></svg>Now Playing</button>
+        <button class="nav-item active" data-tab="queue"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h16M4 12h10M4 17.5h7"/><path d="M16.5 13.2v7l5-3.5z" fill="currentColor"/></svg>Up Next<span class="count" id="queueCount"></span></button>
+        <button class="nav-item" data-tab="progress"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>In Progress<span class="count" id="progressCount"></span></button>
+        <button class="nav-item" data-tab="stations"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M8 16a5.7 5.7 0 0 1 0-8M16 8a5.7 5.7 0 0 1 0 8M5.2 18.8a9.6 9.6 0 0 1 0-13.6M18.8 5.2a9.6 9.6 0 0 1 0 13.6"/></svg>Stations<span class="count" id="stationCount"></span></button>
+        <button class="nav-item" data-tab="library"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>Library</button>
       </nav>
       <div id="railShows" hidden>
         <h2>Your shows</h2>
         <div id="railShowList"></div>
       </div>
       <div class="rail-foot">
-        <button class="nav-item" id="settingsBtn">Settings</button>
+        <button class="nav-item" id="settingsBtn" aria-label="Settings"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span>Settings</span></button>
         <button class="nav-item" id="shortcutsBtn" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
       </div>
     </aside>
@@ -561,7 +635,7 @@
     <main class="stage" id="stage">
       <div class="tab-panel" id="tab-player">
         <div class="empty" id="nothingPlaying"><p>Nothing is playing. Choose an episode from Up Next, or browse your library.</p><button class="btn primary" id="goToQueueBtn">Go to Up Next</button></div>
-        <div class="stack" id="nowPlaying" hidden>
+        <div class="now-playing" id="nowPlaying" hidden>
           <header class="hero">
             <span class="art big" id="epArt"></span>
             <div>
@@ -574,22 +648,38 @@
             <div class="spinner" id="messageSpinner" aria-hidden="true"></div>
             <p id="playerStatus" role="status" aria-live="polite"></p>
             <button class="btn primary" id="addForFilterBtn" hidden>Add to Up Next</button>
+            <button class="btn primary" id="useFiltersBtn" hidden>Use filters</button>
             <button class="btn" id="playUnfilteredBtn" hidden>Play without filtering</button>
           </div>
           <section class="card player-card" aria-label="Player">
-            <div class="transport">
-              <button class="skip-btn" data-jump="-15" title="Back 15 seconds (←)" aria-label="Back 15 seconds"></button>
-              <button class="play-btn" aria-label="Play"></button>
-              <button class="skip-btn" data-jump="30" title="Forward 30 seconds (→)" aria-label="Forward 30 seconds"></button>
-            </div>
             <div class="timeline" id="timeline">
               <div class="tip" id="tip" aria-hidden="true"></div>
               <div class="track"><div class="wave" id="wave"></div><div class="wave done" id="waveDone"></div><div id="chapTicks"></div><div id="marks"></div></div>
               <div class="playhead"></div>
               <input id="seekBar" type="range" min="0" max="0" value="0" step="1" aria-label="Position in the episode" disabled />
             </div>
-            <div class="player-meta">
-              <div class="times"><span id="timeNow">0:00</span> / <span id="timeTotal">–:––</span></div>
+            <div class="times"><span id="timeNow">0:00</span><span class="cut" id="chapterNow"></span><span id="timeLeft">–:––</span></div>
+            <div class="player-row">
+              <div class="filter-bar" id="filterBar" hidden>
+                <button class="pill-toggle" id="toggleSkipAds" type="button" aria-pressed="true"><i aria-hidden="true"></i>Skip ads<b id="adCount"></b></button>
+                <span class="split-pill" id="wordPill">
+                  <button class="pill-toggle words" id="toggleFilterWords" type="button" aria-pressed="true"><i aria-hidden="true"></i>Filter words<b id="wordCount"></b></button>
+                  <button class="pill-more" id="wordModeBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="wordMenu" title="What you hear instead of a word"><span id="wordModeName"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+                  <span class="menu" id="wordMenu" role="menu" aria-label="When a word is filtered" hidden>
+                    <span class="menu-note" aria-hidden="true">When a word is filtered</span>
+                    <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-mode="match"><span><strong>Same as phone</strong><small id="phoneMode">What you chose in the app</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+                    <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-mode="bleep"><span><strong>Bleep</strong><small>A short tone covers the word</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+                    <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-mode="mute"><span><strong>Mute</strong><small>The word goes silent</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+                    <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-mode="volume_duck"><span><strong>Lower volume</strong><small>The word plays very quietly</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+                    <span class="menu-note">Only changes this browser.</span>
+                  </span>
+                </span>
+              </div>
+              <div class="transport" id="transport">
+                <button class="skip-btn" data-jump="-15" title="Back 15 seconds (←)" aria-label="Back 15 seconds"></button>
+                <button class="play-btn" aria-label="Play"></button>
+                <button class="skip-btn" data-jump="30" title="Forward 30 seconds (→)" aria-label="Forward 30 seconds"></button>
+              </div>
               <div class="controls">
                 <select id="speedSelect" aria-label="Speed" title="Speed">
                   <option value="0.8">0.8×</option>
@@ -598,6 +688,8 @@
                   <option value="1.5">1.5×</option>
                   <option value="1.75">1.75×</option>
                   <option value="2">2×</option>
+                  <option value="2.5">2.5×</option>
+                  <option value="3">3×</option>
                 </select>
                 <div class="volume" id="volumeBox">
                   <button id="muteBtn" type="button" aria-label="Mute" aria-pressed="false" title="Mute (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="sound" d="M16 9a4.2 4.2 0 0 1 0 6"/><path class="cross" d="M16 9.5l5 5m0-5l-5 5"/></svg></button>
@@ -605,45 +697,32 @@
                 </div>
                 <button class="jump" id="pipBtn" type="button" title="Pop out mini player" aria-label="Pop out mini player" hidden><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;" aria-hidden="true"><rect x="3" y="4" width="18" height="15" rx="2"/><rect x="11" y="10" width="8" height="7" rx="1" fill="currentColor" stroke="none"/></svg></button>
               </div>
-              <div class="legend" id="legend"></div>
-            </div>
-            <div class="filter-bar" id="filterBar" hidden>
-              <span class="label">Filters</span>
-              <button class="pill-toggle" id="toggleSkipAds" type="button" aria-pressed="true"><i aria-hidden="true"></i><span>Skip ads</span></button>
-              <button class="pill-toggle" id="toggleFilterWords" type="button" aria-pressed="true"><i aria-hidden="true"></i><span>Filter words</span></button>
-              <select id="wordModeSelect" aria-label="Word filter style" title="Word filter style">
-                <option value="match">Phone setting</option>
-                <option value="bleep">Bleep</option>
-                <option value="mute">Mute</option>
-                <option value="volume_duck">Lower volume</option>
-              </select>
             </div>
           </section>
-          <div class="split" id="episodeInfo">
-            <section class="card" id="chaptersCard" hidden>
-              <h2>Chapters</h2>
-              <div class="chapters" id="chapters"></div>
+          <div class="panels" id="episodeInfo">
+            <section class="card panel" id="panel" aria-label="About this episode">
+              <div class="tabs">
+                <div role="tablist" aria-label="About this episode">
+                  <button role="tab" type="button" id="tab-transcript" data-panel="transcript" aria-controls="panel-transcript">Transcript</button>
+                  <button role="tab" type="button" id="tab-chapters" data-panel="chapters" aria-controls="panel-chapters">Chapters</button>
+                  <button role="tab" type="button" id="tab-notes" data-panel="notes" aria-controls="panel-notes">Notes</button>
+                  <button role="tab" type="button" id="tab-filtered" data-panel="filtered" aria-controls="panel-filtered" aria-label="What was filtered"><span class="wide">What was filtered</span><span class="narrow">Filtered</span></button>
+                </div>
+                <input class="input" id="transcriptSearch" type="search" placeholder="Search" aria-label="Search the transcript" />
+              </div>
+              <div class="pane" id="panel-transcript" role="tabpanel" aria-labelledby="tab-transcript">
+                <div class="scroll" id="transcriptList" tabindex="-1"></div>
+                <button class="btn back-to-now" id="backToNowBtn" type="button">Back to now</button>
+              </div>
+              <div class="pane" id="panel-chapters" role="tabpanel" aria-labelledby="tab-chapters"><div class="scroll chapters"></div></div>
+              <div class="pane" id="panel-notes" role="tabpanel" aria-labelledby="tab-notes"><div class="scroll notes" id="notes"></div></div>
+              <div class="pane" id="panel-filtered" role="tabpanel" aria-labelledby="tab-filtered"><div class="scroll filtered-list" id="filteredList"></div></div>
             </section>
-            <section class="card" id="notesCard" hidden>
-              <h2>Episode notes</h2>
-              <div class="notes short" id="notes"></div>
-              <button class="link" id="notesMore" type="button">Show more</button>
+            <section class="card panel" id="chaptersCard" aria-label="Chapters">
+              <h2>Chapters</h2>
+              <div class="scroll chapters"></div>
             </section>
           </div>
-          <section class="card" id="transcriptCard" hidden>
-            <div class="transcript-head">
-              <h2>Transcript</h2>
-              <div class="tools">
-                <input class="input" id="transcriptSearch" type="search" placeholder="Search transcript" aria-label="Search transcript" />
-                <button class="btn" id="transcriptFollowBtn" type="button" aria-pressed="true">Follow</button>
-              </div>
-            </div>
-            <div class="transcript-list" id="transcriptList"></div>
-          </section>
-          <details class="card filtered" id="filtered" hidden>
-            <summary><span id="filteredTitle"></span><span class="sub" id="filteredHint"></span></summary>
-            <div class="filtered-list" id="filteredList"></div>
-          </details>
         </div>
       </div>
 
@@ -733,7 +812,7 @@
     <form id="deviceForm">
       <h2 id="deviceTitle">Settings</h2>
       <p class="sub" id="deviceSync"></p>
-      <p class="sub" id="hoursMeta"></p>
+      <div class="plan" id="plan" hidden><span class="plus-mark" id="planMark" hidden><svg viewBox="0 0 96 96" aria-hidden="true"><mask id="planCut"><rect width="96" height="96" fill="#fff"/><path d="M37 59 59 37" stroke="#000" stroke-width="5" stroke-linecap="round"/></mask><g fill="var(--accent)"><circle cx="10" cy="48" r="6.5"/><rect x="17.5" y="37.5" width="17" height="21" rx="8.5"/><rect x="61.5" y="37.5" width="17" height="21" rx="8.5"/><circle cx="86" cy="48" r="6.5"/></g><rect x="40.5" y="15" width="15" height="66" rx="7.5" fill="var(--ok-fg)" mask="url(#planCut)"/></svg></span><div><strong id="planName"></strong><span class="sub" id="planDetails"></span></div></div>
       <label for="deviceName">This browser's name</label>
       <input class="input" id="deviceName" type="text" maxlength="60" autocomplete="off" />
       <label for="themeSelect">Colors</label>
@@ -742,6 +821,7 @@
         <option value="light">Light</option>
         <option value="system">Same as this device</option>
       </select>
+      <label class="choice switch-row"><span><strong>Play right away</strong><span class="sub">Don't wait for episodes your phone hasn't filtered yet. They play without filters.</span></span><input type="checkbox" role="switch" id="playRightAway" /></label>
       <p class="status" id="deviceNote" role="status"></p>
       <div class="dialog-actions" style="margin-top:8px;">
         <button class="btn danger" type="button" id="unlinkBtn">Unlink</button>
@@ -802,6 +882,7 @@
     </div>
   </dialog>
 
+  <script src="./src/loadCheck.js"></script>
   <script type="module" src="./src/app.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filterSummary, formatDay, formatLength, formatTime, linkProblem, segmentKind, segmentLine, segmentName, skippedText } from "../src/labels.js";
+import { filterBadge, formatDay, formatLength, formatTime, linkProblem, planInfo, segmentKind, segmentLine, segmentName, skippedLine, skippedText } from "../src/labels.js";
 import { chaptersIn, readChapters, splitTimes } from "../src/showNotes.js";
 
 const skip = (label, seconds = 60, extra = {}) => ({ start_ms: 0, end_ms: seconds * 1000, action: "skip", label, ...extra });
@@ -12,15 +12,6 @@ test("the scan's internal names never reach the listener", () => {
   assert.equal(skippedText(skip("Membership Pitch", 95)), "Skipped a membership pitch (1:35)");
   assert.equal(skippedText(skip("DAI Ad Break", 30, { unchecked: true })), "Skipped a part your phone hasn't checked (0:30)");
   assert.equal(segmentName(skip("House Promo")), "Show promo, skipped");
-});
-
-test("the summary counts parts, words and possible ads", () => {
-  assert.deepEqual(filterSummary([]), []);
-  const words = ["bleep", "mute", "micro_skip", "volume_duck"].map((action) => ({ start_ms: 0, end_ms: 500, action }));
-  const got = filterSummary([skip("a", 60), skip("b", 45), ...words, { start_ms: 0, end_ms: 9000, action: "mark" }]);
-  assert.deepEqual(got.map((s) => s.text), ["2 parts skipped (1:45)", "Words filtered in 4 places", "1 possible ad, not skipped"]);
-  assert.equal(filterSummary([skip("a")])[0].text, "1 part skipped (1:00)");
-  assert.equal(segmentKind({ action: "something new" }), null);
 });
 
 test("times, lengths and days read naturally", () => {
@@ -67,4 +58,40 @@ test("chapters are read from notes only when the lines really are a list of time
 test("a chapters file that isn't one gives no chapters", () => {
   assert.deepEqual(readChapters({ chapters: [{ startTime: 0, title: "A" }, { startTime: 9.5, title: "B" }, { startTime: 20, title: "Hidden", toc: false }] }), [{ seconds: 0, title: "A" }, { seconds: 9.5, title: "B" }]);
   for (const bad of [null, {}, { chapters: "x" }, { chapters: [null, { startTime: "1", title: "A" }] }]) assert.deepEqual(readChapters(bad), []);
+});
+
+test("the badge says which filter is off", () => {
+  const badge = (skipAds, filterWords) => filterBadge("matched", { skipAds, filterWords }).text;
+  assert.deepEqual([badge(true, true), badge(true, false), badge(false, true), badge(false, false)], ["Filtered", "Words not filtered", "Ads not skipped", "Filters off"]);
+  assert.deepEqual([filterBadge("unscanned").text, filterBadge("error").text], ["Not filtered", "Couldn't load"]);
+});
+
+test("the list says what plays when a filter is off or changed here", () => {
+  const word = { start_ms: 0, end_ms: 500, action: "bleep" };
+  assert.equal(segmentLine(word, { wordMode: "mute" }).action, "Muted");
+  assert.deepEqual([segmentLine(word, { filterWords: false }).action, segmentLine(word, { filterWords: false }).kind], ["Plays", "off"]);
+  assert.equal(segmentLine({ start_ms: 0, end_ms: 9000, action: "mark" }, { skipAds: false }).action, "Not skipped");
+});
+
+test("the transcript names what was skipped", () => {
+  const line = (seconds, label, extra) => skippedLine({ start_ms: 0, end_ms: seconds * 1000, label, ...extra });
+  assert.equal(line(60, "DAI Ad Break"), "1 min of ads skipped");
+  assert.equal(line(45), "45 sec of ads skipped");
+  assert.equal(line(40, "Intro / Outro"), "Intro or outro skipped (40 sec)");
+});
+
+test("the plan is named the way the app names it", () => {
+  const now = new Date(2026, 11, 29);
+  const base = { planId: "plus", status: "ACTIVE", isTrial: false, autoRenewing: true, periodEndEpochSec: new Date(2026, 11, 31, 12).getTime() / 1000, remainingSeconds: 3600 };
+  const day = new Date(2026, 11, 31, 12).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  assert.deepEqual(planInfo(base, now), { active: true, name: "HushPod Plus Standard", details: [`Renews ${day}`, "1 hour of cloud filtering left"] });
+  assert.deepEqual(planInfo({ ...base, isTrial: true, autoRenewing: false, planId: "pro" }, now).name, "HushPod Plus Pro, free trial");
+  assert.equal(planInfo({ ...base, autoRenewing: false }, now).details[0], `Ends ${day}`);
+  assert.deepEqual(planInfo({ planId: "free", status: "EXPIRED", remainingSeconds: 0 }), { active: false, name: "Free", details: [] });
+  assert.equal(planInfo({ planId: "topup", status: "ACTIVE", remainingSeconds: 7200 }).active, false);
+  assert.equal(planInfo(undefined).active, false);
+});
+
+test("an action from a newer app isn't shown as something it isn't", () => {
+  assert.equal(segmentKind({ action: "something new" }), null);
 });

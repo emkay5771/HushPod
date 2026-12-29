@@ -238,7 +238,7 @@ fun rememberAudioCheckAction(
     }
 }
 
-/** The confirmation for an audio-check [outcome] (translated; HushCastAnalyze.message is English only). */
+/** The confirmation for an audio-check [outcome]. */
 fun audioCheckMessageRes(outcome: HushCastAnalyze.Outcome): Int = when (outcome) {
     HushCastAnalyze.Outcome.SENT_TO_WORKER -> R.string.lineup_check_sent_to_worker
     HushCastAnalyze.Outcome.STARTED_ON_DEVICE -> R.string.lineup_check_started_on_device

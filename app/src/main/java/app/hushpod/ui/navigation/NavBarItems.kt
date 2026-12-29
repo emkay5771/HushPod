@@ -29,17 +29,16 @@ enum class NavBarItems(
     val icon: ImageVector,
     /** D7: outlined, for tabs that aren't selected. */
     val unselectedIcon: ImageVector,
-    val navKey: NavKey,
-    val displayTitle: String
+    val navKey: NavKey
 ) {
-    HOME(R.string.route_home, Icons.Rounded.Home, Icons.Outlined.Home, Home, "Home"),
-    SCANNER(R.string.route_scanner, Icons.Rounded.Radio, Icons.Outlined.Radio, Scanner, "Scanner"),
-    DISCOVER(R.string.route_discover, Icons.Rounded.Explore, Icons.Outlined.Explore, Discover, "Discover"),
-    LIBRARY(R.string.route_library, Icons.Rounded.CollectionsBookmark, Icons.Outlined.CollectionsBookmark, Library, "Library"),
-    NEW_EPISODES(R.string.route_new_episodes, Icons.Rounded.NewReleases, Icons.Outlined.NewReleases, NewEpisodes, "New episodes"),
-    CONTINUE_PLAYING(R.string.route_continue_playing, Icons.Rounded.PauseCircle, Icons.Outlined.PauseCircle, ContinuePlaying, "Continue playing"),
-    DOWNLOADS(R.string.route_downloads, Icons.Rounded.DownloadForOffline, Icons.Outlined.DownloadForOffline, Downloads, "Downloads"),
-    HISTORY(R.string.route_history, Icons.Rounded.History, Icons.Outlined.History, History, "History");
+    HOME(R.string.route_home, Icons.Rounded.Home, Icons.Outlined.Home, Home),
+    SCANNER(R.string.route_scanner, Icons.Rounded.Radio, Icons.Outlined.Radio, Scanner),
+    DISCOVER(R.string.route_discover, Icons.Rounded.Explore, Icons.Outlined.Explore, Discover),
+    LIBRARY(R.string.route_library, Icons.Rounded.CollectionsBookmark, Icons.Outlined.CollectionsBookmark, Library),
+    NEW_EPISODES(R.string.route_new_episodes, Icons.Rounded.NewReleases, Icons.Outlined.NewReleases, NewEpisodes),
+    CONTINUE_PLAYING(R.string.route_continue_playing, Icons.Rounded.PauseCircle, Icons.Outlined.PauseCircle, ContinuePlaying),
+    DOWNLOADS(R.string.route_downloads, Icons.Rounded.DownloadForOffline, Icons.Outlined.DownloadForOffline, Downloads),
+    HISTORY(R.string.route_history, Icons.Rounded.History, Icons.Outlined.History, History);
 
     companion object {
         val DEFAULT_ITEMS = listOf(HOME, SCANNER, DISCOVER, LIBRARY)

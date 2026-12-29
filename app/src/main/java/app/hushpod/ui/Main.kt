@@ -1,5 +1,9 @@
 package app.hushpod.ui
 
+import app.hushpod.ui.websync.PlusAnnouncements
+import app.hushpod.ui.websync.PendingBrowserLink
+import app.hushpod.ui.route.settings.pane.SettingsListenKey
+import app.hushpod.billing.HushCastCloudFeature
 import android.annotation.SuppressLint
 import android.os.Parcelable
 import androidx.compose.animation.AnimatedContent
@@ -97,8 +101,7 @@ import app.hushpod.ui.navigation.Settings
 import app.hushpod.ui.navigation.isBottomBar
 import app.hushpod.ui.route.settings.SettingsPane
 import app.hushpod.ui.route.settings.SettingsPaneKey
-import app.hushpod.ui.route.settings.pane.AppearanceSettingsSection
-import app.hushpod.ui.route.settings.pane.SettingsAppearanceKey
+import app.hushpod.ui.route.settings.pane.SettingsLayoutKey
 import app.hushpod.ui.scanner.StationEditorSheet
 import app.hushpod.ui.scanner.StationImportSheet
 import app.hushpod.ui.scanner.StationShareSheet
@@ -792,7 +795,7 @@ fun Main(
                                 listDetailNavigator.navigateTo(
                                     pane = ThreePaneScaffoldRole.Primary,
                                     contentKey = DetailPaneKey.SettingsKey(
-                                        SettingsAppearanceKey(AppearanceSettingsSection.NAVIGATION)
+                                        SettingsLayoutKey()
                                     )
                                 )
                             }
@@ -814,6 +817,31 @@ fun Main(
         }
 
         SwipeQueuePromptDialogHost()
+
+        if (HushCastCloudFeature.enabled) {
+            fun openListening() {
+                scope.launch {
+                    if (backStack.lastOrNull() !is Settings) backStack.add(Settings)
+                    listDetailNavigator.navigateTo(
+                        pane = ThreePaneScaffoldRole.Primary,
+                        contentKey = DetailPaneKey.SettingsKey(SettingsListenKey())
+                    )
+                }
+            }
+            val settingUp = backStack.any { it is Oobe }
+            // The announcement is for people who used HushPod before Plus, not for someone who just set it up.
+            LaunchedEffect(settingUp) { if (settingUp) settingsRepository.hushCast.finishPlusLaunch() }
+            LaunchedEffect(PendingBrowserLink.code, settingUp) {
+                if (PendingBrowserLink.code != null && !settingUp) {
+                    vm.showMediaPlayerBottomSheet.value = false
+                    openListening()
+                }
+            }
+            PlusAnnouncements(
+                quiet = !settingUp && PendingBrowserLink.code == null && !fiveTabHintPending,
+                onOpenListen = ::openListening
+            )
+        }
     }
 
     SnackbarHost(
@@ -889,7 +917,7 @@ private fun ThreePaneScaffoldPaneScope.DetailPane(
                             text = if (isSettings) {
                                 "Choose a category from the list to customize HushPod."
                             } else {
-                                "Choose any show or episode from the list to view details, chapters, and HushPod AI status."
+                                "Choose any show or episode from the list to see its details and chapters."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

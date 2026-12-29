@@ -1,8 +1,11 @@
 package app.hushpod.api.sync.websync
 
+import app.hushpod.PackSound
+import app.hushpod.SoundChoice
 import app.hushpod.automute.dsp.AdAutoSkipScope
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.AdWindow
+import app.hushpod.automute.dsp.BleepStyle
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.dsp.MuteWindow
 import org.junit.Assert.assertEquals
@@ -37,5 +40,12 @@ class WebSyncScansTest {
             MuteWindow(2_000, 2_400, "allowed", actionMode = MuteActionMode.BEEP, enabled = false),
         )
         assertEquals("1000 bleep", actions(AdPolicyMode.OFF, mutes = mutes))
+    }
+
+    @Test
+    fun theBrowserGetsTheNameOfTheSound_andTheSoftToneForAddedOnes() {
+        assertEquals(listOf("soft", "warm", "classic"), BleepStyle.entries.map { WebSyncScans.soundFor(SoundChoice.Tone(it)) })
+        assertEquals("quack", WebSyncScans.soundFor(SoundChoice.Pack(PackSound.QUACK)))
+        assertEquals("soft", WebSyncScans.soundFor(SoundChoice.Own("content://bell")))
     }
 }

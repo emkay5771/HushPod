@@ -61,19 +61,19 @@
     <string name="scanner_a11y_menu">Scanner menüsü</string>
     <string name="scanner_a11y_enabled">Etkin</string>
     <string name="scanner_menu_reorder_stations">İstasyonları yeniden sırala…</string>
-    <string name="scanner_menu_import_link">İstasyon bağlantısını içe aktar…</string>
-    <string name="scanner_menu_import_file">.hushstation.json içe aktar…</string>
+    <string name="scanner_menu_import_link">Bağlantıyla istasyon ekle…</string>
+    <string name="scanner_menu_import_file">Dosyadan istasyon ekle…</string>
     <string name="scanner_show_playlists">Çalma listelerini Scanner’da göster</string>
     <string name="scanner_menu_edit_playlist">Çalma listesi ayarlarını düzenle…</string>
     <string name="scanner_menu_dial_layout">Kadran düzeni…</string>
     <string name="scanner_menu_settings">Scanner ayarları</string>
     <string name="scanner_menu_turn_off">Scanner’ı kapat</string>
-    <string name="scanner_import_file_error">Bu .hushstation.json dosyası okunamadı.</string>
+    <string name="scanner_import_file_error">Bu dosya bir HushPod istasyonu değil veya bozuk.</string>
 
     <!-- Import station link dialog -->
-    <string name="scanner_import_link_title">İstasyon bağlantısını içe aktar</string>
-    <string name="scanner_import_link_label">İstasyon bağlantısı veya JSON</string>
-    <string name="scanner_import_link_error">Bu istasyon bağlantısı veya JSON okunamadı.</string>
+    <string name="scanner_import_link_title">Bağlantıyla istasyon ekle</string>
+    <string name="scanner_import_link_label">İstasyon bağlantısı</string>
+    <string name="scanner_import_link_error">Bu istasyon bağlantısı çalışmıyor. Tamamını kopyalayıp yeniden deneyin.</string>
     <string name="scanner_import_link_preview">Önizleme</string>
 
     <!-- Dial layout dialog and the three layouts (also the Settings chips) -->
@@ -170,7 +170,7 @@
     <string name="scanner_settings_section_feel">Kadran hissi</string>
     <string name="scanner_settings_dial_layout_description">İstasyonlar arasında nasıl geçeceğinizi seçin</string>
     <string name="scanner_settings_sounds">Kadran sesleri</string>
-    <string name="scanner_settings_sounds_description">Kadranı çevirirken hafif tıklamalar ve istasyon bulununca bir ses çalar</string>
+    <string name="scanner_settings_sounds_description">Ayarlarken hafif tıklamalar, bir istasyona gelince bir ses</string>
     <string name="scanner_settings_haptics">Dokunsal geri bildirim</string>
     <string name="scanner_settings_haptics_description">Kadranın her adımında ve istasyon bulununca titrer</string>
     <string name="scanner_settings_animations">Kadran animasyonları</string>
@@ -204,7 +204,7 @@
     <string name="scanner_turn_off_body">Scanner istasyonları ve çalma listeleri kayıtlı kalır. Scanner’ı istediğiniz zaman Ayarlar → Scanner bölümünden yeniden açabilirsiniz.</string>
     <string name="scanner_turn_off_confirm">Kapat</string>
     <string name="scanner_tabs_full_title">Scanner istasyonları hazır</string>
-    <string name="scanner_tabs_full_body">Alt çubuğunuzda zaten 5 özel sekme olduğu için düzeninizi değiştirmedik. Scanner’ı istediğiniz zaman Ayarlar → Görünüm → Navigation bölümünden alt çubuğa ekleyebilir veya istasyonları Ayarlar → Scanner bölümünden yönetebilirsiniz.</string>
+    <string name="scanner_tabs_full_body">Alt çubuğunuzda zaten 5 özel sekme olduğu için düzeninizi değiştirmedik. Scanner’ı istediğiniz zaman Ayarlar → Düzen bölümünden alt çubuğa ekleyebilir veya istasyonları Ayarlar → Scanner bölümünden yönetebilirsiniz.</string>
     <string name="scanner_tabs_full_customize">Sekmeleri özelleştir</string>
     <string name="scanner_tabs_full_got_it">Anladım</string>
 
@@ -261,4 +261,5 @@
         <item quantity="one">%1$d dizi podcast</item>
         <item quantity="other">%1$d dizi podcast</item>
     </plurals>
+    <string name="scanner_layout_thumb_arc">Büyük kadran</string>
 </resources>

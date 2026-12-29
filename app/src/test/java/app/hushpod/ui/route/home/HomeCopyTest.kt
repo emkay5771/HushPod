@@ -63,7 +63,7 @@ class HomeCopyTest {
             )
         )
         assertEquals(
-            "Playing, HushPod processing",
+            "Playing, filtering",
             episodeRowStateDescription(
                 isPlayed = false, hasProgress = true, isInQueue = false,
                 isDownloaded = false, isDownloading = false, downloadFailed = false,

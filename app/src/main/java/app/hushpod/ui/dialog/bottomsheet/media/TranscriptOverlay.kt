@@ -1,5 +1,7 @@
 package app.hushpod.ui.dialog.bottomsheet.media
 
+import app.hushpod.R
+import androidx.compose.ui.res.stringResource
 import app.hushpod.ui.theme.expressiveMenuShape
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -505,7 +507,7 @@ fun TranscriptOverlay(
                         LoadingIndicator()
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            text = "Transcribing… ${state.progressPercent}%",
+                            text = stringResource(R.string.filter_working, state.progressPercent),
                             style = MaterialTheme.typography.titleMedium
                         )
                     }
@@ -527,7 +529,7 @@ fun TranscriptOverlay(
                         if (action != null) {
                             Spacer(Modifier.height(12.dp))
                             Button(onClick = action) {
-                                Text(if (state.isDownloaded) "Process" else "Download")
+                                Text(if (state.isDownloaded) stringResource(R.string.filter_action) else "Download")
                             }
                         }
                     }

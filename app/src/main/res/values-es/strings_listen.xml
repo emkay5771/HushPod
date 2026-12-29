@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_sync_row_linked">Vinculado a %1$s</string>
+    <plurals name="web_sync_row_linked_many">
+        <item quantity="one">Vinculado a %1$d navegador</item>
+        <item quantity="many">Vinculado a %1$d navegadores</item>
+        <item quantity="other">Vinculado a %1$d navegadores</item>
+    </plurals>
+    <string name="web_sync_paste_action">Pegar el código</string>
+    <string name="web_sync_paste_message">Copia el código en %1$s y pégalo aquí.</string>
+    <string name="plus_launch_message">Filtrar en tu teléfono siempre será gratis. Plus añade algunos extras:</string>
+    <string name="plus_launch_listen">Escucha en tu ordenador y sigue donde lo dejaste</string>
+    <string name="plus_launch_cloud">Episodios filtrados rápido, sin gastar la batería del teléfono</string>
+    <string name="plus_launch_looks">Todos los iconos y temas, incluidos los que crees tú</string>
+    <string name="plus_launch_sounds">Más sonidos para las palabras silenciadas y los anuncios saltados</string>
+    <string name="listen_offer_message">Está incluido en tu plan. Abre %1$s en tu ordenador y escanea el código que aparece. Tus podcasts y tu progreso te acompañan.</string>
+    <string name="listen_offer_action">Configurar</string>
+    <string name="sync_interval">Frecuencia de sincronización</string>
+    <string name="sync_interval_manual">Solo cuando toque Sincronizar ahora</string>
+    <plurals name="sync_interval_minutes">
+        <item quantity="one">Cada %1$d minuto</item>
+        <item quantity="many">Cada %1$d minutos</item>
+        <item quantity="other">Cada %1$d minutos</item>
+    </plurals>
+    <plurals name="sync_interval_hours">
+        <item quantity="one">Cada hora</item>
+        <item quantity="many">Cada %1$d horas</item>
+        <item quantity="other">Cada %1$d horas</item>
+    </plurals>
+    <string name="computer_link_title">¿Conectar con este ordenador?</string>
+    <string name="computer_link_message">%1$s\n\nRecibirá los episodios que filtre.</string>
+    <string name="computer_link_confirm">Conectar</string>
+    <string name="computer_link_error_title">No se pudo conectar</string>
+    <string name="computer_link_error">Ese enlace no es seguro. Vuelve a escanear el código de tu ordenador.</string>
+    <string name="station_link_error">Ese enlace de emisora no funciona. Pide uno nuevo.</string>
+    <string name="station_file_error">No se pudo abrir el archivo de la emisora. Puede estar dañado o ser demasiado grande.</string>
+</resources>

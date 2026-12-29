@@ -61,7 +61,7 @@ class EpisodeAnalysisWorker(
 
         val db = AutoMuteDatabase.getInstance(applicationContext)
         val audioFile = File(audioPath)
-        val displayTitle = episodeTitle.ifBlank { "Episode analysis" }
+        val displayTitle = episodeTitle.ifBlank { "Filtering an episode" }
         val notificationId = NOTIFICATION_ID_BASE + (episodeId.hashCode() and 0x0FFF)
 
         if (inputData.getBoolean(KEY_REALIGN_ONLY, false)) {
@@ -87,7 +87,7 @@ class EpisodeAnalysisWorker(
         return analysisSemaphore.withPermit {
             queuedBehind = countQueuedBehind()
             runCatching {
-                setForeground(createForegroundInfo(notificationId, displayTitle, "Analyzing episode…", 0))
+                setForeground(createForegroundInfo(notificationId, displayTitle, "Filtering…", 0))
             }
 
             val analyzer = AutoMuteAnalyzer(applicationContext, db)
@@ -148,9 +148,9 @@ class EpisodeAnalysisWorker(
                     if (existing?.badge == ReadinessBadge.READY.name) return@withContext
                     val preservedWordMute = existing?.badge == ReadinessBadge.WORD_MUTE_READY.name
                     val label = when {
-                        isPausedBySystem && preservedWordMute -> "Paused ($reasonLabel) — Word-Mute Ready"
+                        isPausedBySystem && preservedWordMute -> "Paused ($reasonLabel) — words ready"
                         isPausedBySystem -> "Paused ($reasonLabel) — resuming"
-                        preservedWordMute -> "Cancelled (Word-Mute Ready)"
+                        preservedWordMute -> "Cancelled (words ready)"
                         else -> "Cancelled"
                     }
                     db.dao().upsertStatus(
@@ -181,7 +181,7 @@ class EpisodeAnalysisWorker(
                         fileSha256 = existing?.fileSha256?.ifBlank { knownSha256 ?: "" } ?: (knownSha256 ?: ""),
                         badge = if (preservedWordMute) ReadinessBadge.WORD_MUTE_READY.name else ReadinessBadge.NOT_PROCESSED.name,
                         progressPercent = if (preservedWordMute) 100 else 0,
-                        stageLabel = if (preservedWordMute) "Ad detection failed (Word-Mute Ready)" else "Analysis failed",
+                        stageLabel = if (preservedWordMute) "Couldn't find ads. Words are still muted" else "Couldn't filter this episode",
                         peakRssMb = existing?.peakRssMb ?: 0,
                         errorMessage = t.message ?: t.javaClass.simpleName
                     )
@@ -255,8 +255,8 @@ class EpisodeAnalysisWorker(
                 )
             }
         val clamped = progress.coerceIn(0, 100)
-        val titleText = episodeTitle.ifBlank { "HushPod Audio Analysis" }
-        val chipText = if (clamped > 0) "$clamped%" else "AI"
+        val titleText = episodeTitle.ifBlank { "Filtering an episode" }
+        val chipText = if (clamped > 0) "$clamped%" else "HushPod"
 
         val builder = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setContentTitle(titleText)
@@ -347,7 +347,7 @@ class EpisodeAnalysisWorker(
                 runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "HushPod On-Device Analysis",
+                    "Filtering on this phone",
                     // Android 16 (API 36) requires IMPORTANCE_DEFAULT+ to promote Live Activity
                     // notifications to the Lock Screen and Always-On Display.
                     NotificationManager.IMPORTANCE_DEFAULT

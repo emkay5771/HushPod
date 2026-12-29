@@ -1,13 +1,16 @@
 package app.hushpod.api.sync.websync
 
+import app.hushpod.SoundChoice
 import app.hushpod.automute.dsp.AdAutoSkipScope
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.AdWindow
+import app.hushpod.automute.dsp.BleepStyle
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.dsp.MuteWindow
 import app.hushpod.automute.dsp.isAutoSkipped
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 /** Turns one scan plus this phone's filter choices into the list of moments the browser acts on. */
 object WebSyncScans {
@@ -31,12 +34,22 @@ object WebSyncScans {
         return JSONArray(out.sortedWith(compareBy({ it.getLong("start_ms") }, { it.getLong("end_ms") })))
     }
 
-    /** A custom sound lives on the phone, so the browser bleeps instead. */
+    /** Which sound a "bleep" makes is sent on its own: see [soundFor]. */
     fun actionFor(mode: MuteActionMode): String = when (mode) {
         MuteActionMode.HARD_SILENCE -> "mute"
         MuteActionMode.VOLUME_DUCK -> "volume_duck"
         MuteActionMode.SAMPLE_DROP_MICRO_SKIP -> "micro_skip"
         MuteActionMode.BEEP, MuteActionMode.CUSTOM_SOUND -> "bleep"
+    }
+
+    /**
+     * The sound to use for "bleep". The browser has the same ones, except sounds the person added.
+     * Browsers that don't know a name play the soft tone.
+     */
+    fun soundFor(choice: SoundChoice): String = when (choice) {
+        is SoundChoice.Pack -> choice.sound.id
+        is SoundChoice.Tone -> choice.style.name.lowercase(Locale.ROOT)
+        is SoundChoice.Own, is SoundChoice.Skip -> BleepStyle.SOFT.name.lowercase(Locale.ROOT)
     }
 
     private fun segment(startMs: Long, endMs: Long, action: String, label: String, confidence: Float): JSONObject =

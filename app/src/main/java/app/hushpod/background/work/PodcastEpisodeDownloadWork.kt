@@ -239,7 +239,7 @@ class PodcastEpisodeDownloadWork(
                     if (effectiveDownloadMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.SKIP_ANALYSIS || !canAnalyzeOnDevice) {
                         app.hushpod.automute.worker.EpisodeAnalysisWorker.cancelEpisode(context, episodeId)
                         if (workerOffFallback) {
-                            noteStatus("Worker is off. Turn it on in Settings to process this episode")
+                            noteStatus("Your computer isn't connected. Turn it on in Settings to filter this episode")
                         }
                     } else {
                         val sha256 = withContext(Dispatchers.IO) {
@@ -263,7 +263,7 @@ class PodcastEpisodeDownloadWork(
                             val chargingOnly = app.hushpod.automute.engine.HushCastPrefs.isAnalyzeOnlyWhileCharging(context)
                             if (isAuto && chargingOnly) {
                                 if (workerOffFallback) {
-                                    noteStatus("Worker is off. This phone will process it while charging")
+                                    noteStatus("Your computer isn't connected. This phone will filter it while charging")
                                 }
                                 app.hushpod.automute.worker.EpisodeAnalysisWorker.enqueueBackgroundCharging(
                                     context = context,
@@ -276,7 +276,7 @@ class PodcastEpisodeDownloadWork(
                                 )
                             } else {
                                 if (workerOffFallback) {
-                                    noteStatus("Worker is off. Processing on this phone")
+                                    noteStatus("Your computer isn't connected. Filtering on this phone")
                                 }
                                 app.hushpod.automute.worker.EpisodeAnalysisWorker.enqueueAnalyzeNow(
                                     context = context,
@@ -376,36 +376,42 @@ class PodcastEpisodeDownloadWork(
         }
     }
 
+    private fun usesCloud(): Boolean =
+        app.hushpod.automute.engine.HushCastPrefs.getWorkerMode(context) == app.hushpod.automute.engine.WorkerMode.HUSHCAST_CLOUD
+
+    private fun failedLabel(): String =
+        if (usesCloud()) "Couldn't filter in the cloud" else "Couldn't filter on your computer"
+
     private fun friendlyWorkerStage(rawStage: String, stage: String? = null): String {
         when (stage?.uppercase()) {
-            "QUEUED" -> return "Queued on worker…"
+            "QUEUED" -> return "Queued…"
             "DOWNLOADING" -> return "Downloading audio…"
             "DECODING" -> return "Preparing audio…"
-            "TRANSCRIBING" -> return "Transcribing speech…"
-            "ALIGNING" -> return "Aligning transcript…"
-            "SPEAKER_ID" -> return "Detecting speakers…"
-            "EMBEDDING" -> return "Analyzing transcript…"
-            "TAGGING" -> return "Scanning for ads…"
-            "SUMMARIZING" -> return "Creating summary & chapters…"
+            "TRANSCRIBING" -> return "Finding words…"
+            "ALIGNING" -> return "Lining up the transcript…"
+            "SPEAKER_ID" -> return "Telling speakers apart…"
+            "EMBEDDING" -> return "Reading the transcript…"
+            "TAGGING" -> return "Finding ads…"
+            "SUMMARIZING" -> return "Writing the summary and chapters…"
             "READY" -> return "Ready"
             "CANCELLED" -> return "Cancelled"
-            "FAILED" -> return "Worker failed"
+            "FAILED" -> return failedLabel()
         }
         val lower = rawStage.lowercase()
         return when {
             "cached" in lower || "matched existing" in lower -> "Ready"
-            "queued" in lower -> "Queued on worker…"
-            "reprocessing" in lower || "submitting" in lower -> "Starting analysis…"
+            "queued" in lower -> "Queued…"
+            "reprocessing" in lower || "submitting" in lower -> "Starting to filter…"
             "downloading" in lower -> "Downloading audio…"
             "decoding" in lower || "acoustic" in lower || "loading whisper" in lower -> "Preparing audio…"
-            "transcrib" in lower -> "Transcribing speech…"
-            "speaker" in lower -> "Detecting speakers…"
-            "embedding" in lower || "ad" in lower || "sponsor" in lower || "classif" in lower -> "Scanning for ads…"
-            "summar" in lower || "chapter" in lower -> "Creating summary & chapters…"
-            "transfer" in lower -> "Saving to phone…"
+            "transcrib" in lower -> "Finding words…"
+            "speaker" in lower -> "Telling speakers apart…"
+            "embedding" in lower || "ad" in lower || "sponsor" in lower || "classif" in lower -> "Finding ads…"
+            "summar" in lower || "chapter" in lower -> "Writing the summary and chapters…"
+            "transfer" in lower -> "Saving to your phone…"
             "finaliz" in lower -> "Finishing up…"
             "ready" in lower -> "Ready"
-            else -> "Analyzing episode…"
+            else -> "Filtering…"
         }
     }
 
@@ -476,7 +482,7 @@ class PodcastEpisodeDownloadWork(
                 val startStage = if (resumeAnalyzing && existing!!.stageLabel.isNotBlank()) {
                     existing.stageLabel
                 } else {
-                    "Starting analysis…"
+                    "Starting to filter…"
                 }
                 onProgressUpdate?.invoke(title, startStage, highestPct)
                 DownloadTracker.update(episodeId, highestPct.toLong(), 100L, startStage)
@@ -605,7 +611,7 @@ class PodcastEpisodeDownloadWork(
                 fun formatEtaShort(etaSec: Int?): String? {
                     val s = etaSec ?: return null
                     if (s <= 0) return null
-                    return if (s < 60) "~${s}s left" else "~${s / 60}m ${s % 60}s left"
+                    return if (s < 60) "~${s}s" else "~${s / 60}m ${s % 60}s"
                 }
 
                 val ready = app.hushpod.automute.desktop.DesktopWorkerClient.pollJobUntilReady(
@@ -640,7 +646,7 @@ class PodcastEpisodeDownloadWork(
                                                 val postReadyPct = maxOf(highestPct, 88 + (dlPct * 7) / 100).coerceIn(88, 95)
                                                 highestPct = postReadyPct
                                                 launch {
-                                                    publishStage(postReadyPct, "Finishing audio download ($dlPct%)…")
+                                                    publishStage(postReadyPct, "Finishing the download ($dlPct%)…")
                                                 }
                                             }
                                         }
@@ -675,7 +681,7 @@ class PodcastEpisodeDownloadWork(
                     } else {
                         null
                     }
-                    val friendlyStage = if (etaText != null && !baseStage.contains("left", ignoreCase = true)) {
+                    val friendlyStage = if (etaText != null) {
                         "${baseStage.trimEnd('…', '.')} • $etaText"
                     } else {
                         baseStage
@@ -690,7 +696,7 @@ class PodcastEpisodeDownloadWork(
                 val earlyPulledOk = if (earlyAudioSha == sha256 && earlyAudioDeferred != null) {
                     if (!earlyAudioDeferred!!.isCompleted) {
                         val dlPct = earlyAudioPct.get()
-                        publishStage(maxOf(highestPct, 88 + (dlPct * 7) / 100), "Finishing audio download ($dlPct%)…")
+                        publishStage(maxOf(highestPct, 88 + (dlPct * 7) / 100), "Finishing the download ($dlPct%)…")
                     }
                     runCatching { earlyAudioDeferred!!.await() }.getOrDefault(false)
                 } else {
@@ -704,7 +710,7 @@ class PodcastEpisodeDownloadWork(
 
                 if (!localAlreadyMatches) {
                     highestPct = maxOf(highestPct, 86)
-                    publishStage(highestPct, "Saving audio to phone…")
+                    publishStage(highestPct, "Saving audio…")
                     var lastStatusUpdateMs = 0L
                     var lastTransferNotifyMs = 0L
                     var lastTransferNotifyPct = highestPct
@@ -735,16 +741,16 @@ class PodcastEpisodeDownloadWork(
                     }
                 }
 
-                publishStage(maxOf(highestPct, 97), "Fetching analysis…")
+                publishStage(maxOf(highestPct, 97), "Getting the results…")
                 val bundle = app.hushpod.automute.desktop.DesktopWorkerClient.fetchBundle(
                     baseUrl = workerUrl,
                     token = token,
                     sha256 = sha256
                 )
-                publishStage(maxOf(highestPct, 99), "Saving to library…")
+                publishStage(maxOf(highestPct, 99), "Saving to your library…")
                 statusChannel.close()
                 statusWriter.join()
-                reportDesktopStatus(99, "Saving to library…")
+                reportDesktopStatus(99, "Saving to your library…")
                 app.hushpod.automute.worker.EpisodeAnalysisWorker.cancelEpisode(context, episodeId)
                 val mutePrecision = app.hushpod.automute.engine.HushCastPrefs.getMuteTimingPrecision(context)
                 app.hushpod.automute.desktop.DesktopWorkerClient.ingestBundleIntoDb(
@@ -826,15 +832,18 @@ class PodcastEpisodeDownloadWork(
                 }
                 Log.w("HushCastDesktop", "Desktop worker offload failed for $episodeId (permanent=$isPermanent): $errMsg", t)
                 if (resetStatusOnError || isPermanent) {
-                    // V10: the worker's own reason on the row, shortened.
                     val jobFailure = t as? app.hushpod.automute.desktop.DesktopWorkerClient.DesktopWorkerJobException
                     val rowLabel = if (isQuota) {
                         context.getString(app.hushpod.R.string.billing_cloud_hours_used_up)
                     } else if (jobFailure != null) {
-                        app.hushpod.automute.desktop.DesktopWorkerStatusText.shortReason(jobFailure.reason)
-                            ?: "Worker failed"
+                        listOfNotNull(
+                            failedLabel(),
+                            // Whoever runs their own computer can act on the reason. Cloud listeners can't.
+                            app.hushpod.automute.desktop.DesktopWorkerStatusText.shortReason(jobFailure.reason)
+                                .takeUnless { usesCloud() }
+                        ).joinToString(". ")
                     } else {
-                        "Desktop/Cloud failed"
+                        failedLabel()
                     }
                     runCatching {
                         autoMuteDb.dao().upsertStatus(
@@ -856,7 +865,7 @@ class PodcastEpisodeDownloadWork(
                                 fileSha256 = current?.fileSha256 ?: "",
                                 badge = app.hushpod.automute.dsp.ReadinessBadge.ANALYZING.name,
                                 progressPercent = current?.progressPercent ?: 0,
-                                stageLabel = "Retrying worker…",
+                                stageLabel = "Trying again…",
                                 errorMessage = errMsg
                             )
                         )

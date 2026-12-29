@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Base64
 
 /** Turning Web Sync on and off, linking a browser, and moving an account from a lost phone. */
 class WebSyncManager(
@@ -17,7 +18,10 @@ class WebSyncManager(
     private val appContext = context.applicationContext
     private val session by lazy { WebSyncSession(appContext) }
 
-    data class QrPayload(val sessionId: String, val webPubKeyBase64: String)
+    data class QrPayload(val sessionId: String, val webPubKeyBase64: String) {
+        /** Kept out of logs. */
+        override fun toString() = "QrPayload"
+    }
 
     /** The code to type in the browser, or why it couldn't be made. */
     data class ApprovalResult(val pairingCode: String?, val expired: Boolean = false)
@@ -71,6 +75,7 @@ class WebSyncManager(
             return false
         }
         WebSyncWorker.cancel(appContext)
+        keyStore.linkedBrowserNames = emptyList()
         return true
     }
 
@@ -82,6 +87,10 @@ class WebSyncManager(
         return res.body.optJSONArray("devices")?.objects().orEmpty()
             .filter { it.optString("role") != PRIMARY_PHONE && it.isNull("revokedAt") }
             .map { LinkedBrowser(it.getString("deviceId"), it.optString("deviceName")) }
+            .also { list ->
+                keyStore.linkedBrowserNames = list.map { it.name }
+                if (list.isNotEmpty()) keyStore.recoveryKeyDue = true
+            }
     }
 
     suspend fun unlink(deviceId: String): Boolean {
@@ -94,13 +103,6 @@ class WebSyncManager(
         orNull { session.call { api, token -> api.getPairInfo(token, qr.sessionId) } }
             ?.takeIf { it.isSuccess }?.body?.optString("deviceName")?.takeIf { it.isNotBlank() }
 
-    fun parseQrPayload(rawText: String): QrPayload? = runCatching {
-        val obj = JSONObject(rawText)
-        val sessionId = obj.optString("s").ifBlank { obj.optString("sessionId") }
-        val webPubKey = obj.optString("k").ifBlank { obj.optString("webPubKey") }
-        if (sessionId.isBlank() || webPubKey.isBlank()) null else QrPayload(sessionId, webPubKey)
-    }.getOrNull()
-
     /**
      * Links the browser that showed this code. It gets only the sync key, locked so that no one else
      * can read it, and never the account key.
@@ -111,7 +113,7 @@ class WebSyncManager(
         val envelope = try {
             WebSyncCrypto.wrapSyncKeyForBrowser(WebSyncCrypto.deriveSyncKey(secret), qr.webPubKeyBase64, qr.sessionId)
         } catch (e: Exception) {
-            Log.w("WebSync", "wrapSyncKeyForBrowser failed: ${e.javaClass.simpleName}: ${e.message}")
+            Log.w("WebSync", "wrapSyncKeyForBrowser failed: ${e.javaClass.simpleName}")
             return@withContext ApprovalResult(null)
         }
         val res = orNull {
@@ -119,6 +121,7 @@ class WebSyncManager(
         }
         when {
             res?.isSuccess == true -> {
+                keyStore.recoveryKeyDue = true
                 WebSyncWorker.enqueueNow(appContext)
                 ApprovalResult(pairingCode)
             }
@@ -153,6 +156,7 @@ class WebSyncManager(
         val outcome = WebSyncRecovery(server, pending).recover(typedKey)
         if (outcome is WebSyncRecovery.Outcome.Recovered) {
             keyStore.recoveryKeySaved = false
+            keyStore.recoveryKeyDue = true
             keyStore.purgeFilesBeforeMs = outcome.recoveredAtMs ?: System.currentTimeMillis()
             // The saved login belongs to this phone's earlier account.
             orNull { session.token(forceRefresh = true) }
@@ -178,6 +182,27 @@ class WebSyncManager(
 
     companion object {
         const val PRIMARY_PHONE = "primary_phone"
+        private const val PUBLIC_KEY_BYTES = 32
+        private val LINK = Regex("(?:https://hushpod\\.app/link|hushpod://link)/?#([\\w-]+)\\.([\\w-]+)", RegexOption.IGNORE_CASE)
+
+        fun isBrowserLink(text: String): Boolean =
+            text.substringBefore('#').trimEnd('/').lowercase() in setOf("https://hushpod.app/link", "hushpod://link")
+
+        /** Reads a browser's code: the link it shows now, or the JSON that older pages show. */
+        fun parseQrPayload(rawText: String): QrPayload? = runCatching {
+            val text = rawText.trim()
+            val link = LINK.matchEntire(text)
+            if (link != null) {
+                val (sessionId, key) = link.destructured
+                val bytes = Base64.getUrlDecoder().decode(key)
+                if (bytes.size == PUBLIC_KEY_BYTES) QrPayload(sessionId, Base64.getEncoder().encodeToString(bytes)) else null
+            } else {
+                val obj = JSONObject(text)
+                val sessionId = obj.optString("s").ifBlank { obj.optString("sessionId") }
+                val webPubKey = obj.optString("k").ifBlank { obj.optString("webPubKey") }
+                if (sessionId.isBlank() || webPubKey.isBlank()) null else QrPayload(sessionId, webPubKey)
+            }
+        }.getOrNull()
 
         fun deviceName(): String = android.os.Build.MODEL.orEmpty().take(64).ifBlank { "Android phone" }
     }

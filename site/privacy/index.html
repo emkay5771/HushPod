@@ -58,14 +58,14 @@
 
     <main>
       <h1>Privacy Policy</h1>
-      <p class="meta">Effective November 30, 2026 · Applies to the HushPod Android app and hushpod.app</p>
+      <p class="meta">Effective December 29, 2026 · Applies to the HushPod Android app and hushpod.app</p>
 
       <div class="callout">
-        HushPod is built to be privacy-first. In On-Device AI mode, no podcast audio, transcripts, subscriptions, or listening history ever leave your phone.
+        HushPod is built to be privacy-first. In On-Device AI mode with Web Sync off, no podcast audio, transcripts, subscriptions, or listening history ever leave your phone.
       </div>
 
       <h2>1. Data We Collect</h2>
-      <p>HushPod does not include third-party advertising SDKs or behavioral analytics. In On-Device AI mode, no account is created and no podcast audio or listening history ever leaves your phone.</p>
+      <p>HushPod does not include third-party advertising SDKs or behavioral analytics. In On-Device AI mode with Web Sync off, no account is created and no podcast audio or listening history ever leaves your phone.</p>
 
       <h2>2. Network Requests Made by the App</h2>
       <ul>
@@ -74,13 +74,19 @@
         <li><strong>On-device AI model downloads:</strong> When you download local AI models over Wi-Fi, HushPod fetches the model files directly from their public hosting repositories.</li>
         <li><strong>Optional self-hosted companion worker:</strong> If you choose to pair your own computer or private server via QR code, HushPod sends episode audio URLs, titles, and your access token strictly to the server address you configure.</li>
         <li><strong>Optional HushPod Cloud (when enabled and opted in):</strong> If you subscribe to or use HushPod Cloud, the app sends an anonymous device/account ID, the episode’s audio URL, episode and podcast titles, the podcast feed URL, your transcript search queries, and Google Play or Stripe purchase tokens over HTTPS to <code>api.hushpod.app</code> for transcription, ad detection, and quota billing.</li>
+        <li><strong>Optional HushPod Web Sync (when enabled and opted in):</strong> Linking a browser requires no email, password, or OAuth. It uses an anonymous 256-bit account secret generated on your phone. Your subscriptions, folders, stations, Up Next queue, playback progress, word-filter list and rules, skip and mute times, acoustic fingerprints, and the transcripts of episodes scanned on your phone are compressed and <strong>end-to-end encrypted on your device</strong> before upload, and stored under scrambled names, so we can’t read them or see which shows they belong to. We do store the name of each linked device (such as “Chrome on Mac”), its role, and when it was linked and last used, so you can manage your linked browsers. When you use the web player, podcast feeds and podcast searches pass through <code>api.hushpod.app</code>. Episodes scanned by HushPod Cloud are different: their audio and transcripts are <strong>not</strong> end-to-end encrypted, because our servers create or store them for the scan (see section 3). For these reasons, we do not describe HushPod Web Sync as “zero-knowledge.”</li>
       </ul>
 
       <h2>3. Cloud Retention &amp; Account Deletion</h2>
-      <p>When using HushPod Cloud, staged episode audio files are deleted from our storage promptly after your phone verifies its download (with a 24-hour automatic expiration fallback). Generated analysis bundles (transcripts, chapters, and ad timestamps) and quota records remain linked to your anonymous account until you delete your account. You can permanently delete your cloud account at any time in <em>Settings → Privacy → Delete cloud account</em> or via <a href="../delete-account">hushpod.app/delete-account</a>.</p>
+      <p>When you use HushPod Cloud, we store a copy of each episode’s audio so it can be scanned. How long we keep it depends on Web Sync:</p>
+      <ul>
+        <li><strong>Web Sync off:</strong> the copy is deleted promptly after your phone finishes downloading the episode. If the download never finishes, the copy is deleted automatically after 7 days.</li>
+        <li><strong>Web Sync on:</strong> the copy is kept for up to <strong>7 days</strong>, so your linked browsers can play the exact file that was scanned. They open it through private links that expire after 15 minutes. Turning off Web Sync deletes these copies right away, except for an episode that is still being scanned or downloaded, which is deleted once your phone has saved it.</li>
+      </ul>
+      <p>Automatic 7-day deletion can take up to one extra day to complete. Your generated analysis bundles (transcripts, chapters, and ad timestamps) and quota records remain linked to your anonymous account until you delete your account. For episodes without custom feed overrides, HushPod Cloud may also retain an anonymous canonical transcript and compact acoustic fingerprint (without your audio file) to speed up processing for identical downloads; deleting your account removes your personal copies and never links your account to canonical entries. You can permanently delete your cloud account at any time in <em>Settings → Privacy → Delete cloud account</em> or via <a href="../delete-account">hushpod.app/delete-account</a>. Deletion also permanently erases all linked browsers, all encrypted Web Sync data, and any stored copies of episode audio.</p>
 
       <h2>4. Data Stored on Your Device</h2>
-      <p>Your subscriptions, playback progress, custom filter words, and analysis results are stored locally on your Android device. You can export, back up, or delete this data at any time in Settings.</p>
+      <p>Your subscriptions, playback progress, custom filter words, and analysis results are stored locally on your Android device. You can export, back up, or delete this data at any time in Settings. If you scan a QR code, the open-source version asks for camera permission. The camera picture is read on your phone and is never saved or sent. The Google Play version uses Google’s scanner instead and doesn’t ask for camera permission.</p>
 
       <h2>5. Open Source &amp; Verification</h2>
       <p>HushPod is open-source software licensed under GPL-3.0. Anyone can inspect the network behavior and source code at <a href="https://github.com/emkay5771/HushPod">github.com/emkay5771/HushPod</a>.</p>

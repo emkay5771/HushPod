@@ -17,7 +17,7 @@
     <string name="oobe_feature_mute_body">Schimpfwörter und eigene Wörter stummschalten, leiser machen oder überpiepen.</string>
     <string name="oobe_feature_skip_title">Sponsoren und Werbung überspringen</string>
     <string name="oobe_feature_skip_body">Vom Host gelesene Werbung und Sponsorenpausen automatisch überspringen.</string>
-    <string name="oobe_feature_private_title">Privat von Grund auf</string>
+    <string name="oobe_feature_private_title">Bleibt privat</string>
     <string name="oobe_feature_private_body">Die KI läuft kostenlos auf deinem Handy. Es wird kein Audio hochgeladen.</string>
     <string name="oobe_feature_private_body_cloud">Lass die KI kostenlos auf deinem Handy laufen oder nutze HushPod Cloud oder deinen eigenen Computer.</string>
     <string name="oobe_mode_title">Wo soll HushPod Episoden filtern?</string>
@@ -27,7 +27,7 @@
     <string name="oobe_mode_device_body">Funktioniert offline nach einem einmaligen Download von %1$s über WLAN.</string>
     <string name="oobe_mode_cloud_title">HushPod Plus</string>
     <string name="oobe_mode_cloud_badge">7 Tage kostenlos · Jederzeit kündbar</string>
-    <string name="oobe_mode_cloud_body">Schnelles Cloud-Filtering, Web-Wiedergabe &amp; Sync, eigene Symbole &amp; Designs — ohne Akku oder Speicher deines Handys.</string>
+    <string name="oobe_mode_cloud_body">Unsere Server übernehmen das Filtern. Du brauchst keinen großen Download und sparst Akku. Du kannst auch am Computer hören.</string>
     <string name="oobe_mode_cloud_plans">Tarife und Testphase ansehen</string>
     <string name="oobe_mode_computer_title">Dein eigener Computer</string>
     <string name="oobe_mode_computer_badge">Für Fortgeschrittene</string>
@@ -162,7 +162,7 @@
     <string name="oobe_quality_balanced_desc_other">Beste Mischung aus Geschwindigkeit und Genauigkeit für dieses Gerät — erkennt Wörter zuverlässig ohne lange Wartezeiten.</string>
     <string name="oobe_quality_best_desc_flagship">Erkennt schnelle oder leise Wörter am besten mit saubereren Transkripten, dauert aber etwa 2–3× länger und verbraucht mehr Akku.</string>
     <string name="oobe_quality_best_desc_entry">Erfordert ein neueres, schnelleres Gerät mit mehr Arbeitsspeicher, damit Folgen nicht zu lange filtern.</string>
-    <string name="oobe_quality_best_desc_everyday">Erfordert ein neueres Spitzenmodell — auf diesem Gerät wäre das Filtern langsamer als die Wiedergabe.</string>
+    <string name="oobe_quality_best_desc_everyday">Braucht ein neueres, schnelleres Handy. Auf diesem würde das Filtern länger dauern als die Folge selbst.</string>
     <string name="oobe_quality_warn_balanced_on_entry_title">Filtert auf diesem Gerät möglicherweise langsam</string>
     <string name="oobe_quality_warn_balanced_on_entry_body">Dieses Gerät hat begrenzten Arbeitsspeicher für „Ausgewogen“. Das Filtern kann länger dauern und das Gerät erwärmen — am besten beim Laden nutzen.</string>
     <string name="oobe_quality_warn_fast_on_capable_title">Geringere Wortfilter-Genauigkeit</string>
@@ -170,10 +170,10 @@
     <string name="oobe_quality_warn_best_on_flagship_title">Langsameres Filtern und höherer Akkuverbrauch</string>
     <string name="oobe_quality_warn_best_on_flagship_body">„Höchste Genauigkeit“ dauert ca. 30–35 Minuten pro Audiostunde und verbraucht mehr Akku. Ideal zusammen mit „Nur beim Laden filtern“.</string>
     <string name="oobe_models_skip_button">Vorerst überspringen</string>
-    <string name="oobe_models_skip_hint">Du kannst die Geräte-KI jederzeit in den Einstellungen herunterladen oder einen Cloud- bzw. Computer-Server verbinden.</string>
+    <string name="oobe_models_skip_hint">Du kannst die Filterdateien jederzeit in den Einstellungen laden oder HushPod Cloud bzw. deinen eigenen Computer nutzen.</string>
     <string name="oobe_step_scanner">Scanner-Sender</string>
     <string name="oobe_scanner_title">Persönliche Radiosender</string>
-    <string name="oobe_scanner_body">Scanner verwandelt deine Podcasts in Kanäle mit einem Tipp – wie Pendeln am Morgen oder Familienfahrt – jeweils mit eigenem Clean-Audio-Profil.</string>
+    <string name="oobe_scanner_body">Scanner macht aus deinen Podcasts Radiosender, etwa Pendeln am Morgen oder Familienfahrt. Jeder Sender hat eigene Filter.</string>
     <string name="oobe_scanner_enable_title">Scanner-Tab aktivieren</string>
     <string name="oobe_scanner_enable_body">Fügt das Scanner-Wählrad zur unteren Leiste und Android Auto hinzu. Jederzeit abschaltbar.</string>
     <string name="oobe_scanner_starters_title">Start-Sender erstellen (optional)</string>

@@ -79,7 +79,7 @@ fun RecoveryKeyDialog(recoveryKey: String, isNew: Boolean, onSaved: () -> Unit, 
 }
 
 /**
- * After Web Sync was turned on, asks again each time the app opens until the recovery key is saved.
+ * Once a browser is linked, asks again each time the app opens until the recovery key is saved.
  * The key itself shows only after the phone's screen lock.
  */
 @Composable
@@ -90,7 +90,7 @@ fun RecoveryKeyReminder() {
     var recoveryKey by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         asking = withContext(Dispatchers.IO) {
-            keyStore.isOn && !keyStore.recoveryKeySaved && keyStore.loadAccountSecret() != null
+            keyStore.isOn && keyStore.recoveryKeyDue && !keyStore.recoveryKeySaved && keyStore.loadAccountSecret() != null
         }
     }
     val showKey = rememberScreenLockCheck {

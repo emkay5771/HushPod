@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sharing cards: time saved and stations -->
+<resources>
+    <string name="card_share">Condividi</string>
+    <string name="card_failed">Non è stato possibile salvare l’immagine. Forse il telefono non ha più spazio.</string>
+    <string name="card_unit_hours">h</string>
+    <string name="card_unit_minutes">min</string>
+    <string name="card_unit_seconds">s</string>
+    <string name="card_saved_share">Condividi una scheda</string>
+    <string name="card_saved_what">di pubblicità e intro saltate</string>
+    <string name="card_saved_most_from">Soprattutto da %1$s</string>
+    <string name="card_saved_show_podcasts">Mostra i miei podcast</string>
+    <string name="card_saved_show_podcasts_desc">I tuoi podcast restano nascosti finché non attivi questa opzione.</string>
+    <string name="card_saved_nothing">%1$s: niente di saltato</string>
+    <string name="card_saved_picture">Scheda del tempo risparmiato, %1$s</string>
+    <string name="card_saved_earlier">Precedente</string>
+    <string name="card_saved_later">Successivo</string>
+    <string name="card_saved_top">Dove hai risparmiato di più</string>
+    <string name="card_saved_by_category">Per tipo</string>
+    <string name="card_saved_ads">Sponsor e pubblicità</string>
+    <string name="card_saved_intros">Intro e chiusure</string>
+    <string name="card_saved_promos">Promo di altri podcast</string>
+    <string name="card_saved_memberships">Inviti ad abbonarsi</string>
+    <string name="card_saved_none_yet">Ancora nessuno</string>
+    <string name="card_station_kind">Stazione di podcast</string>
+    <string name="card_station_own_podcasts">Riproduce i tuoi podcast</string>
+    <string name="card_station_picture">Immagine condivisa con il link</string>
+    <plurals name="card_saved_more_episodes">
+        <item quantity="one">Il tempo per %1$d altro episodio</item>
+        <item quantity="many">Il tempo per altri %1$d episodi</item>
+        <item quantity="other">Il tempo per altri %1$d episodi</item>
+    </plurals>
+    <plurals name="card_saved_skipped">
+        <item quantity="one">%1$d saltato</item>
+        <item quantity="many">%1$d saltati</item>
+        <item quantity="other">%1$d saltati</item>
+    </plurals>
+    <plurals name="card_station_podcasts">
+        <item quantity="one">%1$d podcast</item>
+        <item quantity="many">%1$d podcast</item>
+        <item quantity="other">%1$d podcast</item>
+    </plurals>
+</resources>

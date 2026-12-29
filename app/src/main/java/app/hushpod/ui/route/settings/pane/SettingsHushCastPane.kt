@@ -1,6 +1,6 @@
 package app.hushpod.ui.route.settings.pane
 
-import app.hushpod.ui.theme.expressiveMenuShape
+import androidx.annotation.StringRes
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Process
@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VoiceOverOff
 import androidx.compose.material.icons.rounded.Explicit
@@ -33,14 +32,11 @@ import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Power
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
@@ -50,8 +46,6 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -87,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -99,13 +94,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import app.hushpod.ui.component.settings.settingsGroupShape
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hushpod.automute.dsp.AdAutoSkipScope
 import app.hushpod.automute.dsp.AdPolicyMode
-import app.hushpod.automute.dsp.BleepStyle
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.engine.CpuTopology
 import app.hushpod.automute.engine.DeviceCapability
@@ -122,12 +118,10 @@ import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.storage.MuteRuleEntity
 import app.hushpod.automute.worker.EpisodeAnalysisWorker
 import app.hushpod.automute.worker.RuleReevaluationWorker
-import app.hushpod.CustomSoundPreset
-import app.hushpod.SkipSound
+import app.hushpod.R
 import app.hushpod.background.HushCastEngineBridge
 import app.hushpod.ui.component.PodiumSnackbarHost
 import app.hushpod.ui.component.settings.SegmentedButtonLabel
-import app.hushpod.ui.component.settings.SettingsGroupBuilder
 import app.hushpod.ui.component.settings.SettingsGroupPosition
 import app.hushpod.ui.component.settings.SettingsGroupSurface
 import app.hushpod.ui.component.settings.SettingsListItem
@@ -135,23 +129,29 @@ import app.hushpod.ui.component.settings.SettingsSwitchListItem
 import app.hushpod.ui.component.settings.settingsGroup
 import app.hushpod.ui.helper.LocalSettingsRepository
 import app.hushpod.ui.hushcast.HushCastLabels
+import app.hushpod.ui.hushcast.SoundRow
+import app.hushpod.ui.hushcast.SoundUse
 import app.hushpod.ui.qr.QrScanResult
 import app.hushpod.ui.qr.rememberQrScanner
 import app.hushpod.ui.route.settings.SettingsPaneKey
+import app.hushpod.ui.share.ShareTimeSavedButton
+import app.hushpod.ui.share.TimeSavedCover
+import app.hushpod.ui.share.TimeSavedShareSheet
+import app.hushpod.ui.share.rememberPodcastCovers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
-enum class HushCastSettingsSection(val title: String) {
-    HUB("HushPod"),
-    MUTING("Muting"),
-    SPONSORS("Sponsor skipping"),
-    WORD_LIST("Word list"),
-    PROCESSING("Processing"),
-    ADVANCED("Advanced"),
-    IMPACT("Time reclaimed")
+enum class HushCastSettingsSection(@param:StringRes val titleRes: Int) {
+    HUB(R.string.app_name),
+    MUTING(R.string.filter_section_muting),
+    SPONSORS(R.string.filter_section_sponsors),
+    WORD_LIST(R.string.filter_section_words),
+    PROCESSING(R.string.filter_section_where),
+    ADVANCED(R.string.filter_section_advanced),
+    IMPACT(R.string.filter_section_saved)
 }
 
 @kotlinx.parcelize.Parcelize
@@ -172,6 +172,7 @@ fun SettingsHushCastPane(
     onNavigate: (SettingsPaneKey) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val settingsRepository = LocalSettingsRepository.current
@@ -221,217 +222,19 @@ fun SettingsHushCastPane(
     val selectedClasses by settingsRepository.hushCast.adAutoSkipClasses.collectAsStateWithLifecycle(
         initialValue = HushCastEngineBridge.autoSkipClasses
     )
-    val muteCustomSoundUri by settingsRepository.hushCast.muteCustomSoundUri.collectAsStateWithLifecycle(initialValue = null)
     val sponsorSkipSoundEnabled by settingsRepository.hushCast.sponsorSkipSoundEnabled.collectAsStateWithLifecycle(
         initialValue = HushCastEngineBridge.sponsorSkipSoundEnabled
     )
-    val sponsorSkipSoundUri by settingsRepository.hushCast.sponsorSkipSoundUri.collectAsStateWithLifecycle(
-        initialValue = HushCastEngineBridge.sponsorSkipSoundUri
-    )
-    val bleepStyle by settingsRepository.hushCast.bleepStyle.collectAsStateWithLifecycle(
-        initialValue = HushCastEngineBridge.bleepStyle
-    )
-    val skipSound by settingsRepository.hushCast.skipSound.collectAsStateWithLifecycle(
-        initialValue = HushCastEngineBridge.skipSound
+    val wordSound by settingsRepository.hushCast.wordSound.collectAsStateWithLifecycle(
+        initialValue = HushCastEngineBridge.wordSound
     )
     val devMode by settingsRepository.hushCast.devMode.collectAsStateWithLifecycle(initialValue = false)
-    val customSounds by settingsRepository.hushCast.customSounds.collectAsStateWithLifecycle(initialValue = emptyList())
 
-    var pendingSoundUri by remember { mutableStateOf<String?>(null) }
-    var pendingSoundName by remember { mutableStateOf("") }
-    var pendingSoundTarget by remember { mutableStateOf("MUTE") }
-    var renamingSound by remember { mutableStateOf<CustomSoundPreset?>(null) }
-    var renameText by remember { mutableStateOf("") }
-
-    fun resolveDisplayName(uri: android.net.Uri): String {
-        val raw = runCatching {
-            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0) else null
-            }
-        }.getOrNull() ?: uri.lastPathSegment ?: "Custom Sound"
-        return raw.substringBeforeLast('.').ifBlank { "Custom Sound" }
-    }
-
-    // ---- Mute and skip sound choices (R13) ----------------------------------------------------
-
-    /**
-     * Built-in mute tone: BEEP mode with [style].  This also clears the custom-sound selection, so
-     * "Sound" means the tone from now on.  The custom sound stays in the list: sounds saved before
-     * 1.0.26 were copied there at startup, and the repository keeps them when the key is cleared.
-     */
-    fun chooseBleep(style: BleepStyle) {
-        HushCastEngineBridge.bleepStyle = style
-        HushCastEngineBridge.defaultActionMode = MuteActionMode.BEEP
-        HushCastEngineBridge.loadCustomMuteSound(context, null)
-        HushCastEngineBridge.previewBleep(style)
-        scope.launch {
-            settingsRepository.hushCast.setBleepStyle(style)
-            settingsRepository.hushCast.setMuteActionMode(MuteActionMode.BEEP)
-            settingsRepository.hushCast.setMuteCustomSoundUri(null)
-        }
-    }
-
-    /** Custom mute sound: CUSTOM_SOUND mode with [preset]. */
-    fun chooseCustomMuteSound(preset: CustomSoundPreset) {
-        HushCastEngineBridge.loadCustomMuteSound(context, preset.uri)
-        HushCastEngineBridge.defaultActionMode = MuteActionMode.CUSTOM_SOUND
-        HushCastEngineBridge.previewCustomSound(context, preset.uri)
-        scope.launch {
-            settingsRepository.hushCast.setMuteCustomSoundUri(preset.uri)
-            settingsRepository.hushCast.setMuteActionMode(MuteActionMode.CUSTOM_SOUND)
-        }
-    }
-
-    /**
-     * One of the four user-facing modes.  "Sound" plays the selected custom sound when there is
-     * one, otherwise the built-in tone: picking a tone clears the custom selection, so a saved
-     * URI always means the last sound chosen was custom.  Same rule as the player sheet.
-     */
+    /** One of the four user-facing modes; "Sound" plays the sound they chose last. */
     fun chooseMode(mode: MuteActionMode) {
-        val resolved = if (HushCastLabels.isSound(mode)) {
-            if (muteCustomSoundUri != null) MuteActionMode.CUSTOM_SOUND else MuteActionMode.BEEP
-        } else {
-            mode
-        }
+        val resolved = HushCastLabels.resolveUserChoice(mode, wordSound)
         HushCastEngineBridge.defaultActionMode = resolved
         scope.launch { settingsRepository.hushCast.setMuteActionMode(resolved) }
-    }
-
-    fun chooseBuiltInSkipSound(sound: SkipSound) {
-        HushCastEngineBridge.skipSound = sound
-        HushCastEngineBridge.sponsorSkipSoundUri = null
-        HushCastEngineBridge.previewSkipSound(context, sound)
-        scope.launch {
-            settingsRepository.hushCast.setSkipSound(sound)
-            settingsRepository.hushCast.setSponsorSkipSoundUri(null)
-        }
-    }
-
-    fun chooseCustomSkipSound(preset: CustomSoundPreset) {
-        HushCastEngineBridge.sponsorSkipSoundUri = preset.uri
-        HushCastEngineBridge.previewCustomSound(context, preset.uri)
-        scope.launch { settingsRepository.hushCast.setSponsorSkipSoundUri(preset.uri) }
-    }
-
-    fun deleteCustomSound(preset: CustomSoundPreset) {
-        val wasMuteSound = muteCustomSoundUri == preset.uri
-        val wasSkipSound = sponsorSkipSoundUri == preset.uri
-        val fallBackToTone = wasMuteSound && selectedActionMode == MuteActionMode.CUSTOM_SOUND
-        if (wasMuteSound) HushCastEngineBridge.loadCustomMuteSound(context, null)
-        if (wasSkipSound) HushCastEngineBridge.sponsorSkipSoundUri = null
-        if (fallBackToTone) HushCastEngineBridge.defaultActionMode = MuteActionMode.BEEP
-        scope.launch {
-            // The repository also clears the mute/skip selection that pointed at this sound.
-            settingsRepository.hushCast.removeCustomSound(preset.id)
-            // Without its sound, CUSTOM_SOUND has nothing to play: fall back to the built-in tone.
-            if (fallBackToTone) settingsRepository.hushCast.setMuteActionMode(MuteActionMode.BEEP)
-        }
-    }
-
-    fun startRename(preset: CustomSoundPreset) {
-        renameText = preset.name
-        renamingSound = preset
-    }
-
-    val muteSoundPicker = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            }
-            pendingSoundTarget = "MUTE"
-            pendingSoundName = resolveDisplayName(uri)
-            pendingSoundUri = uri.toString()
-        }
-    }
-
-    val skipSoundPicker = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            }
-            pendingSoundTarget = "SKIP"
-            pendingSoundName = resolveDisplayName(uri)
-            pendingSoundUri = uri.toString()
-        }
-    }
-
-    if (pendingSoundUri != null) {
-        AlertDialog(
-            onDismissRequest = { pendingSoundUri = null },
-            title = { Text("Name custom sound") },
-            text = {
-                OutlinedTextField(
-                    value = pendingSoundName,
-                    onValueChange = { pendingSoundName = it },
-                    label = { Text("Sound name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val uriStr = pendingSoundUri ?: return@Button
-                    val name = pendingSoundName.trim().ifEmpty { "Custom Sound" }
-                    val target = pendingSoundTarget
-                    pendingSoundUri = null
-                    scope.launch {
-                        settingsRepository.hushCast.addCustomSound(name, uriStr)
-                        if (target == "MUTE") {
-                            // Added from the Mute sound list, so it becomes the mute sound.
-                            HushCastEngineBridge.loadCustomMuteSound(context, uriStr)
-                            HushCastEngineBridge.defaultActionMode = MuteActionMode.CUSTOM_SOUND
-                            settingsRepository.hushCast.setMuteCustomSoundUri(uriStr)
-                            settingsRepository.hushCast.setMuteActionMode(MuteActionMode.CUSTOM_SOUND)
-                        } else {
-                            HushCastEngineBridge.sponsorSkipSoundUri = uriStr
-                            settingsRepository.hushCast.setSponsorSkipSoundUri(uriStr)
-                        }
-                    }
-                }) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingSoundUri = null }) { Text("Cancel") }
-            }
-        )
-    }
-
-    if (renamingSound != null) {
-        AlertDialog(
-            onDismissRequest = { renamingSound = null },
-            title = { Text("Rename custom sound") },
-            text = {
-                OutlinedTextField(
-                    value = renameText,
-                    onValueChange = { renameText = it },
-                    label = { Text("Sound name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val target = renamingSound ?: return@Button
-                    val nextName = renameText.trim()
-                    renamingSound = null
-                    if (nextName.isNotEmpty()) {
-                        scope.launch { settingsRepository.hushCast.renameCustomSound(target.id, nextName) }
-                    }
-                }) { Text("Rename") }
-            },
-            dismissButton = {
-                TextButton(onClick = { renamingSound = null }) { Text("Cancel") }
-            }
-        )
     }
 
     val focusManager = LocalFocusManager.current
@@ -454,7 +257,7 @@ fun SettingsHushCastPane(
         topBar = {
             CenterAlignedTopAppBar(
                 navigationIcon = navigationIcon,
-                title = { Text(section.title) }
+                title = { Text(stringResource(section.titleRes)) }
             )
         }
     ) { padding ->
@@ -465,12 +268,12 @@ fun SettingsHushCastPane(
                 val workerConfigured = HushCastPrefs.isWorkerActive(context)
                 val whereLabel = when {
                     workerMode == WorkerMode.HUSHCAST_CLOUD -> "HushPod Cloud"
-                    workerConfigured -> "BYO Desktop / Modal"
-                    modelsReady -> "Processing: On this Phone"
+                    workerConfigured -> stringResource(R.string.filter_on_computer)
+                    modelsReady -> stringResource(R.string.filter_on_phone)
                     else -> null
                 }
                 val statusText = if (whereLabel == null) {
-                    "Set up processing to start muting words & skipping sponsors"
+                    stringResource(R.string.filter_setup_prompt)
                 } else {
                     val mutingStr = if (wordMutingEnabled) "Muting on" else "Muting off"
                     val skipStr = when (selectedAdPolicy) {
@@ -537,9 +340,9 @@ fun SettingsHushCastPane(
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Speed, null) },
                                 label = if (totalReclaimedMs > 0L) {
-                                    "${formatReclaimedDuration(totalReclaimedMs)} reclaimed"
+                                    stringResource(R.string.filter_saved_amount, formatReclaimedDuration(totalReclaimedMs))
                                 } else {
-                                    "Time reclaimed"
+                                    stringResource(R.string.filter_section_saved)
                                 },
                                 description = if (totalReclaimedMs > 0L) {
                                     listOfNotNull(
@@ -547,7 +350,7 @@ fun SettingsHushCastPane(
                                         "$totalSkips skipped"
                                     ).joinToString(" · ")
                                 } else {
-                                    "Tracks ads, promos & intros skipped"
+                                    stringResource(R.string.filter_saved_empty)
                                 },
                                 index = pos.index,
                                 count = pos.count,
@@ -605,8 +408,8 @@ fun SettingsHushCastPane(
                         row { pos ->
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Download, null) },
-                                label = "Processing",
-                                description = whereLabel ?: "Not set up yet",
+                                label = stringResource(R.string.filter_section_where),
+                                description = whereLabel ?: stringResource(R.string.filter_setup_prompt),
                                 index = pos.index,
                                 count = pos.count,
                                 onClick = { onNavigate(SettingsHushCastKey(HushCastSettingsSection.PROCESSING)) }
@@ -616,7 +419,7 @@ fun SettingsHushCastPane(
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Tune, null) },
                                 label = "Advanced",
-                                description = "Developer mode & diagnostics",
+                                description = stringResource(R.string.filter_advanced_desc),
                                 index = pos.index,
                                 count = pos.count,
                                 onClick = { onNavigate(SettingsHushCastKey(HushCastSettingsSection.ADVANCED)) }
@@ -677,29 +480,8 @@ fun SettingsHushCastPane(
                     }
 
                     if (HushCastLabels.isSound(selectedActionMode)) {
-                        settingsGroup(header = "Mute sound", key = "mute_sound") {
-                            soundRows(
-                                enabled = wordMutingEnabled,
-                                builtIns = BleepStyle.entries.map { style ->
-                                    BuiltInSound(
-                                        id = style.name,
-                                        name = style.label,
-                                        description = if (style == BleepStyle.DEFAULT) "Default · ${style.description}" else style.description,
-                                        selected = selectedActionMode == MuteActionMode.BEEP && bleepStyle == style,
-                                        onSelect = { chooseBleep(style) },
-                                        onTest = { HushCastEngineBridge.previewBleep(style) }
-                                    )
-                                },
-                                customSounds = customSounds,
-                                isCustomSelected = { preset ->
-                                    selectedActionMode == MuteActionMode.CUSTOM_SOUND && muteCustomSoundUri == preset.uri
-                                },
-                                onSelectCustom = { chooseCustomMuteSound(it) },
-                                onTestCustom = { HushCastEngineBridge.previewCustomSound(context, it.uri) },
-                                onRenameCustom = { startRename(it) },
-                                onDeleteCustom = { deleteCustomSound(it) },
-                                onAdd = { muteSoundPicker.launch(arrayOf("audio/*")) }
-                            )
+                        settingsGroup(key = "mute_sound") {
+                            row { pos -> SoundRow(SoundUse.WORDS, position = pos, enabled = wordMutingEnabled) }
                         }
                     }
 
@@ -834,7 +616,7 @@ fun SettingsHushCastPane(
                         }
                     }
 
-                    settingsGroup(header = "Skip sound", key = "skip_sound") {
+                    settingsGroup(header = resources.getString(R.string.sound_skip_title), key = "skip_sound") {
                         row { pos ->
                             SettingsSwitchListItem(
                                 checked = sponsorSkipSoundEnabled,
@@ -852,26 +634,7 @@ fun SettingsHushCastPane(
                         }
 
                         if (sponsorSkipSoundEnabled && skippingOn) {
-                            soundRows(
-                                enabled = true,
-                                builtIns = SkipSound.entries.map { sound ->
-                                    BuiltInSound(
-                                        id = sound.name,
-                                        name = sound.label,
-                                        description = if (sound == SkipSound.WHOOSH) "Default · ${sound.description}" else sound.description,
-                                        selected = sponsorSkipSoundUri == null && skipSound == sound,
-                                        onSelect = { chooseBuiltInSkipSound(sound) },
-                                        onTest = { HushCastEngineBridge.previewSkipSound(context, sound) }
-                                    )
-                                },
-                                customSounds = customSounds,
-                                isCustomSelected = { preset -> sponsorSkipSoundUri == preset.uri },
-                                onSelectCustom = { chooseCustomSkipSound(it) },
-                                onTestCustom = { HushCastEngineBridge.previewCustomSound(context, it.uri) },
-                                onRenameCustom = { startRename(it) },
-                                onDeleteCustom = { deleteCustomSound(it) },
-                                onAdd = { skipSoundPicker.launch(arrayOf("audio/*")) }
-                            )
+                            row(key = "sound") { pos -> SoundRow(SoundUse.ADS, position = pos) }
                         }
                     }
                 }
@@ -996,17 +759,10 @@ fun SettingsHushCastPane(
                             }
                         }
                         row { pos ->
-                            val shownCount = app.hushpod.automute.matcher.Severity.entries
-                                .filter { filters.profanity.mutes(it) }
-                                .sumOf { app.hushpod.automute.matcher.BuiltInFilters.shownProfanity(it).size }
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Visibility, contentDescription = null) },
                                 label = "See what's muted",
-                                description = if (shownCount == 0) {
-                                    "Every word, and the level that mutes it"
-                                } else {
-                                    "$shownCount words, and their variations"
-                                },
+                                description = "Every word, and the level that mutes it",
                                 index = pos.index,
                                 count = pos.count,
                                 onClick = { shownSheet = FilterWordsSheetKind.PROFANITY }
@@ -1099,7 +855,7 @@ fun SettingsHushCastPane(
                                     value = searchQuery,
                                     onValueChange = { searchQuery = it },
                                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                                    label = { Text("Search ${rules.size} words") },
+                                    label = { Text("Search your words") },
                                     singleLine = true,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1228,14 +984,14 @@ fun SettingsHushCastPane(
                         }
 
                         is QrScanResult.Unavailable -> {
-                            desktopStatus = "QR scanner unavailable (${result.reason ?: "unknown reason"})."
+                            desktopStatus = resources.getString(R.string.filter_connect_scanner_failed)
                             desktopBusy = false
                         }
 
                         is QrScanResult.Found -> {
                             val parsed = parseWorkerPairingPayload(result.text)
                             if (parsed == null) {
-                                desktopStatus = "Unrecognized QR code."
+                                desktopStatus = resources.getString(R.string.filter_connect_wrong_code)
                                 desktopBusy = false
                                 return@rememberQrScanner
                             }
@@ -1246,25 +1002,13 @@ fun SettingsHushCastPane(
                                 desktopToken = scannedToken
                                 HushCastPrefs.setDesktopWorkerToken(context, scannedToken)
                             }
-                            desktopStatus = "Scanned $scannedUrl — verifying…"
+                            desktopStatus = resources.getString(R.string.filter_connect_checking)
                             scope.launch {
                                 try {
                                     val effectiveToken = scannedToken.ifBlank { desktopToken }
-                                    val health = app.hushpod.automute.desktop.DesktopWorkerClient.healthCheck(scannedUrl, effectiveToken)
-                                    val authErr = runCatching {
-                                        app.hushpod.automute.desktop.DesktopWorkerClient.listReadyEpisodes(scannedUrl, effectiveToken)
-                                    }.exceptionOrNull()
-                                    desktopStatus = if (authErr != null) {
-                                        "Server reachable (${health.hostname}), but auth failed: ${authErr.message ?: authErr.javaClass.simpleName}"
-                                    } else {
-                                        val outdatedNote = if (
-                                            health.apiVersion < app.hushpod.automute.desktop.DesktopWorkerClient.MIN_WORKER_API_VERSION ||
-                                            health.pipelineVersion < app.hushpod.automute.pipeline.AutoMuteAnalyzer.CURRENT_PIPELINE_VERSION
-                                        ) " • Worker outdated (update recommended)" else ""
-                                        "Connected: ${health.hostname} (${health.accelerator.uppercase()}) • ${health.whisperModel}$outdatedNote"
-                                    }
+                                    desktopStatus = checkComputer(context, scannedUrl, effectiveToken)
                                 } catch (t: Throwable) {
-                                    desktopStatus = "Saved QR config, but connection check failed: ${t.message ?: t.javaClass.simpleName}"
+                                    desktopStatus = resources.getString(R.string.filter_connect_failed)
                                 } finally {
                                     desktopBusy = false
                                 }
@@ -1279,10 +1023,15 @@ fun SettingsHushCastPane(
                     (workerMode == WorkerMode.SELF_HOSTED && desktopUrl.isNotBlank())
                 var showLocalModels by remember { mutableStateOf(!desktopActive) }
 
+                val whereHeader = stringResource(R.string.filter_where_title)
+                val newDownloadsHeader = stringResource(R.string.filter_new_title)
+                val newDownloadsDescription = stringResource(R.string.filter_new_desc)
+                val filesHeader = stringResource(R.string.filter_files_header)
+                val batteryHeader = stringResource(R.string.filter_battery_header)
+
                 SettingsLazyColumn(padding, Modifier.focusTarget()) {
                     settingsGroup(
-                        header = "Processing mode",
-                        description = "Choose where episodes are transcribed and analyzed",
+                        header = whereHeader,
                         key = "worker",
                         spaceAbove = 0.dp
                     ) {
@@ -1290,12 +1039,12 @@ fun SettingsHushCastPane(
                             SettingsGroupSurface(position = pos) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     val modes = listOfNotNull(
-                                        WorkerMode.OFF to "On-device",
-                                        (WorkerMode.HUSHCAST_CLOUD to "Cloud").takeIf {
+                                        WorkerMode.OFF to stringResource(R.string.filter_where_phone),
+                                        (WorkerMode.HUSHCAST_CLOUD to stringResource(R.string.filter_where_cloud)).takeIf {
                                             app.hushpod.billing.HushCastCloudFeature.enabled ||
                                                 workerMode == WorkerMode.HUSHCAST_CLOUD
                                         },
-                                        WorkerMode.SELF_HOSTED to "Desktop"
+                                        WorkerMode.SELF_HOSTED to stringResource(R.string.filter_where_computer)
                                     )
                                     app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
                                         options = modes,
@@ -1311,8 +1060,8 @@ fun SettingsHushCastPane(
                                     }
                                     Text(
                                         text = when (workerMode) {
-                                            WorkerMode.OFF -> "Runs privately on your phone using local AI models (~520 MB)."
-                                            WorkerMode.HUSHCAST_CLOUD -> "One-tap cloud GPU processing with zero setup or local model downloads."
+                                            WorkerMode.OFF -> stringResource(R.string.filter_where_phone_desc)
+                                            WorkerMode.HUSHCAST_CLOUD -> stringResource(R.string.filter_where_cloud_desc)
                                             WorkerMode.SELF_HOSTED -> "Connect your own desktop or Modal worker over Wi-Fi or HTTPS."
                                         },
                                         style = MaterialTheme.typography.bodySmall,
@@ -1352,13 +1101,13 @@ fun SettingsHushCastPane(
                                                             cutoutColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                                         )
                                                         Text(
-                                                            text = "Try HushPod Plus free for 7 days",
+                                                            text = stringResource(R.string.filter_trial_title),
                                                             style = MaterialTheme.typography.titleSmall,
                                                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                                                         )
                                                     }
                                                     Text(
-                                                        text = "50 hours/month of fast cloud filtering, plus custom icons & themes — no phone battery drain or model downloads. Cancel anytime.",
+                                                        text = stringResource(R.string.filter_trial_body),
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
@@ -1462,7 +1211,7 @@ fun SettingsHushCastPane(
                                                 enabled = !desktopBusy,
                                                 onClick = {
                                                     desktopBusy = true
-                                                    desktopStatus = "Opening QR scanner…"
+                                                    desktopStatus = null
                                                     scanWorkerQr()
                                                 }
                                             ) { Text("Scan QR") }
@@ -1470,13 +1219,13 @@ fun SettingsHushCastPane(
                                                 enabled = !desktopBusy,
                                                 onClick = {
                                                     desktopBusy = true
-                                                    desktopStatus = "Searching Wi-Fi for _hushpod._tcp…"
+                                                    desktopStatus = resources.getString(R.string.filter_connect_searching)
                                                     scope.launch {
                                                         val found = app.hushpod.automute.desktop.DesktopWorkerDiscovery.discoverFirst(context)
                                                         if (found != null) {
                                                             desktopUrl = found.url
                                                             HushCastPrefs.setDesktopWorkerUrl(context, found.url)
-                                                            desktopStatus = "Found ${found.serviceName} at ${found.url}"
+                                                            desktopStatus = resources.getString(R.string.filter_connect_found, found.serviceName)
                                                         } else {
                                                             desktopStatus = "No HushPod worker found on local Wi-Fi."
                                                         }
@@ -1488,30 +1237,12 @@ fun SettingsHushCastPane(
                                                 enabled = !desktopBusy && desktopUrl.isNotBlank(),
                                                 onClick = {
                                                     desktopBusy = true
-                                                    desktopStatus = "Connecting…"
+                                                    desktopStatus = resources.getString(R.string.filter_connect_checking)
                                                     scope.launch {
                                                         try {
-                                                            val health = app.hushpod.automute.desktop.DesktopWorkerClient.healthCheck(desktopUrl, desktopToken)
-                                                            val authErr = runCatching {
-                                                                app.hushpod.automute.desktop.DesktopWorkerClient.listReadyEpisodes(desktopUrl, desktopToken)
-                                                            }.exceptionOrNull()
-                                                            desktopStatus = if (authErr != null) {
-                                                                "Server reachable (${health.hostname}), but auth failed: ${authErr.message ?: authErr.javaClass.simpleName}"
-                                                            } else {
-                                                                val modelNote = buildString {
-                                                                    if (health.whisperModel.isNotBlank()) append(" • ${health.whisperModel}")
-                                                                    if (health.chatModelReady) append(" • LLM Chat")
-                                                                }
-                                                                val outdatedNote = if (
-                                                                    health.apiVersion < app.hushpod.automute.desktop.DesktopWorkerClient.MIN_WORKER_API_VERSION ||
-                                                                    health.pipelineVersion < app.hushpod.automute.pipeline.AutoMuteAnalyzer.CURRENT_PIPELINE_VERSION
-                                                                ) " • Worker outdated (update recommended)" else ""
-                                                                "Connected: ${health.hostname} (${health.accelerator.uppercase()}) • " +
-                                                                    (if (health.modelsReady) "Models Ready" else "Models Missing") +
-                                                                    "$modelNote • ${health.cachedEpisodes} cached$outdatedNote"
-                                                            }
+                                                            desktopStatus = checkComputer(context, desktopUrl, desktopToken)
                                                         } catch (t: Throwable) {
-                                                            desktopStatus = "Connection failed: ${t.message ?: t.javaClass.simpleName}"
+                                                            desktopStatus = resources.getString(R.string.filter_connect_failed)
                                                         } finally {
                                                             desktopBusy = false
                                                         }
@@ -1534,16 +1265,16 @@ fun SettingsHushCastPane(
                     }
 
                     settingsGroup(
-                        header = "Auto-download analysis",
-                        description = "How newly auto-downloaded episodes are processed",
+                        header = newDownloadsHeader,
+                        description = newDownloadsDescription,
                         key = "auto_download"
                     ) {
                         row { pos ->
                             SettingsGroupSurface(position = pos) {
                                 val autoOptions = listOf(
-                                    DownloadAnalysisMethod.AUTO to "Auto",
-                                    DownloadAnalysisMethod.ON_DEVICE to "On-device",
-                                    DownloadAnalysisMethod.SKIP_ANALYSIS to "Skip"
+                                    DownloadAnalysisMethod.AUTO to stringResource(R.string.filter_new_auto),
+                                    DownloadAnalysisMethod.ON_DEVICE to stringResource(R.string.filter_where_phone),
+                                    DownloadAnalysisMethod.SKIP_ANALYSIS to stringResource(R.string.filter_new_skip)
                                 )
                                 app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
                                     options = autoOptions,
@@ -1561,15 +1292,20 @@ fun SettingsHushCastPane(
 
                     val remoteProcessingActive = (workerMode == WorkerMode.SELF_HOSTED && desktopActive) ||
                         (workerMode == WorkerMode.HUSHCAST_CLOUD && cloudEntitlement.hasActiveCloudAccess)
-                    settingsGroup(header = "On-device AI models", key = "models") {
+                    val optionalFilesText = if (workerMode == WorkerMode.HUSHCAST_CLOUD) {
+                        R.string.filter_files_optional_cloud
+                    } else {
+                        R.string.filter_files_optional_computer
+                    }
+                    settingsGroup(header = filesHeader, key = "models") {
                         row { pos ->
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Download, contentDescription = null) },
-                                label = "On-device models (~520 MB)",
+                                label = stringResource(R.string.filter_files_label),
                                 description = when {
-                                    modelsReady -> "Ready ($downloadedMb MB local)"
-                                    remoteProcessingActive -> "Optional offline fallback. Your worker handles analysis."
-                                    else -> "Not downloaded"
+                                    modelsReady -> stringResource(R.string.filter_files_ready_short, downloadedMb)
+                                    remoteProcessingActive -> stringResource(optionalFilesText)
+                                    else -> stringResource(R.string.filter_files_missing)
                                 },
                                 trailingContent = {
                                     Icon(
@@ -1589,16 +1325,19 @@ fun SettingsHushCastPane(
                                         val needsUpgrade = modelManager.needsParakeetUpgrade()
                                         Text(
                                             when {
-                                                modelsReady && !needsUpgrade -> "All AI files ready ($downloadedMb MB stored locally). \$0 server cost, 100% private."
-                                                needsUpgrade -> "Legacy AI files ready ($downloadedMb MB stored locally). Upgrade to the new speech engine for up to 10× faster filtering."
-                                                remoteProcessingActive -> "Optional offline fallback: your server is active, so on-device AI files aren't needed unless you want offline filtering."
-                                                else -> "Download on-device AI files (about ${OobeDownloadGate.formatMb(ModelManager.PARAKEET_BUNDLE_ESTIMATED_BYTES)}) once over Wi-Fi."
+                                                modelsReady && !needsUpgrade -> stringResource(R.string.filter_files_ready, downloadedMb)
+                                                needsUpgrade -> stringResource(R.string.filter_files_faster)
+                                                remoteProcessingActive -> stringResource(optionalFilesText)
+                                                else -> stringResource(
+                                                    R.string.filter_files_offer,
+                                                    OobeDownloadGate.formatMb(ModelManager.PARAKEET_BUNDLE_ESTIMATED_BYTES)
+                                                )
                                             },
                                             style = MaterialTheme.typography.bodySmall
                                         )
                                         downloadProgress?.let { p ->
                                             Spacer(Modifier.height(8.dp))
-                                            Text("${p.modelName}: ${p.bytesDownloaded / (1024 * 1024)} MB", style = MaterialTheme.typography.labelSmall)
+                                            Text(stringResource(R.string.filter_files_progress, (p.bytesDownloaded / (1024 * 1024)).toInt()), style = MaterialTheme.typography.labelSmall)
                                             val frac = if (p.totalBytes > 0) p.bytesDownloaded.toFloat() / p.totalBytes.toFloat() else 0f
                                             androidx.compose.material3.LinearWavyProgressIndicator(
                                                 progress = { frac.coerceIn(0f, 1f) },
@@ -1614,9 +1353,9 @@ fun SettingsHushCastPane(
                                             Spacer(Modifier.height(6.dp))
                                             Text(
                                                 if (needsUpgrade) {
-                                                    "Faster on-device speech engine available (~105 MB). Updating will download it and automatically clean up old speech models."
+                                                    stringResource(R.string.filter_files_update_size)
                                                 } else {
-                                                    "Older AI models found. Updating will download the new models and automatically clean up old files."
+                                                    stringResource(R.string.filter_files_update_old)
                                                 },
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.primary
@@ -1636,7 +1375,7 @@ fun SettingsHushCastPane(
                                                             modelsReady = modelManager.areAllModelsReady()
                                                             downloadedMb = (modelManager.totalDownloadedBytes() / (1024L * 1024L)).toInt()
                                                         } catch (t: Throwable) {
-                                                            downloadError = t.message ?: "Download failed"
+                                                            downloadError = resources.getString(R.string.filter_download_failed)
                                                         } finally {
                                                             downloadProgress = null
                                                         }
@@ -1645,9 +1384,9 @@ fun SettingsHushCastPane(
                                             ) {
                                                 Text(
                                                     when {
-                                                        hasOutdatedModels -> "Update models (Wi-Fi)"
-                                                        modelsReady -> "Verify models"
-                                                        else -> "Download models (Wi-Fi)"
+                                                        hasOutdatedModels -> stringResource(R.string.filter_files_update)
+                                                        modelsReady -> stringResource(R.string.filter_files_check)
+                                                        else -> stringResource(R.string.filter_download_wifi)
                                                     }
                                                 )
                                             }
@@ -1656,7 +1395,7 @@ fun SettingsHushCastPane(
                                                     modelManager.deleteAllModels()
                                                     modelsReady = false
                                                     downloadedMb = 0
-                                                }) { Text("Delete models") }
+                                                }) { Text(stringResource(R.string.filter_files_delete)) }
                                             }
                                         }
                                     }
@@ -1666,7 +1405,7 @@ fun SettingsHushCastPane(
                     }
 
                     settingsGroup(
-                        header = "Playback & battery",
+                        header = batteryHeader,
                         key = "battery"
                     ) {
                         row { pos ->
@@ -1679,7 +1418,7 @@ fun SettingsHushCastPane(
                                 },
                                 icon = { Icon(Icons.Rounded.Shield, contentDescription = null) },
                                 label = "Wait for filtering before playing",
-                                description = "Holds playback until the current section is processed (works with on-device and cloud).",
+                                description = stringResource(R.string.filter_wait_desc),
                                 index = pos.index,
                                 count = pos.count
                             )
@@ -1710,7 +1449,7 @@ fun SettingsHushCastPane(
                     val info = am?.getProcessMemoryInfo(intArrayOf(Process.myPid()))?.firstOrNull()
                     (info?.totalPss ?: 0) / 1024
                 }
-                var queueClearedMsg by remember { mutableStateOf<String?>(null) }
+                var stopped by remember { mutableStateOf(false) }
 
                 SettingsLazyColumn(padding) {
                     settingsGroup(header = "Developer", key = "developer", spaceAbove = 0.dp) {
@@ -1729,36 +1468,30 @@ fun SettingsHushCastPane(
                         }
                     }
 
-                    settingsGroup(header = "Diagnostics", key = "diagnostics") {
-                        row { pos ->
+                    settingsGroup(key = "diagnostics") {
+                        if (devMode) row { pos ->
                             SettingsGroupSurface(position = pos) {
-                                Column {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Rounded.Memory, contentDescription = null)
-                                        Spacer(Modifier.width(12.dp))
-                                        Text(
-                                            "Current App Memory (PSS): $currentPssMb MB • Target Ceiling: <= 1024 MB\n" +
-                                                "Models Stored: $downloadedMb MB • Sequential Unload: Enabled",
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                    }
-                                    queueClearedMsg?.let { msg ->
-                                        Spacer(Modifier.height(6.dp))
-                                        Text(msg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                    }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Memory, contentDescription = null)
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        "Current App Memory (PSS): $currentPssMb MB • Target Ceiling: <= 1024 MB\n" +
+                                            "Models Stored: $downloadedMb MB • Sequential Unload: Enabled",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
                                 }
                             }
                         }
                         row { pos ->
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Cancel, contentDescription = null) },
-                                label = "Cancel analysis queue",
-                                description = "Stop all queued episode analysis",
+                                label = stringResource(R.string.filter_stop),
+                                description = stringResource(if (stopped) R.string.filter_stopped else R.string.filter_stop_desc),
                                 index = pos.index,
                                 count = pos.count,
                                 onClick = {
                                     EpisodeAnalysisWorker.cancelAll(context)
-                                    queueClearedMsg = "Analysis queue cancelled."
+                                    stopped = true
                                 }
                             )
                         }
@@ -1829,6 +1562,11 @@ fun SettingsHushCastPane(
                 val totalMs = reclaimedByCategory.sumOf { it.totalMs }
                 val totalCount = reclaimedByCategory.sumOf { it.totalCount }
 
+                var sharingCard by remember { mutableStateOf(false) }
+                val categoriesHeader = stringResource(R.string.card_saved_by_category)
+                val topHeader = stringResource(R.string.card_saved_top)
+                val covers = rememberPodcastCovers(topPodcastsReclaimed.map { it.podcastOrigin })
+
                 SettingsLazyColumn(padding) {
                     settingsGroup(key = "impact_hero", spaceAbove = 0.dp) {
                         row { pos ->
@@ -1839,7 +1577,7 @@ fun SettingsHushCastPane(
                             ) {
                                 Column(Modifier.semantics(mergeDescendants = true) { }) {
                                     Text(
-                                        text = "Time reclaimed",
+                                        text = stringResource(R.string.filter_section_saved),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
@@ -1852,9 +1590,9 @@ fun SettingsHushCastPane(
                                     Spacer(Modifier.height(2.dp))
                                     Text(
                                         text = if (totalCount > 0) {
-                                            "Across $totalCount auto-skipped segments"
+                                            pluralStringResource(R.plurals.filter_saved_parts, totalCount, totalCount)
                                         } else {
-                                            "Play an analyzed episode with auto-skip on to start tracking"
+                                            stringResource(R.string.filter_saved_start)
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -1864,20 +1602,33 @@ fun SettingsHushCastPane(
                         }
                     }
 
-                    settingsGroup(header = "By category", key = "impact_categories") {
+                    if (totalMs > 0L) {
+                        item(key = "impact_share") {
+                            ShareTimeSavedButton(
+                                onClick = { sharingCard = true },
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
+                        }
+                    }
+
+                    settingsGroup(header = categoriesHeader, key = "impact_categories") {
                         listOf(
-                            "sponsor_ad" to "Sponsors / ads",
-                            "boilerplate" to "Intros / outros",
-                            "house_promo" to "Show promos",
-                            "membership_pitch" to "Membership pitches"
+                            "sponsor_ad" to R.string.card_saved_ads,
+                            "boilerplate" to R.string.card_saved_intros,
+                            "house_promo" to R.string.card_saved_promos,
+                            "membership_pitch" to R.string.card_saved_memberships
                         ).forEach { (cat, label) ->
                             val entry = reclaimedByCategory.firstOrNull { it.category == cat }
                             val catMs = entry?.totalMs ?: 0L
                             val catCount = entry?.totalCount ?: 0
                             row(key = cat) { pos ->
                                 SettingsListItem(
-                                    label = label,
-                                    description = if (catCount > 0) "$catCount skipped" else "None yet",
+                                    label = stringResource(label),
+                                    description = if (catCount > 0) {
+                                        pluralStringResource(R.plurals.card_saved_skipped, catCount, catCount)
+                                    } else {
+                                        stringResource(R.string.card_saved_none_yet)
+                                    },
                                     trailingContent = {
                                         Text(
                                             text = if (catMs > 0L) formatReclaimedDuration(catMs) else "0m",
@@ -1894,12 +1645,17 @@ fun SettingsHushCastPane(
                     }
 
                     if (topPodcastsReclaimed.isNotEmpty()) {
-                        settingsGroup(header = "Top shows", key = "impact_shows") {
+                        settingsGroup(header = topHeader, key = "impact_shows") {
                             topPodcastsReclaimed.forEach { show ->
                                 row(key = show.podcastOrigin) { pos ->
                                     SettingsListItem(
                                         label = show.podcastTitle.ifBlank { show.podcastOrigin },
-                                        description = "${show.totalCount} skipped",
+                                        description = pluralStringResource(
+                                            R.plurals.card_saved_skipped, show.totalCount, show.totalCount
+                                        ),
+                                        leadingContent = {
+                                            TimeSavedCover(covers[show.podcastOrigin])
+                                        },
                                         trailingContent = {
                                             Text(
                                                 text = formatReclaimedDuration(show.totalMs),
@@ -1921,8 +1677,8 @@ fun SettingsHushCastPane(
                             row { pos ->
                                 SettingsListItem(
                                     icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
-                                    label = "Reset stats",
-                                    description = "Clear all reclaimed time counters",
+                                    label = stringResource(R.string.filter_saved_reset),
+                                    description = stringResource(R.string.filter_saved_reset_desc),
                                     index = pos.index,
                                     count = pos.count,
                                     onClick = { confirmReset = true }
@@ -1932,11 +1688,15 @@ fun SettingsHushCastPane(
                     }
                 }
 
+                if (sharingCard) {
+                    TimeSavedShareSheet(dao = autoMuteDb.dao(), onDismiss = { sharingCard = false })
+                }
+
                 if (confirmReset) {
                     AlertDialog(
                         onDismissRequest = { confirmReset = false },
-                        title = { Text("Reset time reclaimed?") },
-                        text = { Text("This clears your local reclaimed-time history across all shows.") },
+                        title = { Text(stringResource(R.string.filter_saved_reset_title)) },
+                        text = { Text(stringResource(R.string.filter_saved_reset_body)) },
                         confirmButton = {
                             TextButton(
                                 onClick = {
@@ -1946,12 +1706,12 @@ fun SettingsHushCastPane(
                                     }
                                 }
                             ) {
-                                Text("Reset")
+                                Text(stringResource(R.string.filter_saved_reset_action))
                             }
                         },
                         dismissButton = {
                             TextButton(onClick = { confirmReset = false }) {
-                                Text("Cancel")
+                                Text(stringResource(R.string.common_action_cancel))
                             }
                         }
                     )
@@ -1967,6 +1727,21 @@ fun SettingsHushCastPane(
             scope.launch { entitlementRepo.refreshEntitlement() }
         }
     )
+}
+
+private suspend fun checkComputer(context: Context, url: String, token: String): String {
+    val health = app.hushpod.automute.desktop.DesktopWorkerClient.healthCheck(url, token)
+    val authorized = runCatching {
+        app.hushpod.automute.desktop.DesktopWorkerClient.listReadyEpisodes(url, token)
+    }.isSuccess
+    if (!authorized) return context.getString(R.string.filter_connect_wrong_access)
+    val outdated = health.apiVersion < app.hushpod.automute.desktop.DesktopWorkerClient.MIN_WORKER_API_VERSION ||
+        health.pipelineVersion < app.hushpod.automute.pipeline.AutoMuteAnalyzer.CURRENT_PIPELINE_VERSION
+    return listOfNotNull(
+        context.getString(R.string.filter_connect_ok, health.hostname),
+        context.getString(R.string.filter_connect_no_files).takeIf { !health.modelsReady },
+        context.getString(R.string.filter_connect_outdated).takeIf { outdated }
+    ).joinToString(" ")
 }
 
 /** The list every HushPod section uses: grouped rows with M3E's small gap between them. */
@@ -1985,143 +1760,6 @@ private fun SettingsLazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         content = content
-    )
-}
-
-/* ---------------------------------------------------------------------------------------------
- * Sound lists (R13)
- * ------------------------------------------------------------------------------------------- */
-
-private class BuiltInSound(
-    val id: String,
-    val name: String,
-    val description: String,
-    val selected: Boolean,
-    val onSelect: () -> Unit,
-    val onTest: () -> Unit
-)
-
-/**
- * The rows of one sound list: built-in sounds first, then the user's custom sounds, then
- * "Add custom sound".  Every sound row has a radio button and a Test button; choosing a row also
- * plays it once.
- */
-private fun SettingsGroupBuilder.soundRows(
-    enabled: Boolean,
-    builtIns: List<BuiltInSound>,
-    customSounds: List<CustomSoundPreset>,
-    isCustomSelected: (CustomSoundPreset) -> Boolean,
-    onSelectCustom: (CustomSoundPreset) -> Unit,
-    onTestCustom: (CustomSoundPreset) -> Unit,
-    onRenameCustom: (CustomSoundPreset) -> Unit,
-    onDeleteCustom: (CustomSoundPreset) -> Unit,
-    onAdd: () -> Unit
-) {
-    builtIns.forEach { sound ->
-        row(key = "builtin_${sound.id}") { pos ->
-            SoundRow(
-                position = pos,
-                name = sound.name,
-                description = sound.description,
-                selected = sound.selected,
-                enabled = enabled,
-                onSelect = sound.onSelect,
-                onTest = sound.onTest
-            )
-        }
-    }
-    customSounds.forEach { preset ->
-        row(key = "custom_${preset.id}") { pos ->
-            SoundRow(
-                position = pos,
-                name = preset.name,
-                description = "Custom sound",
-                selected = isCustomSelected(preset),
-                enabled = enabled,
-                onSelect = { onSelectCustom(preset) },
-                onTest = { onTestCustom(preset) },
-                onRename = { onRenameCustom(preset) },
-                onDelete = { onDeleteCustom(preset) }
-            )
-        }
-    }
-    row(key = "add") { pos ->
-        SettingsListItem(
-            icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-            label = "Add custom sound",
-            enabled = enabled,
-            index = pos.index,
-            count = pos.count,
-            onClick = onAdd
-        )
-    }
-}
-
-@Composable
-private fun SoundRow(
-    position: SettingsGroupPosition,
-    name: String,
-    description: String?,
-    selected: Boolean,
-    enabled: Boolean,
-    onSelect: () -> Unit,
-    onTest: () -> Unit,
-    onRename: (() -> Unit)? = null,
-    onDelete: (() -> Unit)? = null
-) {
-    var menuOpen by remember { mutableStateOf(false) }
-    SettingsListItem(
-        modifier = Modifier.semantics {
-            this.selected = selected
-            role = Role.RadioButton
-        },
-        leadingContent = {
-            RadioButton(selected = selected, onClick = null, enabled = enabled)
-        },
-        content = {
-            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        },
-        description = description,
-        enabled = enabled,
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(enabled = enabled, onClick = onTest) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = "Play $name sample")
-                }
-                if (onRename != null || onDelete != null) {
-                    Box {
-                        IconButton(enabled = enabled, onClick = { menuOpen = true }) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = "More options for $name")
-                        }
-                        DropdownMenu(shape = expressiveMenuShape, expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            if (onRename != null) {
-                                DropdownMenuItem(
-                                    text = { Text("Rename") },
-                                    leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        onRename()
-                                    }
-                                )
-                            }
-                            if (onDelete != null) {
-                                DropdownMenuItem(
-                                    text = { Text("Delete") },
-                                    leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        onDelete()
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        index = position.index,
-        count = position.count,
-        onClick = onSelect
     )
 }
 

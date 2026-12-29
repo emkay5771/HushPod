@@ -17,6 +17,7 @@ import app.hushpod.scanner.HushStationSharePayload
 import app.hushpod.ui.DeepLink
 import app.hushpod.ui.Main
 import app.hushpod.ui.helper.LocalSettingsRepository
+import app.hushpod.ui.theme.AppLook
 import app.hushpod.ui.theme.PodiumTheme
 
 @Composable
@@ -30,11 +31,7 @@ fun PodiumApp(
     val view = LocalView.current
     val settingsRepository = LocalSettingsRepository.current
     val themeMode by settingsRepository.appearance.themeMode.collectAsStateWithLifecycle(AppThemeMode.AUTO)
-    val darkThemeStyle by settingsRepository.appearance.darkThemeStyle.collectAsStateWithLifecycle(AppDarkThemeStyle.DEFAULT)
-    val colorPalette by settingsRepository.appearance.colorPalette.collectAsStateWithLifecycle(AppColorPalette.DEFAULT)
-    val dynamicColors by settingsRepository.appearance.enableDynamicColors.collectAsStateWithLifecycle(true)
-    val customSeedColor by settingsRepository.appearance.customSeedColor.collectAsStateWithLifecycle(AppColorPalette.CUSTOM.seedColorHex)
-    val paletteStyle by settingsRepository.appearance.paletteStyle.collectAsStateWithLifecycle(AppPaletteStyle.TONAL)
+    val look by settingsRepository.appearance.look.collectAsStateWithLifecycle(AppLook())
     val contrast by settingsRepository.appearance.contrast.collectAsStateWithLifecycle(AppContrast.STANDARD)
 
     val darkTheme = when (themeMode) {
@@ -54,11 +51,7 @@ fun PodiumApp(
 
     PodiumTheme(
         darkTheme = darkTheme,
-        dynamicColor = dynamicColors,
-        darkThemeStyle = darkThemeStyle,
-        colorPalette = colorPalette,
-        customSeedColor = customSeedColor,
-        paletteStyle = paletteStyle,
+        look = look,
         contrast = contrast
     ) {
         Box(

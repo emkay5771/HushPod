@@ -1,11 +1,11 @@
 package app.hushpod.ui.dialog.bottomsheet.media
 
+import app.hushpod.R
 import app.hushpod.ui.theme.expressiveMenuShape
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,8 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Button
@@ -56,6 +55,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,7 +64,6 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hushpod.automute.dsp.AdAutoSkipScope
 import app.hushpod.automute.dsp.AdPolicyMode
-import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.dsp.ReadinessBadge
 import app.hushpod.automute.storage.AdSegmentEntity
 import app.hushpod.automute.storage.effectiveRules
@@ -77,6 +77,8 @@ import app.hushpod.api.chapters.ResolvedChapter
 import app.hushpod.background.HushCastEngineBridge
 import app.hushpod.ui.component.common.SheetOverscroll
 import app.hushpod.ui.component.media.EpisodeReadinessBadge
+import app.hushpod.ui.hushcast.SoundRow
+import app.hushpod.ui.hushcast.SoundUse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -109,6 +111,7 @@ fun PlayerHushCastSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val autoMuteDb = remember(context) { AutoMuteDatabase.getInstance(context) }
@@ -149,16 +152,12 @@ fun PlayerHushCastSheet(
     val muteActionMode by settingsRepository.hushCast.muteActionMode.collectAsStateWithLifecycle(
         initialValue = HushCastEngineBridge.defaultActionMode
     )
-    val bleepStyle by settingsRepository.hushCast.bleepStyle.collectAsStateWithLifecycle(
-        initialValue = HushCastEngineBridge.bleepStyle
+    val wordSound by settingsRepository.hushCast.wordSound.collectAsStateWithLifecycle(
+        initialValue = HushCastEngineBridge.wordSound
     )
-    val muteCustomUri by settingsRepository.hushCast.muteCustomSoundUri.collectAsStateWithLifecycle(initialValue = null)
-    val customSounds by settingsRepository.hushCast.customSounds.collectAsStateWithLifecycle(initialValue = emptyList())
     val skipSoundEnabled by settingsRepository.hushCast.sponsorSkipSoundEnabled.collectAsStateWithLifecycle(
         initialValue = HushCastEngineBridge.sponsorSkipSoundEnabled
     )
-    val skipSound by settingsRepository.hushCast.skipSound.collectAsStateWithLifecycle(initialValue = HushCastEngineBridge.skipSound)
-    val skipCustomUri by settingsRepository.hushCast.sponsorSkipSoundUri.collectAsStateWithLifecycle(initialValue = null)
 
     var showMoreOptions by remember { mutableStateOf(false) }
 
@@ -206,7 +205,9 @@ fun PlayerHushCastSheet(
                 ReadinessBadge.ANALYZING -> {
                     val pct = (analysisStatus?.progressPercent ?: 0).coerceIn(0, 100)
                     Text(
-                        text = analysisStatus?.stageLabel?.ifBlank { "Processing… $pct%" } ?: "Processing… $pct%",
+                        text = analysisStatus?.stageLabel?.takeIf { it.isNotBlank() }
+                            ?.let { app.hushpod.ui.hushcast.filterStepText(context, it) }
+                            ?: stringResource(R.string.filter_working, pct),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(Modifier.height(8.dp))
@@ -219,7 +220,7 @@ fun PlayerHushCastSheet(
                         onClick = onCancelProcessing,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Cancel processing")
+                        Text(stringResource(R.string.filter_stop))
                     }
                 }
                 ReadinessBadge.NOT_PROCESSED -> {
@@ -241,21 +242,21 @@ fun PlayerHushCastSheet(
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Text(
-                                    text = "AI pipeline update required",
+                                    text = stringResource(R.string.filter_update_title),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Your saved on-device AI models are outdated. Updating will download the new models and automatically remove the old files.",
+                                    text = stringResource(R.string.filter_update_body),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 upgradeProgress?.let { p ->
                                     Spacer(Modifier.height(8.dp))
                                     Text(
-                                        text = "Updating ${p.modelName}…",
+                                        text = stringResource(R.string.filter_updating),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
@@ -281,7 +282,7 @@ fun PlayerHushCastSheet(
                                                 }
                                                 needsPipelineUpdate = !modelManager.areWordMuteModelsReady()
                                             } catch (t: Throwable) {
-                                                upgradeError = t.message ?: "Model update failed"
+                                                upgradeError = resources.getString(R.string.filter_download_failed)
                                             } finally {
                                                 upgradeProgress = null
                                             }
@@ -289,7 +290,7 @@ fun PlayerHushCastSheet(
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(if (upgradeProgress != null) "Updating models…" else "Update models now")
+                                    Text(stringResource(if (upgradeProgress != null) R.string.filter_updating else R.string.filter_update_action))
                                 }
                             }
                         }
@@ -298,9 +299,9 @@ fun PlayerHushCastSheet(
                             onClick = { hideThen(onProcessNow) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.AutoMirrored.Rounded.VolumeOff, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text(if (isDownloaded) "Process episode" else "Download & process")
+                            Text(stringResource(if (isDownloaded) R.string.filter_episode else R.string.filter_download_episode))
                         }
                     }
                 }
@@ -313,21 +314,21 @@ fun PlayerHushCastSheet(
                             onClick = { hideThen(onProcessNow) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.AutoMirrored.Rounded.VolumeOff, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Update processing")
+                            Text(stringResource(R.string.filter_again))
                         }
                         Text(
-                            text = "Improved timing and transcripts are available for this episode.",
+                            text = stringResource(R.string.filter_better_available),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp)
                         )
                     } else {
                         androidx.compose.material3.TextButton(onClick = { hideThen(onReprocessNow) }) {
-                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.AutoMirrored.Rounded.VolumeOff, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Re-process episode")
+                            Text(stringResource(R.string.filter_again))
                         }
                     }
 
@@ -362,26 +363,26 @@ fun PlayerHushCastSheet(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "Re-run specific pipeline stages on the worker without re-transcribing.",
+                                    text = stringResource(R.string.filter_part_body),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 listOf(
-                                    "SUMMARY_CHAPTERS" to "Re-run Summary & Chapters",
-                                    "ADS_AND_SUMMARY" to "Re-run Ads & Summary",
-                                    "ALIGN_WORDS" to "Re-align Words"
+                                    "SUMMARY_CHAPTERS" to R.string.filter_part_summary,
+                                    "ADS_AND_SUMMARY" to R.string.filter_part_ads,
+                                    "ALIGN_WORDS" to R.string.filter_part_words
                                 ).forEach { (stage, label) ->
                                     OutlinedButton(
                                         onClick = { hideThen { onProcessStage(stage) } },
                                         enabled = workerActive,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Text(label)
+                                        Text(stringResource(label))
                                     }
                                 }
                                 if (!workerActive) {
                                     Text(
-                                        text = "Requires your own computer to be set up as the worker in Settings.",
+                                        text = stringResource(R.string.filter_part_needs_computer),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -426,7 +427,7 @@ fun PlayerHushCastSheet(
                                 color = stPal.accent
                             )
                             Text(
-                                text = "Station audio profile active · Use “Just this episode” for a temporary override.",
+                                text = stringResource(R.string.filter_station_on),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -486,7 +487,7 @@ fun PlayerHushCastSheet(
                 }
             }
             Text(
-                text = "Temporary override for this episode only — resets automatically when the episode changes.",
+                text = stringResource(R.string.filter_episode_only),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -497,7 +498,7 @@ fun PlayerHushCastSheet(
                 val epFilterLabel = when {
                     episodeOverride?.wordMutingEnabled == false -> "Off (this episode)"
                     episodeOverride?.filterLevel != null -> activeLevels.level(episodeOverride.filterLevel)
-                    else -> "Use station / podcast default"
+                    else -> stringResource(R.string.filter_same_default)
                 }
                 Row(
                     modifier = Modifier
@@ -522,7 +523,7 @@ fun PlayerHushCastSheet(
                             onDismissRequest = { epMenuOpen = false }
                         ) {
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Use station / podcast default") },
+                                text = { Text(stringResource(R.string.filter_same_default)) },
                                 onClick = {
                                     epMenuOpen = false
                                     HushCastEngineBridge.updateEpisodeAudioOverride(episodeId) {
@@ -591,7 +592,7 @@ fun PlayerHushCastSheet(
                     AdPolicyMode.AUTO_SKIP -> "Auto-skip"
                     AdPolicyMode.MARK_ONLY -> "Mark only"
                     AdPolicyMode.OFF -> "Off"
-                    null -> "Use default"
+                    null -> stringResource(R.string.filter_same_default)
                 }
                 Row(
                     modifier = Modifier
@@ -616,7 +617,7 @@ fun PlayerHushCastSheet(
                             onDismissRequest = { epAdMenuOpen = false }
                         ) {
                             listOf(
-                                null to "Use station / podcast default",
+                                null to stringResource(R.string.filter_same_default),
                                 AdPolicyMode.AUTO_SKIP to "Auto-skip",
                                 AdPolicyMode.MARK_ONLY to "Mark only",
                                 AdPolicyMode.OFF to "Off"
@@ -640,7 +641,7 @@ fun PlayerHushCastSheet(
                     }
                 }
                 var epSpeedMenuOpen by remember { mutableStateOf(false) }
-                val epSpeedLabel = episodeOverride?.speed?.let { "${it}×" } ?: "Use default"
+                val epSpeedLabel = episodeOverride?.speed?.let { "${it}×" } ?: stringResource(R.string.filter_same_default)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -664,7 +665,7 @@ fun PlayerHushCastSheet(
                             onDismissRequest = { epSpeedMenuOpen = false }
                         ) {
                             listOf<Pair<Float?, String>>(
-                                null to "Use station / podcast default",
+                                null to stringResource(R.string.filter_same_default),
                                 1.0f to "1.0×",
                                 1.25f to "1.25×",
                                 1.5f to "1.5×",
@@ -930,8 +931,7 @@ fun PlayerHushCastSheet(
                         selected = hushLabels.userModes.firstOrNull { hushLabels.sameUserChoice(it, muteActionMode) }
                             ?: hushLabels.userModes.first(),
                         onSelect = { mode ->
-                            // "Sound" is the selected custom sound when there is one, else the tone (item 20).
-                            val target = hushLabels.resolveUserChoice(mode, muteCustomUri)
+                            val target = hushLabels.resolveUserChoice(mode, wordSound)
                             HushCastEngineBridge.defaultActionMode = target
                             scope.launch(Dispatchers.IO) {
                                 settingsRepository.hushCast.setMuteActionMode(target)
@@ -945,87 +945,14 @@ fun PlayerHushCastSheet(
                         )
                     }
 
-                    if (app.hushpod.ui.hushcast.HushCastLabels.isSound(muteActionMode)) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = "Mute sound",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        app.hushpod.automute.dsp.BleepStyle.entries.forEach { style ->
-                            SoundChoiceRow(
-                                label = style.label + if (style == app.hushpod.automute.dsp.BleepStyle.DEFAULT) " (Default)" else "",
-                                selected = muteActionMode == MuteActionMode.BEEP && bleepStyle == style,
-                                onSelect = {
-                                    HushCastEngineBridge.bleepStyle = style
-                                    HushCastEngineBridge.defaultActionMode = MuteActionMode.BEEP
-                                    HushCastEngineBridge.previewBleep(style)
-                                    scope.launch(Dispatchers.IO) {
-                                        settingsRepository.hushCast.setBleepStyle(style)
-                                        settingsRepository.hushCast.setMuteActionMode(MuteActionMode.BEEP)
-                                        // A built-in tone is now the selection, so no custom sound is
-                                        // selected (item 20; legacy sounds were migrated to the list).
-                                        settingsRepository.hushCast.setMuteCustomSoundUri(null)
-                                    }
-                                },
-                                onTest = { HushCastEngineBridge.previewBleep(style) }
-                            )
-                        }
-                        customSounds.forEach { preset ->
-                            SoundChoiceRow(
-                                label = preset.name,
-                                selected = muteActionMode == MuteActionMode.CUSTOM_SOUND && muteCustomUri == preset.uri,
-                                onSelect = {
-                                    HushCastEngineBridge.loadCustomMuteSound(context, preset.uri)
-                                    HushCastEngineBridge.defaultActionMode = MuteActionMode.CUSTOM_SOUND
-                                    HushCastEngineBridge.previewCustomSound(context, preset.uri)
-                                    scope.launch(Dispatchers.IO) {
-                                        settingsRepository.hushCast.setMuteCustomSoundUri(preset.uri)
-                                        settingsRepository.hushCast.setMuteActionMode(MuteActionMode.CUSTOM_SOUND)
-                                    }
-                                },
-                                onTest = { HushCastEngineBridge.previewCustomSound(context, preset.uri) }
-                            )
-                        }
+                    if (hushLabels.isSound(muteActionMode)) {
+                        Spacer(Modifier.height(12.dp))
+                        SoundRow(SoundUse.WORDS)
                     }
 
                     if (skipSoundEnabled) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = "Skip sound",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        app.hushpod.SkipSound.entries.forEach { sound ->
-                            SoundChoiceRow(
-                                label = sound.label + if (sound == app.hushpod.SkipSound.WHOOSH) " (Default)" else "",
-                                selected = skipCustomUri == null && skipSound == sound,
-                                onSelect = {
-                                    HushCastEngineBridge.skipSound = sound
-                                    HushCastEngineBridge.sponsorSkipSoundUri = null
-                                    HushCastEngineBridge.previewSkipSound(context, sound)
-                                    scope.launch(Dispatchers.IO) {
-                                        settingsRepository.hushCast.setSkipSound(sound)
-                                        settingsRepository.hushCast.setSponsorSkipSoundUri(null)
-                                    }
-                                },
-                                onTest = { HushCastEngineBridge.previewSkipSound(context, sound) }
-                            )
-                        }
-                        customSounds.forEach { preset ->
-                            SoundChoiceRow(
-                                label = preset.name,
-                                selected = skipCustomUri == preset.uri,
-                                onSelect = {
-                                    HushCastEngineBridge.sponsorSkipSoundUri = preset.uri
-                                    HushCastEngineBridge.previewCustomSound(context, preset.uri)
-                                    scope.launch(Dispatchers.IO) {
-                                        settingsRepository.hushCast.setSponsorSkipSoundUri(preset.uri)
-                                    }
-                                },
-                                onTest = { HushCastEngineBridge.previewCustomSound(context, preset.uri) }
-                            )
-                        }
+                        Spacer(Modifier.height(8.dp))
+                        SoundRow(SoundUse.ADS)
                     }
 
                     val podcastAutoSkipClasses by remember(origin) {
@@ -1151,38 +1078,3 @@ fun PlayerHushCastSheet(
         }
     }
 }
-
-/** One choosable sound: radio, name, and a Test button that plays it (R13). */
-@Composable
-private fun SoundChoiceRow(
-    label: String,
-    selected: Boolean,
-    onSelect: () -> Unit,
-    onTest: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectableRow(selected, onSelect),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        androidx.compose.material3.RadioButton(selected = selected, onClick = null)
-        Spacer(Modifier.width(8.dp))
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        androidx.compose.material3.IconButton(onClick = onTest) {
-            Icon(
-                imageVector = Icons.Rounded.PlayArrow,
-                contentDescription = "Play ${label.removeSuffix(" (Default)")} sample"
-            )
-        }
-    }
-}
-
-private fun Modifier.selectableRow(selected: Boolean, onClick: () -> Unit): Modifier =
-    this.then(
-        Modifier.selectable(
-            selected = selected,
-            role = androidx.compose.ui.semantics.Role.RadioButton,
-            onClick = onClick
-        )
-    )

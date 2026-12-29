@@ -94,3 +94,10 @@ export function inProgress({ playback, queue, stations, subscriptions }) {
       };
     });
 }
+
+/** What's next in a list: the episodes after the one that's playing, or the rest of the list if it's the last. */
+export function comingUp(list, isPlaying) {
+  const at = list.findIndex(isPlaying);
+  const after = list.slice(at + 1);
+  return after.length ? after : list.filter((item) => !isPlaying(item));
+}

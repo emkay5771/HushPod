@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Link another device — HushPod</title>
+  <meta name="description" content="Link a browser to HushPod on your phone.">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" type="image/svg+xml" href="../icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --surface: light-dark(#f7faf7, #0e1415);
+      --surface-container-low: light-dark(#eff5f0, #141d1f);
+      --surface-container: light-dark(#e6f0e8, #1a2628);
+      --surface-container-high: light-dark(#dae8dd, #223235);
+      --surface-card: light-dark(#ffffff, #152022);
+      --on-surface: light-dark(#183524, #e8f4f1);
+      --on-surface-variant: light-dark(#486152, #9db3b5);
+      --outline: light-dark(#b4cbb9, #364a4d);
+      --outline-variant: light-dark(#d2e2d6, #253639);
+      --primary: light-dark(#2e6f4e, #5eead4);
+      --on-primary: light-dark(#ffffff, #082422);
+      --primary-container: light-dark(#d2e8d9, #143d3a);
+      --on-primary-container: light-dark(#122d1e, #cef4eb);
+      --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--surface);
+      color: var(--on-surface);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      max-width: 44rem;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.25rem 1.25rem 0.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: var(--on-surface);
+    }
+
+    .brand img {
+      width: 28px;
+      height: 28px;
+    }
+
+    main {
+      max-width: 44rem;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1rem 1.25rem 3rem;
+      flex: 1;
+    }
+
+    .link-card {
+      background: var(--surface-card);
+      border: 1px solid var(--outline-variant);
+      border-radius: 1.75rem;
+      padding: 1.5rem;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+    }
+
+    h1 {
+      margin: 0.15rem 0 0;
+      font-size: clamp(1.35rem, 4vw, 1.75rem);
+      line-height: 1.2;
+      font-weight: 800;
+      word-break: break-word;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      margin-bottom: 1.4rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.78rem 1.25rem;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.94rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      flex: 1 1 13rem;
+    }
+
+    .btn-tonal {
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+      flex: 1 1 11rem;
+    }
+
+    .btn-outlined {
+      background: transparent;
+      border-color: var(--outline);
+      color: var(--on-surface);
+    }
+
+    .install-card {
+      margin-top: 1.25rem;
+      padding: 1.2rem 1.35rem;
+      border-radius: 1.35rem;
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+    }
+
+    .install-card h2 {
+      margin: 0 0 0.35rem;
+      font-size: 1rem;
+    }
+
+    .install-card p {
+      margin: 0 0 0.9rem;
+      font-size: 0.88rem;
+      color: var(--on-surface-variant);
+    }
+
+    .privacy-note {
+      margin-top: 1rem;
+      font-size: 0.78rem;
+      color: var(--on-surface-variant);
+      text-align: center;
+    }
+
+    [hidden] { display: none !important; }
+
+    .link-card p { margin: 0.6rem 0 1.3rem; color: var(--on-surface-variant); }
+    .link-card .cta-row { margin-bottom: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="../">
+      <img src="../icon.svg" alt="">
+      <span>HushPod</span>
+    </a>
+  </header>
+
+  <!-- Phones with HushPod open this address in the app. This page is for the ones where that didn't happen. -->
+  <main>
+    <div class="link-card">
+      <h1>Link another device</h1>
+      <p id="message">Open this code in HushPod on your phone to link your browser.</p>
+      <div class="cta-row">
+        <a id="openInAppBtn" class="btn btn-primary" href="hushpod://link">Open in HushPod</a>
+      </div>
+    </div>
+
+    <div class="install-card">
+      <h2>Don’t have HushPod yet?</h2>
+      <p>Get HushPod for Android, then scan the code again. Listening in a browser needs HushPod Plus.</p>
+      <div class="cta-row" style="margin-bottom:0;">
+        <a class="btn btn-tonal" href="https://play.google.com/store/apps/details?id=app.hushpod" rel="noopener noreferrer">Google Play</a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // The code is the part of the address after #. It stays on this phone.
+    const button = document.getElementById("openInAppBtn");
+    function show() {
+      const works = /^#[^.#]+\.[\w-]{43}$/.test(location.hash);
+      button.hidden = !works;
+      if (works) button.href = "hushpod://link" + location.hash;
+      document.getElementById("message").textContent = works
+        ? "Open this code in HushPod on your phone to link your browser."
+        : "This code is incomplete. On your other device, open HushPod in a browser and scan the code there.";
+    }
+    show();
+    window.addEventListener("hashchange", show);
+  </script>
+</body>
+</html>

@@ -3,6 +3,7 @@ package app.hushpod.ui.websync
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -19,7 +21,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,9 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.hushpod.BuildConfig
+import app.hushpod.LISTEN_ADDRESS
 import app.hushpod.R
 import app.hushpod.api.sync.websync.WebSyncCrypto
 import app.hushpod.api.sync.websync.WebSyncKeyStore
@@ -53,7 +54,7 @@ import kotlinx.coroutines.launch
 
 private data class ShownKey(val key: String, val isNew: Boolean)
 
-/** Web Sync in the Synchronization settings. Renders only in builds with the cloud enabled. */
+/** Listening on a computer: linking browsers and keeping them up to date. Only in builds with the cloud enabled. */
 @Composable
 fun WebSyncSettingsSection(
     modifier: Modifier = Modifier,
@@ -62,7 +63,7 @@ fun WebSyncSettingsSection(
     onTurnOffOtherSync: () -> Unit = {},
 ) {
     if (!BuildConfig.HUSHCAST_CLOUD_ENABLED) return
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         WebSyncCard(
             otherSyncEnabled = otherSyncEnabled,
             otherSyncSignedIn = otherSyncSignedIn,
@@ -87,14 +88,15 @@ private fun WebSyncCard(
     var message by remember { mutableStateOf<Int?>(null) }
     var shownKey by remember { mutableStateOf<ShownKey?>(null) }
     var browsers by remember { mutableStateOf<List<WebSyncManager.LinkedBrowser>?>(null) }
-    var linking by remember { mutableStateOf(false) }
+    var pasting by remember { mutableStateOf(false) }
     var pendingLink by remember { mutableStateOf<WebSyncManager.QrPayload?>(null) }
     var recovering by remember { mutableStateOf(false) }
     var confirmingOff by remember { mutableStateOf(false) }
-    var confirmingSwitchToWeb by remember { mutableStateOf(false) }
+    var afterSwitch by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var askAboutKey by remember { mutableStateOf(false) }
 
     /** Runs one action at a time. */
-    fun run(action: suspend () -> Unit) {
+    fun run(after: () -> Unit = {}, action: suspend () -> Unit) {
         if (busy) return
         busy = true
         message = null
@@ -104,22 +106,49 @@ private fun WebSyncCard(
             } finally {
                 busy = false
             }
+            after()
         }
     }
 
-    fun enableWebSync() {
-        run {
+    fun turnOn(next: () -> Unit) {
+        run(after = { if (isOn) next() }) {
             when (val result = manager.enable()) {
-                is WebSyncManager.EnableResult.On -> {
-                    isOn = true
-                    if (!keyStore.recoveryKeySaved) shownKey = ShownKey(result.recoveryKey, isNew = false)
-                }
-                is WebSyncManager.EnableResult.Failed -> message = when (result.problem) {
-                    WebSyncManager.EnableProblem.UNREADABLE_KEY -> R.string.web_sync_error_key_unreadable
-                    WebSyncManager.EnableProblem.NO_PLAN -> R.string.web_sync_error_plan
-                    WebSyncManager.EnableProblem.FAILED -> R.string.web_sync_error_connection
+                is WebSyncManager.EnableResult.On -> isOn = true
+                is WebSyncManager.EnableResult.Failed -> {
+                    pendingLink = null
+                    message = when (result.problem) {
+                        WebSyncManager.EnableProblem.UNREADABLE_KEY -> R.string.web_sync_error_key_unreadable
+                        WebSyncManager.EnableProblem.NO_PLAN -> R.string.web_sync_error_plan
+                        WebSyncManager.EnableProblem.FAILED -> R.string.web_sync_error_connection
+                    }
                 }
             }
+        }
+    }
+
+    /** Turns listening on first if it's off, asking about the other sync when that one is in use. */
+    fun whenOn(next: () -> Unit) {
+        when {
+            isOn -> next()
+            otherSyncEnabled && otherSyncSignedIn -> afterSwitch = next
+            else -> {
+                if (otherSyncEnabled) onTurnOffOtherSync()
+                turnOn(next)
+            }
+        }
+    }
+
+    val scan = rememberQrScanner { result ->
+        when (result) {
+            is QrScanResult.Found -> {
+                pendingLink = WebSyncManager.parseQrPayload(result.text)
+                message = if (pendingLink == null) R.string.web_sync_error_code else null
+            }
+            is QrScanResult.Unavailable -> {
+                message = R.string.web_sync_error_scanner
+                pasting = true
+            }
+            QrScanResult.Cancelled -> Unit
         }
     }
 
@@ -127,6 +156,11 @@ private fun WebSyncCard(
         val secret = keyStore.loadAccountSecret()
         if (secret != null) shownKey = ShownKey(WebSyncCrypto.encodeRecoveryKey(secret), isNew = false)
         else message = R.string.web_sync_error_key_unreadable
+    }
+
+    LaunchedEffect(PendingBrowserLink.code) {
+        pendingLink = PendingBrowserLink.code ?: return@LaunchedEffect
+        PendingBrowserLink.code = null
     }
 
     LaunchedEffect(isOn, pendingLink) {
@@ -142,35 +176,36 @@ private fun WebSyncCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.web_sync_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                Icon(
+                    imageVector = Icons.Rounded.Computer,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
                 )
                 HushPodPlusBadge(label = stringResource(R.string.billing_plus_badge))
             }
             Text(
                 text = stringResource(R.string.web_sync_subtitle),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = stringResource(R.string.web_sync_scan_message, LISTEN_ADDRESS),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Button(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { whenOn(scan) }) {
+                Icon(
+                    imageVector = Icons.Rounded.QrCodeScanner,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.web_sync_scan))
+            }
+            TextButton(enabled = !busy, onClick = { pasting = true }) {
+                Text(stringResource(R.string.web_sync_paste_action))
+            }
 
-            if (!isOn) {
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy,
-                    onClick = {
-                        when {
-                            otherSyncEnabled && otherSyncSignedIn -> confirmingSwitchToWeb = true
-                            otherSyncEnabled -> {
-                                onTurnOffOtherSync()
-                                enableWebSync()
-                            }
-                            else -> enableWebSync()
-                        }
-                    },
-                ) { Text(stringResource(R.string.web_sync_enable)) }
-            } else {
+            if (isOn) {
                 if (otherSyncEnabled) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -201,20 +236,6 @@ private fun WebSyncCard(
                 } else {
                     SyncStatus(keyStore)
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(modifier = Modifier.weight(1f), enabled = !busy, onClick = { linking = true }) {
-                        Icon(
-                            imageVector = Icons.Rounded.QrCodeScanner,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.web_sync_link_browser))
-                    }
-                    OutlinedButton(modifier = Modifier.weight(1f), enabled = !busy, onClick = showKey) {
-                        Text(stringResource(R.string.web_sync_recovery_key))
-                    }
-                }
                 browsers?.let { list ->
                     Text(stringResource(R.string.web_sync_devices), style = MaterialTheme.typography.titleSmall)
                     if (list.isEmpty()) {
@@ -235,7 +256,7 @@ private fun WebSyncCard(
                                 enabled = !busy,
                                 onClick = {
                                     run {
-                                        if (manager.unlink(browser.id)) browsers = list - browser
+                                        if (manager.unlink(browser.id)) browsers = manager.linkedBrowsers() ?: (list - browser)
                                         else message = R.string.web_sync_error_connection
                                     }
                                 },
@@ -243,9 +264,12 @@ private fun WebSyncCard(
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(enabled = !busy && !otherSyncEnabled, onClick = { WebSyncWorker.enqueueNow(context) }) {
                         Text(stringResource(R.string.web_sync_sync_now))
+                    }
+                    TextButton(enabled = !busy, onClick = showKey) {
+                        Text(stringResource(R.string.web_sync_recovery_key))
                     }
                     TextButton(enabled = !busy, onClick = { confirmingOff = true }) {
                         Text(stringResource(R.string.web_sync_turn_off))
@@ -290,20 +314,22 @@ private fun WebSyncCard(
         )
     }
 
-    if (confirmingSwitchToWeb) {
+    if (askAboutKey) RecoveryKeyReminder()
+
+    afterSwitch?.let { next ->
         AlertDialog(
-            onDismissRequest = { confirmingSwitchToWeb = false },
+            onDismissRequest = { afterSwitch = null },
             title = { Text(stringResource(R.string.sync_switch_to_web_title)) },
             text = { Text(stringResource(R.string.sync_switch_to_web_message)) },
             confirmButton = {
                 Button(onClick = {
-                    confirmingSwitchToWeb = false
+                    afterSwitch = null
                     onTurnOffOtherSync()
-                    enableWebSync()
+                    turnOn(next)
                 }) { Text(stringResource(R.string.sync_switch_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmingSwitchToWeb = false }) { Text(stringResource(R.string.web_sync_cancel)) }
+                TextButton(onClick = { afterSwitch = null }) { Text(stringResource(R.string.web_sync_cancel)) }
             },
         )
     }
@@ -332,14 +358,14 @@ private fun WebSyncCard(
         )
     }
 
-    if (linking) {
-        LinkBrowserDialog(
-            manager = manager,
+    if (pasting) {
+        PasteCodeDialog(
             onCode = {
-                linking = false
+                pasting = false
+                message = null
                 pendingLink = it
             },
-            onDismiss = { linking = false },
+            onDismiss = { pasting = false },
         )
     }
 
@@ -352,16 +378,21 @@ private fun WebSyncCard(
             pairingCode = pairingCode,
             busy = busy,
             onApprove = {
-                run {
-                    val result = manager.approveBrowser(qr)
-                    pairingCode = result.pairingCode
-                    if (result.pairingCode == null) {
-                        message = if (result.expired) R.string.web_sync_error_code_expired else R.string.web_sync_error_connection
-                        pendingLink = null
+                whenOn {
+                    run {
+                        val result = manager.approveBrowser(qr)
+                        pairingCode = result.pairingCode
+                        if (result.pairingCode == null) {
+                            message = if (result.expired) R.string.web_sync_error_code_expired else R.string.web_sync_error_connection
+                            pendingLink = null
+                        }
                     }
                 }
             },
-            onDismiss = { pendingLink = null },
+            onDismiss = {
+                pendingLink = null
+                if (pairingCode != null) askAboutKey = true
+            },
         )
     }
 }
@@ -390,50 +421,38 @@ private fun SyncStatus(keyStore: WebSyncKeyStore) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** Reads the code from the browser with the camera, or from pasted text on phones without the scanner. */
 @Composable
-private fun LinkBrowserDialog(manager: WebSyncManager, onCode: (WebSyncManager.QrPayload) -> Unit, onDismiss: () -> Unit) {
+private fun PasteCodeDialog(onCode: (WebSyncManager.QrPayload) -> Unit, onDismiss: () -> Unit) {
     var pasted by remember { mutableStateOf("") }
-    var problem by remember { mutableStateOf<Int?>(null) }
-    fun use(text: String) {
-        val code = manager.parseQrPayload(text.trim())
-        if (code != null) onCode(code) else problem = R.string.web_sync_error_code
-    }
-    val scan = rememberQrScanner { result ->
-        when (result) {
-            is QrScanResult.Found -> use(result.text)
-            is QrScanResult.Unavailable -> problem = R.string.web_sync_error_scanner
-            QrScanResult.Cancelled -> Unit
-        }
-    }
+    var wrong by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.web_sync_link_browser)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.web_sync_scan_message))
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        problem = null
-                        scan()
-                    },
-                ) { Text(stringResource(R.string.web_sync_scan)) }
+                Text(stringResource(R.string.web_sync_paste_message, LISTEN_ADDRESS))
                 OutlinedTextField(
                     value = pasted,
                     onValueChange = {
                         pasted = it
-                        problem = null
+                        wrong = false
                     },
                     label = { Text(stringResource(R.string.web_sync_paste_label)) },
                     singleLine = true,
-                    isError = problem != null,
-                    supportingText = problem?.let { { Text(stringResource(it)) } },
+                    isError = wrong,
+                    supportingText = if (wrong) {
+                        { Text(stringResource(R.string.web_sync_error_code)) }
+                    } else {
+                        null
+                    },
                 )
             }
         },
         confirmButton = {
-            Button(enabled = pasted.isNotBlank(), onClick = { use(pasted) }) { Text(stringResource(R.string.web_sync_continue)) }
+            Button(enabled = pasted.isNotBlank(), onClick = {
+                val code = WebSyncManager.parseQrPayload(pasted)
+                if (code != null) onCode(code) else wrong = true
+            }) { Text(stringResource(R.string.web_sync_continue)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.web_sync_cancel)) } },
     )

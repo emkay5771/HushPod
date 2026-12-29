@@ -59,16 +59,16 @@
 
     <main>
       <h1>Data Safety Summary</h1>
-      <p class="meta">Google Play Data Safety transparency guide · Updated November 30, 2026</p>
+      <p class="meta">Google Play Data Safety transparency guide · Updated December 28, 2026</p>
 
       <div class="summary-stack">
         <section class="row">
           <h2>No data collected by HushPod</h2>
-          <p>In On-Device AI mode, HushPod collects zero personal data, zero audio, and zero usage analytics on developer servers. No account is required.</p>
+          <p>In On-Device AI mode with Web Sync off, HushPod collects zero personal data, zero audio, and zero usage analytics on developer servers. No account is required.</p>
         </section>
         <section class="row">
           <h2>On-device AI processing</h2>
-          <p>Speech transcription, word muting, and ad boundary refinement run locally on your Android phone. Audio never leaves your device.</p>
+          <p>Finding words and ads happens on your Android phone. Audio never leaves your device.</p>
         </section>
         <section class="row">
           <h2>Direct podcast &amp; search connections</h2>
@@ -80,7 +80,11 @@
         </section>
         <section class="row">
           <h2>Optional HushPod Cloud (when opted in)</h2>
-          <p>If you choose HushPod Cloud, the app sends your episode audio URL, episode and podcast titles, feed URL, transcript search queries, an anonymous device/account ID, and Play/Stripe purchase tokens over HTTPS. Staged audio is deleted after download (24-hour max TTL); analysis results and account records can be erased anytime in Settings or at <a href="../delete-account">hushpod.app/delete-account</a>.</p>
+          <p>If you choose HushPod Cloud, the app sends your episode audio URL, episode and podcast titles, feed URL, transcript search queries, an anonymous device/account ID, and Play/Stripe purchase tokens over HTTPS. The stored copy of an episode’s audio is deleted after your phone downloads it, or automatically after 7 days if the download never finishes. If Web Sync is on, the copy is kept for up to 7 days so your linked browsers can play it, and turning off Web Sync deletes it. Analysis results and account records can be erased anytime in Settings or at <a href="../delete-account">hushpod.app/delete-account</a>.</p>
+        </section>
+        <section class="row">
+          <h2>Optional HushPod Web Sync (when opted in)</h2>
+          <p>No email, password, or OAuth is collected. Subscriptions, folders, stations, Up Next queue, playback progress, word-filter rules, skip and mute times, acoustic fingerprints, and transcripts of episodes scanned on your phone are end-to-end encrypted on your device before upload. Device names (such as “Chrome on Mac”), roles, and last-used times are stored unencrypted so you can manage linked browsers. Audio and transcripts from cloud scans are not end-to-end encrypted. The web player sends podcast feed requests and podcast searches through <code>api.hushpod.app</code>. Deleting your cloud account permanently removes linked browsers, synced data, and stored audio copies.</p>
         </section>
         <section class="row">
           <h2>Local storage &amp; deletion</h2>

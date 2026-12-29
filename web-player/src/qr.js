@@ -1,5 +1,5 @@
 // Minimal zero-dependency QR Code SVG generator (Byte mode, ECC Level L, Versions 1..10).
-// Supports pairing payloads up to 271 UTF-8 bytes (our QR JSON is ~95 bytes -> Version 5).
+// Supports pairing payloads up to 271 UTF-8 bytes (our link is about 110 bytes, which is Version 6).
 
 const CAPACITY_L = [0, 17, 32, 53, 78, 106, 134, 154, 192, 230, 271];
 const ECC_CODEWORDS_L = [0, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18];

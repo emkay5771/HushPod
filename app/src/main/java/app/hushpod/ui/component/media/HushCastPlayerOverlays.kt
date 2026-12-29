@@ -13,7 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.HourglassTop
@@ -31,11 +30,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.hushpod.R
 import app.hushpod.automute.dsp.AdSkipEvent
 import app.hushpod.automute.dsp.ReadinessBadge
 import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.engine.ModelManager
+import app.hushpod.automute.engine.WorkerMode
 import app.hushpod.automute.worker.ModelDownloadWorker
 
 @Composable
@@ -47,31 +49,31 @@ fun EpisodeReadinessBadge(
     val isActionableNotProcessed = badge == ReadinessBadge.NOT_PROCESSED && onAnalyzeNowClick != null
     val (label, containerColor, contentColor, icon) = when {
         isActionableNotProcessed -> Quad(
-            "Analyze with HushPod",
+            stringResource(R.string.filter_badge_filter),
             MaterialTheme.colorScheme.secondaryContainer,
             MaterialTheme.colorScheme.onSecondaryContainer,
-            Icons.Rounded.AutoAwesome
+            Icons.AutoMirrored.Rounded.VolumeOff
         )
         badge == ReadinessBadge.READY -> Quad(
-            "HushPod ready",
+            stringResource(R.string.filter_badge_ready),
             MaterialTheme.colorScheme.primaryContainer,
             MaterialTheme.colorScheme.onPrimaryContainer,
             Icons.Rounded.CheckCircle
         )
         badge == ReadinessBadge.WORD_MUTE_READY -> Quad(
-            "Word mute ready",
+            stringResource(R.string.filter_badge_words),
             MaterialTheme.colorScheme.secondaryContainer,
             MaterialTheme.colorScheme.onSecondaryContainer,
             Icons.AutoMirrored.Rounded.VolumeOff
         )
         badge == ReadinessBadge.ANALYZING -> Quad(
-            "Analyzing $progressPercent%",
+            stringResource(R.string.filter_working, progressPercent),
             MaterialTheme.colorScheme.tertiaryContainer,
             MaterialTheme.colorScheme.onTertiaryContainer,
             Icons.Rounded.HourglassTop
         )
         else -> Quad(
-            "Not processed",
+            stringResource(R.string.filter_badge_none),
             MaterialTheme.colorScheme.surfaceVariant,
             MaterialTheme.colorScheme.onSurfaceVariant,
             Icons.Rounded.Info
@@ -165,7 +167,7 @@ fun CastingBypassNoticeBanner(modifier: Modifier = Modifier) {
             Icon(Icons.Rounded.Cast, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "Casting active: on-device word muting is bypassed on external receivers.",
+                text = stringResource(R.string.filter_casting),
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -198,16 +200,21 @@ fun HushCastAnalyzeDialog(
 
     when {
         desktopConnected -> {
-            title = if (isDownloaded) "Refresh on your worker?" else "Process on your worker?"
-            body = if (isDownloaded) {
-                "Download \"$episodeTitle\" again and process it on your connected worker for a fresh transcript, speakers, chapters and ad markers."
-            } else {
-                "Download and process \"$episodeTitle\" on your connected worker, then send the audio and results to your phone."
-            }
-            primaryLabel = if (isDownloaded) "Refresh on worker" else "Process on worker"
+            title = stringResource(
+                if (HushCastPrefs.getWorkerMode(context) == WorkerMode.HUSHCAST_CLOUD) {
+                    R.string.filter_dialog_cloud
+                } else {
+                    R.string.filter_dialog_computer
+                }
+            )
+            body = stringResource(
+                if (isDownloaded) R.string.filter_dialog_remote_again else R.string.filter_dialog_remote,
+                episodeTitle
+            )
+            primaryLabel = stringResource(if (isDownloaded) R.string.filter_again else R.string.filter_action)
             primaryAction = onAnalyzeDesktop
             if (localModelsReady) {
-                secondaryLabel = if (isDownloaded) "Process on phone" else "Use phone instead"
+                secondaryLabel = stringResource(R.string.filter_dialog_use_phone)
                 secondaryAction = onAnalyzeOnDevice
             } else {
                 secondaryLabel = null
@@ -215,16 +222,17 @@ fun HushCastAnalyzeDialog(
             }
         }
         localModelsReady -> {
-            title = if (isDownloaded) "Process on this phone?" else "Download and process?"
-            body = if (isDownloaded) {
-                "Run on-device HushPod AI on \"$episodeTitle\" to transcribe, auto-mute words, and detect sponsor reads."
-            } else {
-                "\"$episodeTitle\" isn't downloaded yet. Download it now to run on-device HushPod AI."
-            }
-            primaryLabel = if (isDownloaded) "Process" else "Download & process"
+            title = stringResource(
+                if (isDownloaded) R.string.filter_dialog_phone else R.string.filter_needs_download_title
+            )
+            body = stringResource(
+                if (isDownloaded) R.string.filter_dialog_phone_body else R.string.filter_dialog_phone_download,
+                episodeTitle
+            )
+            primaryLabel = stringResource(if (isDownloaded) R.string.filter_action else R.string.filter_download_episode)
             primaryAction = onAnalyzeOnDevice
             if (!isDownloaded) {
-                secondaryLabel = "Download audio only"
+                secondaryLabel = stringResource(R.string.filter_download_only)
                 secondaryAction = onDownloadAudioOnly
             } else {
                 secondaryLabel = null
@@ -232,9 +240,9 @@ fun HushCastAnalyzeDialog(
             }
         }
         else -> {
-            title = "Set up HushPod?"
-            body = "HushPod needs its on-phone models (about 520 MB) or a connected worker. Download the models over Wi-Fi now, or pair a worker in Settings → HushPod."
-            primaryLabel = "Set up (Wi-Fi)"
+            title = stringResource(R.string.filter_dialog_setup)
+            body = stringResource(R.string.filter_dialog_setup_body)
+            primaryLabel = stringResource(R.string.filter_download_wifi)
             primaryAction = {
                 ModelDownloadWorker.enqueue(
                     context = context,
@@ -243,7 +251,7 @@ fun HushCastAnalyzeDialog(
                 )
             }
             if (!isDownloaded) {
-                secondaryLabel = "Download audio only"
+                secondaryLabel = stringResource(R.string.filter_download_only)
                 secondaryAction = onDownloadAudioOnly
             } else {
                 secondaryLabel = null

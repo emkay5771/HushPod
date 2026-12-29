@@ -45,8 +45,8 @@
     <string name="station_editor_duration_minutes">%1$d min</string>
     <string name="station_editor_editor_title">Modifier la station</string>
     <string name="station_editor_episode_length">Durée de l’épisode</string>
-    <string name="station_editor_export_chooser_title">Enregistrer .hushstation.json</string>
-    <string name="station_editor_export_file">Exporter le fichier</string>
+    <string name="station_editor_export_chooser_title">Enregistrer le fichier de la station</string>
+    <string name="station_editor_export_file">Enregistrer en fichier</string>
     <string name="station_editor_fallback_another_station">Une autre station</string>
     <string name="station_editor_fallback_keep_playing">Continuer la lecture</string>
     <string name="station_editor_fallback_stop">Arrêter la lecture</string>
@@ -129,7 +129,6 @@
     <string name="station_editor_selected">Sélectionné</string>
     <string name="station_editor_serial">Série</string>
     <string name="station_editor_share">Partager</string>
-    <string name="station_editor_share_link">Partager le lien de la station</string>
     <string name="station_editor_share_subject">%1$s · une station Scanner sur HushPod</string>
     <string name="station_editor_share_text">Écoutez ma station « %1$s » sur HushPod :\n%2$s</string>
     <string name="station_editor_share_title">Partager « %1$s »</string>
@@ -194,10 +193,5 @@
         <item quantity="one">%1$d flux privé a été exclu pour protéger votre lien personnel.</item>
         <item quantity="many">%1$d flux privés ont été exclus pour protéger vos liens personnels.</item>
         <item quantity="other">%1$d flux privés ont été exclus pour protéger vos liens personnels.</item>
-    </plurals>
-    <plurals name="station_editor_share_public_shows">
-        <item quantity="one">%1$d podcast public · Lien et fichier .hushstation.json</item>
-        <item quantity="many">%1$d podcasts publics · Lien et fichier .hushstation.json</item>
-        <item quantity="other">%1$d podcasts publics · Lien et fichier .hushstation.json</item>
     </plurals>
 </resources>

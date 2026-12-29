@@ -17,7 +17,7 @@
     <string name="oobe_feature_mute_body">Küfürleri ve eklediğiniz kelimeleri susturun, kısın ya da bip sesiyle örtün.</string>
     <string name="oobe_feature_skip_title">Sponsorları ve reklamları atlayın</string>
     <string name="oobe_feature_skip_body">Sunucunun okuduğu reklamları ve sponsor aralarını otomatik olarak atlayın.</string>
-    <string name="oobe_feature_private_title">Tasarımdan gizli</string>
+    <string name="oobe_feature_private_title">Gizli kalsın</string>
     <string name="oobe_feature_private_body">Yapay zekâ telefonunuzda ücretsiz çalışır. Hiçbir ses yüklenmez.</string>
     <string name="oobe_feature_private_body_cloud">Yapay zekâyı telefonunuzda ücretsiz çalıştırın ya da HushPod Cloud\'u veya kendi bilgisayarınızı kullanın.</string>
     <string name="oobe_mode_title">HushPod bölümleri nerede filtrelesin?</string>
@@ -27,7 +27,7 @@
     <string name="oobe_mode_device_body">Wi-Fi üzerinden tek seferlik %1$s indirmeden sonra çevrimdışı çalışır.</string>
     <string name="oobe_mode_cloud_title">HushPod Plus</string>
     <string name="oobe_mode_cloud_badge">7 gün ücretsiz · İstediğiniz zaman iptal</string>
-    <string name="oobe_mode_cloud_body">Hızlı bulut filtreleme, web oynatma ve eşitleme, özel simgeler ve temalar — telefonunuzun pilini veya depolamasını kullanmaz.</string>
+    <string name="oobe_mode_cloud_body">Filtrelemeyi sunucularımız yapar; büyük bir indirme gerekmez, telefonunuzun pili de harcanmaz. Bilgisayarınızda da dinleyebilirsiniz.</string>
     <string name="oobe_mode_cloud_plans">Planları ve ücretsiz denemeyi görün</string>
     <string name="oobe_mode_computer_title">Kendi bilgisayarınız</string>
     <string name="oobe_mode_computer_badge">Gelişmiş</string>
@@ -162,7 +162,7 @@
     <string name="oobe_quality_balanced_desc_other">Bu telefon için hız ve doğruluk arasında en iyi denge — uzun bekleme olmadan sözcükleri güvenilir biçimde yakalar.</string>
     <string name="oobe_quality_best_desc_flagship">Hızlı veya kısık sesli sözcükleri en iyi şekilde yakalar ve daha temiz döküm sunar, ancak yaklaşık 2–3 kat uzun sürer ve daha fazla pil kullanır.</string>
     <string name="oobe_quality_best_desc_entry">Bölümlerin çok uzun sürmemesi için daha yeni, daha hızlı ve daha fazla belleğe sahip bir telefon gerekir.</string>
-    <string name="oobe_quality_best_desc_everyday">Daha yeni bir amiral gemisi telefon gerekir — bu cihazda dinleme hızından daha yavaş filtreler.</string>
+    <string name="oobe_quality_best_desc_everyday">Daha yeni ve hızlı bir telefon gerekir. Bu telefonda bir bölümü filtrelemek, dinlemekten uzun sürer.</string>
     <string name="oobe_quality_warn_balanced_on_entry_title">Bu telefonda yavaş filtreleyebilir</string>
     <string name="oobe_quality_warn_balanced_on_entry_body">Telefonunuzun belleği Dengeli için sınırlı. İşlem daha uzun sürebilir ve telefon ısınabilir — şarjdayken kullanmanız önerilir.</string>
     <string name="oobe_quality_warn_fast_on_capable_title">Daha düşük sözcük filtreleme doğruluğu</string>
@@ -170,10 +170,10 @@
     <string name="oobe_quality_warn_best_on_flagship_title">Daha yavaş filtreleme ve daha fazla pil kullanımı</string>
     <string name="oobe_quality_warn_best_on_flagship_body">En yüksek doğruluk saatlik ses başına yaklaşık 30–35 dakika sürer ve daha fazla pil harcar. «Yalnızca şarjdayken filtrele» ile harika çalışır.</string>
     <string name="oobe_models_skip_button">Şimdilik atla</string>
-    <string name="oobe_models_skip_hint">Cihaz içi yapay zekâyı istediğiniz zaman Ayarlar\'dan indirebilir veya bir bulut ya da bilgisayar sunucusuna bağlanabilirsiniz.</string>
+    <string name="oobe_models_skip_hint">Filtre dosyalarını istediğiniz zaman Ayarlar\'dan indirebilir, HushPod Cloud\'u veya kendi bilgisayarınızı kullanabilirsiniz.</string>
     <string name="oobe_step_scanner">Scanner istasyonları</string>
     <string name="oobe_scanner_title">Kişisel radyo istasyonları</string>
-    <string name="oobe_scanner_body">Scanner podcast\'lerinizi Sabah Yolculuğu veya Aile Yolculuğu gibi her biri kendi Temiz Ses profiline sahip tek dokunuşluk kanallara dönüştürür.</string>
+    <string name="oobe_scanner_body">Scanner, podcast\'lerinizi Sabah Yolculuğu veya Aile Yolculuğu gibi radyo istasyonlarına dönüştürür. Her istasyonun kendi filtreleri vardır.</string>
     <string name="oobe_scanner_enable_title">Scanner sekmesini etkinleştir</string>
     <string name="oobe_scanner_enable_body">Scanner kadranını alt çubuğa ve Android Auto\'ya ekler. İstediğiniz zaman kapatabilirsiniz.</string>
     <string name="oobe_scanner_starters_title">Başlangıç istasyonları oluştur (isteğe bağlı)</string>

@@ -26,8 +26,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Dynamic M3E Variation 4 **HushPod Plus** mark:
- * - At small sizes (<= 28dp): true 1:1 balanced two-tone `+` so it stays razor-sharp in chips & rows.
- * - At larger sizes (> 28dp): hush-cut waveform-plus echoing the app icon's signature diagonal slash.
+ * - From 16 dp: the logo, a waveform with a taller center bar and the app icon's diagonal cut.
+ * - Below 16 dp (badges): a plain two-color plus, because the waveform's gaps close up.
  */
 @Composable
 fun HushPodPlusMark(
@@ -37,7 +37,7 @@ fun HushPodPlusMark(
     verticalBarColor: Color = MaterialTheme.colorScheme.tertiary,
     waveDotsColor: Color = MaterialTheme.colorScheme.primary
 ) {
-    val merged = size <= 28.dp
+    val merged = size < 16.dp
     Canvas(modifier = modifier.size(size)) {
         val s = this.size.minDimension / 96f
         val cx = this.size.width / 2f

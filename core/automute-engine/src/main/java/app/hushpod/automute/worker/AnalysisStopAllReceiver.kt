@@ -40,7 +40,7 @@ class AnalysisStopAllReceiver : BroadcastReceiver() {
                             existing.copy(
                                 badge = if (wordMuteReady) existing.badge else ReadinessBadge.NOT_PROCESSED.name,
                                 progressPercent = if (wordMuteReady) 100 else existing.progressPercent,
-                                stageLabel = if (wordMuteReady) "Cancelled (Word-Mute Ready)" else "Cancelled",
+                                stageLabel = if (wordMuteReady) "Cancelled (words ready)" else "Cancelled",
                                 updatedAt = System.currentTimeMillis()
                             )
                         )

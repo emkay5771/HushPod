@@ -242,6 +242,7 @@ class RoomWebSyncLocal(
             .put("settings", filterJson(HushCastPrefs.getFilterSettings(appContext)))
             .put("wordMuting", settings.hushCast.wordMutingEnabled.first())
             .put("muteAction", WebSyncScans.actionFor(settings.hushCast.muteActionMode.first()))
+            .put("muteSound", WebSyncScans.soundFor(settings.hushCast.wordSound.first()))
             .put("adPolicy", settings.hushCast.adPolicyMode.first().name)
             .put(
                 "customRules",
@@ -392,13 +393,14 @@ class RoomWebSyncLocal(
     private suspend fun queueIds(): List<String> =
         WebSyncPlayer.current?.upNextIds() ?: db.playbackQueue().getQueueSync().map { it.episodeId }
 
-    override suspend fun currentEpisode(): SyncQueueItem? {
+    override suspend fun currentEpisode(): WebSyncLocal.CurrentEpisode? {
         val id = (WebSyncPlayer.current?.currentEpisodeId() ?: PlaybackStatePrefs.loadLastPlayingEpisodeId(appContext))
             ?.takeIf { it.isNotBlank() } ?: return null
         if (db.podcastEpisodePlayStates().getNullable(id)?.played == true) return null
         val episode = db.podcastEpisodes().getSyncNullable(id)?.episode ?: return null
         val scan = finishedScans(listOf(id))[id]
-        return episodeJson(episode, scan)?.let(SyncQueueItem::parse)
+        val item = episodeJson(episode, scan)?.let(SyncQueueItem::parse) ?: return null
+        return WebSyncLocal.CurrentEpisode(item, PlaybackStatePrefs.loadPlayedAt(appContext, id))
     }
 
     override suspend fun queue(): List<SyncQueueItem> {

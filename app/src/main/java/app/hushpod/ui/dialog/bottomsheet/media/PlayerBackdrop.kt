@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
-import app.hushpod.ui.theme.applyDarkStyle
+import app.hushpod.ui.theme.applyBackground
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -195,11 +195,16 @@ fun PlayerSheetBlur() {
 }
 
 /**
- * Artwork color schemes, computed once per (seed, light/dark, dark style) and shared by the mini
+ * Artwork color schemes, computed once per (seed, light/dark, background) and shared by the mini
  * player, the player sheet and Up Next, which each used to build the same palette (M6).
  */
 internal object PlayerPalette {
-    private data class Key(val seed: Int, val isDark: Boolean, val darkStyle: app.hushpod.AppDarkThemeStyle)
+    private data class Key(
+        val seed: Int,
+        val isDark: Boolean,
+        val lightStyle: app.hushpod.AppLightThemeStyle,
+        val darkStyle: app.hushpod.AppDarkThemeStyle
+    )
 
     private val cache = object : LinkedHashMap<Key, androidx.compose.material3.ColorScheme>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, androidx.compose.material3.ColorScheme>?): Boolean =
@@ -207,12 +212,22 @@ internal object PlayerPalette {
     }
 
     /** Same palettes SwitchableDynamicMaterialExpressiveTheme produced, without recomputing them. */
-    fun scheme(seed: Int, isDark: Boolean, darkStyle: app.hushpod.AppDarkThemeStyle): androidx.compose.material3.ColorScheme {
-        val key = Key(seed, isDark, darkStyle)
+    fun scheme(
+        seed: Int,
+        isDark: Boolean,
+        lightStyle: app.hushpod.AppLightThemeStyle,
+        darkStyle: app.hushpod.AppDarkThemeStyle
+    ): androidx.compose.material3.ColorScheme {
+        val key = Key(seed, isDark, lightStyle, darkStyle)
         synchronized(cache) { cache[key]?.let { return it } }
-        val computed = if (isDark && darkStyle != app.hushpod.AppDarkThemeStyle.DEFAULT) {
-            com.materialkolor.dynamicColorScheme(seedColor = Color(seed), isDark = true)
-                .applyDarkStyle(darkStyle)
+        val ownBackground = if (isDark) {
+            darkStyle != app.hushpod.AppDarkThemeStyle.DEFAULT
+        } else {
+            lightStyle != app.hushpod.AppLightThemeStyle.DEFAULT
+        }
+        val computed = if (ownBackground) {
+            com.materialkolor.dynamicColorScheme(seedColor = Color(seed), isDark = isDark)
+                .applyBackground(isDark, lightStyle, darkStyle)
         } else {
             com.materialkolor.dynamicColorScheme(
                 seedColor = Color(seed),
@@ -244,7 +259,10 @@ fun PlayerArtworkTheme(
     val isDark = app.hushpod.ui.theme.LocalDarkTheme.current
     val darkStyle = app.hushpod.ui.theme.LocalDarkThemeStyle.current
     val seed = seedColor ?: 1
-    val target = remember(seed, isDark, darkStyle) { PlayerPalette.scheme(seed, isDark, darkStyle) }
+    val lightStyle = app.hushpod.ui.theme.LocalLightThemeStyle.current
+    val target = remember(seed, isDark, lightStyle, darkStyle) {
+        PlayerPalette.scheme(seed, isDark, lightStyle, darkStyle)
+    }
     val animated = com.materialkolor.ktx.animateColorScheme(target)
     androidx.compose.material3.MaterialExpressiveTheme(
         colorScheme = animated,

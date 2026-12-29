@@ -20,10 +20,13 @@ import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -52,6 +55,7 @@ class PlayBillingProvider(
     private val _catalogState = MutableStateFlow(CatalogLoadState.LOADING)
     override val catalogState: StateFlow<CatalogLoadState> = _catalogState.asStateFlow()
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val connectMutex = Mutex()
     private val purchaseMutex = Mutex()
     private var pendingPurchase: CompletableDeferred<Pair<BillingResult, List<Purchase>?>>? = null
@@ -69,7 +73,11 @@ class PlayBillingProvider(
     }
 
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: MutableList<Purchase>?) {
-        pendingPurchase?.complete(billingResult to purchases?.toList())
+        // Nobody is waiting when a pending payment clears later, so check it here.
+        val waiting = pendingPurchase?.complete(billingResult to purchases?.toList()) == true
+        if (!waiting && purchases?.any { it.purchaseState == Purchase.PurchaseState.PURCHASED } == true) {
+            scope.launch { reconcilePendingPurchases() }
+        }
     }
 
     override suspend fun refreshCatalog() {

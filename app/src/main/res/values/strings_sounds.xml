@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sound_mute_title">Mute sound</string>
+    <string name="sound_skip_title">Skip sound</string>
+    <string name="sound_soft_tone">Soft tone</string>
+    <string name="sound_soft_tone_about">Lower and quieter than the classic bleep</string>
+    <string name="sound_warm_boop">Warm boop</string>
+    <string name="sound_warm_boop_about">A rounder, softer tone</string>
+    <string name="sound_classic_bleep">Classic bleep</string>
+    <string name="sound_classic_bleep_about">The original 1,000 Hz TV-style bleep</string>
+    <string name="sound_whoosh">Whoosh</string>
+    <string name="sound_whoosh_about">A soft rising sweep</string>
+    <string name="sound_two_note">Soft two-note</string>
+    <string name="sound_two_note_about">Two gentle rising notes</string>
+    <string name="sound_default">Default · %1$s</string>
+    <string name="sound_quack">Quack</string>
+    <string name="sound_quack_about">From a real duck</string>
+    <string name="sound_drop">Water drop</string>
+    <string name="sound_drop_about">Two quick drips</string>
+    <string name="sound_glass">Glass</string>
+    <string name="sound_glass_about">Two light taps</string>
+    <string name="sound_pluck">Pluck</string>
+    <string name="sound_pluck_about">Two plucked strings</string>
+    <string name="sound_drum">Drum</string>
+    <string name="sound_drum_about">Two soft taps</string>
+    <string name="sound_dial">Dial turn</string>
+    <string name="sound_dial_about">Clicks from a radio dial</string>
+    <string name="sound_static">Radio static</string>
+    <string name="sound_static_about">Between two stations</string>
+    <string name="sound_chord">Warm chord</string>
+    <string name="sound_chord_about">A few soft notes together</string>
+    <string name="sound_own_about">Custom sound</string>
+    <string name="sound_locked">This sound comes with Plus</string>
+    <string name="sound_add">Add custom sound</string>
+    <string name="sound_add_locked">Adding your own sounds comes with Plus</string>
+    <string name="sound_see_plans">See plans</string>
+    <string name="sound_play">Play %1$s</string>
+    <string name="sound_more">More options for %1$s</string>
+    <string name="sound_rename">Rename</string>
+    <string name="sound_name_title">Name custom sound</string>
+    <string name="sound_rename_title">Rename custom sound</string>
+    <string name="sound_name_label">Sound name</string>
+</resources>

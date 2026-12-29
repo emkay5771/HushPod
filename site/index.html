@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>HushPod — Clean, Ad-Free Podcast Listening for Android</title>
-  <meta name="description" content="HushPod is a privacy-first, open-source Android podcast player that automatically mutes unwanted words and skips sponsor reads using free on-device AI.">
-  <meta property="og:title" content="HushPod — Podcasts, without the ads or swearing">
-  <meta property="og:description" content="Automatically mute unwanted words and skip sponsor reads with private, free on-device AI for Android.">
+  <title>HushPod: podcasts without the ads or swearing, for Android</title>
+  <meta name="description" content="HushPod is a free, open-source podcast player for Android. It skips ads and mutes the words you don't want to hear, right on your phone.">
+  <meta property="og:title" content="HushPod: podcasts without the ads or swearing">
+  <meta property="og:description" content="A free podcast player for Android that skips ads and mutes the words you don't want to hear, right on your phone.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://hushpod.app/">
   <link rel="canonical" href="https://hushpod.app/">
@@ -166,6 +166,12 @@
       flex-wrap: wrap;
     }
 
+    .nav-links .btn { white-space: nowrap; }
+    .nav-links .nav-web { margin-inline: 0.35rem 0.15rem; }
+    .nav-links .nav-web .btn { gap: 0.35rem; padding-inline-end: 0.45rem; }
+    .nav-soon { margin-inline-start: 0.2rem; padding: 0.2rem 0.6rem; border-radius: var(--r-pill); background: #f9b98c; color: #3a1c08; font-size: 0.7rem; }
+    @media (max-width: 40rem) { .nav-links .nav-web { display: none; } }
+
     .nav-links a:not(.btn) {
       display: inline-flex;
       align-items: center;
@@ -184,7 +190,7 @@
       color: var(--on-surface);
     }
 
-    @media (max-width: 46rem) {
+    @media (max-width: 72rem) {
       .nav-bar {
         flex-wrap: nowrap;
         padding: 0.45rem 0.55rem 0.45rem 0.65rem;
@@ -674,14 +680,6 @@
       display: flex;
       flex-direction: column;
       gap: 0.55rem;
-      transition: border-color 0.18s ease, transform 0.18s ease;
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-      .scenario-card:hover {
-        border-color: var(--primary);
-        transform: translateY(-2px);
-      }
     }
 
     .scenario-tag {
@@ -699,13 +697,6 @@
     .scenario-card p { margin: 0; font-size: 0.93rem; color: var(--on-surface-variant); text-wrap: pretty; }
 
     /* M3E Grouped List Layout */
-    .m3-columns {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
-      gap: 1.25rem;
-      align-items: start;
-    }
-
     .m3-group-title {
       font-size: 0.85rem;
       font-weight: 800;
@@ -727,10 +718,7 @@
       display: flex;
       align-items: flex-start;
       gap: 1rem;
-      transition: background-color 0.15s ease;
     }
-
-    .m3-item:hover { background: var(--surface-container-high); }
 
     .m3-item:first-child {
       border-start-start-radius: var(--r-outer);
@@ -742,33 +730,15 @@
       border-end-end-radius: var(--r-outer);
     }
 
-    .m3-item.is-featured {
-      background: var(--primary-container);
-      color: var(--on-primary-container);
-    }
-
-    .m3-item.is-featured:hover {
-      background: color-mix(in srgb, var(--primary-container) 90%, var(--primary));
-    }
-
-    .m3-item.is-featured p {
-      color: color-mix(in srgb, var(--on-primary-container) 82%, transparent);
-    }
-
     .m3-icon {
       inline-size: 2.5rem;
       block-size: 2.5rem;
       border-radius: 0.9rem;
-      background: var(--surface-card);
-      color: var(--primary);
+      background: var(--primary-container);
+      color: var(--on-primary-container);
       display: grid;
       place-items: center;
       flex-shrink: 0;
-    }
-
-    .m3-item.is-featured .m3-icon {
-      background: var(--tertiary-container);
-      color: var(--on-tertiary-container);
     }
 
     .m3-item h3 {
@@ -785,13 +755,7 @@
       text-wrap: pretty;
     }
 
-    /* App Screenshots Gallery */
-    .shots-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-      gap: 1.5rem;
-    }
-
+    /* Phone screenshots */
     .shot-card {
       margin: 0;
       display: flex;
@@ -808,14 +772,6 @@
       border: 2px solid var(--outline-variant);
       background: #14171f;
       box-shadow: 0 20px 44px -20px rgb(10 24 26 / 0.35);
-      transition: transform 0.2s ease, border-color 0.2s ease;
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-      .shot-frame:hover {
-        transform: translateY(-3px);
-        border-color: var(--primary);
-      }
     }
 
     .shot-frame img {
@@ -831,6 +787,97 @@
       max-inline-size: 28ch;
       text-wrap: balance;
     }
+
+    /* Feature stories: text beside screenshots */
+    .story {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: clamp(1.5rem, 4vw, 4rem);
+      align-items: center;
+    }
+    .story + .story { margin-block-start: clamp(2.5rem, 5vw, 4.5rem); }
+    .story-media { margin: 0; text-align: center; }
+    .story-media figcaption { margin-block-start: 1rem; color: var(--on-surface-variant); font-size: 0.9rem; font-weight: 600; text-wrap: balance; }
+    .phones {
+      display: flex;
+      justify-content: center;
+      padding: clamp(1.25rem, 3vw, 2.25rem);
+      border-radius: clamp(1.75rem, 3vw, 2.5rem);
+      background: radial-gradient(circle at 50% 20%, var(--primary-container), var(--surface-container) 75%);
+    }
+    .phones .shot-frame { inline-size: min(100%, 15.5rem); }
+    .phones.is-pair { align-items: flex-end; }
+    .phones.is-pair .shot-frame { flex: none; inline-size: 54%; max-inline-size: 14.5rem; }
+    .phones.is-pair .shot-frame:first-child { position: relative; z-index: 1; margin-inline-end: -8%; }
+    .phones.is-pair .shot-frame:last-child { inline-size: 50%; max-inline-size: 13.4rem; }
+    @media (min-width: 52.01rem) {
+      .story.is-flipped .story-text { order: 2; }
+    }
+    @media (max-width: 52rem) {
+      .story { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    /* Scanner */
+    .scanner-grid { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 15.5rem) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center; }
+    .tuner {
+      --station: #c4a7ff;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 1.25rem 1.25rem 0;
+      border: 1px solid #2c303b;
+      border-radius: var(--r-outer);
+      background: #12141a;
+      color: #eceef4;
+      text-align: center;
+    }
+    .tuner-screen {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.8rem 1rem;
+      border: 1px solid #2c303b;
+      border-radius: 1rem;
+      background: #0a0c10;
+      font-family: var(--font-mono);
+    }
+    .tuner-channel { color: #8c93a4; font-size: 0.75rem; }
+    .tuner-screen strong { flex: 1; padding-inline-end: 2.5rem; color: var(--station); font-size: 0.95rem; font-weight: 600; transition: color 0.25s ease; }
+    .tuner-about { display: grid; place-items: center; min-block-size: 3.2em; margin: 1rem 0 0; color: #c3c8d4; font-size: 0.95rem; text-wrap: balance; }
+    .tuner-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin: 0.75rem 0 0; padding: 0; list-style: none; }
+    .tuner-chips li { padding: 0.25rem 0.7rem; border-radius: var(--r-pill); background: #232733; color: #d6dae5; font-size: 0.78rem; font-weight: 600; }
+    .tuner-dial { position: relative; margin: auto -0.5rem 0; padding-block-start: 1rem; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+    .tuner-dial:active { cursor: grabbing; }
+    .tuner-dial svg { display: block; inline-size: 100%; }
+    .tuner-dial input { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+    .tuner-dial:has(input:focus-visible) { outline: 3px solid var(--station); outline-offset: -3px; border-radius: 1rem; }
+    .tuner-knob { transform-origin: 160px 172px; transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); }
+    .tuner-dial.is-dragging .tuner-knob { transition: none; }
+    .tuner-pointer { stroke: var(--station); transition: stroke 0.25s ease; }
+    .tuner-mark { cursor: pointer; fill: #596071; transition: fill 0.25s ease; }
+    .tuner-mark.is-on { fill: var(--station); }
+    .tuner-hint { position: relative; margin: 0 -1.25rem; padding: 0.7rem; border-block-start: 1px solid #2c303b; background: #12141a; color: #9aa1b1; font-size: 0.82rem; }
+    .scanner-notes { display: grid; gap: 1.35rem; margin: 0; padding: 0; list-style: none; color: var(--on-surface-variant); font-size: 0.95rem; }
+    .scanner-notes strong { display: block; color: var(--on-surface); }
+    @media (prefers-reduced-motion: reduce) { .tuner-knob { transition: none; } }
+    @media (max-width: 62rem) {
+      .scanner-grid { grid-template-columns: minmax(0, 24rem) minmax(0, 15.5rem); justify-content: center; }
+      .scanner-notes { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+    }
+    @media (max-width: 44rem) {
+      .scanner-grid { grid-template-columns: minmax(0, 24rem); }
+      .scanner-notes { grid-column: auto; }
+    }
+
+    /* Browser window around the web player */
+    .plus-intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: clamp(1.75rem, 4vw, 3.5rem); align-items: center; }
+    .plus-web { margin-block-start: 1.5rem; border-color: #2f5b56; background: transparent; color: #8db3ad; cursor: not-allowed; }
+    .plus-web:active { transform: none; }
+    @media (max-width: 52rem) { .plus-intro { grid-template-columns: minmax(0, 1fr); } }
+    .browser { margin: 0; overflow: hidden; border: 1px solid #2a5a55; border-radius: 1.1rem; background: #0a2725; box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.6); }
+    .browser-bar { display: flex; gap: 0.4rem; padding: 0.7rem 0.9rem; }
+    .browser-bar i { inline-size: 0.6rem; block-size: 0.6rem; border-radius: 50%; background: #2a5a55; }
+    .browser img { display: block; inline-size: 100%; block-size: auto; }
 
     /* Privacy / Processing Modes Comparison */
     .modes-grid {
@@ -896,6 +943,40 @@
       flex-shrink: 0;
       margin-block-start: 0.2rem;
     }
+
+    /* HushPod Plus */
+    .plus-section { padding-block-start: 0; scroll-margin-block-start: 6rem; }
+    .plus-panel {
+      padding: clamp(1.5rem, 4vw, 3rem);
+      border-radius: clamp(1.75rem, 3vw, 2.5rem);
+      background: #0d3532;
+      color: #e8f7f3;
+    }
+    .plus-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+    .plus-head h2 { display: inline-flex; align-items: center; gap: 0.3em; margin: 0; }
+    .plus-mark { inline-size: 1.05em; block-size: 1.05em; flex-shrink: 0; }
+    .soon-pill {
+      padding: 0.3rem 0.85rem;
+      border-radius: var(--r-pill);
+      background: #f9b98c;
+      color: #3a1c06;
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+    .plus-lede { margin: 0.75rem 0 0; max-inline-size: 56ch; color: #b9d9d2; font-size: 1.03rem; text-wrap: pretty; }
+    .plus-lede strong { display: block; color: #e8f7f3; font-weight: 800; }
+    .plus-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+      gap: 1.6rem 2rem;
+      margin: clamp(1.75rem, 3.5vw, 2.5rem) 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    .plus-list li { display: flex; gap: 0.9rem; }
+    .plus-list li > svg { flex-shrink: 0; margin-block-start: 0.1rem; color: #5eead4; }
+    .plus-list h3 { margin: 0; font-size: 1.05rem; font-weight: 800; letter-spacing: -0.015em; }
+    .plus-list p { margin: 0.2rem 0 0; color: #b9d9d2; font-size: 0.93rem; text-wrap: pretty; }
 
     /* Scroll-driven reveal (progressive enhancement, compositor-only) */
     @media (prefers-reduced-motion: no-preference) {
@@ -1095,10 +1176,12 @@
       <nav aria-label="Primary">
         <ul class="nav-links">
           <li class="nav-hide-sm"><a href="#features">Features</a></li>
-          <li class="nav-hide-sm"><a href="#screenshots">Screenshots</a></li>
-          <li class="nav-hide-sm"><a href="#ai-modes">AI Modes</a></li>
+          <li class="nav-hide-sm"><a href="#scanner">Scanner</a></li>
+          <li class="nav-hide-sm"><a href="#ai-modes">Where it runs</a></li>
+          <li class="nav-hide-sm"><a href="#plus">Plus</a></li>
           <li class="nav-hide-sm"><a href="#faq">FAQ</a></li>
           <li><a href="https://github.com/emkay5771/HushPod">GitHub</a></li>
+          <li class="nav-web"><a class="btn btn-tonal btn-sm" href="#plus">Web player <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg><span class="nav-soon">Coming soon</span></a></li>
           <li><a class="btn btn-filled btn-sm" href="#download">Download</a></li>
         </ul>
       </nav>
@@ -1116,24 +1199,24 @@
           </div>
           <h1 id="hero-heading">Podcasts, without the <span class="hero-pill hero-promo is-filtered" id="hero-promo">ads</span> or <span class="hero-pill hero-word is-filtered" id="hero-word" aria-label="swearing"><span class="swap-slot slot-raw" aria-hidden="true">swearing</span><span class="swap-slot slot-muted" aria-hidden="true">@#!%&amp;*</span></span>.</h1>
           <p class="hero-lede">
-            HushPod is a privacy-first Android podcast player that automatically mutes unwanted words and skips sponsor reads — powered by AI that runs right on your phone.
+            HushPod is a free podcast player for Android. It skips ads and mutes the words you don’t want to hear, right on your phone.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-filled" href="#closed-testing">Join Play Store Beta</a>
+            <a class="btn btn-filled" href="#closed-testing">Join the beta</a>
             <a class="btn btn-tonal" href="https://github.com/emkay5771/HushPod/releases">Download APK</a>
-            <a class="btn btn-outlined" href="#features">Explore features</a>
+            <a class="btn btn-outlined" href="#features">See the features</a>
           </div>
           <ul class="hero-chips">
-            <li>100% on-device AI · Free forever</li>
-            <li>No account required</li>
-            <li>Android Auto ready</li>
+            <li>Runs on your phone</li>
+            <li>No account needed</li>
+            <li>Works with Android Auto</li>
           </ul>
         </div>
 
         <aside class="phone-frame" id="demo-card" data-word-filter="true" data-skip-promos="true" aria-label="Interactive HushPod player preview">
           <div class="phone-topbar">
             <span>HushPod Player</span>
-            <span id="status-readout">On-device AI · Audio sample</span>
+            <span id="status-readout">Audio sample</span>
           </div>
 
           <div class="status-banner">
@@ -1143,10 +1226,10 @@
               </div>
               <div>
                 <div class="show-title">Tech &amp; Culture Daily</div>
-                <div class="show-meta">Ep. 142 · Real audio preview</div>
+                <div class="show-meta">Ep. 142 · Short sample</div>
               </div>
             </div>
-            <span class="reclaimed-pill" id="saved-pill">6s sponsor skipped</span>
+            <span class="reclaimed-pill" id="saved-pill">6-second ad skipped</span>
           </div>
 
           <div class="scrubber-card">
@@ -1158,20 +1241,20 @@
             </div>
             <div class="live-caption">
               <span id="time-readout">00:00 / 00:13</span>
-              <span id="action-readout">Tap play to hear it filter</span>
+              <span id="action-readout">Tap play to hear the difference</span>
             </div>
             <p class="transcript" aria-live="polite">
-              “Honestly, that launch was <span class="seg-word" id="seg-word">@#!%&amp;*</span> wild — nobody expected it.
-              <span class="seg-promo" id="seg-promo">Before we dive in, this episode is brought to you by MattressCloud — use code POD for 20% off.</span>
+              “Honestly, that launch was <span class="seg-word" id="seg-word">@#!%&amp;*</span> wild. Nobody expected it.
+              <span class="seg-promo" id="seg-promo">Before we dive in, this episode is brought to you by MattressCloud. Use code POD for 20% off.</span>
               Now let’s see how it actually holds up.”
             </p>
           </div>
 
           <div class="control-row">
-            <span class="control-caption">Preview filters</span>
+            <span class="control-caption">Try the filters</span>
             <div class="m3-group" role="group" aria-label="Filter toggles">
-              <button type="button" class="m3-seg" id="promo-toggle" aria-pressed="true">Skip sponsors: On</button>
-              <button type="button" class="m3-seg" id="word-toggle" aria-pressed="true">Word bleeping: On</button>
+              <button type="button" class="m3-seg" id="promo-toggle" aria-pressed="true">Skip ads: On</button>
+              <button type="button" class="m3-seg" id="word-toggle" aria-pressed="true">Bleep words: On</button>
             </div>
           </div>
         </aside>
@@ -1182,152 +1265,181 @@
     <section class="section section-tinted" aria-labelledby="why-heading">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-kicker">Built for real listening</div>
-          <h2 id="why-heading">Listen to the shows you love — without the parts you don’t</h2>
+          <div class="section-kicker">Why HushPod</div>
+          <h2 id="why-heading">Listen to the shows you love, without the parts you don’t</h2>
         </div>
 
         <div class="scenarios">
           <article class="scenario-card reveal">
             <span class="scenario-tag">Family &amp; car rides</span>
-            <h3>No more racing for the volume knob</h3>
-            <p>Play your favorite tech, sports, or history shows over car speakers with Android Auto — unwanted words are silently muted or snipped out before they play.</p>
+            <h3>No more diving for the volume knob</h3>
+            <p>Put a show on in the car, even with kids in the back. HushPod takes out the words you chose before anyone hears them.</p>
           </article>
           <article class="scenario-card reveal">
             <span class="scenario-tag">Daily commutes</span>
-            <h3>Glide past three-minute ad reads</h3>
-            <p>Skip both host-read promos and dynamically inserted ads automatically, and watch your <strong>Time Reclaimed</strong> add up across every show.</p>
+            <h3>Skip the three-minute ad breaks</h3>
+            <p>HushPod jumps past the ads, so you can leave your phone in your pocket. It also adds up the time you’ve saved.</p>
           </article>
           <article class="scenario-card reveal">
-            <span class="scenario-tag">Total control</span>
+            <span class="scenario-tag">Your rules</span>
             <h3>Different rules for different shows</h3>
-            <p>Keep family listening strict, let comedy shows just duck or bleep, or turn filtering off for a specific podcast with one tap.</p>
+            <p>Be strict with the shows your kids hear, only skip ads in the comedy ones, or leave a podcast exactly as it is.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- 3. Filtering + Full Podcast Player (Grouped Logically) -->
+    <!-- 3. Filtering and the player -->
     <section class="section" id="features" aria-labelledby="features-heading">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-kicker">Everything inside HushPod</div>
-          <h2 id="features-heading">Smart filtering meets a full-featured podcast player</h2>
-          <p class="section-lede">You shouldn’t have to give up a great player just to get clean audio. HushPod pairs word-level AI filtering with everything you expect from a modern Android podcast app.</p>
+          <div class="section-kicker">What’s in the app</div>
+          <h2 id="features-heading">Smart filtering meets a <span style="white-space: nowrap">full-featured</span> podcast player</h2>
+          <p class="section-lede">You don’t have to give up the podcast app features you’re used to. HushPod has a queue, chapters, transcripts, a sleep timer and Android Auto, too.</p>
         </div>
 
-        <div class="m3-columns">
-          <div>
-            <h3 class="m3-group-title">Audio Filtering &amp; Ad Skipping</h3>
+        <div class="story ">
+          <div class="story-text">
+            <h3 class="m3-group-title">Filtering and ad skipping</h3>
             <div class="m3-stack reveal">
-              <article class="m3-item is-featured">
+              <article class="m3-item">
                 <div class="m3-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
                 </div>
                 <div>
-                  <h3>Mute unwanted words, your way</h3>
-                  <p>Multiple gentle filtering options — from smooth silence and volume ducking to classic bleeps, seamless micro-skips, or your own custom sound.</p>
+                  <h3>Choose which words to mute</h3>
+                  <p>Decide how strict to be about swearing, turn on the lists for explicit content and religious exclamations, and add any words of your own. HushPod knows Moby Dick isn’t an insult.</p>
                 </div>
               </article>
               <article class="m3-item">
                 <div class="m3-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="14" y1="18" y2="18"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
                 </div>
                 <div>
-                  <h3>Built-in presets &amp; custom word lists</h3>
-                  <p>Toggle Profanity (Light, Standard, Strict), Explicit Content, and Religious Exclamations, or add custom words and rules while leaving innocent names untouched.</p>
+                  <h3>Choose what you hear instead</h3>
+                  <p>A bleep, a moment of silence, or the word turned down very low. You can also cut it out completely.</p>
                 </div>
               </article>
               <article class="m3-item">
                 <div class="m3-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l10 8-10 8V4ZM19 5v14"/></svg>
                 </div>
                 <div>
-                  <h3>Precision sponsor skipping</h3>
-                  <p>Catches host-read and geo-served dynamic ads with on-device boundary refinement and bridging, plus per-show Time Reclaimed stats.</p>
+                  <h3>Skip the whole ad</h3>
+                  <p>HushPod finds where each ad starts and ends, whether the host reads it or it’s added later. If it skips something you wanted to hear, tap Undo.</p>
                 </div>
               </article>
             </div>
           </div>
-
-          <div id="player">
-            <h3 class="m3-group-title">Modern Android Podcast Player</h3>
+          <figure class="story-media reveal">
+            <div class="phones"><div class="shot-frame "><img src="screenshots/transcript.webp" width="458" height="1024" alt="A transcript with speaker labels, and a skipped 150-second ad with a Play anyway button" loading="lazy"></div></div>
+            <figcaption>Skipped ads stay in the transcript, in case you want to play one</figcaption>
+          </figure>
+        </div>
+        <div class="story is-flipped" id="player">
+          <div class="story-text">
+            <h3 class="m3-group-title">The player</h3>
             <div class="m3-stack reveal">
-              <article class="m3-item is-featured">
+              <article class="m3-item">
                 <div class="m3-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.500 0 2-1 2-2 0-1.500-1-1.500-1-3 0-1 .8-1.500 2-1.500h2.500A3.500 3.500 0 0 0 21 11c0-4.500-4-8-9-8Z"/><path d="M7.500 12h.01M10 7.800h.01M15 8h.01"/></svg>
                 </div>
                 <div>
-                  <h3>Material 3 Expressive design</h3>
-                  <p>Artwork-adaptive Material You colors, blurred podcast headers, predictive back gestures, customizable player actions, and Android 16 Live Activity progress.</p>
+                  <h3>Matches your shows</h3>
+                  <p>The player takes its colors from the show’s artwork. You choose which buttons it has.</p>
                 </div>
               </article>
               <article class="m3-item">
                 <div class="m3-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="7" width="20" height="13" rx="3"/><path d="M7 7 15 3"/><circle cx="8" cy="14" r="2"/><path d="M14 12h4M14 16h4"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.500" cy="7" r="2.300"/><circle cx="8.500" cy="17" r="2.300"/></svg>
                 </div>
                 <div>
-                  <h3>Scanner — Personal Podcast Radio Stations</h3>
-                  <p>Turn your shows into tactile radio stations like Morning Commute or Family Carpool, each with its own Clean Audio preset, play style, speed, and independent resume—plus an Android Auto Stations tab and open station sharing.</p>
+                  <h3>Listen at your own pace</h3>
+                  <p>Change the speed, trim silences, boost the volume, or set a sleep timer that fades out gently.</p>
                 </div>
               </article>
               <article class="m3-item">
                 <div class="m3-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>
                 </div>
                 <div>
-                  <h3>Android Auto &amp; playback polish</h3>
-                  <p>Car-ready queue browsing, variable speed (0.5×–3.0×), Trim Silence, Volume Boost, 10-second fade-out sleep timers, and OPML import.</p>
+                  <h3>Chapters and transcripts</h3>
+                  <p>Jump to the part you want, or read along while you listen. Podcasting 2.0 trailers and soundbites work, too.</p>
                 </div>
               </article>
               <article class="m3-item">
                 <div class="m3-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1"/><rect x="13" y="10" width="8" height="11" rx="2"/></svg>
                 </div>
                 <div>
-                  <h3>Chapters, transcripts &amp; Podcasting 2.0</h3>
-                  <p>Auto-generated chapters, live-highlighted transcripts with ad markers, one-tap Undo on skipped ads, plus trailers, soundbites, and gpodder sync.</p>
+                  <h3>Phone, tablet, foldable or car</h3>
+                  <p>On a bigger screen, the player and transcript sit side by side. In the car, pick your next episode with Android Auto.</p>
+                </div>
+              </article>
+              <article class="m3-item">
+                <div class="m3-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.500-4L3 9.500M3 4v5.500h5.500M4 13a8 8 0 0 0 14.500 4l2.500-2.500M21 20v-5.500h-5.500"/></svg>
+                </div>
+                <div>
+                  <h3>Works with what you already use</h3>
+                  <p>Bring your shows over from another podcast app. If you use gpodder or Nextcloud, HushPod syncs with them.</p>
                 </div>
               </article>
             </div>
           </div>
+          <figure class="story-media reveal">
+            <div class="phones is-pair"><div class="shot-frame "><img src="screenshots/player.webp" width="458" height="1024" alt="The player, with ads and muted words marked in color on the progress bar" loading="lazy"></div><div class="shot-frame "><img src="screenshots/chapters.webp" width="458" height="1024" alt="A list of chapters, with an Edit skips button" loading="lazy"></div></div>
+            <figcaption>See what’s filtered on the progress bar, and jump to any chapter</figcaption>
+          </figure>
         </div>
       </div>
     </section>
 
-    <!-- 4. Real App Screenshots -->
-    <section class="section section-tinted" id="screenshots" aria-labelledby="shots-heading">
+    <!-- 4. Scanner -->
+    <section class="section section-tinted" id="scanner" aria-labelledby="scanner-heading">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-kicker">See it in action</div>
-          <h2 id="shots-heading">Built to feel native on Android</h2>
-          <p class="section-lede">Artwork-adaptive Material 3 Expressive player, live transcripts with skipped sponsor pills, auto-generated chapters, and tactile Scanner radio stations.</p>
+          <div class="section-kicker">Scanner</div>
+          <h2 id="scanner-heading">Turn your podcasts into radio stations</h2>
+          <p class="section-lede">Pick a few shows for the commute or a long drive, and HushPod lines up the episodes. You don’t have to choose what’s next while you’re driving.</p>
         </div>
 
-        <div class="shots-grid">
-          <figure class="shot-card reveal">
-            <div class="shot-frame">
-              <img src="screenshots/player.webp" alt="Now playing screen showing colored ad and muted-word markers on the progress scrubber" loading="lazy">
+        <div class="scanner-grid">
+          <div class="tuner reveal" id="tuner">
+            <div class="tuner-screen">
+              <span class="tuner-channel" id="tuner-channel">CH 1/4</span>
+              <strong id="tuner-name">Morning Commute</strong>
             </div>
-            <figcaption>Now Playing with ad &amp; mute markers on the scrubber</figcaption>
-          </figure>
-          <figure class="shot-card reveal">
-            <div class="shot-frame">
-              <img src="screenshots/transcript.webp" alt="Live speaker-labeled transcript showing a collapsed 150-second sponsor pill with a Play anyway button" loading="lazy">
+            <p class="tuner-about" id="tuner-about">The latest from your news shows, ready before you leave.</p>
+            <ul class="tuner-chips" id="tuner-chips"><li>Newest first</li><li>Balanced filtering</li><li>1.5× speed</li></ul>
+            <div class="tuner-dial" id="tuner-dial">
+              <svg viewBox="0 0 320 172" aria-hidden="true">
+                <g id="tuner-ticks"></g>
+                <g id="tuner-marks"></g>
+                <g id="tuner-knob" class="tuner-knob">
+                  <circle cx="160" cy="172" r="104" fill="url(#knob)" stroke="#3b404d" stroke-width="1.5"/>
+                  <circle cx="160" cy="172" r="66" fill="#171a22" stroke="#343946" stroke-width="1.5"/>
+                  <g id="tuner-ridges" stroke="#4a5060" stroke-width="2" stroke-linecap="round"></g>
+                  <line class="tuner-pointer" x1="160" y1="78" x2="160" y2="100" stroke-width="6" stroke-linecap="round"/>
+                </g>
+                <defs><linearGradient id="knob" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#363b48"/><stop offset="1" stop-color="#1b1e27"/></linearGradient></defs>
+              </svg>
+              <input type="range" id="tuner-input" min="0" max="3" step="1" value="0" aria-label="Station" aria-valuetext="Morning Commute">
             </div>
-            <figcaption>Live transcripts &amp; collapsible sponsor pills</figcaption>
-          </figure>
+            <p class="tuner-hint">Turn the dial to change stations</p>
+          </div>
+
           <figure class="shot-card reveal">
-            <div class="shot-frame">
-              <img src="screenshots/chapters.webp" alt="Auto-generated podcast chapters list with an Edit skips button" loading="lazy">
-            </div>
-            <figcaption>Auto-generated chapters with one-tap skip editing</figcaption>
+            <div class="shot-frame "><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/scanner-light.webp"><img src="screenshots/scanner.webp" width="458" height="1024" alt="Scanner playing the Morning Commute station, with what’s coming up next and the Thumb Arc dial" loading="lazy"></picture></div>
+            <figcaption>Change stations with the retro-inspired Thumb Arc</figcaption>
           </figure>
-          <figure class="shot-card reveal">
-            <div class="shot-frame">
-              <img src="screenshots/scanner.webp" alt="Scanner by HushPod screen showing the Morning Commute radio station, Coming up next lineup, and Thumb-Arc tactile tuning dial" loading="lazy">
-            </div>
-            <figcaption>Scanner radio stations with tactile Thumb-Arc dial</figcaption>
-          </figure>
+
+          <ul class="scanner-notes">
+            <li><strong>Each station has its own settings.</strong> Choose the shows, the order they play in, the filters and the speed.</li>
+            <li><strong>It remembers your place.</strong> Come back to a station and it picks up where you left off.</li>
+            <li><strong>It’s in Android Auto.</strong> Your stations have their own tab on the car’s screen.</li>
+            <li><strong>You can share it.</strong> Send a friend a link, and they can add the station to their own app.</li>
+          </ul>
         </div>
       </div>
     </section>
@@ -1336,50 +1448,50 @@
     <section class="section" id="ai-modes" aria-labelledby="privacy-heading">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-kicker">Choose how AI runs</div>
-          <h2 id="privacy-heading">Private on your phone, or supercharged on your own machine</h2>
-          <p class="section-lede">Start with zero-setup on-device AI for free, or pair a Mac, PC, or your own free-tier Modal GPU anytime for faster processing and extra AI features.</p>
+          <div class="section-kicker">Where it runs</div>
+          <h2 id="privacy-heading">Private on your phone, or faster on your own computer</h2>
+          <p class="section-lede">Your phone is all you need. If you want faster filtering and a few more features, connect your Mac or PC, or your own GPU on Modal’s free tier.</p>
         </div>
 
         <div class="modes-grid">
           <article class="mode-card is-primary reveal">
             <div class="mode-head">
-              <h3>On-Device AI (Phone Only)</h3>
+              <h3>On your phone</h3>
               <span class="price-pill">Default · Free</span>
             </div>
             <ul class="check-list">
               <li>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span><strong>Easiest setup &amp; 100% offline:</strong> one-tap ~455 MB Wi-Fi model download. Audio never leaves your phone.</span>
+                <span><strong>100% offline:</strong> after one download (about 520 MB), filtering works without internet, and audio never leaves your phone.</span>
               </li>
               <li>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span><strong>What’s included:</strong> English word muting, sponsor skipping with on-device boundary refinement, searchable transcripts, and auto-generated chapters.</span>
+                <span><strong>What you get:</strong> word muting in English, ad skipping, chapters, and transcripts you can search.</span>
               </li>
               <li>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span><strong>Speed &amp; battery:</strong> takes a few minutes per hour of audio on phone CPU — best left to run automatically while charging overnight.</span>
+                <span><strong>How long it takes:</strong> usually a few minutes for each hour of audio. Older phones and the highest quality take longer. You can have it run only while your phone is charging.</span>
               </li>
             </ul>
           </article>
 
           <article class="mode-card reveal">
             <div class="mode-head">
-              <h3>Desktop / Self-Hosted Cloud Worker</h3>
+              <h3>On your computer or your own cloud</h3>
               <span class="price-pill">Optional · Free</span>
             </div>
             <ul class="check-list">
               <li>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span><strong>Fast &amp; zero phone battery impact:</strong> runs in under a minute on Apple Silicon / desktop GPU, or ~50–75 s per episode on your own free-tier Modal L4/A10G GPU.</span>
+                <span><strong>Faster:</strong> under a minute per episode on Apple Silicon or a desktop GPU, or about 50–75 seconds on your own free-tier Modal L4/A10G GPU. It doesn’t use your phone’s battery.</span>
               </li>
               <li>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span><strong>Higher accuracy &amp; 25 languages:</strong> larger multilingual speech models, forced word alignment, and geo-served dynamic ad detection.</span>
+                <span><strong>More accurate:</strong> larger speech models catch more words, time them better, and work in 25 languages. It’s also better at finding ads added for your area.</span>
               </li>
               <li>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span><strong>Extra AI perks:</strong> unlocks LLM-titled chapters, neural multi-speaker labels (up to 10 speakers), episode summaries, and semantic search across episodes.</span>
+                <span><strong>Extras:</strong> chapter names, speaker labels, episode summaries, and search by topic.</span>
               </li>
             </ul>
           </article>
@@ -1387,35 +1499,88 @@
       </div>
     </section>
 
-    <!-- 6. Getting Started -->
+    <!-- 6. HushPod Plus -->
+    <section class="section plus-section" id="plus" aria-labelledby="plus-heading">
+      <div class="wrap">
+        <div class="plus-panel">
+          <div class="plus-intro">
+            <div>
+              <div class="plus-head">
+                <h2 id="plus-heading">HushPod Plus
+                  <svg class="plus-mark" viewBox="0 0 96 96" fill="none" aria-hidden="true"><g fill="#5eead4"><circle cx="10" cy="48" r="6.500"/><rect x="17.500" y="37.500" width="17" height="21" rx="8.500"/><rect x="61.500" y="37.500" width="17" height="21" rx="8.500"/><circle cx="86" cy="48" r="6.500"/></g><rect x="40.500" y="15" width="15" height="66" rx="7.500" fill="#f9b98c"/><path d="M37 59 59 37" stroke="#0d3532" stroke-width="5" stroke-linecap="round"/></svg>
+                </h2>
+                <span class="soon-pill">Coming soon</span>
+              </div>
+              <p class="plus-lede">An optional way to support development, with a few extras in return. <strong>Filtering on your phone or your own computer will always be free.</strong></p>
+              <button class="btn plus-web" type="button" disabled>
+                Open the web player
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+              </button>
+            </div>
+            <figure class="browser reveal">
+              <div class="browser-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+              <img src="screenshots/web-library.webp" width="1280" height="800" alt="HushPod in a computer’s browser, showing your library, folders and Up Next" loading="lazy">
+            </figure>
+          </div>
+          <ul class="plus-list">
+            <li>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+              <div><h3>Listen on your computer</h3><p>Open HushPod in your browser and pick up where you left off. Your shows and Up Next are already there.</p></div>
+            </li>
+            <li>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+              <div><h3>Fast filtering in the cloud</h3><p>No setup required. Our servers do the work, so there’s no big download and your phone saves its battery.</p></div>
+            </li>
+            <li>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>
+              <div><h3>Chapters with clear names</h3><p>See what each part of an episode is about before you jump to it.</p></div>
+            </li>
+            <li>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 8h8M12 13h9M12 18h6"/></svg>
+              <div><h3>Themes, including your own</h3><p>Pick one of ours, or mix your own colors and save it.</p></div>
+            </li>
+            <li>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="3.500" width="7" height="7" rx="2"/><rect x="13.500" y="3.500" width="7" height="7" rx="2"/><rect x="3.500" y="13.500" width="7" height="7" rx="2"/><rect x="13.500" y="13.500" width="7" height="7" rx="2"/></svg>
+              <div><h3>More app icons</h3><p>Pick one that suits your home screen.</p></div>
+            </li>
+            <li>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+              <div><h3>More sounds</h3><p>Swap the bleep for a water drop, radio static or a quack. Or add your own.</p></div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Getting Started -->
     <section class="section section-tinted" id="how-it-works" aria-labelledby="how-heading">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-kicker">Quick setup</div>
-          <h2 id="how-heading">Up and running in three minutes</h2>
+          <div class="section-kicker">Getting started</div>
+          <h2 id="how-heading">Set up in a few minutes</h2>
         </div>
         <ol class="steps">
           <li class="reveal">
-            <h3>Install &amp; import</h3>
-            <p>Install HushPod on Android 14+ and bring in your favorite shows via search, RSS, or OPML import.</p>
+            <h3>Add your shows</h3>
+            <p>Install HushPod, then search for your shows, paste an RSS link, or bring them over from another app.</p>
           </li>
           <li class="reveal">
             <h3>Choose your filters</h3>
-            <p>Turn on a built-in preset or add custom words, pick your preferred muting style, and enable sponsor skipping.</p>
+            <p>Choose which words to mute, what to hear instead, and whether to skip ads.</p>
           </li>
           <li class="reveal">
-            <h3>Download local AI</h3>
-            <p>Grab the one-time ~455 MB on-device AI bundle over Wi-Fi — it downloads cleanly in the background while you browse.</p>
+            <h3>Download the filter files</h3>
+            <p>It’s about 520 MB, and you only do it once. You can look around the app while it finishes.</p>
           </li>
           <li class="reveal">
-            <h3>Hit play</h3>
-            <p>Episodes are analyzed automatically while charging so playback stays clean on your phone and in the car.</p>
+            <h3>Press play</h3>
+            <p>HushPod filters new episodes ahead of time, so they’re ready when you are.</p>
           </li>
         </ol>
       </div>
     </section>
 
-    <!-- 7. FAQ -->
+    <!-- 8. FAQ -->
     <section class="section" id="faq" aria-labelledby="faq-heading">
       <div class="wrap faq-wrap">
         <div class="section-head">
@@ -1427,87 +1592,87 @@
           <details>
             <summary>Is HushPod really free?</summary>
             <div class="faq-body">
-              <p>Yes. On-device AI word muting, sponsor skipping, and pairing your own computer are 100% free and open source under GPL-3.0, with no ads or tracking.</p>
+              <p>Yes. Muting words and skipping ads is free, on your phone or your own computer. There are no ads and no tracking, and the code is open source (GPL-3.0). We’re also working on HushPod Plus, an optional paid plan with a few extras.</p>
             </div>
           </details>
           <details>
-            <summary>Will on-device AI drain my battery?</summary>
+            <summary>Will it drain my battery?</summary>
             <div class="faq-body">
-              <p>By default, HushPod can be set to analyze upcoming episodes only while your phone is plugged in and charging, so your queue is ready before you head out without impacting daytime battery.</p>
+              <p>Filtering does use some battery. If that bothers you, turn on “Filter only while charging”, and HushPod will wait until your phone is plugged in.</p>
             </div>
           </details>
           <details>
             <summary>Can I move my podcasts over from another app?</summary>
             <div class="faq-body">
-              <p>Yes. Export an OPML file from Pocket Casts, AntennaPod, Overcast, or most other podcast apps and import it straight into HushPod in one tap.</p>
+              <p>Yes. Pocket Casts, AntennaPod, Overcast and most other podcast apps can export your shows as an OPML file. Import that file into HushPod, and your shows will be there.</p>
             </div>
           </details>
           <details>
             <summary>Does my audio ever leave my phone?</summary>
             <div class="faq-body">
-              <p>Not with On-Device AI. Transcription and filtering happen locally on your Android device. Podcast feeds are fetched directly from their publishers.</p>
+              <p>Not if you filter on your phone. HushPod gets each episode straight from the podcast’s publisher and does everything else on the phone. If you connect your own computer or cloud, the filtering happens there instead.</p>
             </div>
           </details>
           <details>
             <summary>How accurate is the word muting and ad skipping?</summary>
             <div class="faq-body">
-              <p>HushPod uses modern on-device speech recognition with word-level timestamps and ad boundary refinement. While no automated AI is 100% perfect, smart matching catches compounds, plurals, and dynamic ad reads while leaving everyday names alone.</p>
+              <p>It gets most of them, but not all. HushPod works out what’s being said and when, then mutes the words on your lists, including plurals and other forms. Now and then it will miss a word, or skip a little too much or too little of an ad.</p>
             </div>
           </details>
           <details>
             <summary>What Android version do I need?</summary>
             <div class="faq-body">
-              <p>Android 14 (API 34) or higher on a 64-bit (arm64-v8a) device, with full Material 3 Expressive styling, Android Auto, and Android 16 Live Updates support.</p>
+              <p>Android 14 or newer, on a 64-bit (arm64-v8a) phone. On Android 16, your lock screen can also show how filtering is going.</p>
             </div>
           </details>
         </div>
       </div>
     </section>
 
-    <!-- 8. Google Play Closed Testing -->
+    <!-- 9. Google Play Closed Testing -->
     <section class="section section-tinted" id="closed-testing" aria-labelledby="beta-heading">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-kicker">Google Play Closed Testing</div>
+          <div class="section-kicker">Help us test</div>
           <h2 id="beta-heading">Join the Google Play beta</h2>
-          <p>HushPod is currently in Google Play closed testing. Sign up yourself in three quick steps using the same Google account you use on the Play Store.</p>
+          <p>HushPod is still in testing, so there are a few steps. Use the same Google account that you use for the Play Store.</p>
         </div>
         <ol class="steps">
           <li class="reveal">
             <h3>Join the Google Group</h3>
-            <p>Join our tester group first so Google Play unlocks access for your account.</p>
-            <p style="margin-block-start: 0.9rem;">
-              <a class="btn btn-filled btn-sm" href="https://groups.google.com/g/hushpod" target="_blank" rel="noopener noreferrer">Join Google Group</a>
+            <p>Do this first. It’s how Google Play knows to let you in.</p>
+            <p style="margin-block-start: auto; padding-block-start: 0.5rem;">
+              <a class="btn btn-filled btn-sm" href="https://groups.google.com/g/hushpod" target="_blank" rel="noopener noreferrer">Join the group</a>
             </p>
           </li>
           <li class="reveal">
-            <h3>Opt in on the web</h3>
-            <p>Open the Google Play testing page and tap <strong>Become a tester</strong>.</p>
-            <p style="margin-block-start: 0.9rem;">
-              <a class="btn btn-tonal btn-sm" href="https://play.google.com/apps/testing/app.hushpod" target="_blank" rel="noopener noreferrer">Opt in on Web</a>
+            <h3>Become a tester</h3>
+            <p>Open the testing page and tap <strong>Become a tester</strong>.</p>
+            <p style="margin-block-start: auto; padding-block-start: 0.5rem;">
+              <a class="btn btn-tonal btn-sm" href="https://play.google.com/apps/testing/app.hushpod" target="_blank" rel="noopener noreferrer">Open testing page</a>
             </p>
           </li>
           <li class="reveal">
-            <h3>Install on Android</h3>
-            <p>Download HushPod from Google Play (Android 14+) and keep it installed for 14 days to help us reach production.</p>
-            <p style="margin-block-start: 0.9rem;">
-              <a class="btn btn-outlined btn-sm" href="https://play.google.com/store/apps/details?id=app.hushpod" target="_blank" rel="noopener noreferrer">Open in Play Store</a>
+            <h3>Install HushPod</h3>
+            <p>Get it from Google Play, and please keep it installed for 14 days. Google asks for that before we can release it to everyone.</p>
+            <p style="margin-block-start: auto; padding-block-start: 0.5rem;">
+              <a class="btn btn-outlined btn-sm" href="https://play.google.com/store/apps/details?id=app.hushpod" target="_blank" rel="noopener noreferrer">Open Google Play</a>
             </p>
           </li>
         </ol>
       </div>
     </section>
 
-    <!-- 9. Final CTA -->
+    <!-- 10. Final CTA -->
     <section class="section" id="download" aria-labelledby="cta-heading">
       <div class="wrap">
         <div class="cta-card">
           <div>
-            <h2 id="cta-heading" style="margin: 0;">Ready for quieter, cleaner podcasts?</h2>
-            <p>Join the Google Play closed beta today, or download the latest Android APK directly from GitHub.</p>
+            <h2 id="cta-heading" style="margin: 0;">Give HushPod a try</h2>
+            <p>Join the beta on Google Play, or download the latest APK from GitHub.</p>
           </div>
           <div class="hero-actions" style="margin: 0;">
-            <a class="btn btn-filled" href="#closed-testing">Join Play Store Beta</a>
+            <a class="btn btn-filled" href="#closed-testing">Join the beta</a>
             <a class="btn btn-tonal" href="https://github.com/emkay5771/HushPod/releases">Download APK</a>
             <a class="btn btn-outlined" href="https://github.com/emkay5771/HushPod">View source on GitHub</a>
           </div>
@@ -1719,10 +1884,10 @@
         segWord.textContent = wordOn ? "@#!%&*" : "freakin’";
         heroPromo.classList.toggle("is-filtered", skipPromos);
         heroWord.classList.toggle("is-filtered", wordOn);
-        if (skipPromos && wordOn) savedPill.textContent = "6s sponsor skipped";
-        else if (skipPromos) savedPill.textContent = "6s sponsor skipped";
+        if (skipPromos && wordOn) savedPill.textContent = "6-second ad skipped";
+        else if (skipPromos) savedPill.textContent = "6-second ad skipped";
         else if (wordOn) savedPill.textContent = "1 word bleeped";
-        else savedPill.textContent = "Raw audio";
+        else savedPill.textContent = "No filters on";
       }
 
       function pulseEl(el) {
@@ -1735,7 +1900,7 @@
         stopBleep();
         playBtn.setAttribute("aria-label", "Play audio filter preview");
         playIcon.innerHTML = '<polygon points="6 4 20 12 6 20 6 4"/>';
-        statusReadout.textContent = "On-device AI · Audio sample";
+        statusReadout.textContent = "Audio sample";
         heroWord.classList.remove("is-pulse");
         heroPromo.classList.remove("is-pulse");
         segWord.classList.remove("is-now");
@@ -1754,7 +1919,7 @@
         });
         const tot = Math.round(dur);
         timeReadout.textContent = `00:${String(tot).padStart(2, "0")} / 00:${String(tot).padStart(2, "0")}`;
-        actionReadout.textContent = "Finished — tap play to replay";
+        actionReadout.textContent = "Tap play to hear it again";
       }
 
       function syncFrame() {
@@ -1766,13 +1931,13 @@
           playWhoosh();
           startPlaybackFrom(PROMO_END, 0.32);
           t = PROMO_END;
-          actionReadout.textContent = "Skipped sponsor read →";
+          actionReadout.textContent = "Ad skipped";
           pulseEl(heroPromo);
         }
 
         // Real-time word bleeping using default BleepStyle.SOFT (620 Hz soft tone)
         const inWord = t >= WORD_START && t <= WORD_END;
-        const inPromo = t >= PROMO_START && t <= PROMO_END;
+        const inPromo = t >= PROMO_START && t < PROMO_END;
         const shouldBleep = isPlaying && card.dataset.wordFilter === "true" && inWord;
         if (speechGain && audioCtx) {
           speechGain.gain.setValueAtTime(shouldBleep ? 0 : 1, audioCtx.currentTime);
@@ -1797,11 +1962,11 @@
 
         if (isPlaying) {
           if (inWord) {
-            actionReadout.textContent = card.dataset.wordFilter === "true" ? "Soft bleep applied" : "Playing unfiltered";
+            actionReadout.textContent = card.dataset.wordFilter === "true" ? "Word bleeped" : "Word left in";
           } else if (inPromo) {
-            actionReadout.textContent = "Playing sponsor read";
+            actionReadout.textContent = "Playing the ad";
           } else if (t < PROMO_END || t > PROMO_END + 0.6) {
-            actionReadout.textContent = "Clean speech playing";
+            actionReadout.textContent = "Playing";
           }
           rafId = requestAnimationFrame(syncFrame);
         }
@@ -1827,10 +1992,10 @@
           startPlaybackFrom(pausedAt);
           playBtn.setAttribute("aria-label", "Pause audio filter preview");
           playIcon.innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
-          statusReadout.textContent = "On-device AI · Playing";
+          statusReadout.textContent = "Playing";
           syncFrame();
         } catch (err) {
-          actionReadout.textContent = "Audio blocked — tap again to play";
+          actionReadout.textContent = "Tap play again to start";
         }
       });
 
@@ -1838,7 +2003,7 @@
         const next = card.dataset.wordFilter !== "true";
         card.dataset.wordFilter = String(next);
         wordToggle.setAttribute("aria-pressed", String(next));
-        wordToggle.textContent = `Word bleeping: ${next ? "On" : "Off"}`;
+        wordToggle.textContent = `Bleep words: ${next ? "On" : "Off"}`;
         if (!next) {
           stopBleep();
           if (speechGain && audioCtx) speechGain.gain.setValueAtTime(1, audioCtx.currentTime);
@@ -1851,10 +2016,83 @@
         const next = card.dataset.skipPromos !== "true";
         card.dataset.skipPromos = String(next);
         promoToggle.setAttribute("aria-pressed", String(next));
-        promoToggle.textContent = `Skip sponsors: ${next ? "On" : "Off"}`;
+        promoToggle.textContent = `Skip ads: ${next ? "On" : "Off"}`;
         updateSaved();
         if (!isPlaying) syncFrame();
       });
+    })();
+
+    // Scanner dial: drag it, tap a station mark, or use the arrow keys
+    (() => {
+      const STATIONS = [
+        { name: "Morning Commute", about: "The latest from your news shows, ready before you leave.", chips: ["Newest first", "Balanced filtering", "1.5× speed"], color: "#c4a7ff" },
+        { name: "Family Carpool", about: "Shows everyone likes, with the strictest filters on.", chips: ["My order", "Family-friendly", "1× speed"], color: "#7ee2a8" },
+        { name: "Quick Listens", about: "Something short for when you only have a few minutes.", chips: ["Shortest first", "Under 20 minutes", "1.2× speed"], color: "#ffb97a" },
+        { name: "Long Drive", about: "Finally get through that series you’ve been saving.", chips: ["Catch up", "Skips ads only", "1× speed"], color: "#8cc4ff" },
+      ];
+      const ANGLES = [-54, -18, 18, 54];
+      const $ = (id) => document.getElementById(id);
+      const tuner = $("tuner"), dial = $("tuner-dial"), input = $("tuner-input"), knob = $("tuner-knob");
+      const at = (deg, radius) => [160 + radius * Math.sin((deg * Math.PI) / 180), 172 - radius * Math.cos((deg * Math.PI) / 180)];
+      let html = "";
+      for (let d = -84; d <= 84; d += 6) {
+        const [x1, y1] = at(d, 118), [x2, y2] = at(d, d % 18 ? 123 : 128);
+        html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#4a5060" stroke-width="1.5" stroke-linecap="round"/>`;
+      }
+      $("tuner-ticks").innerHTML = html;
+      $("tuner-marks").innerHTML = ANGLES.map((d) => { const [x, y] = at(d, 146); return `<circle class="tuner-mark" cx="${x}" cy="${y}" r="7"/>`; }).join("");
+      html = "";
+      for (let d = 0; d < 360; d += 15) {
+        if (d === 0) continue;
+        const [x1, y1] = at(d, 92), [x2, y2] = at(d, 98);
+        html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+      }
+      $("tuner-ridges").innerHTML = html;
+      const marks = [...$("tuner-marks").children];
+
+      function turn(deg) { knob.style.transform = `rotate(${deg}deg)`; }
+      function show(i) {
+        const s = STATIONS[i];
+        input.value = i;
+        input.setAttribute("aria-valuetext", s.name);
+        tuner.style.setProperty("--station", s.color);
+        $("tuner-channel").textContent = `CH ${i + 1}/${STATIONS.length}`;
+        $("tuner-name").textContent = s.name;
+        $("tuner-about").textContent = s.about;
+        $("tuner-chips").innerHTML = s.chips.map((c) => `<li>${c}</li>`).join("");
+        marks.forEach((m, n) => m.classList.toggle("is-on", n === i));
+      }
+      function tune(i) { show(i); turn(ANGLES[i]); }
+      function nearest(deg) { return ANGLES.reduce((best, a, i) => (Math.abs(a - deg) < Math.abs(ANGLES[best] - deg) ? i : best), 0); }
+      function angle(e) {
+        const box = dial.querySelector("svg").getBoundingClientRect(), k = box.width / 320;
+        const x = e.clientX - box.left - 160 * k, y = 172 * k - (e.clientY - box.top);
+        return Math.max(-66, Math.min(66, (Math.atan2(x, Math.max(y, 1)) * 180) / Math.PI));
+      }
+      let from = 0, start = 0, current = ANGLES[0], moved = false, dragging = false;
+      dial.addEventListener("pointerdown", (e) => {
+        dragging = true; moved = false; from = angle(e); start = ANGLES[+input.value]; current = start;
+        dial.setPointerCapture(e.pointerId);
+      });
+      dial.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const by = angle(e) - from;
+        if (!moved && Math.abs(by) < 2) return;
+        moved = true; dial.classList.add("is-dragging");
+        current = Math.max(-66, Math.min(66, start + by));
+        turn(current);
+        const i = nearest(current);
+        if (i !== +input.value) show(i);
+      });
+      const end = (e) => {
+        if (!dragging) return;
+        dragging = false; dial.classList.remove("is-dragging");
+        tune(nearest(moved || e.type === "pointercancel" ? current : angle(e)));
+      };
+      dial.addEventListener("pointerup", end);
+      dial.addEventListener("pointercancel", end);
+      input.addEventListener("input", () => tune(+input.value));
+      tune(0);
     })();
   </script>
 </body>

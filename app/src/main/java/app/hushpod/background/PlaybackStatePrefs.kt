@@ -25,6 +25,8 @@ sealed interface ActivePlaybackSource {
 object PlaybackStatePrefs {
     private const val PREFS_NAME = "hushcast_playback_state"
     private const val KEY_LAST_PLAYING_EPISODE_ID = "last_playing_episode_id"
+    private const val KEY_PLAYED_EPISODE_ID = "played_episode_id"
+    private const val KEY_PLAYED_AT = "played_at"
     private const val KEY_ACTIVE_SOURCE = "active_source"
     private const val KEY_SCANNER_OFF_SOURCE = "scanner_off_source"
     private const val KEY_SCANNER_OFF_WAS_PLAYING = "scanner_off_was_playing"
@@ -132,5 +134,21 @@ object PlaybackStatePrefs {
         return context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_LAST_PLAYING_EPISODE_ID, null)
+    }
+
+    /** Remembers that [episodeId] was playing just now. */
+    fun savePlayedAt(context: Context, episodeId: String, atMs: Long = System.currentTimeMillis()) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit {
+                putString(KEY_PLAYED_EPISODE_ID, episodeId)
+                putLong(KEY_PLAYED_AT, atMs)
+            }
+    }
+
+    /** When [episodeId] was last playing on this phone, or 0 if something else has played since. */
+    fun loadPlayedAt(context: Context, episodeId: String): Long {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return if (prefs.getString(KEY_PLAYED_EPISODE_ID, null) == episodeId) prefs.getLong(KEY_PLAYED_AT, 0L) else 0L
     }
 }

@@ -230,6 +230,14 @@ data class ReclaimedPodcastSummary(
     val totalCount: Int
 )
 
+/** One skip, with only what the time saved card needs. */
+data class ReclaimedMoment(
+    val createdAt: Long,
+    val savedMs: Long,
+    val podcastOrigin: String,
+    val episodeId: String
+)
+
 @Dao
 interface AutoMuteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -661,6 +669,17 @@ interface AutoMuteDao {
         """
     )
     fun observeTopPodcastsReclaimed(limit: Int = 8): Flow<List<ReclaimedPodcastSummary>>
+
+    /** Everything skipped from [fromMs] up to, but not including, [untilMs]. */
+    @Query(
+        "SELECT createdAt, savedMs, podcastOrigin, episodeId FROM reclaimed_time " +
+            "WHERE createdAt >= :fromMs AND createdAt < :untilMs"
+    )
+    suspend fun reclaimedBetween(fromMs: Long, untilMs: Long): List<ReclaimedMoment>
+
+    /** When the first skip was counted, or null if there are none. */
+    @Query("SELECT MIN(createdAt) FROM reclaimed_time")
+    suspend fun firstReclaimedAt(): Long?
 
     @Query("DELETE FROM reclaimed_time")
     suspend fun clearReclaimedTime()

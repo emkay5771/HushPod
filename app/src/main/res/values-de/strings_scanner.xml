@@ -61,19 +61,19 @@
     <string name="scanner_a11y_menu">Scanner-Menü</string>
     <string name="scanner_a11y_enabled">Aktiviert</string>
     <string name="scanner_menu_reorder_stations">Sender neu anordnen…</string>
-    <string name="scanner_menu_import_link">Senderlink importieren…</string>
-    <string name="scanner_menu_import_file">.hushstation.json importieren…</string>
+    <string name="scanner_menu_import_link">Sender per Link hinzufügen …</string>
+    <string name="scanner_menu_import_file">Sender aus Datei hinzufügen …</string>
     <string name="scanner_show_playlists">Playlists im Scanner zeigen</string>
     <string name="scanner_menu_edit_playlist">Playlist-Einstellungen bearbeiten…</string>
     <string name="scanner_menu_dial_layout">Wählrad-Layout…</string>
     <string name="scanner_menu_settings">Scanner-Einstellungen</string>
     <string name="scanner_menu_turn_off">Scanner ausschalten</string>
-    <string name="scanner_import_file_error">Diese .hushstation.json-Datei konnte nicht gelesen werden.</string>
+    <string name="scanner_import_file_error">Diese Datei ist kein HushPod-Sender oder sie ist beschädigt.</string>
 
     <!-- Import station link dialog -->
-    <string name="scanner_import_link_title">Senderlink importieren</string>
-    <string name="scanner_import_link_label">Senderlink oder JSON</string>
-    <string name="scanner_import_link_error">Dieser Senderlink oder dieses JSON konnte nicht gelesen werden.</string>
+    <string name="scanner_import_link_title">Sender per Link hinzufügen</string>
+    <string name="scanner_import_link_label">Senderlink</string>
+    <string name="scanner_import_link_error">Dieser Senderlink funktioniert nicht. Kopiere ihn vollständig und versuche es noch einmal.</string>
     <string name="scanner_import_link_preview">Vorschau</string>
 
     <!-- Dial layout dialog and the three layouts (also the Settings chips) -->
@@ -170,7 +170,7 @@
     <string name="scanner_settings_section_feel">Bediengefühl</string>
     <string name="scanner_settings_dial_layout_description">Wähle, wie du zwischen Sendern wechselst</string>
     <string name="scanner_settings_sounds">Wählrad-Töne</string>
-    <string name="scanner_settings_sounds_description">Spielt beim Drehen leise Klicks und einen Ton, wenn ein Sender einrastet</string>
+    <string name="scanner_settings_sounds_description">Leises Klicken beim Einstellen und ein Ton, wenn du einen Sender triffst</string>
     <string name="scanner_settings_haptics">Haptisches Feedback</string>
     <string name="scanner_settings_haptics_description">Vibriert bei jeder Raste und wenn ein Sender einrastet</string>
     <string name="scanner_settings_animations">Wählrad-Animationen</string>
@@ -204,7 +204,7 @@
     <string name="scanner_turn_off_body">Scanner-Sender und Playlists bleiben gespeichert, und du kannst Scanner jederzeit unter Einstellungen → Scanner wieder einschalten.</string>
     <string name="scanner_turn_off_confirm">Ausschalten</string>
     <string name="scanner_tabs_full_title">Scanner-Sender sind bereit</string>
-    <string name="scanner_tabs_full_body">Deine untere Leiste hat schon 5 eigene Tabs, deshalb haben wir dein Layout nicht verändert. Du kannst Scanner jederzeit unter Einstellungen → Darstellung → Navigation zur unteren Leiste hinzufügen oder deine Sender unter Einstellungen → Scanner verwalten.</string>
+    <string name="scanner_tabs_full_body">Deine untere Leiste hat schon 5 eigene Tabs, deshalb haben wir dein Layout nicht verändert. Du kannst Scanner jederzeit unter Einstellungen → Layout zur unteren Leiste hinzufügen oder deine Sender unter Einstellungen → Scanner verwalten.</string>
     <string name="scanner_tabs_full_customize">Tabs anpassen</string>
     <string name="scanner_tabs_full_got_it">Verstanden</string>
 
@@ -261,4 +261,5 @@
         <item quantity="one">%1$d Serien-Podcast</item>
         <item quantity="other">%1$d Serien-Podcasts</item>
     </plurals>
+    <string name="scanner_layout_thumb_arc">Großes Rad</string>
 </resources>

@@ -45,8 +45,8 @@
     <string name="station_editor_duration_minutes">%1$d min</string>
     <string name="station_editor_editor_title">Editar emisora</string>
     <string name="station_editor_episode_length">Duración del episodio</string>
-    <string name="station_editor_export_chooser_title">Guardar .hushstation.json</string>
-    <string name="station_editor_export_file">Exportar archivo</string>
+    <string name="station_editor_export_chooser_title">Guardar el archivo de la emisora</string>
+    <string name="station_editor_export_file">Guardar como archivo</string>
     <string name="station_editor_fallback_another_station">Otra emisora</string>
     <string name="station_editor_fallback_keep_playing">Seguir reproduciendo</string>
     <string name="station_editor_fallback_stop">Dejar de reproducir</string>
@@ -129,7 +129,6 @@
     <string name="station_editor_selected">Seleccionado</string>
     <string name="station_editor_serial">Serie</string>
     <string name="station_editor_share">Compartir</string>
-    <string name="station_editor_share_link">Compartir enlace de la emisora</string>
     <string name="station_editor_share_subject">%1$s · una emisora Scanner en HushPod</string>
     <string name="station_editor_share_text">Sintoniza mi emisora «%1$s» en HushPod:\n%2$s</string>
     <string name="station_editor_share_title">Compartir «%1$s»</string>
@@ -194,10 +193,5 @@
         <item quantity="one">Se omitió %1$d feed privado para proteger tu enlace personal.</item>
         <item quantity="many">Se omitieron %1$d feeds privados para proteger tus enlaces personales.</item>
         <item quantity="other">Se omitieron %1$d feeds privados para proteger tus enlaces personales.</item>
-    </plurals>
-    <plurals name="station_editor_share_public_shows">
-        <item quantity="one">%1$d podcast público · Enlace y archivo .hushstation.json</item>
-        <item quantity="many">%1$d podcasts públicos · Enlace y archivo .hushstation.json</item>
-        <item quantity="other">%1$d podcasts públicos · Enlace y archivo .hushstation.json</item>
     </plurals>
 </resources>

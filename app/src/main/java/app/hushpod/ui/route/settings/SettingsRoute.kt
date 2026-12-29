@@ -1,5 +1,9 @@
 package app.hushpod.ui.route.settings
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.runtime.produceState
+import app.hushpod.api.sync.websync.WebSyncManager
+import app.hushpod.api.sync.websync.WebSyncKeyStore
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,7 +12,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Balance
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ColorLens
@@ -16,6 +21,7 @@ import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SpaceDashboard
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
@@ -50,6 +56,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -58,6 +66,7 @@ import app.hushpod.KOFI_LINK
 import app.hushpod.R
 import app.hushpod.billing.HushCastBillingGraph
 import app.hushpod.billing.HushCastCloudFeature
+import app.hushpod.billing.HushPodPlusMark
 import app.hushpod.billing.HushPodPlusMembershipSheet
 import app.hushpod.billing.HushPodPlusSettingsCard
 import app.hushpod.billing.PaywallSheet
@@ -69,6 +78,7 @@ import app.hushpod.ui.component.settings.settingsGroup
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
 import app.hushpod.ui.route.settings.pane.SettingsAppearanceKey
+import app.hushpod.ui.route.settings.pane.SettingsLayoutKey
 import app.hushpod.ui.route.settings.pane.SettingsBackgroundActivityKey
 import app.hushpod.ui.route.settings.pane.SettingsDatabaseKey
 import app.hushpod.ui.route.settings.pane.SettingsDebugKey
@@ -77,6 +87,7 @@ import app.hushpod.ui.route.settings.pane.SettingsHushCastKey
 import app.hushpod.ui.route.settings.pane.SettingsPlaybackKey
 import app.hushpod.ui.route.settings.pane.SettingsPrivacyKey
 import app.hushpod.ui.route.settings.pane.SettingsScannerKey
+import app.hushpod.ui.route.settings.pane.SettingsListenKey
 import app.hushpod.ui.route.settings.pane.SettingsSynchronizationKey
 import app.hushpod.ui.vm.RoamingWarningDialogState
 import app.hushpod.ui.vm.SettingsViewModel
@@ -160,7 +171,7 @@ fun SettingsRoute(
                     HushPodPlusSettingsCard(
                         entitlement = entitlementState,
                         onClick = {
-                            if (entitlementState.hasActiveCloudAccess) {
+                            if (entitlementState.hasPlan) {
                                 showMembershipSheet = true
                             } else {
                                 showPaywallSheet = true
@@ -183,12 +194,12 @@ fun SettingsRoute(
                     val whereLabel = when {
                         workerConfigured && app.hushpod.automute.engine.HushCastPrefs.getWorkerMode(context) ==
                             app.hushpod.automute.engine.WorkerMode.HUSHCAST_CLOUD -> "HushPod Cloud"
-                        workerConfigured -> "BYO Desktop / Modal"
-                        modelsReady -> "This phone"
+                        workerConfigured -> stringResource(R.string.filter_on_computer)
+                        modelsReady -> stringResource(R.string.filter_on_phone)
                         else -> null
                     }
                     val statusDesc = if (whereLabel == null) {
-                        "Set up muting, sponsor skipping & processing"
+                        stringResource(R.string.filter_setup_prompt)
                     } else {
                         val mStr = if (wordMuting) "Muting on" else "Muting off"
                         val sStr = when (adPolicy) {
@@ -252,11 +263,31 @@ fun SettingsRoute(
                         }
                     )
                 }
+                if (cloudOffered) {
+                    row { pos ->
+                        SettingsListItem(
+                            icon = { Icon(Icons.Rounded.Devices, contentDescription = null) },
+                            label = stringResource(R.string.web_sync_title),
+                            description = linkedDevicesSummary(),
+                            trailingContent = {
+                                val plus = stringResource(R.string.billing_plus_badge)
+                                HushPodPlusMark(
+                                    modifier = Modifier.semantics { contentDescription = plus },
+                                    size = 20.dp,
+                                    cutoutColor = MaterialTheme.colorScheme.surfaceContainer
+                                )
+                            },
+                            index = pos.index,
+                            count = pos.count,
+                            onClick = { onPane(SettingsListenKey()) }
+                        )
+                    }
+                }
                 row { pos ->
                     SettingsListItem(
                         icon = {
                             Icon(
-                                Icons.Rounded.AutoAwesome,
+                                Icons.Rounded.Checklist,
                                 contentDescription = ""
                             )
                         },
@@ -285,6 +316,16 @@ fun SettingsRoute(
                         onClick = {
                             onPane(SettingsAppearanceKey())
                         }
+                    )
+                }
+                row { pos ->
+                    SettingsListItem(
+                        icon = { Icon(Icons.Rounded.SpaceDashboard, contentDescription = null) },
+                        label = stringResource(R.string.settings_layout),
+                        description = stringResource(R.string.settings_layout_desc),
+                        index = pos.index,
+                        count = pos.count,
+                        onClick = { onPane(SettingsLayoutKey()) }
                     )
                 }
                 row { pos ->
@@ -518,13 +559,29 @@ fun SettingsRoute(
             entitlement = entitlementState,
             onDismiss = { showMembershipSheet = false },
             onOpenPaywall = { showPaywallSheet = true },
-            onOpenWebSync = { onPane(SettingsSynchronizationKey()) },
+            onOpenWebSync = { onPane(SettingsListenKey()) },
             onOpenAppearance = { onPane(SettingsAppearanceKey()) },
+            onOpenSounds = { onPane(SettingsHushCastKey()) },
         )
         PaywallSheet(
             visible = showPaywallSheet,
             onDismiss = { showPaywallSheet = false }
         )
+    }
+}
+
+/** What's linked, or nothing before the first device is linked. */
+@Composable
+private fun linkedDevicesSummary(): String? {
+    val context = LocalContext.current
+    val keyStore = remember(context) { WebSyncKeyStore(context) }
+    val names by produceState(keyStore.linkedBrowserNames) {
+        if (keyStore.isOn) WebSyncManager(context, keyStore).linkedBrowsers()?.let { list -> value = list.map { it.name } }
+    }
+    return when (names.size) {
+        0 -> null
+        1 -> stringResource(R.string.web_sync_row_linked, names[0].ifBlank { stringResource(R.string.web_sync_browser) })
+        else -> pluralStringResource(R.plurals.web_sync_row_linked_many, names.size, names.size)
     }
 }
 

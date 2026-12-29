@@ -90,7 +90,7 @@ object HushCastPlans {
         SubscriptionPlan(
             id = PLAN_PRO,
             title = "Pro",
-            subtitle = "Built for heavy listeners & long shows",
+            subtitle = "Great if you always have something playing",
             priceLabel = "$9.99/mo",
             hoursLabel = "100 hours / month",
             kind = BillingKind.SUBSCRIPTION,
@@ -108,10 +108,10 @@ object HushCastPlans {
         ),
         SubscriptionPlan(
             id = PLAN_FREE,
-            title = "Free Local / BYO",
-            subtitle = "Run on-device AI or connect your own desktop / Modal worker",
+            title = "Free version",
+            subtitle = "Filter on this phone, or use your own computer",
             priceLabel = "$0",
-            hoursLabel = "Unlimited local",
+            hoursLabel = "No limit",
             kind = BillingKind.FREE_LOCAL,
             isPriceLoaded = true
         )

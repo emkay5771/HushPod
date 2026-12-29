@@ -12,7 +12,11 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.hushpod.ui.theme.AppLook
+import app.hushpod.ui.theme.LookSettings
+import app.hushpod.ui.theme.LookState
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -24,48 +28,62 @@ enum class AppThemeMode {
     DARK
 }
 
-enum class AppDarkThemeStyle(val label: String) {
-    DEFAULT("Default"),
-    DIM("Dim"),
-    AMOLED("AMOLED Black"),
-    MIDNIGHT("Midnight"),
-    WARM_DARK("Warm"),
-    FOREST("Forest")
+/** Background used in dark mode. */
+enum class AppDarkThemeStyle {
+    DEFAULT,
+    DIM,
+    AMOLED,
+    MIDNIGHT,
+    WARM_DARK,
+    FOREST
 }
 
-enum class AppColorPalette(val label: String, val seedColorHex: Long) {
-    DEFAULT("Purple", 0xFF6750A4),
-    INDIGO("Indigo", 0xFF3F51B5),
-    OCEAN("Ocean", 0xFF0277BD),
-    TEAL("Teal", 0xFF00796B),
-    EMERALD("Emerald", 0xFF2E7D32),
-    AMBER("Amber", 0xFFEF6C00),
-    CORAL("Coral", 0xFFD84315),
-    ROSE("Rose", 0xFFC2185B),
-    /** Uses the seed color saved in [SettingsRepository.Appearance.customSeedColor]. */
-    CUSTOM("Custom", 0xFF6750A4)
+/** Background used in light mode. */
+enum class AppLightThemeStyle {
+    DEFAULT,
+    PAPER,
+    MIST,
+    SAGE
+}
+
+enum class AppColorPalette(val seedColorHex: Long) {
+    /** Purple. */
+    DEFAULT(0xFF6750A4),
+    INDIGO(0xFF3F51B5),
+    OCEAN(0xFF0277BD),
+    TEAL(0xFF00796B),
+    EMERALD(0xFF2E7D32),
+    AMBER(0xFFEF6C00),
+    CORAL(0xFFD84315),
+    ROSE(0xFFC2185B),
+
+    // The colors of the ready-made themes; see ui/theme/AppLook.kt.
+    GOLD(0xFF7A5200),
+    BRICK(0xFFA3341F),
+    COPPER(0xFF8A4A22),
+    AMBER_GLOW(0xFF805600),
+
+    /** Uses the seed color saved in [SettingsKeys.APPEARANCE_CUSTOM_SEED_COLOR]. */
+    CUSTOM(0xFF6750A4)
 }
 
 /** How MaterialKolor spreads the seed color across the scheme. */
-enum class AppPaletteStyle(val label: String) {
-    TONAL("Tonal"),
-    VIBRANT("Vibrant"),
-    EXPRESSIVE("Expressive"),
-    NEUTRAL("Neutral")
+enum class AppPaletteStyle {
+    TONAL,
+    VIBRANT,
+    EXPRESSIVE,
+    NEUTRAL
 }
 
 /** Contrast level passed to MaterialKolor (0 = standard). */
-enum class AppContrast(val label: String, val level: Double) {
-    STANDARD("Standard", 0.0),
-    MEDIUM("Medium", 0.5),
-    HIGH("High", 1.0)
+enum class AppContrast(val level: Double) {
+    STANDARD(0.0),
+    MEDIUM(0.5),
+    HIGH(1.0)
 }
 
 /** Built-in sounds played when an ad is skipped. [WHOOSH] is the default. */
-enum class SkipSound(val label: String, val description: String) {
-    WHOOSH("Whoosh", "A soft rising sweep"),
-    TWO_NOTE("Soft two-note", "Two gentle rising notes")
-}
+enum class SkipSound { WHOOSH, TWO_NOTE }
 
 enum class SubscriptionsLayout {
     LARGE_GRID,
@@ -149,7 +167,7 @@ enum class PlayerToolbarAction(val label: String) {
     GO_TO_PODCAST("Go to podcast"),
     EPISODE_DETAILS("Episode details & notes"),
     MARK_PLAYED("Mark played"),
-    ANALYZE("Analyze with HushPod AI")
+    ANALYZE("Filter with HushPod")
 }
 
 @kotlinx.serialization.Serializable
@@ -325,6 +343,10 @@ object SettingsKeys {
     val HUSHCAST_MUTE_CUSTOM_SOUND_URI = stringPreferencesKey("hushcast_mute_custom_sound_uri")
     val HUSHCAST_SPONSOR_SKIP_SOUND_ENABLED = booleanPreferencesKey("hushcast_sponsor_skip_sound_enabled")
     val HUSHCAST_SPONSOR_SKIP_SOUND_URI = stringPreferencesKey("hushcast_sponsor_skip_sound_uri")
+
+    /** [PackSound] ids. Kept apart from the two keys above, where anything saved becomes one of the person's own sounds. */
+    val HUSHCAST_MUTE_PACK_SOUND = stringPreferencesKey("hushcast_mute_pack_sound")
+    val HUSHCAST_SKIP_PACK_SOUND = stringPreferencesKey("hushcast_skip_pack_sound")
     val HUSHCAST_AD_POLICY_MODE = stringPreferencesKey("hushcast_ad_policy_mode")
     val HUSHCAST_AD_AUTO_SKIP_SCOPE = stringPreferencesKey("hushcast_ad_auto_skip_scope")
     val HUSHCAST_SETUP_COMPLETED = booleanPreferencesKey("hushcast_setup_completed")
@@ -339,10 +361,21 @@ object SettingsKeys {
     /** Set once the pre-1.0.26 single-URI custom sounds have been written into the sound list. */
     val HUSHCAST_LEGACY_SOUNDS_MIGRATED = booleanPreferencesKey("hushcast_legacy_sounds_migrated_v1")
     val HUSHCAST_DEV_MODE = booleanPreferencesKey("hushcast_dev_mode")
+    val HUSHCAST_PLUS_LAUNCH_DONE = booleanPreferencesKey("hushcast_plus_launch_done")
+    /** Missing until a plan is bought, then true until the offer was answered. */
+    val HUSHCAST_LISTEN_OFFER = booleanPreferencesKey("hushcast_listen_offer")
+
+    /** A plan was bought, but its payment hasn't cleared yet. */
+    val HUSHCAST_PLAN_WAITING = booleanPreferencesKey("hushcast_plan_waiting")
     val HUSHCAST_BLEEP_STYLE = stringPreferencesKey("hushcast_bleep_style")
     val HUSHCAST_SKIP_SOUND = stringPreferencesKey("hushcast_skip_sound")
     val APPEARANCE_CUSTOM_SEED_COLOR = longPreferencesKey("appearance_custom_seed_color")
     val APPEARANCE_PALETTE_STYLE = stringPreferencesKey("appearance_palette_style")
+    val APPEARANCE_LIGHT_THEME_STYLE = stringPreferencesKey("appearance_light_theme_style")
+    val APPEARANCE_ICON_COLORS = booleanPreferencesKey("appearance_icon_colors")
+    val APPEARANCE_SAVED_THEMES = stringPreferencesKey("appearance_saved_themes")
+    val APPEARANCE_CUSTOM_MIX = stringPreferencesKey("appearance_custom_mix")
+    val APPEARANCE_LOOK_MIGRATED = booleanPreferencesKey("appearance_look_migrated")
     val APPEARANCE_CONTRAST = stringPreferencesKey("appearance_contrast")
     val APPEARANCE_PLAYER_BLUR_BACKGROUND = booleanPreferencesKey("appearance_player_blur_background")
     val APPEARANCE_PLAYER_BLUR_SHEETS = booleanPreferencesKey("appearance_player_blur_sheets")
@@ -406,27 +439,32 @@ class SettingsRepository(val context: Context) {
             preferences[SettingsKeys.APPEARANCE_THEME_MODE] = mode.name
         }
 
-        val darkThemeStyle: Flow<AppDarkThemeStyle> = dataStore.data
-            .map { preferences ->
-                val raw = preferences[SettingsKeys.APPEARANCE_DARK_THEME_STYLE]
-                runCatching { raw?.let { AppDarkThemeStyle.valueOf(it) } }.getOrNull()
-                    ?: AppDarkThemeStyle.DEFAULT
-            }
+        /** Color, style and backgrounds, plus the user's saved themes. */
+        val lookState: Flow<LookState> = dataStore.data
+            .map { preferences -> LookSettings.read(preferences) }
+            .distinctUntilChanged()
 
-        suspend fun setDarkThemeStyle(style: AppDarkThemeStyle) = dataStore.edit { preferences ->
-            preferences[SettingsKeys.APPEARANCE_DARK_THEME_STYLE] = style.name
+        val look: Flow<AppLook> = dataStore.data
+            .map { preferences -> LookSettings.readLook(preferences) }
+            .distinctUntilChanged()
+
+        /**
+         * Changes the look or the saved themes in one step.  [change] returns null when it can't
+         * be done; nothing is written then.  Returns whether it was written.
+         */
+        suspend fun changeLook(change: (LookState) -> LookState?): Boolean {
+            var changed = false
+            dataStore.edit { preferences ->
+                val next = change(LookSettings.read(preferences))
+                changed = next != null
+                if (next != null) LookSettings.write(preferences, next)
+            }
+            return changed
         }
 
-        val colorPalette: Flow<AppColorPalette> = dataStore.data
-            .map { preferences ->
-                val raw = preferences[SettingsKeys.APPEARANCE_COLOR_PALETTE]
-                runCatching { raw?.let { AppColorPalette.valueOf(it) } }.getOrNull()
-                    ?: AppColorPalette.DEFAULT
-            }
-
-        suspend fun setColorPalette(palette: AppColorPalette) = dataStore.edit { preferences ->
-            preferences[SettingsKeys.APPEARANCE_COLOR_PALETTE] = palette.name
-        }
+        /** See [LookSettings.migrateOnce]. */
+        suspend fun migrateLookOnce(isExistingUser: Boolean, iconSeed: () -> Long) =
+            dataStore.edit { preferences -> LookSettings.migrateOnce(preferences, isExistingUser, iconSeed) }
 
         val enableArtworkColors: Flow<Boolean> = dataStore.data
             .map { preferences ->
@@ -437,34 +475,9 @@ class SettingsRepository(val context: Context) {
             preferences[SettingsKeys.APPEARANCE_ENABLE_ARTWORK_COLORS] = enable
         }
 
-        val enableDynamicColors: Flow<Boolean> = dataStore.data
-            .map { preferences ->
-                preferences[SettingsKeys.APPEARANCE_ENABLE_DYNAMIC_COLORS] ?: true
-            }
-
-        suspend fun setEnableDynamicColors(enable: Boolean) = dataStore.edit { preferences ->
-            preferences[SettingsKeys.APPEARANCE_ENABLE_DYNAMIC_COLORS] = enable
-        }
-
-        /** Seed for [AppColorPalette.CUSTOM], as ARGB. */
+        /** The user's last own color (ARGB), where the color picker starts. */
         val customSeedColor: Flow<Long> = dataStore.data
-            .map { preferences ->
-                preferences[SettingsKeys.APPEARANCE_CUSTOM_SEED_COLOR] ?: AppColorPalette.CUSTOM.seedColorHex
-            }
-
-        suspend fun setCustomSeedColor(argb: Long) = dataStore.edit { preferences ->
-            preferences[SettingsKeys.APPEARANCE_CUSTOM_SEED_COLOR] = argb or 0xFF000000L
-        }
-
-        val paletteStyle: Flow<AppPaletteStyle> = dataStore.data
-            .map { preferences ->
-                runCatching { preferences[SettingsKeys.APPEARANCE_PALETTE_STYLE]?.let { AppPaletteStyle.valueOf(it) } }
-                    .getOrNull() ?: AppPaletteStyle.TONAL
-            }
-
-        suspend fun setPaletteStyle(style: AppPaletteStyle) = dataStore.edit { preferences ->
-            preferences[SettingsKeys.APPEARANCE_PALETTE_STYLE] = style.name
-        }
+            .map { preferences -> LookSettings.readCustomSeed(preferences) }
 
         val contrast: Flow<AppContrast> = dataStore.data
             .map { preferences ->
@@ -1042,16 +1055,13 @@ class SettingsRepository(val context: Context) {
             preferences[SettingsKeys.HUSHCAST_MUTE_ACTION_MODE] = mode.name
         }
 
-        val muteCustomSoundUri: Flow<String?> = dataStore.data.map { preferences ->
-            preferences[SettingsKeys.HUSHCAST_MUTE_CUSTOM_SOUND_URI]?.takeIf { it.isNotBlank() }
-        }
+        /** What "Sound" plays over a muted word. */
+        val wordSound: Flow<SoundChoice> = dataStore.data.map { it.wordSound() }.distinctUntilChanged()
 
-        /** The selected custom mute sound; null when a built-in tone is chosen. */
-        suspend fun setMuteCustomSoundUri(uri: String?) = dataStore.edit { preferences ->
-            // A pre-1.0.26 sound lives only in this key: keep it in the list before replacing it.
+        suspend fun setWordSound(choice: SoundChoice) = dataStore.edit { preferences ->
+            // A pre-1.0.26 sound lives only in the selection keys: keep it in the list before replacing it.
             persistLegacySounds(preferences)
-            if (uri.isNullOrBlank()) preferences.remove(SettingsKeys.HUSHCAST_MUTE_CUSTOM_SOUND_URI)
-            else preferences[SettingsKeys.HUSHCAST_MUTE_CUSTOM_SOUND_URI] = uri
+            preferences.putWordSound(choice)
         }
 
         val sponsorSkipSoundEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
@@ -1062,14 +1072,12 @@ class SettingsRepository(val context: Context) {
             preferences[SettingsKeys.HUSHCAST_SPONSOR_SKIP_SOUND_ENABLED] = enabled
         }
 
-        val sponsorSkipSoundUri: Flow<String?> = dataStore.data.map { preferences ->
-            preferences[SettingsKeys.HUSHCAST_SPONSOR_SKIP_SOUND_URI]?.takeIf { it.isNotBlank() }
-        }
+        /** What plays when an ad is skipped. */
+        val adSound: Flow<SoundChoice> = dataStore.data.map { it.adSound() }.distinctUntilChanged()
 
-        suspend fun setSponsorSkipSoundUri(uri: String?) = dataStore.edit { preferences ->
+        suspend fun setAdSound(choice: SoundChoice) = dataStore.edit { preferences ->
             persistLegacySounds(preferences)
-            if (uri.isNullOrBlank()) preferences.remove(SettingsKeys.HUSHCAST_SPONSOR_SKIP_SOUND_URI)
-            else preferences[SettingsKeys.HUSHCAST_SPONSOR_SKIP_SOUND_URI] = uri
+            preferences.putAdSound(choice)
         }
 
         val adPolicyMode: Flow<app.hushpod.automute.dsp.AdPolicyMode> = dataStore.data.map { preferences ->
@@ -1212,22 +1220,24 @@ class SettingsRepository(val context: Context) {
             preferences[SettingsKeys.HUSHCAST_DEV_MODE] = enabled
         }
 
-        val bleepStyle: Flow<app.hushpod.automute.dsp.BleepStyle> = dataStore.data.map { preferences ->
-            app.hushpod.automute.dsp.BleepStyle.fromName(preferences[SettingsKeys.HUSHCAST_BLEEP_STYLE])
+        val plusLaunchPending: Flow<Boolean> = dataStore.data.map { it[SettingsKeys.HUSHCAST_PLUS_LAUNCH_DONE] != true }
+
+        suspend fun finishPlusLaunch() = dataStore.edit { it[SettingsKeys.HUSHCAST_PLUS_LAUNCH_DONE] = true }
+
+        val listenOfferPending: Flow<Boolean> = dataStore.data.map { it[SettingsKeys.HUSHCAST_LISTEN_OFFER] == true }
+
+        /** After buying a plan. Does nothing when the offer was made before. */
+        suspend fun offerListening() = dataStore.edit {
+            it.remove(SettingsKeys.HUSHCAST_PLAN_WAITING)
+            if (it[SettingsKeys.HUSHCAST_LISTEN_OFFER] == null) it[SettingsKeys.HUSHCAST_LISTEN_OFFER] = true
         }
 
-        suspend fun setBleepStyle(style: app.hushpod.automute.dsp.BleepStyle) = dataStore.edit { preferences ->
-            preferences[SettingsKeys.HUSHCAST_BLEEP_STYLE] = style.name
-        }
+        val planWaiting: Flow<Boolean> = dataStore.data.map { it[SettingsKeys.HUSHCAST_PLAN_WAITING] == true }
 
-        val skipSound: Flow<SkipSound> = dataStore.data.map { preferences ->
-            runCatching { preferences[SettingsKeys.HUSHCAST_SKIP_SOUND]?.let { SkipSound.valueOf(it) } }
-                .getOrNull() ?: SkipSound.WHOOSH
-        }
+        /** The payment for a new plan is still clearing. [offerListening] ends the wait. */
+        suspend fun waitForPlan() = dataStore.edit { it[SettingsKeys.HUSHCAST_PLAN_WAITING] = true }
 
-        suspend fun setSkipSound(sound: SkipSound) = dataStore.edit { preferences ->
-            preferences[SettingsKeys.HUSHCAST_SKIP_SOUND] = sound.name
-        }
+        suspend fun finishListenOffer() = dataStore.edit { it[SettingsKeys.HUSHCAST_LISTEN_OFFER] = false }
 
         /**
          * The saved sound list.  Sounds saved before 1.0.26 are moved into it once at startup
@@ -1320,6 +1330,10 @@ class SettingsRepository(val context: Context) {
                 if (removed != null) {
                     if (preferences[SettingsKeys.HUSHCAST_MUTE_CUSTOM_SOUND_URI] == removed.uri) {
                         preferences.remove(SettingsKeys.HUSHCAST_MUTE_CUSTOM_SOUND_URI)
+                        // Without its sound, this mode has nothing to play: go back to the free tone.
+                        if (preferences[SettingsKeys.HUSHCAST_MUTE_ACTION_MODE] == app.hushpod.automute.dsp.MuteActionMode.CUSTOM_SOUND.name) {
+                            preferences[SettingsKeys.HUSHCAST_MUTE_ACTION_MODE] = app.hushpod.automute.dsp.MuteActionMode.BEEP.name
+                        }
                     }
                     if (preferences[SettingsKeys.HUSHCAST_SPONSOR_SKIP_SOUND_URI] == removed.uri) {
                         preferences.remove(SettingsKeys.HUSHCAST_SPONSOR_SKIP_SOUND_URI)

@@ -3,6 +3,11 @@ package app.hushpod.ui.theme
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 
 data class AppIconOption(
     val id: String,
@@ -257,6 +262,16 @@ object AppIconCatalog {
 object AppIconManager {
     private const val NAMESPACE = "app.hushpod"
 
+    /** The icon picked since the app started; Icon colors follow it right away. */
+    private var picked by mutableStateOf<AppIconOption?>(null)
+
+    /** The icon found at the first look, so drawing doesn't ask Android about every icon again. */
+    @Volatile
+    private var found: AppIconOption? = null
+
+    fun knownIcon(context: Context): AppIconOption =
+        picked ?: found ?: currentIcon(context).also { found = it }
+
     fun currentIcon(context: Context): AppIconOption {
         val pm = context.packageManager
         val pkg = context.packageName
@@ -273,6 +288,7 @@ object AppIconManager {
     }
 
     fun applyIcon(context: Context, selected: AppIconOption) {
+        picked = selected
         val pm = context.packageManager
         val pkg = context.packageName
         // Enable the target alias first so the launcher never sees zero enabled launcher aliases.
@@ -291,3 +307,7 @@ object AppIconManager {
         }
     }
 }
+
+/** The current app icon; recomposes when the user picks another one. */
+@Composable
+fun rememberCurrentAppIcon(): AppIconOption = AppIconManager.knownIcon(LocalContext.current)

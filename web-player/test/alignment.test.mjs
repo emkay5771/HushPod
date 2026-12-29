@@ -8,7 +8,7 @@ import {
   mapSegments,
   phoneToBrowserMs,
 } from "../src/alignment.js";
-import { SAMPLE_RATE, computeFingerprint } from "../src/fingerprint.js";
+import { SAMPLE_RATE, computeFingerprint } from "../src/audioMatch.js";
 
 /** Speech-like sound: random tones that change about five times a second. */
 function speech(seconds, seed) {

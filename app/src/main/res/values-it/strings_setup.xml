@@ -17,7 +17,7 @@
     <string name="oobe_feature_mute_body">Silenzia, abbassa o copri con un bip le parolacce e le parole che aggiungi.</string>
     <string name="oobe_feature_skip_title">Salta sponsor e pubblicità</string>
     <string name="oobe_feature_skip_body">Salta automaticamente la pubblicità letta dal conduttore e le pause sponsorizzate.</string>
-    <string name="oobe_feature_private_title">Privato per scelta</string>
+    <string name="oobe_feature_private_title">Resta tutto privato</string>
     <string name="oobe_feature_private_body">L\'IA funziona sul telefono, gratis. Nessun audio viene caricato.</string>
     <string name="oobe_feature_private_body_cloud">Usa l\'IA gratis sul telefono, oppure HushPod Cloud o il tuo computer.</string>
     <string name="oobe_mode_title">Dove deve filtrare gli episodi HushPod?</string>
@@ -27,7 +27,7 @@
     <string name="oobe_mode_device_body">Funziona offline dopo un unico download di %1$s tramite Wi-Fi.</string>
     <string name="oobe_mode_cloud_title">HushPod Plus</string>
     <string name="oobe_mode_cloud_badge">7 giorni gratis · Disdici quando vuoi</string>
-    <string name="oobe_mode_cloud_body">Filtro cloud veloce, riproduzione web e sincronizzazione, icone e temi personalizzati — senza usare batteria o spazio del telefono.</string>
+    <string name="oobe_mode_cloud_body">Al filtro pensano i nostri server: niente download pesanti e la batteria del telefono non si consuma. Puoi ascoltare anche sul computer.</string>
     <string name="oobe_mode_cloud_plans">Vedi i piani e la prova gratuita</string>
     <string name="oobe_mode_computer_title">Il tuo computer</string>
     <string name="oobe_mode_computer_badge">Avanzato</string>
@@ -162,7 +162,7 @@
     <string name="oobe_quality_balanced_desc_other">Il miglior equilibrio tra velocità e precisione per questo telefono — riconosce le parole in modo affidabile senza lunghe attese.</string>
     <string name="oobe_quality_best_desc_flagship">Riconosce al meglio parole veloci o a bassa voce con trascrizioni più pulite, ma richiede circa 2–3× più tempo e più batteria.</string>
     <string name="oobe_quality_best_desc_entry">Richiede un telefono più recente e veloce con più memoria per evitare attese troppo lunghe.</string>
-    <string name="oobe_quality_best_desc_everyday">Richiede un telefono top di gamma recente — su questo dispositivo filtrerebbe più lentamente dell\'ascolto.</string>
+    <string name="oobe_quality_best_desc_everyday">Serve un telefono più nuovo e veloce. Su questo, filtrare un episodio richiederebbe più tempo che ascoltarlo.</string>
     <string name="oobe_quality_warn_balanced_on_entry_title">Potrebbe filtrare lentamente su questo telefono</string>
     <string name="oobe_quality_warn_balanced_on_entry_body">Questo telefono ha poca memoria per Bilanciato. Può richiedere più tempo e scaldarsi — funziona meglio sotto carica.</string>
     <string name="oobe_quality_warn_fast_on_capable_title">Precisione ridotta nel silenziamento</string>
@@ -170,10 +170,10 @@
     <string name="oobe_quality_warn_best_on_flagship_title">Filtro più lento e maggiore uso della batteria</string>
     <string name="oobe_quality_warn_best_on_flagship_body">Massima precisione richiede circa 30–35 minuti per ora di audio e consuma più batteria. Ottimo con «Filtra solo in carica».</string>
     <string name="oobe_models_skip_button">Salta per ora</string>
-    <string name="oobe_models_skip_hint">Puoi scaricare l\'IA sul dispositivo o collegare un server cloud o del computer in qualsiasi momento nelle Impostazioni.</string>
+    <string name="oobe_models_skip_hint">Puoi scaricare i file per il filtro, o usare HushPod Cloud o il tuo computer, quando vuoi nelle Impostazioni.</string>
     <string name="oobe_step_scanner">Stazioni Scanner</string>
     <string name="oobe_scanner_title">Stazioni radio personali</string>
-    <string name="oobe_scanner_body">Scanner trasforma i tuoi podcast in canali con un tocco — come Pendolarismo o Auto in famiglia — ciascuno con il proprio profilo Clean Audio.</string>
+    <string name="oobe_scanner_body">Scanner trasforma i tuoi podcast in stazioni radio, come Pendolarismo o Auto in famiglia. Ogni stazione ha i suoi filtri.</string>
     <string name="oobe_scanner_enable_title">Attiva scheda Scanner</string>
     <string name="oobe_scanner_enable_body">Aggiunge la manopola Scanner alla barra inferiore e ad Android Auto. Disattivabile in qualsiasi momento.</string>
     <string name="oobe_scanner_starters_title">Crea stazioni iniziali (facoltativo)</string>

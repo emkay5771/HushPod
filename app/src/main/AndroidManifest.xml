@@ -55,6 +55,19 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="hushpod" android:host="station" />
             </intent-filter>
+            <!-- The code a browser shows, to listen on the computer (https://hushpod.app/link#...) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hushpod" android:host="link" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="hushpod.app" android:path="/link" />
+            </intent-filter>
             <!-- Verified Android App Links for shared Scanner stations (https://hushpod.app/s#...) -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

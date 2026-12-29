@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { folderColor, folderOf, inProgress, libraryCards, moveShow, newFolder, nextInStation, safeColor, showsIn, stationEpisodes } from "../src/library.js";
+import { comingUp, folderColor, folderOf, inProgress, libraryCards, moveShow, newFolder, nextInStation, safeColor, showsIn, stationEpisodes } from "../src/library.js";
 import { SyncLoop } from "../src/syncLoop.js";
 
 const subscriptions = ["The Zebra", "Apple", "Mango"].map((title) => ({ title, author: `By ${title}`, feedUrl: title }));
@@ -78,4 +78,10 @@ test("folders and stations are kept in the phone's order and can be deleted", ()
   assert.deepEqual(loop.snapshot().folders.map((f) => f.id), ["b", "a"]);
   loop._deleteRecord("folder", "b");
   assert.deepEqual(loop.snapshot().folders.map((f) => f.id), ["a"]);
+});
+
+test("the list beside the player shows what comes next, never what's playing", () => {
+  const list = ["a", "b", "c"];
+  const next = (playing) => comingUp(list, (x) => x === playing);
+  assert.deepEqual([next("a"), next("b"), next("c"), next("z")], [["b", "c"], ["c"], ["a", "b"], list]);
 });

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sharing cards: time saved and stations -->
+<resources>
+    <string name="card_share">Paylaş</string>
+    <string name="card_failed">Resim kaydedilemedi. Telefonunuzda yer kalmamış olabilir.</string>
+    <string name="card_unit_hours">sa</string>
+    <string name="card_unit_minutes">dk</string>
+    <string name="card_unit_seconds">sn</string>
+    <string name="card_saved_share">Kart paylaş</string>
+    <string name="card_saved_what">reklam ve giriş atlandı</string>
+    <string name="card_saved_most_from">En çok: %1$s</string>
+    <string name="card_saved_show_podcasts">Podcast’lerimi göster</string>
+    <string name="card_saved_show_podcasts_desc">Bunu açmadığınız sürece podcast’leriniz gizli kalır.</string>
+    <string name="card_saved_nothing">%1$s: hiçbir şey atlanmadı</string>
+    <string name="card_saved_picture">Kazanılan süre kartı, %1$s</string>
+    <string name="card_saved_earlier">Önceki</string>
+    <string name="card_saved_later">Sonraki</string>
+    <string name="card_saved_top">En çok süre kazandıranlar</string>
+    <string name="card_saved_by_category">Türe göre</string>
+    <string name="card_saved_ads">Sponsorlar ve reklamlar</string>
+    <string name="card_saved_intros">Girişler ve kapanışlar</string>
+    <string name="card_saved_promos">Diğer podcast tanıtımları</string>
+    <string name="card_saved_memberships">Üyelik çağrıları</string>
+    <string name="card_saved_none_yet">Henüz yok</string>
+    <string name="card_station_kind">Podcast istasyonu</string>
+    <string name="card_station_own_podcasts">Kendi podcast’lerinizden çalar</string>
+    <string name="card_station_picture">Bağlantıyla paylaşılan resim</string>
+    <plurals name="card_saved_more_episodes">
+        <item quantity="one">%1$d bölüm daha dinlemeye yeter</item>
+        <item quantity="other">%1$d bölüm daha dinlemeye yeter</item>
+    </plurals>
+    <plurals name="card_saved_skipped">
+        <item quantity="one">%1$d kez atlandı</item>
+        <item quantity="other">%1$d kez atlandı</item>
+    </plurals>
+    <plurals name="card_station_podcasts">
+        <item quantity="one">%1$d podcast</item>
+        <item quantity="other">%1$d podcast</item>
+    </plurals>
+</resources>

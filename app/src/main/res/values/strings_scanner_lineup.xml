@@ -92,10 +92,10 @@
     <string name="lineup_shield_failed">Audio check failed</string>
     <string name="lineup_shield_word_mute">Words checked</string>
     <string name="lineup_shield_queued">Queued</string>
-    <string name="lineup_shield_checking">Processing</string>
-    <string name="lineup_shield_checking_percent">Processing, %1$d%%</string>
+    <string name="lineup_shield_checking">Filtering</string>
+    <string name="lineup_shield_checking_percent">Filtering, %1$d%%</string>
     <string name="lineup_shield_ready">Hushed</string>
-    <string name="lineup_check_sent_to_worker">Sent to your HushPod worker</string>
+    <string name="lineup_check_sent_to_worker">Sent to be filtered</string>
     <string name="lineup_check_started_on_device">Checking the audio on this phone</string>
     <string name="lineup_check_waiting_for_charger">Will check the audio when the phone is charging</string>
 
@@ -115,8 +115,8 @@
     <string name="lineup_item_badge_hushed">Hushed</string>
     <string name="lineup_item_badge_word_mute">Words checked</string>
     <string name="lineup_item_badge_queued">Queued</string>
-    <string name="lineup_item_badge_processing">Processing</string>
-    <string name="lineup_item_queued_for_worker">Queued for your HushPod worker</string>
-    <string name="lineup_item_process">Process with HushPod</string>
+    <string name="lineup_item_badge_processing">Filtering</string>
+    <string name="lineup_item_queued_for_worker">Waiting to be filtered</string>
+    <string name="lineup_item_process">Filter with HushPod</string>
     <string name="lineup_item_remove">Remove</string>
 </resources>

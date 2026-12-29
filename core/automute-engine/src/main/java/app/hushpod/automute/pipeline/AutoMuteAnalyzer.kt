@@ -182,7 +182,7 @@ class AutoMuteAnalyzer(
 
         // E3: Fail fast if word-mute models are missing; fall back to word-mute-only if only ad models are missing
         if (!modelManager.areWordMuteModelsReady()) {
-            error("AI models missing. Download models on Wi-Fi in HushPod setup.")
+            error("The filter files are missing. Download them in Settings.")
         }
         val effectiveQuickWordMuteOnly = quickWordMuteOnly || !modelManager.areAdModelsReady()
         pruneOrphanCheckpointsOnce()
@@ -216,7 +216,7 @@ class AutoMuteAnalyzer(
             return AnalysisResult(sha256, ReadinessBadge.READY, blob.words.size, muteCount, adCount, peakRssMb, elapsed)
         }
 
-        writeStatus(2, "Verifying audio file", ReadinessBadge.ANALYZING)
+        writeStatus(2, "Checking the audio", ReadinessBadge.ANALYZING)
 
         var words: List<Word>
         var segments: List<Segment>
@@ -236,7 +236,7 @@ class AutoMuteAnalyzer(
             android.util.Log.i("HushCastPerf", "Reusing cached transcript (words=${words.size}, segs=${segments.size}) quick=$effectiveQuickWordMuteOnly")
 
             if (!effectiveQuickWordMuteOnly && segments.isNotEmpty()) {
-                writeStatus(5, "Extracting acoustic features", ReadinessBadge.WORD_MUTE_READY)
+                writeStatus(5, "Preparing audio", ReadinessBadge.WORD_MUTE_READY)
                 val extractor = FrameExtractor()
                 var lastPct = 5
                 val info = AudioDecoder.decode(
@@ -269,7 +269,7 @@ class AutoMuteAnalyzer(
             if (parsedFeed != null) {
                 val durSec = AudioDecoder.probeDurationSec(audioFile.absolutePath)
                 if (durSec >= MIN_FEED_CHECK_DUR_SEC) {
-                    writeStatus(5, "Aligning publisher transcript", ReadinessBadge.ANALYZING)
+                    writeStatus(5, "Lining up the transcript", ReadinessBadge.ANALYZING)
                     val enabledRules = dao.effectiveRules(context, episodeId)
                     val daiResult = run {
                         val parakeet = ParakeetTranscriber(
@@ -288,7 +288,7 @@ class AutoMuteAnalyzer(
                                     shouldAbort = shouldAbort
                                 ) { subPct ->
                                     val pct = (5 + (subPct * 35) / 100).coerceIn(5, 40)
-                                    onProgress(AnalysisProgress(pct, "Aligning transcript ($pct%)", ReadinessBadge.ANALYZING))
+                                    onProgress(AnalysisProgress(pct, "Lining up the transcript ($pct%)", ReadinessBadge.ANALYZING))
                                 }
                             }.onFailure { err ->
                                 android.util.Log.w("HushCastPerf", "DAI retimer (Parakeet) failed, falling back: ${err.message}")
@@ -340,7 +340,7 @@ class AutoMuteAnalyzer(
                 }
                 reportProcessedUpTo(episodeId, Long.MAX_VALUE)
                 if (!effectiveQuickWordMuteOnly) {
-                    writeStatus(42, "Extracting acoustic features", ReadinessBadge.ANALYZING)
+                    writeStatus(42, "Preparing audio", ReadinessBadge.ANALYZING)
                     val extractor = FrameExtractor()
                     var lastPct = 42
                     val info = AudioDecoder.decode(
@@ -352,7 +352,7 @@ class AutoMuteAnalyzer(
                         val pct = (42 + (fraction * 17f).toInt()).coerceIn(42, 59)
                         if (pct > lastPct) {
                             lastPct = pct
-                            onProgress(AnalysisProgress(pct, "Extracting audio ($pct%)", ReadinessBadge.ANALYZING))
+                            onProgress(AnalysisProgress(pct, "Reading the audio ($pct%)", ReadinessBadge.ANALYZING))
                         }
                     }
                     encoderDelayMs = info.encoderDelayMs
@@ -363,7 +363,7 @@ class AutoMuteAnalyzer(
                 val extractor = if (!effectiveQuickWordMuteOnly) FrameExtractor() else null
                 val checkpointKey = checkpointKeyParakeet(sha256)
                 val checkpoints = dao.getCheckpoints(checkpointKey).associateBy { it.chunkIndex }
-                writeStatus(5, "Loading Parakeet 110M", ReadinessBadge.ANALYZING)
+                writeStatus(5, "Getting ready to listen", ReadinessBadge.ANALYZING)
                 val parakeet = ParakeetTranscriber(
                     modelDir = paths.parakeetDir,
                     sileroVadOnnxPath = paths.sileroVadOnnx.absolutePath,
@@ -402,7 +402,7 @@ class AutoMuteAnalyzer(
                                     if (pct > lastTranscribePct) {
                                         lastTranscribePct = pct
                                         kotlinx.coroutines.runBlocking {
-                                            writeStatus(pct, "Transcribing speech ($pct%)", ReadinessBadge.ANALYZING, force = false)
+                                            writeStatus(pct, "Finding words ($pct%)", ReadinessBadge.ANALYZING, force = false)
                                         }
                                     }
                                 }
@@ -455,7 +455,7 @@ class AutoMuteAnalyzer(
                             if (endPct > lastTranscribePct) {
                                 lastTranscribePct = endPct
                                 kotlinx.coroutines.runBlocking {
-                                    writeStatus(endPct, "Transcribing speech ($endPct%)", ReadinessBadge.ANALYZING, force = false)
+                                    writeStatus(endPct, "Finding words ($endPct%)", ReadinessBadge.ANALYZING, force = false)
                                 }
                             }
                         },
@@ -464,7 +464,7 @@ class AutoMuteAnalyzer(
                             if (pct > lastTranscribePct) {
                                 lastTranscribePct = pct
                                 kotlinx.coroutines.runBlocking {
-                                    writeStatus(pct, "Transcribing speech ($pct%)", ReadinessBadge.ANALYZING, force = false)
+                                    writeStatus(pct, "Finding words ($pct%)", ReadinessBadge.ANALYZING, force = false)
                                 }
                             }
                         }
@@ -500,7 +500,7 @@ class AutoMuteAnalyzer(
         // pipeline versions and the legacy keys that earlier versions leaked).
         dao.deleteAllCheckpointsForSha(sha256)
 
-        writeStatus(60, "Matching muted words", ReadinessBadge.ANALYZING)
+        writeStatus(60, "Checking words against your list", ReadinessBadge.ANALYZING)
         // A5: the mute segments and the removal of other hashes' results share one transaction,
         // and run before ad detection, so a failed or stopped ad stage cannot skip the cleanup.
         val muteCount = applyWordRules(
@@ -516,11 +516,11 @@ class AutoMuteAnalyzer(
         val finalFrames = frames
         if (effectiveQuickWordMuteOnly || segments.isEmpty() || finalFrames == null) {
             val elapsed = System.currentTimeMillis() - startTime
-            writeStatus(100, "Word-Mute Ready", ReadinessBadge.WORD_MUTE_READY, force = true, durationMs = elapsed)
+            writeStatus(100, "Words ready", ReadinessBadge.WORD_MUTE_READY, force = true, durationMs = elapsed)
             return AnalysisResult(sha256, ReadinessBadge.WORD_MUTE_READY, words.size, muteCount, 0, peakRssMb, elapsed)
         }
 
-        writeStatus(65, "Embedding sentences for ad detection", ReadinessBadge.WORD_MUTE_READY, force = true)
+        writeStatus(65, "Reading the transcript", ReadinessBadge.WORD_MUTE_READY, force = true)
         val paths = modelManager.getPaths()
         val embeddings: FloatArray
         val embedder = Embedder(
@@ -540,7 +540,7 @@ class AutoMuteAnalyzer(
                 if (pct > lastEmbedPct) {
                     lastEmbedPct = pct
                     kotlinx.coroutines.runBlocking {
-                        writeStatus(pct, "Scanning for ads ($pct%)", ReadinessBadge.WORD_MUTE_READY, force = false)
+                        writeStatus(pct, "Finding ads ($pct%)", ReadinessBadge.WORD_MUTE_READY, force = false)
                     }
                 }
             }
@@ -549,7 +549,7 @@ class AutoMuteAnalyzer(
             embedder.close()
         }
 
-        writeStatus(90, "Detecting sponsor segments", ReadinessBadge.WORD_MUTE_READY, force = true)
+        writeStatus(90, "Marking the ads", ReadinessBadge.WORD_MUTE_READY, force = true)
         val tagger = Tagger(modelManager.taggerFile())
         val adEntities = try {
             val probs = tagger.probs(embeddings, SegmentFeatures.compute(finalFrames, segments))

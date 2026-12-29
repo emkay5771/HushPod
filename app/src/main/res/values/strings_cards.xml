@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sharing cards: time saved and stations -->
+<resources>
+    <string name="card_share">Share</string>
+    <string name="card_failed">The picture couldn’t be saved. Your phone may be out of space.</string>
+    <string name="card_unit_hours">h</string>
+    <string name="card_unit_minutes">m</string>
+    <string name="card_unit_seconds">s</string>
+    <string name="card_saved_share">Share a card</string>
+    <string name="card_saved_what">of ads and intros skipped</string>
+    <string name="card_saved_most_from">Most from %1$s</string>
+    <string name="card_saved_show_podcasts">Show my podcasts</string>
+    <string name="card_saved_show_podcasts_desc">Your podcasts are hidden unless you turn this on.</string>
+    <string name="card_saved_nothing">Nothing skipped in %1$s</string>
+    <string name="card_saved_picture">Time saved card for %1$s</string>
+    <string name="card_saved_earlier">Earlier</string>
+    <string name="card_saved_later">Later</string>
+    <string name="card_saved_top">Most time saved</string>
+    <string name="card_saved_by_category">By category</string>
+    <string name="card_saved_ads">Sponsors and ads</string>
+    <string name="card_saved_intros">Intros and outros</string>
+    <string name="card_saved_promos">Show promos</string>
+    <string name="card_saved_memberships">Membership pitches</string>
+    <string name="card_saved_none_yet">None yet</string>
+    <string name="card_station_kind">Podcast station</string>
+    <string name="card_station_own_podcasts">Plays from your own podcasts</string>
+    <string name="card_station_picture">Picture that’s shared with the link</string>
+    <plurals name="card_saved_more_episodes">
+        <item quantity="one">Enough time for %1$d more episode</item>
+        <item quantity="other">Enough time for %1$d more episodes</item>
+    </plurals>
+    <plurals name="card_saved_skipped">
+        <item quantity="one">%1$d skipped</item>
+        <item quantity="other">%1$d skipped</item>
+    </plurals>
+    <plurals name="card_station_podcasts">
+        <item quantity="one">%1$d podcast</item>
+        <item quantity="other">%1$d podcasts</item>
+    </plurals>
+</resources>

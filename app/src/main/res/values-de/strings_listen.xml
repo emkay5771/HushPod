@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_sync_row_linked">Verbunden mit %1$s</string>
+    <plurals name="web_sync_row_linked_many">
+        <item quantity="one">Mit %1$d Browser verbunden</item>
+        <item quantity="other">Mit %1$d Browsern verbunden</item>
+    </plurals>
+    <string name="web_sync_paste_action">Code stattdessen einfügen</string>
+    <string name="web_sync_paste_message">Kopiere den Code unter %1$s und füge ihn hier ein.</string>
+    <string name="plus_launch_message">Das Filtern auf deinem Handy bleibt immer kostenlos. Mit Plus kommt noch mehr dazu:</string>
+    <string name="plus_launch_listen">Am Computer weiterhören, wo du aufgehört hast</string>
+    <string name="plus_launch_cloud">Folgen werden schnell gefiltert, ohne den Akku deines Handys zu belasten</string>
+    <string name="plus_launch_looks">Jedes Symbol und Design, auch selbst erstellte Designs</string>
+    <string name="plus_launch_sounds">Mehr Töne für stummgeschaltete Wörter und übersprungene Werbung</string>
+    <string name="listen_offer_message">Das gehört zu deinem Tarif. Öffne %1$s auf deinem Computer und scanne den angezeigten Code. Deine Podcasts und dein Fortschritt sind gleich dabei.</string>
+    <string name="listen_offer_action">Einrichten</string>
+    <string name="sync_interval">Wie oft synchronisieren</string>
+    <string name="sync_interval_manual">Nur wenn ich „Jetzt synchronisieren“ antippe</string>
+    <plurals name="sync_interval_minutes">
+        <item quantity="one">Jede %1$d Minute</item>
+        <item quantity="other">Alle %1$d Minuten</item>
+    </plurals>
+    <plurals name="sync_interval_hours">
+        <item quantity="one">Jede Stunde</item>
+        <item quantity="other">Alle %1$d Stunden</item>
+    </plurals>
+    <string name="computer_link_title">Mit diesem Computer verbinden?</string>
+    <string name="computer_link_message">%1$s\n\nEr erhält die Folgen, die er filtert.</string>
+    <string name="computer_link_confirm">Verbinden</string>
+    <string name="computer_link_error_title">Verbindung nicht möglich</string>
+    <string name="computer_link_error">Dieser Link ist nicht sicher. Scanne den Code auf deinem Computer noch einmal.</string>
+    <string name="station_link_error">Dieser Senderlink funktioniert nicht. Bitte um einen neuen.</string>
+    <string name="station_file_error">Diese Senderdatei lässt sich nicht öffnen. Vielleicht ist sie beschädigt oder zu groß.</string>
+</resources>

@@ -53,6 +53,18 @@ class WebSyncEngineTest {
         ?.let { JSONObject(WebSyncCrypto.decryptAndDecompress(key, it)).getJSONArray("items").objects() }
         ?.map { SyncQueueItem.parse(it)!!.key }.orEmpty()
 
+    private fun serverPlayback(): JSONObject = JSONObject(WebSyncCrypto.decryptAndDecompress(key, server.queuePayload!!))
+
+    private fun serverCurrent(): String? = serverPlayback().optJSONObject("current")?.let { SyncQueueItem.parse(it)?.key }
+
+    /** What the browser saves when it starts an episode, or with a null [current] when it finishes one. */
+    private suspend fun browserPlays(current: String?, atMs: Long?, items: List<String> = emptyList()) {
+        val json = JSONObject().put("items", JSONArray(items.map { JSONObject(FakeLibrary.item(it).json) }))
+            .put("current", current?.let { JSONObject(FakeLibrary.item(it).json) } ?: JSONObject.NULL)
+        if (atMs != null) json.put("currentAt", atMs)
+        server.postQueue(server.queueRevision, WebSyncCrypto.compressAndEncrypt(key, json.toString()))
+    }
+
     private suspend fun browserQueue(keys: List<String>) {
         val json = JSONObject().put("items", JSONArray(keys.map { JSONObject(FakeLibrary.item(it).json) })).toString()
         server.postQueue(server.queueRevision, WebSyncCrypto.compressAndEncrypt(key, json))
@@ -428,10 +440,6 @@ class WebSyncEngineTest {
         phone.library.current = a
         assertEquals(Outcome.OK, phone.sync())
 
-        fun serverCurrent(): String? {
-            val json = WebSyncCrypto.decryptAndDecompress(key, server.queuePayload!!)
-            return JSONObject(json).optJSONObject("current")?.let { SyncQueueItem.parse(it)?.key }
-        }
         assertEquals(a, serverCurrent())
         assertEquals(listOf(b, c), serverQueue())
 
@@ -440,6 +448,86 @@ class WebSyncEngineTest {
         phone.library.upNext = listOf(b)
         assertEquals(Outcome.OK, phone.sync())
         assertEquals(a, serverCurrent())
+    }
+
+    @Test
+    fun thePhonesEpisodeWinsWhenItPlayedLast() = runTest {
+        val phone = Phone("a")
+        browserPlays(b, now - 60_000)
+        phone.library.current = a
+        phone.library.currentPlayedAt = now
+
+        assertEquals(Outcome.OK, phone.sync())
+
+        assertEquals(a, serverCurrent())
+        assertEquals(phone.library.currentPlayedAt, serverPlayback().getLong("currentAt"))
+    }
+
+    @Test
+    fun theBrowsersEpisodeStaysWhenItPlayedLast() = runTest {
+        val phone = Phone("a")
+        val browserAt = now
+        browserPlays(b, browserAt)
+        phone.library.current = a
+        phone.library.currentPlayedAt = browserAt - 1
+        val revision = server.queueRevision
+
+        assertEquals(Outcome.OK, phone.sync())
+        assertEquals("nothing to send", revision, server.queueRevision)
+
+        // Also when Up Next changed here, so the list has to be sent.
+        phone.library.upNext = listOf(c)
+        assertEquals(Outcome.OK, phone.sync())
+        assertEquals(listOf(c), serverQueue())
+        assertEquals(b, serverCurrent())
+        assertEquals(browserAt, serverPlayback().getLong("currentAt"))
+    }
+
+    @Test
+    fun anEpisodeFinishedInTheBrowserDoesntComeBackFromThePhone() = runTest {
+        val phone = Phone("a")
+        phone.library.current = a
+        phone.library.currentPlayedAt = now
+        phone.sync()
+        val finishedAt = now
+        browserPlays(null, finishedAt)
+
+        phone.library.upNext = listOf(c)
+        assertEquals(Outcome.OK, phone.sync())
+        assertEquals(null, serverCurrent())
+        assertEquals(finishedAt, serverPlayback().getLong("currentAt"))
+
+        phone.library.currentPlayedAt = now
+        assertEquals(Outcome.OK, phone.sync())
+        assertEquals("played again on the phone", a, serverCurrent())
+    }
+
+    @Test
+    fun aQueueWithoutATimeCountsAsOldest() = runTest {
+        val phone = Phone("a")
+        browserPlays(b, atMs = null)
+        phone.library.current = a
+
+        assertEquals(Outcome.OK, phone.sync())
+
+        assertEquals(a, serverCurrent())
+        assertEquals(0L, serverPlayback().getLong("currentAt"))
+    }
+
+    @Test
+    fun theSameEpisodeIsntSentAgainWhileItKeepsPlaying() = runTest {
+        val phone = Phone("a")
+        phone.library.current = a
+        phone.library.currentPlayedAt = now
+        phone.sync()
+        val revision = server.queueRevision
+
+        repeat(3) {
+            phone.library.currentPlayedAt = now
+            assertEquals(Outcome.OK, phone.sync())
+        }
+
+        assertEquals(revision, server.queueRevision)
     }
 
     @Test

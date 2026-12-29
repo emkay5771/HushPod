@@ -21,6 +21,8 @@ export class PlayerController {
     this.onEpisode = onEpisode;
     this.onFinished = onFinished;
     this.now = now;
+    /** Play episodes the phone hasn't filtered yet without asking first. */
+    this.playRightAway = false;
     this.episode = null;
     this.loaded = null;
     this._abort = null;
@@ -39,7 +41,15 @@ export class PlayerController {
     audio.addEventListener("playing", () => this.onStatus(""));
   }
 
-  /** Stops whatever is playing at once, then loads `episode`. Resolves to true if it's ready to filter. */
+  /**
+   * Whether the open episode plays without its filters, and without asking. Never one the phone has filtered:
+   * those are listed as "Filtered", so if that fails here, the listener decides.
+   */
+  get playsUnfiltered() {
+    return this.playRightAway && this.engine.hasAudio && Boolean(this.loaded) && this.loaded.state !== "matched" && !this.sync?.findSegments(this.episode);
+  }
+
+  /** Stops whatever is playing at once, then loads `episode`. Resolves to true if it's ready to play. */
   async open(episode, { autoplay = false } = {}) {
     this._abort?.abort();
     this.savePosition();
@@ -81,9 +91,10 @@ export class PlayerController {
     this.loaded = result;
     this.engine.setEpisode({ src: result.src, segments: result.segments, state: result.state, ...about });
     this._resume();
-    this.onStatus(result.message);
-    if (autoplay && result.state === "matched") await this.play();
-    return result.state === "matched";
+    const ready = result.state === "matched" || this.playsUnfiltered;
+    this.onStatus(ready ? "" : result.message);
+    if (autoplay && ready) await this.play();
+    return ready;
   }
 
   _resume() {
@@ -110,7 +121,7 @@ export class PlayerController {
     return { seconds: targetSec };
   }
 
-  async play({ userChoseUnfiltered = false } = {}) {
+  async play({ userChoseUnfiltered = this.playsUnfiltered } = {}) {
     const episode = this.episode;
     try {
       const started = await this.engine.play({ userChoseUnfiltered });

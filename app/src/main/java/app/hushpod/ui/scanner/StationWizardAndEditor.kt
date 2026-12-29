@@ -6,6 +6,12 @@
 
 package app.hushpod.ui.scanner
 
+import androidx.compose.runtime.snapshotFlow
+import app.hushpod.ui.share.ShareCardFiles
+import app.hushpod.ui.share.StationCardPreview
+import app.hushpod.ui.share.StationCardState
+import app.hushpod.ui.share.drawStationCard
+import app.hushpod.ui.share.stationCardContent
 import app.hushpod.ui.theme.expressiveMenuShape
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -218,6 +224,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
@@ -4507,7 +4514,8 @@ internal fun CustomStationColorDialog(
 }
 
 /**
- * Station Share Modal: shareable `https://hushpod.app/s#<payload>` link + `.hushstation.json` file export,
+ * Station Share Modal: a picture of the station with its `https://hushpod.app/s#<payload>` link, the link alone,
+ * or a `.hushstation.json` file,
  * automatically stripping private/tokenized feeds.
  */
 @Composable
@@ -4518,6 +4526,7 @@ fun StationShareSheet(
 ) {
     val context = LocalContext.current
     var exported by remember { mutableStateOf<ExportedStationResult?>(null) }
+    var card by remember { mutableStateOf<StationCardState>(StationCardState.Drawing) }
 
     LaunchedEffect(details) {
         exported = withContext(Dispatchers.IO) {
@@ -4529,12 +4538,21 @@ fun StationShareSheet(
             )
         }
     }
+    LaunchedEffect(exported) {
+        val payload = exported?.payload ?: return@LaunchedEffect
+        card = StationCardState.Drawing
+        card = drawStationCard(context, stationCardContent(payload, details.station.scopeEnum))
+    }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
         val result = exported
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -4553,15 +4571,6 @@ fun StationShareSheet(
                     LoadingIndicator()
                 }
             } else {
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.station_editor_share_public_shows,
-                        result.payload.shows.size,
-                        result.payload.shows.size
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 if (result.strippedPrivateFeedCount > 0) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -4582,15 +4591,27 @@ fun StationShareSheet(
 
                 val shareSubject = stringResource(R.string.station_editor_share_subject, details.station.name)
                 val shareText = stringResource(R.string.station_editor_share_text, details.station.name, result.shareUrl)
-                val shareLinkTitle = stringResource(R.string.station_editor_share_link)
+                val shareTitle = stringResource(R.string.scanner_a11y_share_station)
+                val shareScope = rememberCoroutineScope()
+                var sharing by remember { mutableStateOf(false) }
+
+                StationCardPreview(card, Modifier.align(Alignment.CenterHorizontally))
+
                 Button(
                     onClick = {
-                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, shareSubject)
-                            putExtra(Intent.EXTRA_TEXT, shareText)
+                        if (sharing) return@Button
+                        sharing = true
+                        shareScope.launch {
+                            try {
+                                // Covers still loading give up after a few seconds. Without a picture, the link goes alone.
+                                val drawn = snapshotFlow { card }.first { it !is StationCardState.Drawing }
+                                val picture = (drawn as? StationCardState.Ready)
+                                    ?.let { ShareCardFiles.save(context, it.bitmap, details.station.name) }
+                                ShareCardFiles.share(context, picture, shareText, shareSubject, shareTitle)
+                            } finally {
+                                sharing = false
+                            }
                         }
-                        context.startActivity(Intent.createChooser(sendIntent, shareLinkTitle))
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -4598,7 +4619,7 @@ fun StationShareSheet(
                 ) {
                     Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(shareLinkTitle)
+                    Text(shareTitle)
                 }
 
                 val clipLabel = stringResource(R.string.station_editor_clip_label)
@@ -4620,7 +4641,6 @@ fun StationShareSheet(
                         Text(stringResource(R.string.station_editor_copy_link))
                     }
 
-                    val shareScope = rememberCoroutineScope()
                     OutlinedButton(
                         onClick = {
                             shareScope.launch {

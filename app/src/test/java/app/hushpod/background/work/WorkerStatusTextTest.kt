@@ -15,22 +15,22 @@ class WorkerStatusTextTest {
     @Test
     fun `queued jobs get a label only after 10 seconds`() {
         assertNull(DesktopWorkerStatusText.queuedLabel(queuedForMs = 9_999, isCloud = true))
-        assertEquals("Starting the cloud GPU…", DesktopWorkerStatusText.queuedLabel(10_000, isCloud = true))
-        assertEquals("Waiting for the worker…", DesktopWorkerStatusText.queuedLabel(10_000, isCloud = false))
+        assertEquals("Waiting for the cloud to start…", DesktopWorkerStatusText.queuedLabel(10_000, isCloud = true))
+        assertEquals("Waiting for your computer…", DesktopWorkerStatusText.queuedLabel(10_000, isCloud = false))
     }
 
     @Test
     fun `queue position is shown when known`() {
         assertEquals(
-            "Waiting for the worker… (2 ahead)",
+            "Waiting for your computer… (2 ahead)",
             DesktopWorkerStatusText.queuedLabel(15_000, isCloud = false, jobQueuePosition = 2, healthQueuePosition = 5)
         )
         assertEquals(
-            "Starting the cloud GPU… (3 in queue)",
+            "Waiting for the cloud to start… (3 in queue)",
             DesktopWorkerStatusText.queuedLabel(15_000, isCloud = true, jobQueuePosition = 0, healthQueuePosition = 3)
         )
         assertEquals(
-            "Starting the cloud GPU…",
+            "Waiting for the cloud to start…",
             DesktopWorkerStatusText.queuedLabel(15_000, isCloud = true, jobQueuePosition = 0, healthQueuePosition = 0)
         )
     }
