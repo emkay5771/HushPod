@@ -33,6 +33,7 @@
     <string name="filter_step_cancelled">İptal edildi</string>
     <string name="filter_step_failed_computer">Bilgisayarınızda filtrelenemedi</string>
     <string name="filter_step_failed_cloud">Bulutta filtrelenemedi</string>
+    <string name="filter_step_failed_cloud_no_hours">Bulutta filtrelenemedi. Hiç saat kullanılmadı.</string>
     <string name="filter_step_failed">Bu bölüm filtrelenemedi</string>
     <string name="filter_step_failed_ads">Reklamlar bulunamadı. Kelimeler yine de sessize alınır</string>
     <string name="filter_step_off_settings">Bilgisayarınız bağlı değil. Bu bölümü filtrelemek için Ayarlar\'dan açın</string>

@@ -8,7 +8,10 @@ import app.hushpod.automute.dsp.AdWindow
 import app.hushpod.automute.dsp.BleepStyle
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.dsp.MuteWindow
+import app.hushpod.automute.engine.WorkerMode
+import app.hushpod.automute.matcher.ProfanityLevel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class WebSyncScansTest {
@@ -47,5 +50,24 @@ class WebSyncScansTest {
         assertEquals(listOf("soft", "warm", "classic"), BleepStyle.entries.map { WebSyncScans.soundFor(SoundChoice.Tone(it)) })
         assertEquals("quack", WebSyncScans.soundFor(SoundChoice.Pack(PackSound.QUACK)))
         assertEquals("soft", WebSyncScans.soundFor(SoundChoice.Own("content://bell")))
+    }
+
+    @Test
+    fun aShowOnlySendsWhatItDoesDifferently() {
+        assertNull(WebSyncScans.showFilters(null, null, null, null))
+        val own = WebSyncScans.showFilters(false, ProfanityLevel.STRICT, AdPolicyMode.MARK_ONLY, setOf("sponsor_ad", "house_promo"))!!
+        assertEquals(false, own.getBoolean("wordMuting"))
+        assertEquals("STRICT", own.getString("profanity"))
+        assertEquals("MARK_ONLY", own.getString("adPolicy"))
+        assertEquals("""["house_promo","sponsor_ad"]""", own.getJSONArray("adSkipClasses").toString())
+        assertEquals(1, WebSyncScans.showFilters(true, null, null, null)!!.length())
+    }
+
+    @Test
+    fun theBrowserKnowsWhetherFilteringOnThePhoneUsesHours() {
+        assertEquals("phone", WebSyncScans.filtersOn(WorkerMode.OFF, isActive = false))
+        assertEquals("phone", WebSyncScans.filtersOn(WorkerMode.HUSHCAST_CLOUD, isActive = false))
+        assertEquals("cloud", WebSyncScans.filtersOn(WorkerMode.HUSHCAST_CLOUD, isActive = true))
+        assertEquals("computer", WebSyncScans.filtersOn(WorkerMode.SELF_HOSTED, isActive = true))
     }
 }

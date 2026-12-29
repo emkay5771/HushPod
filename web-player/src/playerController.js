@@ -8,6 +8,8 @@ const SAVE_EVERY_MS = 15_000;
 /** Played to within this much of the end counts as finished. */
 const FINISHED_MARGIN_MS = 5_000;
 
+const resultId = (record) => (record ? `${record.file_sha256}:${record.made_at ?? ""}` : null);
+
 export class PlayerController {
   /**
    * @param sync { findSegments(episode), findPlayback(episode), savePlayback(episode, record), keys } or null
@@ -25,6 +27,8 @@ export class PlayerController {
     this.playRightAway = false;
     this.episode = null;
     this.loaded = null;
+    /** Which result the open episode was loaded with, so a newer one can be told apart from it. */
+    this.loadedWith = null;
     this._abort = null;
     this._lastSavedAt = 0;
     this._lastSavedMs = -1;
@@ -49,6 +53,12 @@ export class PlayerController {
     return this.playRightAway && this.engine.hasAudio && Boolean(this.loaded) && this.loaded.state !== "matched" && !this.sync?.findSegments(this.episode);
   }
 
+  /** Whether filters have arrived since the open episode was loaded without them. */
+  get hasNewFilters() {
+    const id = this.loaded?.state === "unscanned" ? resultId(this.sync?.findSegments(this.episode) ?? null) : null;
+    return id !== null && id !== this.loadedWith;
+  }
+
   /** Stops whatever is playing at once, then loads `episode`. Resolves to true if it's ready to play. */
   async open(episode, { autoplay = false } = {}) {
     this._abort?.abort();
@@ -69,7 +79,9 @@ export class PlayerController {
 
     let result;
     try {
-      result = await this.load(episode, this.sync?.findSegments(episode) ?? null, {
+      const record = this.sync?.findSegments(episode) ?? null;
+      this.loadedWith = resultId(record);
+      result = await this.load(episode, record, {
         api: this.api,
         keys: this.sync?.keys,
         signal: abort.signal,

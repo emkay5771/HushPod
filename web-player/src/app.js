@@ -11,10 +11,10 @@ import {
   unwrapSyncKeyFromPhone,
 } from "./crypto.js";
 import { appFor, detectPhone } from "./device.js";
-import { secureUrl } from "./episodeLoader.js";
+import { loadEpisode, secureUrl } from "./episodeLoader.js";
 import { parseFeed } from "./feed.js";
 import { clearSyncKeys, loadSyncKeys, saveSyncKeys } from "./keyStore.js";
-import { escapeHtml, filterBadge, formatDay, formatLength, formatTime, linkProblem, planInfo, segmentKind, segmentLine, segmentName, skippedLine, skippedText, wordActionName } from "./labels.js";
+import { escapeHtml, filterBadge, filterOffer, formatDay, formatLength, formatTime, linkProblem, hoursLeft, planInfo, segmentKind, segmentLine, segmentName, skippedLine, skippedText, wordActionName } from "./labels.js";
 import { FOLDER_COLORS, comingUp, folderColor, folderOf, inProgress, libraryCards, moveShow, newFolder, nextInStation, safeColor, showsIn, sortedShows, stationEpisodes } from "./library.js";
 import { PlayerController } from "./playerController.js";
 import { Popout } from "./popout.js";
@@ -22,6 +22,7 @@ import { renderQrSvg } from "./qr.js";
 import { chaptersIn, readChapters, renderNotes } from "./showNotes.js";
 import { pairingLink } from "./pairingLink.js";
 import { SyncLoop } from "./syncLoop.js";
+import { CloudScans, filtersFor, scanProblem, unusableWords, withCurrentFilters } from "./webScan.js";
 import { soundName } from "./muteSounds.js";
 import { formatCueText, HIDDEN_WORD, loadTranscript, speakerName, transcriptLines } from "./transcript.js";
 import { $, ICON, artHtml, calm, flyArt, LINKED_ICON, makeSortable, mosaicHtml, redrawSliding, setArt, setHtml, spinArrow, waveHtml } from "./ui.js";
@@ -81,7 +82,9 @@ let editedFolder = null;
 let folderForShow = null; // A new folder being made for this show.
 let movedShow = null;
 let chapters = [];
-let waitingForScan = false;
+let statusText = "";
+let entitlement = null; // The plan and its hours, as last read.
+let planRead = Promise.resolve();
 let dragging = false;
 let toastTimer = null;
 let toastAction = null;
@@ -106,9 +109,15 @@ const engine = new HushAudioEngine(audioEl, {
     if (!(await player.handleAudioError())) setMessage(message);
   },
 });
+const scans = new CloudScans({ api, getSync: () => syncLoop, onChange: onScanChange, onDone: onScanDone });
 const player = new PlayerController({
   engine,
   api,
+  load: async (episode, record, options) => {
+    await planRead;
+    const current = record && syncLoop ? await withCurrentFilters(record, syncLoop, api) : record;
+    return loadEpisode(episode, current, { ...options, canFilterHere: canFilterHere(episode) });
+  },
   onStatus: setMessage,
   onEpisode: renderEpisode,
   onFinished: playNext,
@@ -154,6 +163,8 @@ function leavePlayer() {
   engine.setEpisode({ src: "", state: "unscanned" });
   player.sync = null;
   player.episode = null;
+  scans.stop();
+  entitlement = null;
   syncLoop?.resetState();
   syncLoop = null;
   clearSyncKeys();
@@ -330,18 +341,20 @@ function prepareSync(keys) {
   syncLoop = new SyncLoop(api, keys, { onStateChange: renderSnapshot, onSyncResult: renderSyncResult });
   player.sync = syncLoop;
   syncLoop.start();
-  loadPlan();
+  planRead = loadPlan();
 }
 
 /** The plus beside the name, and the membership in Settings. */
 async function loadPlan() {
   const { data } = await api.getEntitlement().catch(() => ({}));
   if (!data || !session) return;
+  entitlement = data;
   const plan = planInfo(data);
   $("plusMark").hidden = $("planMark").hidden = !plan.active;
   $("plan").hidden = false;
   $("planName").textContent = plan.name;
   $("planDetails").textContent = plan.details.join(" · ");
+  if (player.episode) renderFilterState(engine.filterState);
 }
 
 function setSyncText(text) {
@@ -458,6 +471,7 @@ function lengthText(episode) {
 }
 
 function filterText(episode, { always }) {
+  if (scans.find(episode)) return "Filtering…";
   if (syncLoop?.findSegments(episode)) return "Filtered";
   if (episode.scanned) return "Almost ready";
   return always ? "Not filtered yet" : "";
@@ -482,6 +496,7 @@ function episodeRow(episode, { attribute, index, details, art = false, always = 
 function renderSnapshot(next) {
   const first = !hasSynced && next !== EMPTY;
   hasSynced = next !== EMPTY;
+  if (first) scans.resume(); // It needs the filters that have just arrived.
   // A change made here a moment ago may not have been saved yet, so don't show the old order meanwhile.
   snapshot = queueChanges ? { ...next, queue: snapshot.queue } : next;
   renderQueue({ animate: first });
@@ -508,8 +523,8 @@ function renderSnapshot(next) {
     // Load the phone's currently playing episode paused so Play resumes it instead of skipping to queue #2.
     openEpisode(next.currentEpisode, { autoplay: false, stay: true });
   }
-  // The phone has just filtered the episode that's open, so it can start properly now.
-  if (waitingForScan && player.episode && engine.filterState === "unscanned" && syncLoop?.findSegments(player.episode)) {
+  // The episode that's open has just been filtered, so it can start properly now.
+  if (player.hasNewFilters && engine.filterState === "unscanned") {
     openEpisode(player.episode, { autoplay: false, stay: true });
   }
   if (player.episode) renderFilterState(engine.filterState); // It may be playing without them, and can switch now.
@@ -931,6 +946,80 @@ function playNext(finished) {
   if (next) openEpisode(next, { stay: true });
 }
 
+// ---- Filtering in the cloud ----
+
+/** Stations with filters of their own are left to the phone, and it has to have sent its filters first. */
+function canFilterHere(episode) {
+  return Boolean(syncLoop && planInfo(entitlement).active && episode?.audioUrl && !filtersOf(episode) && filtersFor(snapshot.filterProfile, episode.feedUrl));
+}
+
+/** Asks first, with the hours it takes and the hours there are. */
+async function askToFilter() {
+  const episode = player.episode;
+  if (!episode || scans.find(episode)) return;
+  $("filterHereBtn").disabled = true;
+  await loadPlan(); // Another device may have used some.
+  $("filterHereBtn").disabled = false;
+  if (!isCurrent(episode)) return;
+  const length = Number.isFinite(audioEl.duration) ? audioEl.duration * 1000 : episode.durationMs;
+  const offer = filterOffer({
+    durationMs: length,
+    remainingSeconds: entitlement?.remainingSeconds,
+    phoneIsFree: ["phone", "computer"].includes(snapshot.filterProfile?.filtersOn),
+    queued: inQueue(episode),
+    brokenWords: unusableWords(snapshot.filterProfile),
+  });
+  // With nothing left to use, there's nothing to ask: the cloud says whether it can still do this one.
+  if (!offer.canFilter && (await filterHere(episode, { quiet: true }))) return;
+  $("filterDialogTitle").textContent = offer.title;
+  $("filterDialogEpisode").textContent = episode.title || "";
+  $("hoursNeeded").textContent = offer.needed;
+  $("hoursHave").textContent = offer.have;
+  $("filterDialogText").textContent = offer.text;
+  $("filterDialogPhone").textContent = offer.phone;
+  $("filterDialogPhone").hidden = !offer.phone;
+  $("filterOnPhoneBtn").hidden = !offer.canAdd;
+  $("filterYes").hidden = !offer.canFilter;
+  $("filterYes").textContent = offer.action;
+  $("filterCancelBtn").textContent = offer.canFilter ? "Cancel" : "Close";
+  $("filterDialog").showModal();
+}
+
+async function filterHere(episode, { quiet = false } = {}) {
+  try {
+    // The feed says which language it's in and whether it has a transcript, as it does for the phone.
+    const url = subscriptionTo(episode.feedUrl)?.currentFeedUrl || episode.feedUrl;
+    const feed = await loadFeed(url, episode.feedUrl).catch(() => null);
+    const listed = feed?.episodes.find((e) => e.guid === episode.guid);
+    await scans.start({ ...listed, ...episode, language: listed?.language ?? feed?.episodes[0]?.language });
+    return true;
+  } catch (err) {
+    if (!quiet || err?.status !== 402) showToast(scanProblem(err));
+    return Boolean(quiet) && err?.status !== 402; // Something else went wrong, and that has been said.
+  }
+}
+
+function onScanChange(episode) {
+  if (isCurrent(episode)) renderFilterState(engine.filterState);
+  const running = scans.find(episode);
+  if (running?.percent) return; // The lists only say whether it's being filtered.
+  renderQueue();
+  renderProgress();
+  if (openShow) renderEpisodes();
+}
+
+function onScanDone(episode, error) {
+  loadPlan();
+  if (error) return showToast(`${episode.title || "Episode"}: ${scanProblem(error)}`);
+  if (!isCurrent(episode)) return showToast(`${episode.title || "Your episode"} is ready with filters`, "Play", () => openEpisode(episode));
+  // On the player page, the box above the player says so already.
+  if (engine.filterState === "unfiltered" && !$("tab-player").offsetParent) showToast(FILTERS_READY, "Use filters", useNewFilters);
+}
+
+function useNewFilters() {
+  if (player.hasNewFilters) openEpisode(player.episode, { stay: true, autoplay: !audioEl.paused });
+}
+
 // ---- Shows ----
 
 function loadFeed(url, feedUrl) {
@@ -1064,7 +1153,6 @@ async function openEpisode(episode, { autoplay = true, stay = false, from = null
     if (audioEl.paused && (engine.filterState !== "unscanned" || player.playsUnfiltered)) player.play();
     return;
   }
-  waitingForScan = !syncLoop?.findSegments(episode);
   if (!isCurrent(episode)) $("skipToast").classList.remove("show"); // Its button is about the last one.
   let opening;
   const start = () => {
@@ -1326,7 +1414,7 @@ function markChapter(seconds = audioEl.currentTime) {
 }
 
 function setMessage(text) {
-  $("playerStatus").textContent = text;
+  statusText = text;
   renderFilterState(engine.filterState);
 }
 
@@ -1341,15 +1429,26 @@ function renderFilterState(state) {
   badge.className = `chip${ok ? " ok" : ""}`;
   badge.textContent = label;
 
+  const scan = scans.find(episode);
   // Switching stops the sound for a moment, so offer it instead of cutting in.
-  const canSwitch = waitingForScan && state === "unfiltered" && Boolean(syncLoop?.findSegments(episode));
-  if (canSwitch) $("playerStatus").textContent = FILTERS_READY;
-  $("useFiltersBtn").hidden = !canSwitch;
-  const text = $("playerStatus").textContent;
-  $("message").hidden = !text;
+  const canSwitch = state === "unfiltered" && player.hasNewFilters;
+  const notFiltered = player.loaded?.state === "unscanned" && engine.hasAudio && !canSwitch;
+  const canFilter = notFiltered && !scan && canFilterHere(episode);
+  const status = canSwitch ? FILTERS_READY : scan && !busy ? "Filtering this episode…" : statusText || (canFilter && !busy ? "This episode is playing without filters." : "");
+  $("playerStatus").textContent = status;
+  $("message").hidden = !status;
   $("messageSpinner").hidden = !busy;
+  $("useFiltersBtn").hidden = !canSwitch;
+  $("filterHereBtn").hidden = !canFilter;
   $("playUnfilteredBtn").hidden = !unfiltered;
-  $("addForFilterBtn").hidden = !(unfiltered && waitingForScan && !inQueue(episode) && syncLoop);
+  $("addForFilterBtn").hidden = !(unfiltered && !scan && !syncLoop?.findSegments(episode) && !inQueue(episode) && syncLoop);
+  $("addForFilterBtn").classList.toggle("primary", !canFilter);
+  $("scanBar").hidden = !scan || busy;
+  $("scanBar").setAttribute("aria-valuenow", String(scan?.percent ?? 0));
+  $("scanBar").style.setProperty("--done", `${scan?.percent ?? 0}%`);
+  const sub = scan && !busy ? "This can take a few minutes. You can close this page, and it'll carry on." : canFilter && entitlement ? hoursLeft(entitlement) : "";
+  $("noticeSub").textContent = sub;
+  $("noticeSub").hidden = !sub;
   document.querySelectorAll(".play-btn").forEach((btn) => (btn.disabled = busy || state === "error"));
   document.querySelectorAll("[data-jump]").forEach((btn) => (btn.disabled = !engine.hasAudio));
   renderMarks();
@@ -1681,7 +1780,7 @@ function connectPage() {
   on("playRightAway", "change", (e) => {
     player.playRightAway = e.target.checked;
     localStorage.setItem(PLAY_RIGHT_AWAY_KEY, e.target.checked ? "1" : "0");
-    if (player.playsUnfiltered) $("playerStatus").textContent = ""; // It said to wait.
+    if (player.playsUnfiltered) statusText = ""; // It said to wait.
     renderFilterState(engine.filterState);
   });
   on("deviceForm", "submit", (e) => {
@@ -1821,7 +1920,16 @@ function connectPage() {
     btn.innerHTML = btn.dataset.jump < 0 ? ICON.back : ICON.ahead;
     btn.addEventListener("click", () => jump(Number(btn.dataset.jump)));
   });
-  on("useFiltersBtn", "click", () => openEpisode(player.episode, { stay: true, autoplay: !audioEl.paused }));
+  on("useFiltersBtn", "click", useNewFilters);
+  on("filterHereBtn", "click", askToFilter);
+  on("filterYes", "click", () => {
+    $("filterDialog").close();
+    filterHere(player.episode);
+  });
+  on("filterOnPhoneBtn", "click", () => {
+    $("filterDialog").close();
+    addToQueue(player.episode);
+  });
   on("playUnfilteredBtn", "click", () => player.play({ userChoseUnfiltered: true }));
   on("addForFilterBtn", "click", () => {
     addToQueue(player.episode);

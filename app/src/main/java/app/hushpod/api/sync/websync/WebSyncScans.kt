@@ -8,6 +8,8 @@ import app.hushpod.automute.dsp.BleepStyle
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.dsp.MuteWindow
 import app.hushpod.automute.dsp.isAutoSkipped
+import app.hushpod.automute.engine.WorkerMode
+import app.hushpod.automute.matcher.ProfanityLevel
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -32,6 +34,28 @@ object WebSyncScans {
             }
         }
         return JSONArray(out.sortedWith(compareBy({ it.getLong("start_ms") }, { it.getLong("end_ms") })))
+    }
+
+    /** What a show does differently from the general filters, or null when nothing. The browser follows it too. */
+    fun showFilters(
+        wordMuting: Boolean?,
+        profanity: ProfanityLevel?,
+        adPolicy: AdPolicyMode?,
+        skipClasses: Set<String>?,
+    ): JSONObject? {
+        val out = JSONObject()
+        if (wordMuting != null) out.put("wordMuting", wordMuting)
+        if (profanity != null) out.put("profanity", profanity.name)
+        if (adPolicy != null) out.put("adPolicy", adPolicy.name)
+        if (skipClasses != null) out.put("adSkipClasses", JSONArray(skipClasses.sorted()))
+        return out.takeIf { it.length() > 0 }
+    }
+
+    /** Where this phone's episodes are filtered. Only the cloud uses up hours, which the browser mentions. */
+    fun filtersOn(mode: WorkerMode, isActive: Boolean): String = when {
+        !isActive -> "phone"
+        mode == WorkerMode.HUSHCAST_CLOUD -> "cloud"
+        else -> "computer"
     }
 
     /** Which sound a "bleep" makes is sent on its own: see [soundFor]. */

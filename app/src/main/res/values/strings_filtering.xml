@@ -33,6 +33,7 @@
     <string name="filter_step_cancelled">Cancelled</string>
     <string name="filter_step_failed_computer">Couldn\'t filter on your computer</string>
     <string name="filter_step_failed_cloud">Couldn\'t filter in the cloud</string>
+    <string name="filter_step_failed_cloud_no_hours">Couldn\'t filter in the cloud. No hours were used.</string>
     <string name="filter_step_failed">Couldn\'t filter this episode</string>
     <string name="filter_step_failed_ads">Couldn\'t find ads. Words are still muted</string>
     <string name="filter_step_off_settings">Your computer isn\'t connected. Turn it on in Settings to filter this episode</string>

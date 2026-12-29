@@ -33,6 +33,7 @@
     <string name="filter_step_cancelled">Annulé</string>
     <string name="filter_step_failed_computer">Impossible de filtrer sur votre ordinateur</string>
     <string name="filter_step_failed_cloud">Impossible de filtrer dans le cloud</string>
+    <string name="filter_step_failed_cloud_no_hours">Impossible de filtrer dans le cloud. Aucune heure n\'a été utilisée.</string>
     <string name="filter_step_failed">Impossible de filtrer cet épisode</string>
     <string name="filter_step_failed_ads">Impossible de trouver les pubs. Les mots restent coupés</string>
     <string name="filter_step_off_settings">Votre ordinateur n\'est pas connecté. Activez-le dans les Paramètres pour filtrer cet épisode</string>

@@ -133,7 +133,7 @@ export async function hmacKeyHash(hmacKey, rawKey) {
   return bytesToHex(new Uint8Array(sig));
 }
 
-async function gzipBytes(bytes) {
+export async function gzipBytes(bytes) {
   const cs = new CompressionStream("gzip");
   const writer = cs.writable.getWriter();
   writer.write(bytes);

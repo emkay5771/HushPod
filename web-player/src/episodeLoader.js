@@ -40,17 +40,17 @@ export function readSegments(record) {
   return ok ? record.segments : null;
 }
 
-async function download(url, { signal, onProgress, fetchImpl }) {
+async function download(url, { signal, onProgress, fetchImpl, elsewhere }) {
   let resp;
   try {
     resp = await fetchImpl(url, { signal, credentials: "omit", referrerPolicy: "no-referrer" });
   } catch (err) {
     if (signal?.aborted) throw err;
-    throw new LoadError("BLOCKED", "This episode couldn't be downloaded here. If you use an ad blocker, turn it off for this page and try again. Otherwise the show only allows it in apps, so listen on your phone.");
+    throw new LoadError("BLOCKED", `This episode couldn't be downloaded here. If you use an ad blocker, turn it off for this page and try again. Otherwise the show only allows it in apps. ${elsewhere}`);
   }
   if (!resp.ok) throw new LoadError("DOWNLOAD_FAILED", "This episode couldn't be downloaded. Try again later.");
   const total = Number(resp.headers.get("content-length")) || 0;
-  if (total > MAX_DOWNLOAD_BYTES) throw new LoadError("TOO_LARGE", "This episode is too big to filter in a browser. Listen on your phone instead.");
+  if (total > MAX_DOWNLOAD_BYTES) throw new LoadError("TOO_LARGE", `This episode is too big to filter in a browser. ${elsewhere}`);
   const parts = [];
   let size = 0;
   const reader = resp.body.getReader();
@@ -61,7 +61,7 @@ async function download(url, { signal, onProgress, fetchImpl }) {
       size += value.length;
       if (size > MAX_DOWNLOAD_BYTES) {
         await reader.cancel();
-        throw new LoadError("TOO_LARGE", "This episode is too big to filter in a browser. Listen on your phone instead.");
+        throw new LoadError("TOO_LARGE", `This episode is too big to filter in a browser. ${elsewhere}`);
       }
       parts.push(value);
       if (total) onProgress(Math.min(1, size / total));
@@ -92,7 +92,7 @@ export async function* decodeAudio(bytes, { durationMs = 0, signal, decoder }) {
   const index = indexMp3(bytes);
   if (!index) {
     if (!durationMs || durationMs > MAX_WHOLE_DECODE_MS) {
-      throw new LoadError("TOO_LONG", "This episode is too long to filter in a browser. Listen on your phone instead.");
+      throw new LoadError("TOO_LONG", "This episode is too long to filter in a browser.");
     }
     yield { samples: toMono(await decoder(bytes.slice().buffer)), progress: 1 };
     return;
@@ -177,8 +177,11 @@ export async function loadEpisode(
     createWorker = browserWorker,
     createObjectURL = (blob) => URL.createObjectURL(blob),
     revokeObjectURL = (url) => URL.revokeObjectURL(url),
+    canFilterHere = false,
   }
 ) {
+  // The cloud makes a copy that plays here, whatever is wrong with this one.
+  const elsewhere = canFilterHere ? "Filter it here to get a copy that works." : "Listen on your phone instead.";
   const directUrl = secureUrl(episode.audioUrl);
   const unscanned = (message) => ({
     state: "unscanned",
@@ -196,7 +199,9 @@ export async function loadEpisode(
       directUrl
         ? episode.scanned
           ? "Your phone is still sending the filters for this episode. You can play it here as soon as they arrive."
-          : "Your phone hasn't filtered this episode yet. You can play it here as soon as it has."
+          : canFilterHere
+            ? "This episode hasn't been filtered yet."
+            : "Your phone hasn't filtered this episode yet. You can play it here as soon as it has."
         : "This episode has no audio link. Open it on your phone once to sync it again."
     );
   }
@@ -219,6 +224,7 @@ export async function loadEpisode(
       file = await download(url, {
         signal,
         fetchImpl,
+        elsewhere,
         onProgress: (p) => onStage(`Downloading… ${Math.round(p * 100)}%`),
       });
       break;
@@ -249,6 +255,7 @@ export async function loadEpisode(
   try {
     const keyHash = await hmacKeyHash(keys.hmacKey, record.file_sha256);
     const blob = await api.getBlob("fingerprints", keyHash);
+    if (!blob && record.made_by === "web") return unscanned("The filtered copy of this episode was only kept for a week.");
     if (!blob) {
       return unscanned("Your phone is still sending the filters for this episode. Try again in a few minutes.");
     }
@@ -262,13 +269,13 @@ export async function loadEpisode(
     });
     signal?.throwIfAborted();
     if (alignment.coverage < MIN_COVERAGE) {
-      return unscanned("This copy is too different from the one on your phone, so it can't be filtered here. Listen on your phone instead.");
+      return unscanned(`This copy is too different from the one on your phone, so its filters don't fit. ${elsewhere}`);
     }
     return finish(alignment, "aligned");
   } catch (err) {
     signal?.throwIfAborted();
     return unscanned(
-      err instanceof LoadError ? err.message : "The filters couldn't be lined up with this copy. Try again, or listen on your phone."
+      err instanceof LoadError ? `${err.message} ${elsewhere}` : "The filters couldn't be lined up with this copy. Try again." + (canFilterHere ? "" : " Or listen on your phone.")
     );
   }
 }

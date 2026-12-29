@@ -121,7 +121,6 @@
         <item quantity="one">vor %1$d Woche</item>
         <item quantity="other">vor %1$d Wochen</item>
     </plurals>
-    <string name="scanner_audio_check_failed_detail">Audioprüfung fehlgeschlagen: %1$s</string>
     <string name="scanner_check_downloading_first">Wird heruntergeladen, danach wird das Audio geprüft</string>
     <string name="scanner_check_waiting_for_charger">Das Audio wird geprüft, sobald das Handy lädt. Überspring die Episode, um weiterzuhören.</string>
 

@@ -2,6 +2,7 @@ package app.hushpod.ui.hushcast
 
 import android.content.Context
 import app.hushpod.R
+import app.hushpod.automute.storage.EpisodeAnalysisStatusEntity
 
 private val Steps: List<Pair<String, Int>> = listOf(
     "Queued" to R.string.filter_step_queued,
@@ -37,6 +38,7 @@ private val Steps: List<Pair<String, Int>> = listOf(
     "Paused" to R.string.filter_step_paused,
     "Cancelled" to R.string.filter_step_cancelled,
     "Couldn't filter on your computer" to R.string.filter_step_failed_computer,
+    "Couldn't filter in the cloud. No hours were used" to R.string.filter_step_failed_cloud_no_hours,
     "Couldn't filter in the cloud" to R.string.filter_step_failed_cloud,
     "Couldn't filter this episode" to R.string.filter_step_failed,
     "Couldn't find ads. Words are still muted" to R.string.filter_step_failed_ads,
@@ -66,3 +68,9 @@ fun filterStepText(context: Context, saved: String): String {
 }
 
 internal fun findFilterStep(saved: String): Pair<String, Int>? = Steps.firstOrNull { saved.startsWith(it.first) }
+
+/** What to show after a failure, or null without one. `errorMessage` itself is for the logs. */
+fun filterErrorText(context: Context, status: EpisodeAnalysisStatusEntity?): String? {
+    val error = status?.errorMessage?.takeIf { it.isNotBlank() } ?: return null
+    return if (status.stageLabel.isBlank()) error else filterStepText(context, status.stageLabel)
+}

@@ -458,6 +458,10 @@ class PodcastEpisodeDownloadWork(
     private fun failedLabel(): String =
         if (usesCloud()) "Couldn't filter in the cloud" else "Couldn't filter on your computer"
 
+    /** Only for a scan the server says has failed: then its hours are back. After a lost connection it may still finish. */
+    private fun confirmedFailedLabel(): String =
+        if (usesCloud()) "${failedLabel()}. No hours were used" else failedLabel()
+
     private fun friendlyWorkerStage(rawStage: String, stage: String? = null): String {
         when (stage?.uppercase()) {
             "QUEUED" -> return "Queued…"
@@ -471,7 +475,7 @@ class PodcastEpisodeDownloadWork(
             "SUMMARIZING" -> return "Writing the summary and chapters…"
             "READY" -> return "Ready"
             "CANCELLED" -> return "Cancelled"
-            "FAILED" -> return failedLabel()
+            "FAILED" -> return confirmedFailedLabel()
         }
         val lower = rawStage.lowercase()
         return when {
@@ -913,7 +917,7 @@ class PodcastEpisodeDownloadWork(
                         context.getString(app.hushpod.R.string.billing_cloud_hours_used_up)
                     } else if (jobFailure != null) {
                         listOfNotNull(
-                            failedLabel(),
+                            confirmedFailedLabel(),
                             // Whoever runs their own computer can act on the reason. Cloud listeners can't.
                             app.hushpod.automute.desktop.DesktopWorkerStatusText.shortReason(jobFailure.reason)
                                 .takeUnless { usesCloud() }

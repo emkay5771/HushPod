@@ -1,6 +1,7 @@
 // HushPod Web Player — Two-Way Encrypted Sync Loop
 // Uses non-extractable CryptoKey handles from keyStore.js (never raw syncKey bytes).
 
+import { COPY_KEPT_MS } from "./webScan.js";
 import { compressAndEncrypt, decryptAndDecompress, hmacKeyHash } from "./crypto.js";
 
 /**
@@ -348,14 +349,25 @@ export class SyncLoop {
     return null;
   }
 
-  /** The newest scan of this episode: by its exact file if known, else by show and episode. */
+  /**
+   * The scan to use for this episode. One made in a browser comes first while the cloud still has its copy,
+   * since that copy is sure to play here. Then its exact file if known, else the newest for this show and episode.
+   */
   _findScan(episode) {
-    let best = null;
-    for (const record of this.segments.values()) {
-      if (episode.fileSha256 && record.file_sha256 === episode.fileSha256) return record;
+    const rank = (record) => {
+      const sameFile = episode.fileSha256 && record.file_sha256 === episode.fileSha256;
       const sameEpisode =
         episode.guid && record.episode_guid === episode.guid && record.original_feed_url === episode.feedUrl;
-      if (sameEpisode && (!best || (record.scan_version ?? 0) > (best.scan_version ?? 0))) best = record;
+      if (!sameFile && !sameEpisode) return 0;
+      if (record.made_by === "web" && Date.now() - (record.made_at ?? 0) < COPY_KEPT_MS) return 4;
+      return sameFile ? 3 : record.made_by === "web" ? 1 : 2;
+    };
+    let best = null;
+    let bestRank = 0;
+    for (const record of this.segments.values()) {
+      const at = rank(record);
+      const newer = (record.scan_version ?? 0) - (best?.scan_version ?? 0) || (record.made_at ?? 0) - (best?.made_at ?? 0);
+      if (at > bestRank || (at && at === bestRank && newer > 0)) [best, bestRank] = [record, at];
     }
     return best;
   }

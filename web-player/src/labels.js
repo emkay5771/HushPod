@@ -70,15 +70,39 @@ export function filterBadge(state, { skipAds = true, filterWords = true } = {}) 
   return { text: skipAds ? "Words not filtered" : "Ads not skipped", ok: false };
 }
 
+/** The box that asks before an episode is filtered here. `phoneIsFree` is when the phone filters without cloud hours. */
+export function filterOffer({ durationMs, remainingSeconds = 0, phoneIsFree = false, queued = false, brokenWords = 0 }) {
+  const needed = Math.ceil((durationMs || 0) / 60000) * 60;
+  const short = remainingSeconds <= 0 ? "none" : needed > remainingSeconds ? "some" : null;
+  const text = [];
+  if (short) text.push(short === "none" ? "You've used all your cloud hours." : "This episode may be too long for the hours you have left.", "You can add more in HushPod on your phone.");
+  else text.push(needed ? "This uses cloud hours, up to the length of the episode." : "This uses cloud hours, up to the length of the episode, which this show doesn't list.", "You can listen without filters until it's ready.");
+  if (brokenWords) text.push(brokenWords === 1 ? "One of the words you added yourself can't be filtered in a browser." : `${brokenWords} of the words you added yourself can't be filtered in a browser.`);
+  return {
+    title: short ? "Not enough cloud hours" : "Filter this episode now?",
+    needed: needed ? formatLength(needed * 1000) : "Length not listed",
+    have: remainingSeconds > 0 ? formatLength(remainingSeconds * 1000) : "None",
+    text: text.join(" "),
+    phone: !phoneIsFree ? "" : queued ? "It's in Up Next, so your phone can filter it without using cloud hours." : "Your phone can filter it without using cloud hours. Add it to Up Next, and it'll be ready here once your phone is done.",
+    canAdd: phoneIsFree && !queued,
+    canFilter: short !== "none",
+    action: short ? "Try anyway" : "Filter now",
+  };
+}
+
 const PLAN_NAMES = { lite: "Lite", plus: "Standard", standard: "Standard", pro: "Pro" };
+
+export function hoursLeft(entitlement) {
+  const seconds = entitlement?.remainingSeconds || 0;
+  return seconds > 0 ? `${formatLength(seconds * 1000)} of cloud filtering left` : "No cloud hours left";
+}
 
 /** The membership, for Settings. `active` is what shows the plus beside the name. */
 export function planInfo(entitlement, now = new Date()) {
   const { planId, status, isTrial, autoRenewing, periodEndEpochSec, remainingSeconds } = entitlement ?? {};
   const active = planId in PLAN_NAMES && (status === "ACTIVE" || status === "GRACE");
-  const hours = Math.round((remainingSeconds || 0) / 360) / 10;
-  const left = `${hours} ${hours === 1 ? "hour" : "hours"} of cloud filtering left`;
-  if (!active) return { active, name: "Free", details: hours ? [left] : [] };
+  const left = hoursLeft(entitlement);
+  if (!active) return { active, name: "Free", details: remainingSeconds >= 180 ? [left] : [] };
   const day = periodEndEpochSec && formatDate(periodEndEpochSec * 1000, now);
   const until = !day ? "" : autoRenewing ? `${isTrial ? "First payment" : "Renews"} ${day}` : `Ends ${day}`;
   return { active, name: `HushPod Plus ${PLAN_NAMES[planId]}${isTrial ? ", free trial" : ""}`, details: [until, left].filter(Boolean) };

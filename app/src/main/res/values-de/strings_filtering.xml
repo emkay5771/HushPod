@@ -33,6 +33,7 @@
     <string name="filter_step_cancelled">Abgebrochen</string>
     <string name="filter_step_failed_computer">Filtern auf deinem Computer hat nicht geklappt</string>
     <string name="filter_step_failed_cloud">Filtern in der Cloud hat nicht geklappt</string>
+    <string name="filter_step_failed_cloud_no_hours">Filtern in der Cloud hat nicht geklappt. Es wurden keine Stunden verbraucht.</string>
     <string name="filter_step_failed">Diese Folge ließ sich nicht filtern</string>
     <string name="filter_step_failed_ads">Werbung ließ sich nicht finden. Wörter werden trotzdem stummgeschaltet</string>
     <string name="filter_step_off_settings">Dein Computer ist nicht verbunden. Schalte ihn in den Einstellungen ein, um diese Folge zu filtern</string>

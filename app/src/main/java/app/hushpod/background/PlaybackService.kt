@@ -2052,7 +2052,7 @@ class PlaybackService : MediaLibraryService() {
             HushCastEngineBridge.checkedAudioCeilingMs = processedNow.coerceAtLeast(0L)
             player.pause()
             HushCastEngineBridge.waitingForFilteringEpisodeId.value = episodeId
-            HushCastEngineBridge.waitingForFilteringErrorFlow.value = status?.errorMessage?.takeIf { it.isNotBlank() }
+            HushCastEngineBridge.waitingForFilteringErrorFlow.value = app.hushpod.ui.hushcast.filterErrorText(this@PlaybackService, status)
             // Say so when the check can't start because the download waits for Wi-Fi.
             HushCastEngineBridge.waitingForWifiFlow.value = withContext(Dispatchers.IO) { isDownloadWaitingForWifi(episodeId) }
 
@@ -2066,7 +2066,7 @@ class PlaybackService : MediaLibraryService() {
                 if (isStrictStationHold) autoMuteDb.statusMapFlow else flowOf(emptyMap())
             ) { st, processedMap, allStatuses ->
                 val badge = st?.badge
-                val errMsg = st?.errorMessage?.takeIf { it.isNotBlank() }
+                val errMsg = app.hushpod.ui.hushcast.filterErrorText(this@PlaybackService, st)
                 HushCastEngineBridge.waitingForFilteringErrorFlow.value = errMsg
                 val err = errMsg != null
                 val procMs = processedMap[episodeId] ?: 0L

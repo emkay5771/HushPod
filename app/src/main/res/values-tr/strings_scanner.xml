@@ -121,7 +121,6 @@
         <item quantity="one">%1$d hafta önce</item>
         <item quantity="other">%1$d hafta önce</item>
     </plurals>
-    <string name="scanner_audio_check_failed_detail">Ses kontrolü başarısız oldu: %1$s</string>
     <string name="scanner_check_downloading_first">İndiriliyor, ardından ses kontrol edilecek</string>
     <string name="scanner_check_waiting_for_charger">Ses, telefon şarj olurken kontrol edilecek. Devam etmek için bölümü atlayın.</string>
 

@@ -17,6 +17,8 @@ class FilterStepTextTest {
             "Saving to your library…" to R.string.filter_step_saving_library,
             "Your computer isn't connected. Filtering on this phone" to R.string.filter_step_off_phone,
             "Not enough cloud hours. Filtering on this phone" to R.string.filter_step_hours_phone,
+            "Couldn't filter in the cloud" to R.string.filter_step_failed_cloud,
+            "Couldn't filter in the cloud. No hours were used" to R.string.filter_step_failed_cloud_no_hours,
             "Not enough cloud hours. Not filtered yet" to R.string.filter_step_hours_saved,
         ).forEach { (saved, text) -> assertEquals(saved, text, findFilterStep(saved)?.second) }
     }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filterBadge, formatDay, formatLength, formatTime, linkProblem, planInfo, segmentKind, segmentLine, segmentName, skippedLine, skippedText } from "../src/labels.js";
+import { filterBadge, filterOffer, formatDay, formatLength, formatTime, linkProblem, planInfo, segmentKind, segmentLine, segmentName, skippedLine, skippedText } from "../src/labels.js";
 import { chaptersIn, readChapters, splitTimes } from "../src/showNotes.js";
 
 const skip = (label, seconds = 60, extra = {}) => ({ start_ms: 0, end_ms: seconds * 1000, action: "skip", label, ...extra });
@@ -84,7 +84,7 @@ test("the plan is named the way the app names it", () => {
   const now = new Date(2026, 11, 29);
   const base = { planId: "plus", status: "ACTIVE", isTrial: false, autoRenewing: true, periodEndEpochSec: new Date(2026, 11, 31, 12).getTime() / 1000, remainingSeconds: 3600 };
   const day = new Date(2026, 11, 31, 12).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  assert.deepEqual(planInfo(base, now), { active: true, name: "HushPod Plus Standard", details: [`Renews ${day}`, "1 hour of cloud filtering left"] });
+  assert.deepEqual(planInfo(base, now), { active: true, name: "HushPod Plus Standard", details: [`Renews ${day}`, "1 hr of cloud filtering left"] });
   assert.deepEqual(planInfo({ ...base, isTrial: true, autoRenewing: false, planId: "pro" }, now).name, "HushPod Plus Pro, free trial");
   assert.equal(planInfo({ ...base, autoRenewing: false }, now).details[0], `Ends ${day}`);
   assert.deepEqual(planInfo({ planId: "free", status: "EXPIRED", remainingSeconds: 0 }), { active: false, name: "Free", details: [] });
@@ -94,4 +94,17 @@ test("the plan is named the way the app names it", () => {
 
 test("an action from a newer app isn't shown as something it isn't", () => {
   assert.equal(segmentKind({ action: "something new" }), null);
+});
+
+test("asking to filter an episode shows the hours, and offers the phone when that costs none", () => {
+  const offer = filterOffer({ durationMs: 72 * 60_000, remainingSeconds: 38.5 * 3600 });
+  assert.deepEqual([offer.title, offer.needed, offer.have, offer.action, offer.phone], ["Filter this episode now?", "1 hr 12 min", "38 hr 30 min", "Filter now", ""]);
+  assert.match(offer.text, /up to the length/);
+  const free = filterOffer({ durationMs: 60_000, remainingSeconds: 3600, phoneIsFree: true });
+  assert.ok(free.canAdd && /without using cloud hours/.test(free.phone));
+  assert.equal(filterOffer({ durationMs: 60_000, remainingSeconds: 3600, phoneIsFree: true, queued: true }).canAdd, false);
+  const short = filterOffer({ durationMs: 7_200_000, remainingSeconds: 1200 });
+  assert.ok(short.canFilter && short.title === "Not enough cloud hours" && short.action === "Try anyway");
+  assert.equal(filterOffer({ durationMs: 7_200_000, remainingSeconds: 0 }).canFilter, false);
+  assert.match(filterOffer({ durationMs: 0, remainingSeconds: 3600 }).needed, /not listed/);
 });

@@ -518,7 +518,7 @@ fun FloatingMediaPlayer(
                                     }
                                 }
 
-                                val effectiveError = vm.playerError ?: cleanAudioError?.let { stringResource(R.string.scanner_audio_check_failed_detail, it) }
+                                val effectiveError = vm.playerError ?: cleanAudioError
                                 if (effectiveError != null) {
                                     Row(
                                         modifier = Modifier

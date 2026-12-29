@@ -1193,6 +1193,19 @@ class SettingsRepository(val context: Context) {
             }
         }
 
+        /** [podcastWordMuting] and [podcastAutoSkipClasses] for many shows in one read. Shows with neither are left out. */
+        suspend fun showFilterChoices(origins: List<String>): Map<String, ShowFilterChoice> {
+            val preferences = dataStore.data.first()
+            return origins.associateWith { origin ->
+                ShowFilterChoice(
+                    wordMuting = preferences[booleanPreferencesKey("podcast_word_muting_${origin.hashCode()}")],
+                    autoSkipClasses = preferences[
+                        androidx.datastore.preferences.core.stringSetPreferencesKey("podcast_auto_skip_classes_${origin.hashCode()}"),
+                    ],
+                )
+            }.filterValues { it.wordMuting != null || it.autoSkipClasses != null }
+        }
+
         fun podcastDisableAutoProcess(origin: String): Flow<Boolean> {
             val key = booleanPreferencesKey("podcast_disable_auto_process_${origin.hashCode()}")
             return dataStore.data.map { preferences ->
@@ -1671,3 +1684,6 @@ object CarTabKeys {
         return saved + DEFAULT.filter { it !in saved }
     }
 }
+
+/** What one show does differently: word filtering on or off, and which kinds of ads to skip. Null follows the general setting. */
+data class ShowFilterChoice(val wordMuting: Boolean?, val autoSkipClasses: Set<String>?)

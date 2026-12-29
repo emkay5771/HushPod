@@ -177,6 +177,19 @@ export class HushPodApi {
     return this._json("GET", `/v1/podcasts/search?q=${encodeURIComponent(q)}`);
   }
 
+  // Filtering in the cloud
+  submitJob(request) {
+    return this._json("POST", "/v1/jobs", request);
+  }
+  /** Answers when something has changed since `sinceRev`, or after `waitMs`. */
+  getJob(jobId, { waitMs = 0, sinceRev = -1 } = {}) {
+    return this._json("GET", `/v1/jobs/${encodeURIComponent(jobId)}?waitMs=${waitMs}&sinceRev=${sinceRev}`);
+  }
+  /** The words, ads and chapters found in a file. */
+  async getBundle(fileSha256) {
+    return (await this._json("GET", `/v1/episodes/${fileSha256}/bundle`)).data;
+  }
+
   /** A 15-minute link to the exact file the cloud scanned, or null if there is none (any more). */
   async getSignedAudioUrl(fileSha256) {
     if (!/^[0-9a-f]{64}$/.test(fileSha256 || "")) return null;
@@ -195,5 +208,17 @@ export class HushPodApi {
     if (resp.status === 404) return null;
     if (!resp.ok) throw new Error(`Failed to fetch ${kind}: HTTP ${resp.status}`);
     return new Uint8Array(await resp.arrayBuffer());
+  }
+
+  async putBlob(kind, keyHash, bytes, isRetry = false) {
+    const resp = await fetch(`${this.baseUrl}/v1/sync-${kind}/${keyHash}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/octet-stream", ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}) },
+      body: bytes,
+    });
+    if (resp.status === 401 && !isRetry && (await this.refreshAccessToken()).status === "ok") {
+      return this.putBlob(kind, keyHash, bytes, true);
+    }
+    if (!resp.ok) throw new Error(`Failed to save ${kind}: HTTP ${resp.status}`);
   }
 }

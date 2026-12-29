@@ -125,7 +125,6 @@
         <item quantity="one">%1$dw ago</item>
         <item quantity="other">%1$dw ago</item>
     </plurals>
-    <string name="scanner_audio_check_failed_detail">Audio check failed: %1$s</string>
     <string name="scanner_check_downloading_first">Downloading, then checking the audio</string>
     <string name="scanner_check_waiting_for_charger">Will check the audio when the phone is charging. Skip the episode to move on.</string>
 

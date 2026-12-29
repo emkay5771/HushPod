@@ -25,10 +25,26 @@ export function parseDurationMs(raw) {
 
 const PODCASTING_20 = new Set(["https://podcastindex.org/namespace/1.0", "https://github.com/podcastindex-org/podcast-namespace/blob/main/docs/1.0.md"]);
 
-function chaptersUrl(item) {
-  const el = Array.from(item.children).find((c) => c.localName === "chapters" && PODCASTING_20.has(c.namespaceURI?.toLowerCase()));
-  const url = el?.getAttribute("url") || "";
-  return /^https:/i.test(url) ? url : "";
+const podcasting20 = (item, name) => Array.from(item.children).filter((c) => c.localName === name && PODCASTING_20.has(c.namespaceURI?.toLowerCase()));
+
+const TRANSCRIPT_KINDS = [["json"], ["vtt"], ["srt", "subrip"], ["html", "htm"]];
+
+/** Best first, as TranscriptRanking on the phone: JSON, VTT, SRT, HTML, then anything else. */
+function transcript(item) {
+  const rank = (el) => {
+    const kind = (text) => TRANSCRIPT_KINDS.findIndex((names) => names.some((n) => text.includes(n)));
+    const byType = kind((el.getAttribute("type") || "").toLowerCase());
+    const path = el.getAttribute("url").split(/[?#]/)[0].toLowerCase();
+    const at = byType >= 0 ? byType : TRANSCRIPT_KINDS.findIndex((names) => names.some((n) => path.endsWith(`.${n}`)));
+    return at < 0 ? TRANSCRIPT_KINDS.length : at;
+  };
+  const [best] = podcasting20(item, "transcript").filter((el) => el.getAttribute("url")?.trim()).sort((a, b) => rank(a) - rank(b));
+  return { transcriptUrl: best?.getAttribute("url").trim() ?? "", transcriptType: best?.getAttribute("type")?.trim() ?? "" };
+}
+
+function chaptersFile(item) {
+  const el = podcasting20(item, "chapters")[0];
+  return { feedChaptersUrl: el?.getAttribute("url")?.trim() ?? "", feedChaptersType: el?.getAttribute("type")?.trim() ?? "" };
 }
 
 export function parseFeed(xml, feedUrl, parser = new DOMParser()) {
@@ -37,6 +53,7 @@ export function parseFeed(xml, feedUrl, parser = new DOMParser()) {
   if (!channel || doc.getElementsByTagName("parsererror").length) throw new Error("This show's feed couldn't be read.");
   const showTitle = text(channel, "title");
   const showImage = itunes(channel, "image")?.getAttribute("href") || "";
+  const language = text(channel, "language");
   const episodes = [];
   for (const item of channel.getElementsByTagName("item")) {
     const enclosure = Array.from(item.children).find(
@@ -44,6 +61,7 @@ export function parseFeed(xml, feedUrl, parser = new DOMParser()) {
     );
     if (!enclosure || /^video\//i.test(enclosure.getAttribute("type") || "")) continue;
     const audioUrl = enclosure.getAttribute("url");
+    const listed = chaptersFile(item);
     episodes.push({
       feedUrl,
       guid: text(item, "guid") || audioUrl,
@@ -54,7 +72,10 @@ export function parseFeed(xml, feedUrl, parser = new DOMParser()) {
       durationMs: parseDurationMs(itunes(item, "duration")?.textContent),
       publishedAt: Date.parse(text(item, "pubDate")) || 0,
       notes: notes(item),
-      chaptersUrl: chaptersUrl(item),
+      language,
+      ...transcript(item),
+      ...listed,
+      chaptersUrl: /^https:/i.test(listed.feedChaptersUrl) ? listed.feedChaptersUrl : "", // The only kind a page can read.
     });
   }
   episodes.sort((a, b) => b.publishedAt - a.publishedAt);

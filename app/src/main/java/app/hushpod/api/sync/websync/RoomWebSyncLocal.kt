@@ -244,6 +244,14 @@ class RoomWebSyncLocal(
             .put("muteAction", WebSyncScans.actionFor(settings.hushCast.muteActionMode.first()))
             .put("muteSound", WebSyncScans.soundFor(settings.hushCast.wordSound.first()))
             .put("adPolicy", settings.hushCast.adPolicyMode.first().name)
+            // A browser that filters an episode itself needs these to skip the same parts as this phone.
+            .put("adSkipScope", settings.hushCast.adAutoSkipScope.first().name)
+            .put("adSkipClasses", JSONArray(settings.hushCast.adAutoSkipClasses.first().sorted()))
+            .put("shows", showFilters())
+            .put(
+                "filtersOn",
+                WebSyncScans.filtersOn(HushCastPrefs.getWorkerMode(appContext), HushCastPrefs.isWorkerActive(appContext)),
+            )
             .put(
                 "customRules",
                 JSONArray(
@@ -260,6 +268,24 @@ class RoomWebSyncLocal(
             ),
     )
 
+    /** Shows with filters of their own, by the address the other devices know them by. */
+    private suspend fun showFilters(): JSONObject {
+        val origins = db.podcastSubscriptions().allSortedByLastUpdate().map { it.podcast.origin }.filter(::isFeed).sorted()
+        val choices = settings.hushCast.showFilterChoices(origins)
+        val adPolicies = scans.getAllPodcastAdPolicies().associate { it.podcastOrigin to it.policyMode }
+        val out = JSONObject()
+        for (origin in origins) {
+            val own = WebSyncScans.showFilters(
+                wordMuting = choices[origin]?.wordMuting,
+                profanity = HushCastPrefs.getPodcastProfanityLevel(appContext, origin),
+                adPolicy = adPolicies[origin]?.let { runCatching { AdPolicyMode.valueOf(it) }.getOrNull() },
+                skipClasses = choices[origin]?.autoSkipClasses,
+            ) ?: continue
+            out.put(sharedFeedUrl(origin), own)
+        }
+        return out
+    }
+
     // ---- Saving what another device changed ----
 
     override suspend fun apply(
@@ -272,7 +298,8 @@ class RoomWebSyncLocal(
         WebSyncRecords.FOLDER -> saveFolder(rawKey, payload, deleted)
         WebSyncRecords.PLAYBACK -> if (deleted) WebSyncLocal.Applied.KEPT_LOCAL else savePlayback(payload)
         WebSyncRecords.FILTER_PROFILE -> restoreFilters(payload, deleted)
-        // Scans and stations are made on the phone, so its own are always the right ones.
+        // Stations are made on the phone. A scan made in a browser stays as it is: the phone gets its own copy of
+        // that result from the cloud when it needs the episode, and its record then takes over.
         else -> WebSyncLocal.Applied.KEPT_LOCAL
     }.also { stationsRead = null }
 

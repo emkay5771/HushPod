@@ -125,7 +125,6 @@
         <item quantity="many">%1$d settimane fa</item>
         <item quantity="other">%1$d settimane fa</item>
     </plurals>
-    <string name="scanner_audio_check_failed_detail">Controllo audio non riuscito: %1$s</string>
     <string name="scanner_check_downloading_first">Download in corso, poi verrà controllato l’audio</string>
     <string name="scanner_check_waiting_for_charger">L’audio verrà controllato quando il telefono è in carica. Salta l’episodio per andare avanti.</string>
 

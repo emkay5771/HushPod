@@ -265,7 +265,10 @@
     #tab-player.active { height: 100%; }
     .now-playing { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
     .notice { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 14px 16px; background: var(--card); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 16px; font-size: 13.5px; line-height: 1.5; animation: rise 0.3s var(--ease); }
-    .notice p { flex: 1; min-width: 200px; }
+    .notice-text { flex: 1; min-width: 200px; }
+    .notice .sub { margin-top: 2px; font-size: 12.5px; }
+    .scan-bar { height: 5px; margin: 8px 0 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
+    .scan-bar i { display: block; width: max(var(--done, 0%), 4%); height: 100%; border-radius: 3px; background: var(--accent); transition: width 0.6s var(--ease); }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px 22px; }
     .player-card { position: relative; z-index: 3; padding: 18px 22px 16px; }
     .player-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; margin-top: 6px; }
@@ -423,6 +426,12 @@
     dialog legend { margin-top: 0 !important; }
     .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
     .dialog-actions .danger { margin-right: auto; }
+    .hours { margin: 14px 0; border: 1px solid var(--border); border-radius: 14px; }
+    .hours div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 14px; font-size: 14px; }
+    .hours div + div { border-top: 1px solid var(--border); }
+    .hours dt { color: var(--muted); }
+    .hours dd { font-weight: 600; }
+    #filterDialogPhone { margin-top: 10px; }
     .choices { display: flex; flex-direction: column; gap: 4px; max-height: 260px; margin-top: 14px; overflow-y: auto; }
     .choice { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; font-size: 14px; font-weight: 500; cursor: pointer; }
     .choice:hover { background: var(--mid); }
@@ -463,6 +472,7 @@
     @media (min-width: 781px) and (max-width: 1330px) {
       .now-playing { gap: 14px; }
       #tab-player .big { width: 92px; border-radius: 18px; }
+      .notice-text { flex-basis: 100%; }
       .timeline { height: 64px; }
       .player-row { gap: 8px; }
       .filter-bar { flex-wrap: nowrap; gap: 6px; }
@@ -646,9 +656,14 @@
           </header>
           <div class="notice" id="message" hidden>
             <div class="spinner" id="messageSpinner" aria-hidden="true"></div>
-            <p id="playerStatus" role="status" aria-live="polite"></p>
-            <button class="btn primary" id="addForFilterBtn" hidden>Add to Up Next</button>
+            <div class="notice-text">
+              <p id="playerStatus" role="status" aria-live="polite"></p>
+              <div class="scan-bar" id="scanBar" role="progressbar" aria-label="Filtering this episode" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div>
+              <p class="sub" id="noticeSub" hidden></p>
+            </div>
             <button class="btn primary" id="useFiltersBtn" hidden>Use filters</button>
+            <button class="btn primary" id="filterHereBtn" hidden>Filter now</button>
+            <button class="btn" id="addForFilterBtn" hidden>Add to Up Next</button>
             <button class="btn" id="playUnfilteredBtn" hidden>Play without filtering</button>
           </div>
           <section class="card player-card" aria-label="Player">
@@ -821,7 +836,7 @@
         <option value="light">Light</option>
         <option value="system">Same as this device</option>
       </select>
-      <label class="choice switch-row"><span><strong>Play right away</strong><span class="sub">Don't wait for episodes your phone hasn't filtered yet. They play without filters.</span></span><input type="checkbox" role="switch" id="playRightAway" /></label>
+      <label class="choice switch-row"><span><strong>Play right away</strong><span class="sub">Don't wait for episodes that haven't been filtered yet. They play without filters.</span></span><input type="checkbox" role="switch" id="playRightAway" /></label>
       <p class="status" id="deviceNote" role="status"></p>
       <div class="dialog-actions" style="margin-top:8px;">
         <button class="btn danger" type="button" id="unlinkBtn">Unlink</button>
@@ -857,6 +872,19 @@
         <button class="btn primary" type="submit">Move</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="filterDialog" aria-labelledby="filterDialogTitle">
+    <h2 id="filterDialogTitle"></h2>
+    <p class="sub cut" id="filterDialogEpisode"></p>
+    <dl class="hours"><div><dt>This episode</dt><dd id="hoursNeeded"></dd></div><div><dt>Cloud hours left</dt><dd id="hoursHave"></dd></div></dl>
+    <p class="sub" id="filterDialogText"></p>
+    <p class="sub" id="filterDialogPhone" hidden></p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" id="filterOnPhoneBtn" style="margin-right:auto;" hidden>Add to Up Next</button>
+      <button class="btn" type="button" id="filterCancelBtn" data-close>Cancel</button>
+      <button class="btn primary" type="button" id="filterYes">Filter now</button>
+    </div>
   </dialog>
 
   <dialog id="confirmDialog" aria-labelledby="confirmTitle">

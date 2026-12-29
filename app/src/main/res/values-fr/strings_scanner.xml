@@ -125,7 +125,6 @@
         <item quantity="many">il y a %1$d semaines</item>
         <item quantity="other">il y a %1$d semaines</item>
     </plurals>
-    <string name="scanner_audio_check_failed_detail">Échec de la vérification audio : %1$s</string>
     <string name="scanner_check_downloading_first">Téléchargement, puis vérification de l’audio</string>
     <string name="scanner_check_waiting_for_charger">L’audio sera vérifié quand le téléphone sera en charge. Passez l’épisode pour continuer.</string>
 

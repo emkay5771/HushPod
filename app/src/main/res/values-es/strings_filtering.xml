@@ -33,6 +33,7 @@
     <string name="filter_step_cancelled">Cancelado</string>
     <string name="filter_step_failed_computer">No se pudo filtrar en tu ordenador</string>
     <string name="filter_step_failed_cloud">No se pudo filtrar en la nube</string>
+    <string name="filter_step_failed_cloud_no_hours">No se pudo filtrar en la nube. No se ha usado ninguna hora.</string>
     <string name="filter_step_failed">No se pudo filtrar este episodio</string>
     <string name="filter_step_failed_ads">No se pudieron buscar anuncios. Las palabras se siguen silenciando</string>
     <string name="filter_step_off_settings">Tu ordenador no está conectado. Actívalo en Ajustes para filtrar este episodio</string>
