@@ -420,4 +420,40 @@ class WebSyncEngineTest {
         assertEquals("both cleared", "", merge("ABC", "", ""))
         assertEquals("both added the same one", "AX", merge("A", "AX", "AX"))
     }
+
+    @Test
+    fun syncQueueCarriesCurrentEpisodeAndPreservesRemoteWhenPhoneHasNone() = runTest {
+        val phone = Phone("a")
+        phone.library.upNext = listOf(b, c)
+        phone.library.current = a
+        assertEquals(Outcome.OK, phone.sync())
+
+        fun serverCurrent(): String? {
+            val json = WebSyncCrypto.decryptAndDecompress(key, server.queuePayload!!)
+            return JSONObject(json).optJSONObject("current")?.let { SyncQueueItem.parse(it)?.key }
+        }
+        assertEquals(a, serverCurrent())
+        assertEquals(listOf(b, c), serverQueue())
+
+        // If the phone has no active episode, keep whatever remote current episode is already stored.
+        phone.library.current = null
+        phone.library.upNext = listOf(b)
+        assertEquals(Outcome.OK, phone.sync())
+        assertEquals(a, serverCurrent())
+    }
+
+    @Test
+    fun webSyncStateRoundTripsUploadedTranscripts() {
+        val state = WebSyncState().apply {
+            reset("acct-1")
+            uploadedTranscripts += "1".repeat(64)
+            uploadedTranscripts += "2".repeat(64)
+        }
+        val restored = WebSyncState.fromJson(state.toJson())
+        assertEquals(setOf("1".repeat(64), "2".repeat(64)), restored.uploadedTranscripts)
+
+        // Older VERSION=2 state JSON without uploadedTranscripts still loads cleanly.
+        val legacy = JSONObject(state.toJson()).apply { remove("uploadedTranscripts") }.toString()
+        assertTrue(WebSyncState.fromJson(legacy).uploadedTranscripts.isEmpty())
+    }
 }

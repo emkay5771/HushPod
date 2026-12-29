@@ -86,8 +86,10 @@ class WebSyncWorker(
                 if (session.call { api, token -> api.purgeFilesBefore(token, before) }.isSuccess) keyStore.purgeFilesBeforeMs = 0
             }
             if (keyStore.purgeFilesBeforeMs == 0L) {
-                val more = WebSyncFingerprints(context, session, store, state, syncKey).uploadMissing(local.scansToShare())
-                if (more) WebSyncTriggers.later()
+                val scansToUpload = local.scansToShare()
+                val moreFingerprints = WebSyncFingerprints(context, session, store, state, syncKey).uploadMissing(scansToUpload)
+                val moreTranscripts = WebSyncTranscripts(context, session, store, state, syncKey).uploadMissing(scansToUpload)
+                if (moreFingerprints || moreTranscripts) WebSyncTriggers.later()
             }
             outcome
         }

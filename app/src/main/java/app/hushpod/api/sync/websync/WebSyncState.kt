@@ -32,6 +32,7 @@ class WebSyncState {
     /** The phone's own feed address -> the address the other devices use for that show. */
     val feedAliases = LinkedHashMap<String, String>()
     val uploadedFingerprints = LinkedHashSet<String>()
+    val uploadedTranscripts = LinkedHashSet<String>()
     /** After the server refuses filtering records (plan ended), when to offer them again. */
     var filteringRetryMs: Long = 0
 
@@ -45,6 +46,7 @@ class WebSyncState {
         queueMissingRetryMs = 0
         feedAliases.clear()
         uploadedFingerprints.clear()
+        uploadedTranscripts.clear()
         filteringRetryMs = 0
     }
 
@@ -76,6 +78,7 @@ class WebSyncState {
         put("queueMissingRetryMs", queueMissingRetryMs)
         put("feedAliases", JSONObject().also { out -> feedAliases.forEach { (k, v) -> out.put(k, v) } })
         put("uploadedFingerprints", JSONArray(uploadedFingerprints.toList()))
+        put("uploadedTranscripts", JSONArray(uploadedTranscripts.toList()))
         put("filteringRetryMs", filteringRetryMs)
     }.toString()
 
@@ -111,6 +114,7 @@ class WebSyncState {
             queueMissingRetryMs = obj.optLong("queueMissingRetryMs")
             obj.getJSONObject("feedAliases").let { all -> all.keys().forEach { feedAliases[it] = all.getString(it) } }
             uploadedFingerprints += obj.getJSONArray("uploadedFingerprints").strings()
+            uploadedTranscripts += obj.optJSONArray("uploadedTranscripts")?.strings().orEmpty()
             filteringRetryMs = obj.optLong("filteringRetryMs")
         }
 

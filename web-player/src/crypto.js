@@ -141,7 +141,7 @@ async function gzipBytes(bytes) {
   return new Uint8Array(await new Response(cs.readable).arrayBuffer());
 }
 
-async function gunzipBytes(bytes) {
+export async function gunzipBytes(bytes) {
   const ds = new DecompressionStream("gzip");
   const writer = ds.writable.getWriter();
   writer.write(bytes);

@@ -7,6 +7,9 @@ import androidx.media3.common.MediaItem
  * and is saved over the database, so a change from another device has to go through here.
  */
 interface WebSyncPlayer {
+    /** The currently loaded episode id, if any. */
+    suspend fun currentEpisodeId(): String? = null
+
     /** The episodes after the current one, or null when the player isn't playing from Up Next. */
     suspend fun upNextIds(): List<String>?
 

@@ -214,6 +214,7 @@ fun SettingsAppearancePane(
     var selectedIconId by remember { mutableStateOf(AppIconManager.currentIcon(context).id) }
     var matchThemeToIcon by remember { mutableStateOf(true) }
     var showPaywallSheet by remember { mutableStateOf(false) }
+    var pendingIconChange by remember { mutableStateOf<AppIconOption?>(null) }
 
     Scaffold(
         topBar = {
@@ -305,34 +306,48 @@ fun SettingsAppearancePane(
                         } else {
                             AppIconCatalog.all.filter { !it.isPro }
                         }
+                        val freeIcons = visibleIcons.filter { !it.isPro }
+                        val proIcons = visibleIcons.filter { it.isPro }
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
                         ) {
-                            items(visibleIcons.size) { idx ->
-                                val icon = visibleIcons[idx]
-                                val locked = icon.isPro && !hasProAccess
+                            items(freeIcons.size) { idx ->
+                                val icon = freeIcons[idx]
                                 val selected = icon.id == selectedIconId
                                 AppIconPreviewCard(
                                     icon = icon,
                                     selected = selected,
-                                    locked = locked,
+                                    locked = false,
                                     onClick = {
-                                        if (locked) {
-                                            showPaywallSheet = true
-                                        } else {
-                                            selectedIconId = icon.id
-                                            AppIconManager.applyIcon(context, icon)
-                                            if (matchThemeToIcon) {
-                                                scope.launch {
-                                                    appearance.setCustomSeedColor(icon.themeSeedColorHex)
-                                                    appearance.setColorPalette(AppColorPalette.CUSTOM)
-                                                    appearance.setEnableDynamicColors(false)
-                                                }
-                                            }
+                                        if (icon.id != selectedIconId) {
+                                            pendingIconChange = icon
                                         }
                                     }
                                 )
+                            }
+                            if (proIcons.isNotEmpty()) {
+                                item(key = "plus_icons_divider") {
+                                    PlusIconsDivider()
+                                }
+                                items(proIcons.size) { idx ->
+                                    val icon = proIcons[idx]
+                                    val locked = !hasProAccess
+                                    val selected = icon.id == selectedIconId
+                                    AppIconPreviewCard(
+                                        icon = icon,
+                                        selected = selected,
+                                        locked = locked,
+                                        onClick = {
+                                            if (locked) {
+                                                showPaywallSheet = true
+                                            } else if (icon.id != selectedIconId) {
+                                                pendingIconChange = icon
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -498,6 +513,39 @@ fun SettingsAppearancePane(
                         appearance.setColorPalette(AppColorPalette.CUSTOM)
                         appearance.setEnableDynamicColors(false)
                     }
+                }
+            }
+        )
+    }
+
+    pendingIconChange?.let { targetIcon ->
+        AlertDialog(
+            onDismissRequest = { pendingIconChange = null },
+            title = { Text(stringResource(R.string.appearance_app_icon_change_title)) },
+            text = { Text(stringResource(R.string.appearance_app_icon_change_message)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingIconChange = null
+                        selectedIconId = targetIcon.id
+                        if (matchThemeToIcon) {
+                            scope.launch {
+                                appearance.setCustomSeedColor(targetIcon.themeSeedColorHex)
+                                appearance.setColorPalette(AppColorPalette.CUSTOM)
+                                appearance.setEnableDynamicColors(false)
+                                AppIconManager.applyIcon(context, targetIcon)
+                            }
+                        } else {
+                            AppIconManager.applyIcon(context, targetIcon)
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.appearance_app_icon_change_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingIconChange = null }) {
+                    Text(stringResource(android.R.string.cancel))
                 }
             }
         )
@@ -1602,6 +1650,50 @@ private fun rememberCrossWindowBlurEnabled(): Boolean {
         onDispose { wm.removeCrossWindowBlurEnabledListener(listener) }
     }
     return enabled
+}
+
+@Composable
+private fun PlusIconsDivider() {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(horizontal = 2.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(22.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant)
+        )
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                HushPodPlusMark(
+                    size = 10.dp,
+                    cutoutColor = MaterialTheme.colorScheme.secondaryContainer
+                )
+                Text(
+                    text = stringResource(R.string.billing_plus_badge),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(22.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant)
+        )
+    }
 }
 
 @Composable

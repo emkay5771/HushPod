@@ -1,4 +1,4 @@
-const CACHE_NAME = "hushpod-web-shell-v10";
+const CACHE_NAME = "hushpod-web-shell-v11";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -26,6 +26,7 @@ const SHELL_ASSETS = [
   "./src/feed.js",
   "./src/api.js",
   "./src/audioEngine.js",
+  "./src/transcript.js",
   "./src/app.js",
 ];
 

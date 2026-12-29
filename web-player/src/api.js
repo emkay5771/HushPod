@@ -158,6 +158,13 @@ export class HushPodApi {
   postQueue(expectedRevision, payload) {
     return this._json("POST", "/v1/sync/queue", { expectedRevision, payload });
   }
+  getEventsTicket() {
+    return this._json("POST", "/v1/sync/events-ticket", {});
+  }
+  eventsWsUrl(ticket) {
+    const wsBase = this.baseUrl.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:");
+    return `${wsBase}/v1/sync/events?ticket=${encodeURIComponent(ticket)}`;
+  }
 
   // Entitlement & discovery
   getEntitlement() {

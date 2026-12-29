@@ -1264,6 +1264,10 @@ class PlaybackService : MediaLibraryService() {
             return p to items.drop(p.currentMediaItemIndex + 1).mapNotNull { it.getEpisodeId() }
         }
 
+        override suspend fun currentEpisodeId(): String? = withContext(Dispatchers.Main) {
+            mediaSession?.player?.currentMediaItem?.getEpisodeId()
+        }
+
         override suspend fun upNextIds(): List<String>? = withContext(Dispatchers.Main) { upNext()?.second }
 
         override suspend fun replaceUpNext(

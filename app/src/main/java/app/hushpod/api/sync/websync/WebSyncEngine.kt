@@ -31,6 +31,7 @@ interface WebSyncLocal {
 
     suspend fun records(types: Set<String>): List<LocalRecord>
     suspend fun apply(type: String, rawKey: String, payload: JSONObject, deleted: Boolean): Applied
+    suspend fun currentEpisode(): SyncQueueItem? = null
     suspend fun queue(): List<SyncQueueItem>
     suspend fun replaceQueue(expected: List<String>, items: List<SyncQueueItem>): QueueSaved
 }
@@ -295,15 +296,20 @@ class WebSyncEngine(
             val res = remote.getQueue()
             if (!res.isSuccess) return outcomeOf(res.code)
             val revision = res.body.optInt("revision", 0)
-            val remoteItems = if (res.body.isNull("payload")) {
-                emptyList()
+            val remoteQueueObj = if (res.body.isNull("payload")) {
+                null
             } else {
                 // Never replace a list this phone can't read.
                 val json = runCatching {
                     WebSyncCrypto.decryptAndDecompress(syncKey, res.body.getString("payload"))
                 }.getOrNull() ?: return Outcome.OK
-                JSONObject(json).optJSONArray("items")?.objects().orEmpty().mapNotNull(SyncQueueItem::parse)
+                JSONObject(json)
             }
+            val remoteItems = remoteQueueObj?.optJSONArray("items")?.objects().orEmpty().mapNotNull(SyncQueueItem::parse)
+            val remoteCurrent = remoteQueueObj?.optJSONObject("current")?.let(SyncQueueItem::parse)
+
+            val localCurrent = local.currentEpisode()
+            val nextCurrent = localCurrent ?: remoteCurrent
 
             val localItems = local.queue()
             val localKeys = localItems.map { it.key }
@@ -333,8 +339,11 @@ class WebSyncEngine(
                 }
             }
 
-            if (items.map { it.json } != remoteItems.map { it.json }) {
-                val json = JSONObject().put("items", JSONArray(items.map { JSONObject(it.json) })).toString()
+            if (items.map { it.json } != remoteItems.map { it.json } || nextCurrent?.json != remoteCurrent?.json) {
+                val json = JSONObject()
+                    .put("items", JSONArray(items.map { JSONObject(it.json) }))
+                    .apply { if (nextCurrent != null) put("current", JSONObject(nextCurrent.json)) }
+                    .toString()
                 val post = remote.postQueue(revision, WebSyncCrypto.compressAndEncrypt(syncKey, json))
                 if (post.code == 409) return@repeat // another device saved first: join with that one too
                 if (!post.isSuccess) return outcomeOf(post.code)

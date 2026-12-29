@@ -180,24 +180,39 @@ class RoomWebSyncLocal(
         val sha = status.fileSha256
         val durationMs = scans.getWordIndexDurationSec(sha)?.takeIf { it > 0 }?.let { (it * 1000).toLong() }
             ?: durationMs(episode)
+        val chapters = db.episodeChapters().getByEpisodeSync(episode.id)
+        val payload = JSONObject()
+            .put("schema_version", 1)
+            .put("original_feed_url", sharedFeedUrl(episode.origin))
+            .put("episode_guid", sharedGuid(episode))
+            .put("file_sha256", sha)
+            .put("final_audio_url", episode.audioUrl)
+            .put("audio_duration_ms", durationMs)
+            .put("scan_version", status.pipelineVersion)
+            .put(
+                "filter_settings",
+                filterJson(policy.filterSettings)
+                    .put("wordMuting", policy.wordMutingEnabled)
+                    .put("adPolicy", policy.adPolicy.name),
+            )
+            .put("segments", segmentsJson(episode, sha, policy))
+        if (chapters.isNotEmpty()) {
+            payload.put(
+                "chapters",
+                JSONArray(
+                    chapters.map { chapter ->
+                        JSONObject()
+                            .put("start_ms", chapter.startMs)
+                            .put("title", chapter.title)
+                            .put("source", chapter.source)
+                    },
+                ),
+            )
+        }
         record(
             WebSyncRecords.SEGMENTS,
             sha,
-            JSONObject()
-                .put("schema_version", 1)
-                .put("original_feed_url", sharedFeedUrl(episode.origin))
-                .put("episode_guid", sharedGuid(episode))
-                .put("file_sha256", sha)
-                .put("final_audio_url", episode.audioUrl)
-                .put("audio_duration_ms", durationMs)
-                .put("scan_version", status.pipelineVersion)
-                .put(
-                    "filter_settings",
-                    filterJson(policy.filterSettings)
-                        .put("wordMuting", policy.wordMutingEnabled)
-                        .put("adPolicy", policy.adPolicy.name),
-                )
-                .put("segments", segmentsJson(episode, sha, policy)),
+            payload,
             scanVersion = status.pipelineVersion,
         )
     }
@@ -376,6 +391,15 @@ class RoomWebSyncLocal(
 
     private suspend fun queueIds(): List<String> =
         WebSyncPlayer.current?.upNextIds() ?: db.playbackQueue().getQueueSync().map { it.episodeId }
+
+    override suspend fun currentEpisode(): SyncQueueItem? {
+        val id = (WebSyncPlayer.current?.currentEpisodeId() ?: PlaybackStatePrefs.loadLastPlayingEpisodeId(appContext))
+            ?.takeIf { it.isNotBlank() } ?: return null
+        if (db.podcastEpisodePlayStates().getNullable(id)?.played == true) return null
+        val episode = db.podcastEpisodes().getSyncNullable(id)?.episode ?: return null
+        val scan = finishedScans(listOf(id))[id]
+        return episodeJson(episode, scan)?.let(SyncQueueItem::parse)
+    }
 
     override suspend fun queue(): List<SyncQueueItem> {
         queueIdsRead = queueIds()

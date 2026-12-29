@@ -4,7 +4,7 @@
 import { browserToPhoneMs, phoneToBrowserMs } from "./alignment.js";
 import { loadEpisode } from "./episodeLoader.js";
 
-const SAVE_EVERY_MS = 30_000;
+const SAVE_EVERY_MS = 15_000;
 /** Played to within this much of the end counts as finished. */
 const FINISHED_MARGIN_MS = 5_000;
 
@@ -26,6 +26,7 @@ export class PlayerController {
     this._abort = null;
     this._lastSavedAt = 0;
     this._lastSavedMs = -1;
+    this._lastSyncedListenedAt = 0;
     this._renewed = false;
 
     const audio = engine.audio;
@@ -33,6 +34,7 @@ export class PlayerController {
       if (!audio.paused && this.now() - this._lastSavedAt >= SAVE_EVERY_MS) this.savePosition();
     });
     audio.addEventListener("pause", () => this.savePosition());
+    audio.addEventListener("seeked", () => this.savePosition());
     audio.addEventListener("ended", () => this._finished());
     audio.addEventListener("playing", () => this.onStatus(""));
   }
@@ -46,6 +48,7 @@ export class PlayerController {
     this.episode = episode;
     this._renewed = false;
     this._lastSavedMs = -1;
+    this._lastSyncedListenedAt = 0;
     const abort = new AbortController();
     this._abort = abort;
 
@@ -86,8 +89,25 @@ export class PlayerController {
   _resume() {
     const saved = this.sync?.findPlayback(this.episode);
     if (!saved || saved.played || !(saved.positionMs > 0)) return;
+    this._lastSyncedListenedAt = Math.max(this._lastSyncedListenedAt, saved.listenedAt || 0);
     const ms = this.loaded.alignment ? phoneToBrowserMs(this.loaded.alignment, saved.positionMs) : saved.positionMs;
     this.engine.startAt(ms / 1000);
+  }
+
+  /** Moves the paused browser player when a newer position arrives from another device. */
+  syncRemotePosition(saved) {
+    if (!this.episode || !this.loaded || !this.engine.audio.paused || !saved || saved.played || !(saved.positionMs > 0)) {
+      return null;
+    }
+    const remoteAt = saved.listenedAt || 0;
+    if (remoteAt <= Math.max(this._lastSavedAt, this._lastSyncedListenedAt)) return null;
+    const targetMs = this.loaded.alignment ? phoneToBrowserMs(this.loaded.alignment, saved.positionMs) : saved.positionMs;
+    const targetSec = targetMs / 1000;
+    if (Math.abs(targetSec - (this.engine.audio.currentTime || 0)) < 2) return null;
+    this._lastSyncedListenedAt = remoteAt;
+    this._lastSavedMs = saved.positionMs;
+    this.engine.startAt(targetSec);
+    return { seconds: targetSec };
   }
 
   async play({ userChoseUnfiltered = false } = {}) {
@@ -165,6 +185,7 @@ export class PlayerController {
     if (record.durationMs > 0 && record.positionMs >= record.durationMs - FINISHED_MARGIN_MS) return; // "ended" saves this.
     this._lastSavedMs = record.positionMs;
     this._lastSavedAt = this.now();
+    this._lastSyncedListenedAt = Math.max(this._lastSyncedListenedAt, record.listenedAt);
     this.sync.savePlayback(this.episode, record);
   }
 

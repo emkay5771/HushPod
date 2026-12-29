@@ -112,6 +112,14 @@ class WebSyncApiClient(
                 .put(encrypted.toRequestBody("application/octet-stream".toMediaType())),
         )
 
+    fun putTranscript(accessToken: String, keyHash: String, encrypted: ByteArray): ApiResult =
+        send(
+            Request.Builder()
+                .url("$normalizedBase/v1/sync-transcripts/$keyHash")
+                .header("Authorization", "Bearer $accessToken")
+                .put(encrypted.toRequestBody("application/octet-stream".toMediaType())),
+        )
+
     fun getPairInfo(accessToken: String, sessionId: String): ApiResult =
         execute("GET", "/v1/pair/info/$sessionId", token = accessToken)
 

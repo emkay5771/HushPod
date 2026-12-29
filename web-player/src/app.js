@@ -1,5 +1,6 @@
 // HushPod Web Player: the page.
 import { HushPodApi, detectBrowserName, resolveApiBase } from "./api.js";
+import { phoneToBrowserMs } from "./alignment.js";
 import { HushAudioEngine } from "./audioEngine.js";
 import {
   deriveHmacKey,
@@ -20,11 +21,32 @@ import { Popout } from "./popout.js";
 import { renderQrSvg } from "./qr.js";
 import { chaptersIn, readChapters, renderNotes } from "./showNotes.js";
 import { SyncLoop } from "./syncLoop.js";
+import { formatCueText, loadTranscript } from "./transcript.js";
 import { $, ICON, artHtml, flyArt, LINKED_ICON, makeSortable, mosaicHtml, redrawSliding, setArt, setHtml, spinArrow, waveHtml } from "./ui.js";
 
 const MAX_EPISODES_SHOWN = 100;
 const FEED_KEPT_MS = 15 * 60 * 1000;
-const EMPTY = { subscriptions: [], queue: [], playback: [], folders: [], stations: [], filterProfile: null };
+const EMPTY = { subscriptions: [], queue: [], currentEpisode: null, playback: [], folders: [], stations: [], filterProfile: null };
+const FILTER_PREFS_KEY = "hp_filter_prefs";
+
+function loadFilterPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FILTER_PREFS_KEY) || "{}");
+    return {
+      skipAds: raw.skipAds !== false,
+      filterWords: raw.filterWords !== false,
+      wordMode: ["match", "bleep", "mute", "volume_duck"].includes(raw.wordMode) ? raw.wordMode : "match",
+    };
+  } catch {
+    return { skipAds: true, filterWords: true, wordMode: "match" };
+  }
+}
+
+let filterPrefs = loadFilterPrefs();
+let transcriptCues = [];
+let transcriptFollow = true;
+let activeCueIndex = -1;
+let transcriptReqId = 0;
 
 let pairState = null; // { sessionId, claimSecret, privateKey, publicKeyBase64 }
 let pairTimer = null;
@@ -133,6 +155,10 @@ function leavePlayer() {
   document.querySelectorAll("dialog[open]").forEach((d) => d.close());
   popout.close();
   $("mini").hidden = true;
+  $("currentPlayingBox").hidden = true;
+  $("transcriptCard").hidden = true;
+  transcriptCues = [];
+  activeCueIndex = -1;
   $("mood").replaceChildren();
   $("nowPlaying").hidden = true;
   $("nothingPlaying").hidden = false;
@@ -436,17 +462,64 @@ function renderSnapshot(next) {
     renderShowHead();
     renderEpisodes();
   }
-  if (player.episode) renderStationChip();
+  if (player.episode) {
+    renderStationChip();
+    // If paused on an episode and another device moved ahead, follow it live.
+    if (audioEl.paused && engine.filterState !== "preparing") {
+      const moved = player.syncRemotePosition(syncLoop?.findPlayback(player.episode));
+      if (moved) {
+        renderTime();
+        showToast(`Updated from your phone · ${formatTime(moved.seconds)}`);
+      }
+    }
+  } else if (next.currentEpisode) {
+    // Load the phone's currently playing episode paused so Play resumes it instead of skipping to queue #2.
+    openEpisode(next.currentEpisode, { autoplay: false, stay: true });
+  }
   // The phone has just filtered the episode that's open, so it can start properly now.
   if (waitingForScan && player.episode && engine.filterState === "unscanned" && syncLoop?.findSegments(player.episode)) {
     openEpisode(player.episode, { autoplay: false, stay: true });
   }
 }
 
+async function manualSync() {
+  if (!syncLoop) return;
+  const btn = $("syncNowBtn");
+  const dBtn = $("dialogSyncBtn");
+  btn.classList.add("spinning");
+  btn.disabled = true;
+  if (dBtn) dBtn.disabled = true;
+  setSyncText("Syncing…");
+  try {
+    await syncLoop.pullAll();
+    syncLoop.connectEvents();
+    showToast("Up to date");
+  } catch {
+    showToast("Couldn't sync right now");
+  } finally {
+    btn.classList.remove("spinning");
+    btn.disabled = false;
+    if (dBtn) dBtn.disabled = false;
+  }
+}
+
 function renderQueue({ animate = false } = {}) {
-  const { queue } = snapshot;
+  const { queue, currentEpisode } = snapshot;
   $("queueCount").textContent = queue.length || "";
   if (!hasSynced) return;
+  const curBox = $("currentPlayingBox");
+  const showCur = currentEpisode && (!queue.length || !sameEpisode(currentEpisode, queue[0]));
+  curBox.hidden = !showCur;
+  if (showCur) {
+    const html = `<div class="label">Currently playing</div>${episodeRow(currentEpisode, {
+      attribute: "data-current",
+      index: 0,
+      art: true,
+      always: true,
+      details: [currentEpisode.showTitle, lengthText(currentEpisode)],
+    })}`;
+    setHtml(curBox, html);
+  }
   const left = queue.reduce((sum, item) => sum + timeLeft(item), 0);
   $("queueTotal").textContent = queue.length ? [`${queue.length} ${queue.length === 1 ? "episode" : "episodes"}`, left ? `${formatLength(left)} left` : ""].filter(Boolean).join(" · ") : "The same list as on your phone.";
   const list = $("queueList");
@@ -971,11 +1044,84 @@ async function openEpisode(episode, { autoplay = true, stay = false, from = null
   else await flyArt(from, $("epArt"), start);
   loadNotes(episode);
   const ready = await opening;
+  if (isCurrent(episode)) {
+    const syncedChaps = syncedChaptersFor(episode);
+    if (syncedChaps.length) showChapters(syncedChaps);
+    loadEpisodeTranscript(episode);
+  }
+  if (ready && autoplay && isCurrent(episode)) {
+    syncLoop?.setCurrentEpisode(episode).catch(() => {});
+  }
   const at = engine.lastTimeSec;
   if (ready && isCurrent(episode) && at > 60 && !$("skipToast").classList.contains("show")) {
     showToast(`Picking up at ${formatTime(at)}`, "Start over", () => {
       audioEl.currentTime = 0;
     });
+  }
+}
+
+function syncedChaptersFor(episode) {
+  const raw = syncLoop?.findSegments(episode)?.chapters;
+  if (!Array.isArray(raw) || !raw.length) return [];
+  const alignment = isCurrent(episode) ? player.loaded?.alignment : null;
+  return raw
+    .filter((c) => Number.isFinite(c?.start_ms) && typeof c?.title === "string" && c.title.trim())
+    .map((c) => ({
+      seconds: (alignment ? phoneToBrowserMs(alignment, c.start_ms) : c.start_ms) / 1000,
+      title: c.title.trim(),
+    }));
+}
+
+async function loadEpisodeTranscript(episode) {
+  const reqId = ++transcriptReqId;
+  transcriptCues = [];
+  activeCueIndex = -1;
+  $("transcriptCard").hidden = true;
+  const scan = syncLoop?.findSegments(episode);
+  if (!scan?.file_sha256 || !syncLoop?.keys) return;
+  const result = await loadTranscript(scan.file_sha256, {
+    api,
+    keys: syncLoop.keys,
+    alignment: player.loaded?.alignment || null,
+  }).catch(() => null);
+  if (reqId !== transcriptReqId || !isCurrent(episode) || !result?.cues?.length) return;
+  transcriptCues = result.cues;
+  $("transcriptCard").hidden = false;
+  renderTranscript();
+}
+
+function renderTranscript() {
+  if (!transcriptCues.length) {
+    setHtml($("transcriptList"), "");
+    return;
+  }
+  const q = ($("transcriptSearch").value || "").trim().toLowerCase();
+  const html = transcriptCues
+    .map((cue, i) => {
+      const text = formatCueText(cue, engine.segments, engine.filterWords);
+      if (q && !text.toLowerCase().includes(q)) return "";
+      const active = i === activeCueIndex ? " now" : "";
+      return `<button class="cue${active}" data-cue="${i}"><span class="time">${formatTime(cue.startSec)}</span><span>${escapeHtml(text)}</span></button>`;
+    })
+    .filter(Boolean)
+    .join("");
+  setHtml($("transcriptList"), html || `<p class="empty" style="margin:8px;">No matching lines.</p>`);
+}
+
+function markTranscriptCue() {
+  if (!transcriptCues.length || $("transcriptCard").hidden) return;
+  const now = engine.hasAudio ? audioEl.currentTime : -1;
+  const idx = now >= 0 ? transcriptCues.findLastIndex((c) => now >= c.startSec) : -1;
+  if (idx === activeCueIndex) return;
+  activeCueIndex = idx;
+  const list = $("transcriptList");
+  list.querySelectorAll(".cue.now").forEach((el) => el.classList.remove("now"));
+  if (idx < 0) return;
+  const el = list.querySelector(`.cue[data-cue="${idx}"]`);
+  if (!el) return;
+  el.classList.add("now");
+  if (transcriptFollow && !audioEl.paused) {
+    el.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 }
 
@@ -993,7 +1139,11 @@ function renderEpisode(episode) {
   $("nothingPlaying").hidden = true;
   $("notesCard").hidden = true;
   $("filtered").open = false;
-  showChapters([]);
+  $("transcriptCard").hidden = true;
+  $("transcriptSearch").value = "";
+  transcriptCues = [];
+  activeCueIndex = -1;
+  showChapters(syncedChaptersFor(episode));
   renderStationChip();
   document.title = `${episode.title || "Episode"} · HushPod`;
   $("mini").hidden = tab === "player";
@@ -1035,6 +1185,13 @@ async function loadNotes(episode) {
   });
   const lines = [...$("notes").children];
   const listed = chaptersIn(lines.map((p) => p.textContent));
+  const syncedChaps = syncedChaptersFor(episode);
+  if (syncedChaps.length) {
+    showChapters(syncedChaps);
+    $("notes").classList.add("short");
+    fitNotes();
+    return;
+  }
   let list = found?.chaptersUrl ? await loadChapters(found.chaptersUrl) : [];
   if (!isCurrent(episode)) return;
   if (!list.length && listed.length) {
@@ -1128,12 +1285,19 @@ function renderFilterState(state) {
 function renderMarks() {
   const on = engine.filterState === "matched" && Number.isFinite(audioEl.duration) && audioEl.duration > 0;
   const total = audioEl.duration * 1000;
+  $("filterBar").hidden = engine.filterState !== "matched";
+  syncFilterControls();
+  const isDisabledKind = (kind) => (kind === "skip" && !engine.skipAds) || (kind === "word" && !engine.filterWords);
   setHtml(
     $("marks"),
     on
       ? engine.segments
           .filter(segmentKind)
-          .map((s) => `<i class="seg ${segmentKind(s)}" style="left:${((s.start_ms / total) * 100).toFixed(3)}%;width:${(((s.end_ms - s.start_ms) / total) * 100).toFixed(3)}%"></i>`)
+          .map((s) => {
+            const kind = segmentKind(s);
+            const off = isDisabledKind(kind) ? " off" : "";
+            return `<i class="seg ${kind}${off}" style="left:${((s.start_ms / total) * 100).toFixed(3)}%;width:${(((s.end_ms - s.start_ms) / total) * 100).toFixed(3)}%"></i>`;
+          })
           .join("")
       : ""
   );
@@ -1152,6 +1316,22 @@ function renderMarks() {
   renderChapterTicks();
 }
 
+function syncFilterControls() {
+  $("toggleSkipAds").setAttribute("aria-pressed", String(filterPrefs.skipAds));
+  $("toggleFilterWords").setAttribute("aria-pressed", String(filterPrefs.filterWords));
+  $("wordModeSelect").value = filterPrefs.wordMode;
+  $("wordModeSelect").disabled = !filterPrefs.filterWords;
+}
+
+function applyFilterPrefs(next) {
+  filterPrefs = { ...filterPrefs, ...next };
+  localStorage.setItem(FILTER_PREFS_KEY, JSON.stringify(filterPrefs));
+  engine.setFilterPrefs(filterPrefs);
+  syncFilterControls();
+  renderMarks();
+  renderTranscript();
+}
+
 function renderTime() {
   const { duration } = audioEl;
   const bar = $("seekBar");
@@ -1164,6 +1344,7 @@ function renderTime() {
   $("timeline").style.setProperty("--at", percent);
   $("mini").style.setProperty("--at", percent);
   markChapter();
+  markTranscriptCue();
   $("timeNow").textContent = formatTime(now);
   $("timeTotal").textContent = formatTime(known ? duration : (player.episode?.durationMs || NaN) / 1000);
   bar.setAttribute("aria-valuetext", known ? `${formatTime(now)} of ${formatTime(duration)}` : "");
@@ -1178,7 +1359,9 @@ function renderPlaying() {
 
 function togglePlay() {
   if (!audioEl.paused) return engine.pause();
-  player.play();
+  player.play().then((started) => {
+    if (started && player.episode) syncLoop?.setCurrentEpisode(player.episode).catch(() => {});
+  });
   // The choice to play it anyway is only on Now Playing.
   if (engine.filterState === "unscanned" && tab !== "player") goTo("player");
 }
@@ -1203,6 +1386,7 @@ function showSkip(segment) {
 /** Ads the phone wasn't sure about, or was told to ask about, play unless you skip them. */
 let offered = null;
 function offerSkip() {
+  if (!engine.skipAds) return;
   const now = audioEl.currentTime * 1000;
   const ad = engine.filterState === "matched" && !audioEl.paused && engine.segments.find((s) => segmentKind(s) === "mark" && now >= s.start_ms && now < s.end_ms - 2000);
   if (!ad) offered = null;
@@ -1373,6 +1557,36 @@ function connectPage() {
     saveDeviceName();
   });
   on("unlinkBtn", "click", unlink);
+  on("syncNowBtn", "click", manualSync);
+  on("dialogSyncBtn", "click", manualSync);
+  on("toggleSkipAds", "click", () => applyFilterPrefs({ skipAds: !filterPrefs.skipAds }));
+  on("toggleFilterWords", "click", () => applyFilterPrefs({ filterWords: !filterPrefs.filterWords }));
+  on("wordModeSelect", "change", (e) => applyFilterPrefs({ wordMode: e.target.value }));
+  engine.setFilterPrefs(filterPrefs);
+  syncFilterControls();
+  pick("currentPlayingBox", "data-current", (_i, btn) => {
+    if (snapshot.currentEpisode) openEpisode(snapshot.currentEpisode, { from: btn.querySelector(".art") });
+  });
+  pick("transcriptList", "data-cue", (i) => {
+    const cue = transcriptCues[i];
+    if (!cue || !engine.hasAudio) return;
+    audioEl.currentTime = cue.startSec;
+    if (audioEl.paused) player.play();
+  });
+  on("transcriptSearch", "input", () => renderTranscript());
+  on("transcriptFollowBtn", "click", () => {
+    transcriptFollow = !transcriptFollow;
+    $("transcriptFollowBtn").setAttribute("aria-pressed", String(transcriptFollow));
+    if (transcriptFollow && activeCueIndex >= 0) {
+      $("transcriptList").querySelector(`.cue[data-cue="${activeCueIndex}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  });
+  $("transcriptList").addEventListener("wheel", () => {
+    if (transcriptFollow) {
+      transcriptFollow = false;
+      $("transcriptFollowBtn").setAttribute("aria-pressed", "false");
+    }
+  }, { passive: true });
   document.querySelectorAll("dialog [data-close]").forEach((btn) => btn.addEventListener("click", () => btn.closest("dialog").close()));
   on("confirmYes", "click", () => $("confirmDialog").close("yes"));
 
@@ -1591,10 +1805,27 @@ function connectPage() {
   // A picture that doesn't load leaves the show's letter in its place.
   document.addEventListener("error", (e) => e.target.tagName === "IMG" && e.target.remove(), true);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) player.savePosition();
+    if (document.hidden) {
+      player.savePosition();
+    } else if (syncLoop && navigator.onLine) {
+      syncLoop.pullAll().catch(() => {});
+      syncLoop.connectEvents();
+    }
+  });
+  window.addEventListener("focus", () => {
+    if (syncLoop && navigator.onLine) {
+      syncLoop.pullAll().catch(() => {});
+      syncLoop.connectEvents();
+    }
   });
 
-  const showOffline = () => ($("offlineBanner").hidden = navigator.onLine);
+  const showOffline = () => {
+    $("offlineBanner").hidden = navigator.onLine;
+    if (navigator.onLine && syncLoop) {
+      syncLoop.pullAll().catch(() => {});
+      syncLoop.connectEvents();
+    }
+  };
   window.addEventListener("online", showOffline);
   window.addEventListener("offline", showOffline);
   showOffline();

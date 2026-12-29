@@ -667,6 +667,7 @@ fun CloudUsageMeterCard(
     onActionClick: (() -> Unit)? = null,
     actionLabel: String? = null
 ) {
+    val hasQuota = entitlement.hasActiveCloudAccess || entitlement.totalAvailableSeconds > 0
     val total = entitlement.totalAvailableSeconds.coerceAtLeast(1)
     val remaining = entitlement.remainingSeconds.coerceAtLeast(0)
     val used = entitlement.usedSeconds.coerceAtLeast(0)
@@ -674,7 +675,7 @@ fun CloudUsageMeterCard(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = if (entitlement.isQuotaExhausted) {
+        color = if (hasQuota && entitlement.isQuotaExhausted) {
             MaterialTheme.colorScheme.errorContainer
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
@@ -698,7 +699,7 @@ fun CloudUsageMeterCard(
                         imageVector = Icons.Rounded.AutoAwesome,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
-                        tint = if (entitlement.isQuotaExhausted) {
+                        tint = if (hasQuota && entitlement.isQuotaExhausted) {
                             MaterialTheme.colorScheme.onErrorContainer
                         } else {
                             MaterialTheme.colorScheme.primary
@@ -715,17 +716,21 @@ fun CloudUsageMeterCard(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                Text(
-                    text = stringResource(R.string.billing_hours_left, formatCloudDuration(remaining)),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
+                if (hasQuota) {
+                    Text(
+                        text = stringResource(R.string.billing_hours_left, formatCloudDuration(remaining)),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
 
-            LinearWavyProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier.fillMaxWidth()
-            )
+            if (hasQuota) {
+                LinearWavyProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -733,17 +738,17 @@ fun CloudUsageMeterCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (entitlement.isQuotaExhausted) {
-                        stringResource(R.string.billing_quota_exhausted)
-                    } else {
-                        stringResource(
+                    text = when {
+                        !hasQuota -> stringResource(R.string.billing_free_no_hours_summary)
+                        entitlement.isQuotaExhausted -> stringResource(R.string.billing_quota_exhausted)
+                        else -> stringResource(
                             R.string.billing_usage_summary,
                             formatCloudDuration(used),
                             formatCloudDuration(entitlement.totalAvailableSeconds)
                         )
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (entitlement.isQuotaExhausted) {
+                    color = if (hasQuota && entitlement.isQuotaExhausted) {
                         MaterialTheme.colorScheme.onErrorContainer
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant

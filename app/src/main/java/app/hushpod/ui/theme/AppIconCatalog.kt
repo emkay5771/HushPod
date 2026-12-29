@@ -275,14 +275,19 @@ object AppIconManager {
     fun applyIcon(context: Context, selected: AppIconOption) {
         val pm = context.packageManager
         val pkg = context.packageName
+        // Enable the target alias first so the launcher never sees zero enabled launcher aliases.
+        pm.setComponentEnabledSetting(
+            ComponentName(pkg, "$NAMESPACE${selected.aliasName}"),
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP
+        )
         for (option in AppIconCatalog.all) {
-            val component = ComponentName(pkg, "$NAMESPACE${option.aliasName}")
-            val newState = if (option.id == selected.id) {
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            } else {
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            }
-            pm.setComponentEnabledSetting(component, newState, PackageManager.DONT_KILL_APP)
+            if (option.id == selected.id) continue
+            pm.setComponentEnabledSetting(
+                ComponentName(pkg, "$NAMESPACE${option.aliasName}"),
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP
+            )
         }
     }
 }

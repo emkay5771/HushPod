@@ -58,6 +58,9 @@ export class HushAudioEngine {
     this.volume = 1;
     this.muted = false;
     this.segments = [];
+    this.skipAds = true;
+    this.filterWords = true;
+    this.wordMode = "match"; // match | bleep | mute | volume_duck
     this.allowUnfiltered = false;
     this.filterState = "unscanned"; // matched | preparing | unscanned | unfiltered | error
     this.hasAudio = false;
@@ -120,6 +123,16 @@ export class HushAudioEngine {
     const gain = this.outNode.gain;
     gain.cancelScheduledValues(this.ctx.currentTime);
     gain.setTargetAtTime(muted ? 0 : this.volume, this.ctx.currentTime, 0.01); // A short fade, so it doesn't click.
+  }
+
+  setFilterPrefs({ skipAds, filterWords, wordMode } = {}) {
+    if (typeof skipAds === "boolean") this.skipAds = skipAds;
+    if (typeof filterWords === "boolean") this.filterWords = filterWords;
+    if (wordMode === "match" || wordMode === "bleep" || wordMode === "mute" || wordMode === "volume_duck") {
+      this.wordMode = wordMode;
+    }
+    this.resetSchedule();
+    if (!this.audio.paused) this._tick();
   }
 
   resetSchedule() {
@@ -248,6 +261,7 @@ export class HushAudioEngine {
     for (let i = 0; i < this.segments.length; i++) {
       const seg = this.segments[i];
       if (seg.action === "skip" || seg.action === "micro_skip") {
+        if (!this.skipAds) continue;
         if (nowMs >= seg.start_ms && nowMs < seg.end_ms) {
           if (this.undoBypassIndex === i) continue; // Bypass once after user taps Undo
           this.lastSkipStartSec = seg.start_ms / 1000;
@@ -258,6 +272,8 @@ export class HushAudioEngine {
           this.undoBypassIndex = null;
         }
       } else if (seg.action === "bleep" || seg.action === "mute" || seg.action === "volume_duck") {
+        if (!this.filterWords) continue;
+        const effectiveAction = this.wordMode === "match" ? seg.action : this.wordMode;
         const inside = nowMs >= seg.start_ms && nowMs < seg.end_ms;
         const upcoming = seg.start_ms >= nowMs && seg.start_ms <= lookaheadMs;
         if (!this._scheduledBleeps.has(i) && (inside || upcoming)) {
@@ -266,7 +282,7 @@ export class HushAudioEngine {
           const remainingMs = inside ? seg.end_ms - nowMs : seg.end_ms - seg.start_ms;
           const durSec = Math.max(0.05, remainingMs / 1000 / rate);
           const startAt = ctxNow + delaySec;
-          const targetGain = seg.action === "volume_duck" ? DUCK_LEVEL : 0.0;
+          const targetGain = effectiveAction === "volume_duck" ? DUCK_LEVEL : 0.0;
 
           if (inside) {
             // Mute immediately if playback started or sought inside a filtered word.
@@ -278,7 +294,7 @@ export class HushAudioEngine {
           this.gainNode.gain.setValueAtTime(targetGain, startAt + Math.max(0, durSec - FADE_SEC));
           this.gainNode.gain.linearRampToValueAtTime(1.0, startAt + durSec);
 
-          if (seg.action === "bleep") {
+          if (effectiveAction === "bleep") {
             const osc = this.ctx.createOscillator();
             const bGain = this.ctx.createGain();
             osc.type = "sine";

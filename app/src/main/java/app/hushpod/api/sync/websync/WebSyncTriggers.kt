@@ -47,7 +47,7 @@ object WebSyncTriggers {
         val changes = merge(
             soon,
             library.createFlow(
-                "podcastSubscription", "playbackQueue",
+                "podcastSubscription", "playbackQueue", "episodeChapter",
                 "station", "station_show", "station_dismissal", "station_detour",
                 emitInitialState = false,
             ).unit(),
@@ -63,10 +63,10 @@ object WebSyncTriggers {
                 settings.hushCast.adAutoSkipClasses,
             ) { values -> values.toList() }.distinctUntilChanged().drop(1).unit(),
         )
-        scope.launch { changes.catch { }.onceSettled(quietMs = 10_000, atMostMs = 60_000, action = syncNow) }
-        // The position is saved every minute while playing. Pausing asks for a sync by itself.
+        scope.launch { changes.catch { }.onceSettled(quietMs = 2_500, atMostMs = 15_000, action = syncNow) }
+        // While listening, sync roughly every 20–60s so switching devices feels immediate.
         val listening = library.createFlow("podcastEpisodePlayState", emitInitialState = false).unit()
-        scope.launch { listening.catch { }.onceSettled(quietMs = 75_000, atMostMs = 5 * 60_000, action = syncNow) }
+        scope.launch { listening.catch { }.onceSettled(quietMs = 20_000, atMostMs = 60_000, action = syncNow) }
     }
 
     /** Asks for a sync in a few seconds, for example after pausing. */
@@ -79,7 +79,7 @@ object WebSyncTriggers {
         val keyStore = WebSyncKeyStore(context)
         if (!keyStore.isOn) return
         start(context)
-        if (System.currentTimeMillis() - keyStore.lastSyncAtMs !in 0..60_000) WebSyncWorker.enqueueNow(context)
+        if (System.currentTimeMillis() - keyStore.lastSyncAtMs !in 0..5_000) WebSyncWorker.enqueueNow(context)
     }
 
     private fun Flow<*>.unit(): Flow<Unit> = map { }

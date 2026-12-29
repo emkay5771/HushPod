@@ -40,8 +40,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -49,10 +51,16 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.hushpod.BuildConfig
 import app.hushpod.KOFI_LINK
 import app.hushpod.R
+import app.hushpod.billing.HushCastBillingGraph
+import app.hushpod.billing.HushCastCloudFeature
+import app.hushpod.billing.HushPodPlusMembershipSheet
+import app.hushpod.billing.HushPodPlusSettingsCard
+import app.hushpod.billing.PaywallSheet
 import app.hushpod.ui.scanner.labelRes
 import app.hushpod.ui.component.common.BackButton
 import app.hushpod.ui.component.common.ExperimentalBadge
@@ -110,6 +118,16 @@ fun SettingsRoute(
     val scope = rememberCoroutineScope()
     val devMode by settingsRepository.hushCast.devMode.collectAsState(initial = false)
     val versionTapCount = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val cloudOffered = HushCastCloudFeature.enabled
+    val entitlementRepo = remember(context, cloudOffered) {
+        if (cloudOffered) HushCastBillingGraph.entitlementRepository(context) else null
+    }
+    val entitlementState = entitlementRepo?.entitlementState?.collectAsStateWithLifecycle()?.value
+    var showMembershipSheet by remember { mutableStateOf(false) }
+    var showPaywallSheet by remember { mutableStateOf(false) }
+    LaunchedEffect(entitlementRepo) {
+        entitlementRepo?.refreshEntitlement()
+    }
 
     Scaffold(
         Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -137,6 +155,21 @@ fun SettingsRoute(
 
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
         ) {
+            if (cloudOffered && entitlementState != null) {
+                item(key = "plus_membership_card") {
+                    HushPodPlusSettingsCard(
+                        entitlement = entitlementState,
+                        onClick = {
+                            if (entitlementState.hasActiveCloudAccess) {
+                                showMembershipSheet = true
+                            } else {
+                                showPaywallSheet = true
+                            }
+                        },
+                        modifier = Modifier.padding(bottom = 14.dp)
+                    )
+                }
+            }
 
             settingsGroup(header = "HushPod", key = "hushcast", spaceAbove = 0.dp) {
                 row { pos ->
@@ -477,6 +510,21 @@ fun SettingsRoute(
                 }
             }
         }
+    }
+
+    if (cloudOffered && entitlementState != null) {
+        HushPodPlusMembershipSheet(
+            visible = showMembershipSheet,
+            entitlement = entitlementState,
+            onDismiss = { showMembershipSheet = false },
+            onOpenPaywall = { showPaywallSheet = true },
+            onOpenWebSync = { onPane(SettingsSynchronizationKey()) },
+            onOpenAppearance = { onPane(SettingsAppearanceKey()) },
+        )
+        PaywallSheet(
+            visible = showPaywallSheet,
+            onDismiss = { showPaywallSheet = false }
+        )
     }
 }
 

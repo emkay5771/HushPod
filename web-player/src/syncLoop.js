@@ -28,9 +28,15 @@ export class SyncLoop {
     this.folders = new Map();
     this.stations = new Map();
     this.queue = [];
+    this.currentEpisode = null;
     this.filterProfile = null;
     this._timer = null;
     this._pulling = null;
+    this._started = false;
+    this._ws = null;
+    this._wsReconnectTimer = null;
+    this._wsBackoffMs = 2000;
+    this._wsOpen = false;
   }
 
   resetState() {
@@ -43,23 +49,99 @@ export class SyncLoop {
     this.folders.clear();
     this.stations.clear();
     this.queue = [];
+    this.currentEpisode = null;
     this.filterProfile = null;
     localStorage.removeItem("hp_last_seq");
     localStorage.removeItem("hp_queue_rev");
   }
 
-  start(intervalMs = 30000) {
+  start(intervalMs = 20000) {
+    this._started = true;
+    this._baseIntervalMs = intervalMs;
     this.pullAll().catch(() => {});
+    this._restartPollTimer();
+    this.connectEvents();
+  }
+
+  _restartPollTimer() {
     if (this._timer) clearInterval(this._timer);
+    if (!this._started) return;
+    // Slow fallback when WebSocket push is connected; faster polling otherwise.
+    const every = this._wsOpen ? 60000 : (this._baseIntervalMs || 20000);
     this._timer = setInterval(() => {
       if (navigator.onLine) this.pullAll().catch(() => {});
-    }, intervalMs);
+    }, every);
   }
 
   stop() {
+    this._started = false;
     if (this._timer) {
       clearInterval(this._timer);
       this._timer = null;
+    }
+    this.disconnectEvents();
+  }
+
+  connectEvents() {
+    if (!this._started || typeof WebSocket === "undefined" || typeof this.api?.getEventsTicket !== "function") return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    if (this._ws && (this._ws.readyState === WebSocket.OPEN || this._ws.readyState === WebSocket.CONNECTING)) return;
+    clearTimeout(this._wsReconnectTimer);
+    this._wsReconnectTimer = null;
+
+    this.api
+      .getEventsTicket()
+      .then(({ data }) => {
+        if (!this._started || !data?.ticket || !this.api?.eventsWsUrl) return;
+        const ws = new WebSocket(this.api.eventsWsUrl(data.ticket));
+        this._ws = ws;
+        ws.addEventListener("open", () => {
+          this._wsOpen = true;
+          this._wsBackoffMs = 2000;
+          this._restartPollTimer();
+        });
+        ws.addEventListener("message", (event) => {
+          try {
+            const msg = JSON.parse(String(event.data || ""));
+            if (msg?.type === "sync") this.pullAll().catch(() => {});
+          } catch {
+            // Ignore non-JSON frames such as "pong".
+          }
+        });
+        const handleClosed = () => {
+          if (this._ws === ws) this._ws = null;
+          if (this._wsOpen) {
+            this._wsOpen = false;
+            this._restartPollTimer();
+          }
+          if (!this._started) return;
+          const wait = this._wsBackoffMs;
+          this._wsBackoffMs = Math.min(30000, this._wsBackoffMs * 2);
+          clearTimeout(this._wsReconnectTimer);
+          this._wsReconnectTimer = setTimeout(() => this.connectEvents(), wait);
+        };
+        ws.addEventListener("close", handleClosed);
+        ws.addEventListener("error", () => {
+          try { ws.close(); } catch {}
+        });
+      })
+      .catch(() => {
+        if (!this._started) return;
+        const wait = this._wsBackoffMs;
+        this._wsBackoffMs = Math.min(30000, this._wsBackoffMs * 2);
+        clearTimeout(this._wsReconnectTimer);
+        this._wsReconnectTimer = setTimeout(() => this.connectEvents(), wait);
+      });
+  }
+
+  disconnectEvents() {
+    clearTimeout(this._wsReconnectTimer);
+    this._wsReconnectTimer = null;
+    this._wsOpen = false;
+    if (this._ws) {
+      const ws = this._ws;
+      this._ws = null;
+      try { ws.close(1000, "stopped"); } catch {}
     }
   }
 
@@ -114,6 +196,7 @@ export class SyncLoop {
       try {
         const parsed = await decryptAndDecompress(this.keys.aesKey, data.payload);
         if (Array.isArray(parsed?.items)) this.queue = parsed.items;
+        this.currentEpisode = parsed?.current && typeof parsed.current === "object" ? parsed.current : null;
       } catch {
         // Never overwrite a newer queue we could not decrypt.
       }
@@ -136,13 +219,17 @@ export class SyncLoop {
   async pushQueueWithReapply(buildNextQueue, maxRetries = 3) {
     if (!this.keys?.aesKey) return false;
     let remoteItems = this.queue;
+    let remoteCurrent = this.currentEpisode;
     let expectedRev = this.queueRevision;
     for (let i = 0; i < maxRetries; i++) {
       const nextItems = buildNextQueue(remoteItems);
-      const encrypted = await compressAndEncrypt(this.keys.aesKey, { items: nextItems });
+      const body = { items: nextItems };
+      if (remoteCurrent) body.current = remoteCurrent;
+      const encrypted = await compressAndEncrypt(this.keys.aesKey, body);
       try {
         const { data } = await this.api.postQueue(expectedRev, encrypted);
         this.queue = nextItems;
+        this.currentEpisode = remoteCurrent;
         this.queueRevision = data.revision;
         localStorage.setItem("hp_queue_rev", String(this.queueRevision));
         this.onStateChange(this.snapshot());
@@ -152,10 +239,12 @@ export class SyncLoop {
           expectedRev = err.data?.revision ?? expectedRev;
           if (err.data?.payload === null) {
             remoteItems = [];
+            remoteCurrent = null;
           } else if (typeof err.data?.payload === "string") {
             try {
               const parsed = await decryptAndDecompress(this.keys.aesKey, err.data.payload);
               remoteItems = Array.isArray(parsed?.items) ? parsed.items : [];
+              remoteCurrent = parsed?.current && typeof parsed.current === "object" ? parsed.current : remoteCurrent;
             } catch {
               return false; // Refuse to overwrite undecryptable newer queue.
             }
@@ -167,6 +256,24 @@ export class SyncLoop {
       }
     }
     return false;
+  }
+
+  async setCurrentEpisode(episode) {
+    if (!episode?.feedUrl || !episode?.guid) return false;
+    const clean = {
+      episodeId: episode.episodeId || "",
+      guid: episode.guid,
+      feedUrl: episode.feedUrl,
+      title: episode.title || "",
+      showTitle: episode.showTitle || "",
+      audioUrl: episode.audioUrl || "",
+      imageUrl: episode.imageUrl || "",
+      durationMs: episode.durationMs || 0,
+      fileSha256: episode.fileSha256 || null,
+      scanned: Boolean(episode.scanned || this.findSegments(episode)),
+    };
+    this.currentEpisode = clean;
+    return this.pushQueueWithReapply((items) => items);
   }
 
   /**
@@ -231,6 +338,7 @@ export class SyncLoop {
     return {
       subscriptions: Array.from(this.subscriptions.values()),
       queue: this.queue,
+      currentEpisode: this.currentEpisode,
       playback: Array.from(this.playback.values()),
       folders: inOrder(this.folders),
       stations: inOrder(this.stations),

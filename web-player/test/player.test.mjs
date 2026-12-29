@@ -191,15 +191,79 @@ test("the position is saved in the phone's time, and used when the episode is op
   assert.equal(seen.saved.length, 0);
 
   await controller.play();
-  tick(31_000);
+  tick(16_000);
   audio.at(98);
   assert.equal(seen.saved.length, 1);
   assert.equal(seen.saved[0].positionMs, 91_000);
   assert.equal(seen.saved[0].approximate, false);
   audio.at(120);
-  assert.equal(seen.saved.length, 1, "saves every 30 seconds, not every tick");
+  assert.equal(seen.saved.length, 1, "saves every 15 seconds, not every tick");
   audio.pause();
   assert.equal(seen.saved.at(-1).positionMs, 113_000);
+});
+
+test("filter toggles turn ad skips and word filtering off/on and override word mode", async () => {
+  const audio = new FakeAudio();
+  const skipped = [];
+  const engine = new HushAudioEngine(audio, { onSkip: (s) => skipped.push(s) });
+  engines.push(engine);
+  engine.setEpisode(
+    matched("blob:a", {
+      segments: [
+        { start_ms: 1000, end_ms: 1500, action: "bleep", label: "word" },
+        { start_ms: 5000, end_ms: 15000, action: "skip", label: "sponsor_ad" },
+      ],
+    })
+  );
+  await engine.play();
+
+  // Turn off word filtering -> no bleep tone scheduled.
+  engine.setFilterPrefs({ filterWords: false });
+  engine.resetSchedule();
+  FakeAudioContext.last.tones.length = 0;
+  audio.at(0.9);
+  assert.equal(FakeAudioContext.last.tones.length, 0);
+
+  // Turn word filtering back on in mute mode -> silenced, no bleep oscillator.
+  engine.setFilterPrefs({ filterWords: true, wordMode: "mute" });
+  engine.resetSchedule();
+  FakeAudioContext.last.tones.length = 0;
+  audio.at(0.9);
+  assert.equal(FakeAudioContext.last.tones.length, 0);
+  assert.ok(engine.gainNode.gain.events.some(([value]) => value === 0));
+
+  // Turn off ad skipping -> seeking inside ad does not jump.
+  engine.setFilterPrefs({ skipAds: false });
+  audio.at(6.0);
+  assert.equal(skipped.length, 0);
+  assert.equal(audio.currentTime, 6.0);
+
+  // Turn ad skipping back on -> immediately skips from current position inside ad to end.
+  engine.setFilterPrefs({ skipAds: true });
+  assert.equal(skipped.length, 1);
+  assert.equal(audio.currentTime, 15.0);
+  engine.pause();
+});
+
+test("syncRemotePosition moves paused player only for newer remote positions", async () => {
+  const { audio, controller } = setup({ a: matched("blob:a") }, { playback: { positionMs: 30_000, played: false, listenedAt: 1000 } });
+  await controller.open(A);
+  audio.ready(600);
+  assert.equal(audio.currentTime, 30);
+
+  // Older timestamp ignored.
+  assert.equal(controller.syncRemotePosition({ positionMs: 120_000, played: false, listenedAt: 900 }), null);
+  assert.equal(audio.currentTime, 30);
+
+  // Newer timestamp moves paused player.
+  const moved = controller.syncRemotePosition({ positionMs: 120_000, played: false, listenedAt: 2000 });
+  assert.deepEqual(moved, { seconds: 120 });
+  assert.equal(audio.currentTime, 120);
+
+  // While playing, never interrupt local playback.
+  await controller.play();
+  assert.equal(controller.syncRemotePosition({ positionMs: 300_000, played: false, listenedAt: 5000 }), null);
+  assert.equal(audio.currentTime, 120);
 });
 
 test("a finished episode is marked played", async () => {

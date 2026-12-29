@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HushPod Web</title>
   <meta name="theme-color" content="#151a26" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; media-src 'self' https: blob:; connect-src 'self' https://api.hushpod.app https:; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; media-src 'self' https: blob:; connect-src 'self' https://api.hushpod.app https: wss:; object-src 'none'; base-uri 'self';" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="preload" href="./fonts/google_sans_flex.woff2" as="font" type="font/woff2" crossorigin />
@@ -128,10 +128,13 @@
     .rail { gap: 18px; border-right: 1px solid var(--border); }
     .side { gap: 10px; border-left: 1px solid var(--border); }
     .no-side .side { display: none; }
-    .sync-card { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; font-size: 12.5px; line-height: 1.4; }
-    .sync-card div { min-width: 0; }
+    .sync-card { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; font-size: 12.5px; line-height: 1.4; }
+    .sync-card div { min-width: 0; flex: 1; }
     .sync-card strong, .sync-card span { display: block; }
     .sync-card span { color: var(--muted); font-size: 11.5px; }
+    .sync-refresh { width: 30px; height: 30px; color: var(--muted); }
+    .sync-refresh svg { width: 16px; height: 16px; }
+    .sync-refresh.spinning svg { animation: spin 0.8s linear infinite; }
     .dot { width: 8px; height: 8px; margin-left: 4px; flex-shrink: 0; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 4px color-mix(in srgb, var(--muted) 20%, transparent); transition: background 0.3s, box-shadow 0.3s; }
     .dot.ok { background: #34d399; box-shadow: 0 0 0 4px color-mix(in srgb, #34d399 20%, transparent); }
     .nav { display: flex; flex-direction: column; gap: 3px; }
@@ -281,6 +284,27 @@
     .seg.skip { background: color-mix(in srgb, var(--skip-bar) 36%, transparent); border: solid var(--skip-bar); border-width: 0 2px; }
     .seg.word { background: color-mix(in srgb, var(--word-bar) 72%, transparent); }
     .seg.mark { background: color-mix(in srgb, var(--mark-bar) 32%, transparent); border: dashed var(--mark-bar); border-width: 0 1px; }
+    .seg.off { opacity: 0.22; }
+    .filter-bar { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .filter-bar .label { color: var(--muted); font-size: 12px; font-weight: 600; margin-right: 4px; }
+    .pill-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--low); border: 1px solid var(--border); color: var(--muted); transition: background 0.15s, color 0.15s, border-color 0.15s; }
+    .pill-toggle:hover { background: var(--mid); color: var(--fg); }
+    .pill-toggle[aria-pressed="true"] { background: var(--ok-bg); color: var(--ok-fg); border-color: transparent; }
+    .pill-toggle[aria-pressed="true"] i { background: var(--ok-fg); }
+    .pill-toggle i { width: 7px; height: 7px; border-radius: 50%; background: var(--outline); }
+    .filter-bar select { padding: 5px 8px; font-size: 12px; border-radius: 999px; }
+    .current-box { margin-bottom: 14px; }
+    .current-box .label { font-size: 11.5px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 4px 6px; }
+    .transcript-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .transcript-head h2 { margin: 0; }
+    .transcript-head .tools { gap: 8px; }
+    .transcript-head .input { width: 200px; padding: 7px 12px; font-size: 12.5px; }
+    .transcript-head .btn[aria-pressed="true"] { background: var(--accent-box); border-color: transparent; color: var(--on-accent-box); }
+    .transcript-list { max-height: 360px; margin: 0 -10px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+    .cue { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 8px 10px; border-radius: 10px; font-size: 13.5px; line-height: 1.5; text-align: left; color: var(--muted); }
+    .cue:hover { background: var(--mid); color: var(--fg); }
+    .cue.now { background: var(--accent-box); color: var(--on-accent-box); font-weight: 500; }
+    .cue .time { min-width: 46px; flex-shrink: 0; color: var(--accent); }
     .chap-tick { position: absolute; top: 0; bottom: 0; width: 1.5px; margin-left: -0.75px; background: color-mix(in srgb, var(--fg) 26%, transparent); pointer-events: none; z-index: 1; }
     .shortcut-list { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 6px; }
     .shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13.5px; }
@@ -515,6 +539,7 @@
       <div class="sync-card">
         <span class="dot" id="syncDot"></span>
         <div><strong class="cut" id="syncLabel"></strong><span class="cut" id="syncSub">Connecting…</span></div>
+        <button class="icon-btn sync-refresh" id="syncNowBtn" type="button" title="Sync now" aria-label="Sync now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button>
       </div>
       <nav class="nav" aria-label="Main">
         <button class="nav-item" data-tab="player">Now Playing</button>
@@ -582,6 +607,17 @@
               </div>
               <div class="legend" id="legend"></div>
             </div>
+            <div class="filter-bar" id="filterBar" hidden>
+              <span class="label">Filters</span>
+              <button class="pill-toggle" id="toggleSkipAds" type="button" aria-pressed="true"><i aria-hidden="true"></i><span>Skip ads</span></button>
+              <button class="pill-toggle" id="toggleFilterWords" type="button" aria-pressed="true"><i aria-hidden="true"></i><span>Filter words</span></button>
+              <select id="wordModeSelect" aria-label="Word filter style" title="Word filter style">
+                <option value="match">Phone setting</option>
+                <option value="bleep">Bleep</option>
+                <option value="mute">Mute</option>
+                <option value="volume_duck">Lower volume</option>
+              </select>
+            </div>
           </section>
           <div class="split" id="episodeInfo">
             <section class="card" id="chaptersCard" hidden>
@@ -594,6 +630,16 @@
               <button class="link" id="notesMore" type="button">Show more</button>
             </section>
           </div>
+          <section class="card" id="transcriptCard" hidden>
+            <div class="transcript-head">
+              <h2>Transcript</h2>
+              <div class="tools">
+                <input class="input" id="transcriptSearch" type="search" placeholder="Search transcript" aria-label="Search transcript" />
+                <button class="btn" id="transcriptFollowBtn" type="button" aria-pressed="true">Follow</button>
+              </div>
+            </div>
+            <div class="transcript-list" id="transcriptList"></div>
+          </section>
           <details class="card filtered" id="filtered" hidden>
             <summary><span id="filteredTitle"></span><span class="sub" id="filteredHint"></span></summary>
             <div class="filtered-list" id="filteredList"></div>
@@ -603,6 +649,7 @@
 
       <div class="tab-panel active" id="tab-queue">
         <div class="page-head"><div><h1>Up Next</h1><p class="sub" id="queueTotal"></p></div></div>
+        <div class="current-box" id="currentPlayingBox" hidden></div>
         <div class="list" id="queueList"></div>
       </div>
 
@@ -698,6 +745,7 @@
       <p class="status" id="deviceNote" role="status"></p>
       <div class="dialog-actions" style="margin-top:8px;">
         <button class="btn danger" type="button" id="unlinkBtn">Unlink</button>
+        <button class="btn" type="button" id="dialogSyncBtn">Sync now</button>
         <button class="btn" type="button" data-close>Cancel</button>
         <button class="btn primary" type="submit">Save</button>
       </div>
