@@ -5,6 +5,8 @@ import { browserToPhoneMs, phoneToBrowserMs } from "./alignment.js";
 import { loadEpisode } from "./episodeLoader.js";
 
 const SAVE_EVERY_MS = 15_000;
+/** R2 signed URLs last 15 minutes; renew proactively before resuming if older than 12 minutes. */
+const SIGNED_URL_REFRESH_MS = 12 * 60 * 1000;
 /** Played to within this much of the end counts as finished. */
 const FINISHED_MARGIN_MS = 5_000;
 
@@ -33,6 +35,7 @@ export class PlayerController {
     this._lastSavedAt = 0;
     this._lastSavedMs = -1;
     this._lastSyncedListenedAt = 0;
+    this._signedAt = 0;
     this._renewed = false;
 
     const audio = engine.audio;
@@ -67,6 +70,7 @@ export class PlayerController {
     this.loaded = null;
     this.episode = episode;
     this._renewed = false;
+    this._signedAt = 0;
     this._lastSavedMs = -1;
     this._lastSyncedListenedAt = 0;
     const abort = new AbortController();
@@ -101,6 +105,7 @@ export class PlayerController {
     }
 
     this.loaded = result;
+    if (result.kind === "signed") this._signedAt = this.now();
     this.engine.setEpisode({ src: result.src, segments: result.segments, state: result.state, ...about });
     this._resume();
     const ready = result.state === "matched" || this.playsUnfiltered;
@@ -135,6 +140,10 @@ export class PlayerController {
 
   async play({ userChoseUnfiltered = this.playsUnfiltered } = {}) {
     const episode = this.episode;
+    if (this.loaded?.kind === "signed" && this._signedAt > 0 && this.now() - this._signedAt >= SIGNED_URL_REFRESH_MS) {
+      await this._renewSignedUrl(this.engine.audio.currentTime || this.engine.lastTimeSec);
+      if (episode !== this.episode) return false;
+    }
     try {
       const started = await this.engine.play({ userChoseUnfiltered });
       if (started || episode !== this.episode) return started;
@@ -152,16 +161,14 @@ export class PlayerController {
     }
   }
 
-  /** The cloud's link lasts 15 minutes. Gets a new one and carries on, once per link. */
-  async handleAudioError() {
-    if (this.loaded?.kind !== "signed" || this._renewed || !this.episode) return false;
+  async _renewSignedUrl(atSec) {
+    if (this.loaded?.kind !== "signed" || !this.episode) return false;
     const { episode, loaded } = this;
-    this._renewed = true;
-    const at = this.engine.lastTimeSec;
     const url = await this.api
       .getSignedAudioUrl(this.sync?.findSegments(episode)?.file_sha256)
       .catch(() => null);
     if (!url || episode !== this.episode || loaded !== this.loaded) return false;
+    this._signedAt = this.now();
     this.engine.setEpisode({
       src: url,
       segments: loaded.segments,
@@ -170,7 +177,16 @@ export class PlayerController {
       artist: episode.showTitle || "",
       artwork: episode.imageUrl || "",
     });
-    this.engine.startAt(at);
+    this.engine.startAt(atSec);
+    return true;
+  }
+
+  /** The cloud's link lasts 15 minutes. Gets a new one and carries on, once per link. */
+  async handleAudioError() {
+    if (this.loaded?.kind !== "signed" || this._renewed || !this.episode) return false;
+    this._renewed = true;
+    const renewed = await this._renewSignedUrl(this.engine.lastTimeSec);
+    if (!renewed) return false;
     const started = await this.play();
     // It worked, so the next link that runs out may be renewed too.
     if (started) this._renewed = false;

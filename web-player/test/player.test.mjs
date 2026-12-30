@@ -292,6 +292,21 @@ test("a cloud link that ran out is replaced, and playback carries on where it wa
   assert.equal(seen.state, "matched");
 });
 
+test("resuming a cloud link after 12 minutes proactively renews it at the current position", async () => {
+  const { audio, controller, tick, seen } = setup({ a: matched("https://r2.example/old-link", { kind: "signed" }) });
+  await controller.open(A);
+  audio.ready(3600);
+  audio.at(69);
+  tick(13 * 60 * 1000);
+  const started = await controller.play();
+  audio.ready(3600);
+  assert.equal(started, true);
+  assert.equal(audio.src, "https://r2.example/new-link");
+  assert.equal(audio.currentTime, 69);
+  assert.equal(audio.paused, false);
+  assert.equal(seen.state, "matched");
+});
+
 test("the volume and mute cover the bleeps too, not only the show", async () => {
   const engine = new HushAudioEngine(new FakeAudio());
   engine.setVolume(0.4); // Set before anything has played.
