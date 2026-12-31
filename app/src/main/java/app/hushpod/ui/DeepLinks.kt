@@ -15,6 +15,7 @@ sealed class DeepLink {
 
     open val detailPaneKey: DetailPaneKey? = null
     open val showMediaPlayerBottomSheet: Boolean = false
+    open val showCloudHours: Boolean = false
 
     @Serializable
     class OpenPodcast(
@@ -45,6 +46,15 @@ sealed class DeepLink {
             get() = Home
 
         override val showMediaPlayerBottomSheet: Boolean
+            get() = true
+    }
+
+    @Serializable
+    class OpenCloudHours() : DeepLink() {
+        override val route: NavKey
+            get() = Home
+
+        override val showCloudHours: Boolean
             get() = true
     }
 }

@@ -135,11 +135,8 @@
     <string name="filter_new_auto">Otomatik</string>
     <string name="filter_new_skip">Filtreleme</string>
     <string name="filter_files_header">Filtre dosyaları</string>
-    <string name="filter_files_label">Filtre dosyaları (yaklaşık 520 MB)</string>
-    <string name="filter_files_ready_short">Hazır (%1$d MB)</string>
     <string name="filter_files_optional_computer">Yalnızca bilgisayarınız olmadan filtrelemek için gerekir.</string>
     <string name="filter_files_optional_cloud">Yalnızca bulut olmadan filtrelemek için gerekir.</string>
-    <string name="filter_files_missing">İndirilmedi</string>
     <string name="filter_files_ready">Hazır. Bu telefonda çalışır ve %1$d MB yer kaplar.</string>
     <string name="filter_files_faster">Hazır; daha hızlı bir sürüm de çıktı. 10 kata kadar daha hızlı filtreleyebilir.</string>
     <string name="filter_files_offer">Bu telefonda filtrelemek için Wi-Fi üzerinden bir kez yaklaşık %1$s indirin.</string>

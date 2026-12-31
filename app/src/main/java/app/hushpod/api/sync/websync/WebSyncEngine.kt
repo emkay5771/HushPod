@@ -35,6 +35,19 @@ interface WebSyncLocal {
     suspend fun apply(type: String, rawKey: String, payload: JSONObject, deleted: Boolean): Applied
     /** The phone's current episode and when it was last playing here. */
     suspend fun currentEpisode(): CurrentEpisode? = null
+    /** When anything last played on this phone. */
+    suspend fun lastPlayedAtMs(): Long
+    /** Now Playing can't be changed: the phone is playing, or it has a station or playlist on. */
+    suspend fun isBusy(): Boolean
+    /** Looks for an episode from another device, also in its feed. False when it can't be found right now. */
+    suspend fun find(item: SyncQueueItem): Boolean
+    /** Puts an episode another device played in Now Playing, paused. False when that's not possible right now. */
+    suspend fun showPaused(item: SyncQueueItem): Boolean
+    /**
+     * Another device finished an episode at [atMs]. If it's still in Now Playing here, Up Next moves on, paused.
+     * False when that's not possible right now.
+     */
+    suspend fun dropFinished(atMs: Long): Boolean
     suspend fun queue(): List<SyncQueueItem>
     suspend fun replaceQueue(expected: List<String>, items: List<SyncQueueItem>): QueueSaved
 }
@@ -116,7 +129,7 @@ class WebSyncEngine(
         val hash = if (record.deleted) DELETED else WebSyncCrypto.sha256Hex(record.json)
     }
 
-    private suspend fun applyInbox() {
+    private suspend fun applyInbox(isDue: (Incoming) -> Boolean = { it.record.nextTryMs <= nowMs() }) {
         val waiting = state.inbox.toList().mapNotNull { (inboxId, record) ->
             val payload = runCatching { JSONObject(record.json) }.getOrNull()
             val rawKey = payload?.let { WebSyncRecords.rawKeyOf(record.type, it) }
@@ -128,7 +141,7 @@ class WebSyncEngine(
                 state.inbox.remove(inboxId)
                 null
             } else {
-                item.takeIf { record.nextTryMs <= nowMs() }
+                item.takeIf(isDue)
             }
         }.sortedBy { it.record.type != WebSyncRecords.SUBSCRIPTION } // a show before its episodes
         if (waiting.isEmpty()) {
@@ -294,7 +307,35 @@ class WebSyncEngine(
         return out
     }
 
+    /**
+     * Another device played or finished something after this phone last played, so Now Playing follows it, as
+     * long as nothing is playing here. Returns the episode it now shows, if that's a different one.
+     */
+    private suspend fun followOtherDevice(item: SyncQueueItem?, atMs: Long): String? {
+        if (atMs <= state.followedAtMs || local.lastPlayedAtMs() >= atMs || local.isBusy()) return null
+        var shown: String? = null
+        if (item == null) {
+            if (!local.dropFinished(atMs)) return null
+        } else if (local.currentEpisode()?.item?.key != item.key) {
+            if (state.followMissingAtMs == atMs && nowMs() < state.followRetryMs) return null
+            if (!local.find(item)) {
+                state.followMissingAtMs = atMs
+                state.followRetryMs = nowMs() + FIRST_RETRY_MS
+                store.save(state)
+                return null
+            }
+            // Where it was left can have arrived before the phone knew the episode.
+            applyInbox { it.record.type == WebSyncRecords.PLAYBACK && it.rawKey == item.key }
+            if (!local.showPaused(item)) return null
+            shown = item.key
+        }
+        state.followedAtMs = atMs
+        store.save(state)
+        return shown
+    }
+
     private suspend fun syncQueue(): Outcome {
+        var shown: String? = null
         repeat(QUEUE_TRIES) {
             val res = remote.getQueue()
             if (!res.isSuccess) return outcomeOf(res.code)
@@ -311,6 +352,7 @@ class WebSyncEngine(
             val remoteItems = remoteQueueObj?.optJSONArray("items")?.objects().orEmpty().mapNotNull(SyncQueueItem::parse)
             val remoteCurrent = remoteQueueObj?.optJSONObject("current")?.toString()
             val remoteCurrentAt = remoteQueueObj?.optLong("currentAt") ?: 0L
+            followOtherDevice(remoteQueueObj?.optJSONObject("current")?.let(SyncQueueItem::parse), remoteCurrentAt)?.let { shown = it }
 
             // The device that played last decides, also when it finished the episode and left nothing.
             val phoneCurrent = local.currentEpisode()?.takeIf { it.playedAtMs >= remoteCurrentAt }
@@ -326,7 +368,8 @@ class WebSyncEngine(
                 val inLocal = localKeys.toSet()
                 QueueMerge.weave(localKeys, baseKeys.filter { it in inLocal || it in missing })
             }
-            val merged = QueueMerge.merge(baseKeys, wanted, remoteItems.map { it.key })
+            // What has just moved to Now Playing isn't also coming up.
+            val merged = QueueMerge.merge(baseKeys, wanted, remoteItems.map { it.key }).filter { it != shown }
 
             val byKey = LinkedHashMap<String, SyncQueueItem>()
             (state.queueBase + remoteItems + localItems).forEach { byKey[it.key] = it } // the phone's own details win

@@ -22,12 +22,14 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.dsp.ReadinessBadge
+import app.hushpod.automute.engine.EpisodeAudio
 import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.pipeline.AutoMuteAnalyzer
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.storage.EpisodeAnalysisStatusEntity
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -60,17 +62,17 @@ class EpisodeAnalysisWorker(
         }.getOrDefault(MuteActionMode.HARD_SILENCE)
 
         val db = AutoMuteDatabase.getInstance(applicationContext)
-        val audioFile = File(audioPath)
+        val audio = EpisodeAudio.of(applicationContext, audioPath)
         val displayTitle = episodeTitle.ifBlank { "Filtering an episode" }
         val note = inputData.getString(KEY_NOTE)?.takeIf { it.isNotBlank() }
         val notificationId = NOTIFICATION_ID_BASE + (episodeId.hashCode() and 0x0FFF)
 
         if (inputData.getBoolean(KEY_REALIGN_ONLY, false)) {
-            if (!audioFile.exists()) return Result.success()
-            return analysisSemaphore.withPermit { runRealign(db, episodeId, audioFile, actionMode) }
+            if (!audio.exists()) return Result.success()
+            return analysisSemaphore.withPermit { runRealign(db, episodeId, audio, actionMode) }
         }
 
-        if (!audioFile.exists()) {
+        if (!audio.exists()) {
             db.dao().upsertStatus(
                 EpisodeAnalysisStatusEntity(
                     episodeId = episodeId,
@@ -78,21 +80,29 @@ class EpisodeAnalysisWorker(
                     badge = ReadinessBadge.NOT_PROCESSED.name,
                     progressPercent = 0,
                     stageLabel = "Audio not downloaded",
-                    errorMessage = null
+                    // A file in the user's own folder can't be downloaded again, so this is an error to them.
+                    errorMessage = if (audio.isContent) "The file can't be opened" else null
                 )
             )
             deleteStagedTranscriptFile(inputData)
+            tellEnded(episodeId)
             return Result.failure()
         }
 
+        inputData.getString(KEY_AFTER)?.let { first ->
+            WorkManager.getInstance(applicationContext).getWorkInfosForUniqueWorkFlow(uniqueWorkName(first))
+                .first { infos -> infos.all { it.state.isFinished } }
+        }
+
         return analysisSemaphore.withPermit {
+            makingWayFor.remove(episodeId)
             queuedBehind = countQueuedBehind()
             runCatching {
                 setForeground(createForegroundInfo(notificationId, displayTitle, note ?: "Filtering…", 0))
             }
 
             val analyzer = AutoMuteAnalyzer(applicationContext, db)
-            android.util.Log.i("HushCastPerf", "Worker start: ep=$episodeId quick=$quickMode bytes=${audioFile.length()}")
+            android.util.Log.i("HushCastPerf", "Worker start: ep=$episodeId quick=$quickMode bytes=${audio.length()}")
 
             var lastNotifPct = 0
             var lastNotifStage = ""
@@ -101,7 +111,7 @@ class EpisodeAnalysisWorker(
             try {
                 analyzer.analyzeEpisode(
                     episodeId = episodeId,
-                    audioFile = audioFile,
+                    audio = audio,
                     knownSha256 = knownSha256,
                     quickWordMuteOnly = quickMode,
                     feedTranscriptRaw = feedTranscriptRaw,
@@ -133,11 +143,13 @@ class EpisodeAnalysisWorker(
                 android.util.Log.i("HushCastPerf", "Worker success: ep=$episodeId")
                 analysisCompletedEvents.tryEmit(episodeId)
                 deleteStagedTranscriptFile(inputData)
+                tellEnded(episodeId)
                 Result.success()
             } catch (c: CancellationException) {
+                val makingWay = makingWayFor.remove(episodeId)
                 val reason = if (Build.VERSION.SDK_INT >= 31) stopReason else WorkInfo.STOP_REASON_NOT_STOPPED
                 val reasonLabel = stopReasonName(reason)
-                val isPausedBySystem = reason == WorkInfo.STOP_REASON_CONSTRAINT_CHARGING ||
+                val isPausedBySystem = makingWay || reason == WorkInfo.STOP_REASON_CONSTRAINT_CHARGING ||
                     reason == WorkInfo.STOP_REASON_TIMEOUT ||
                     reason == WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT ||
                     reason == WorkInfo.STOP_REASON_QUOTA ||
@@ -188,16 +200,22 @@ class EpisodeAnalysisWorker(
                     )
                 )
                 deleteStagedTranscriptFile(inputData)
+                tellEnded(episodeId)
                 Result.failure()
             }
         }
+    }
+
+    private suspend fun tellEnded(episodeId: String) {
+        runCatching { onEpisodeEnded?.invoke(applicationContext, episodeId) }
+            .onFailure { android.util.Log.w("HushCastPerf", "After ep=$episodeId: ${it.message}") }
     }
 
     /** Re-aligns SRT/VTT cues that rules added since analysis match; never touches the badge. */
     private suspend fun runRealign(
         db: AutoMuteDatabase,
         episodeId: String,
-        audioFile: File,
+        audio: EpisodeAudio,
         actionMode: MuteActionMode
     ): Result = try {
         val overrideSettings = inputData.getString(KEY_FILTER_PROFANITY)?.let { rawLevel ->
@@ -211,7 +229,7 @@ class EpisodeAnalysisWorker(
         }
         val n = AutoMuteAnalyzer(applicationContext, db).realignApproximateMatches(
             episodeId = episodeId,
-            audioFile = audioFile,
+            audio = audio,
             defaultActionMode = actionMode,
             overrideSettings = overrideSettings
         )
@@ -374,6 +392,10 @@ class EpisodeAnalysisWorker(
         /** Why the phone is doing this one, in the user's language. Shown instead of the step. */
         const val KEY_NOTE = "note"
 
+        /** The episode that goes first. Android starts everything in the queue at once, in no order. */
+        const val KEY_AFTER = "after"
+        const val AFTER_TAG_PREFIX = "after:"
+
         /** Tag prefix carrying [requestSignature] on every analysis request (R2). */
         internal const val SIGNATURE_TAG_PREFIX = "sig:"
         internal const val CONSTRAINTS_NONE = "none"
@@ -419,6 +441,16 @@ class EpisodeAnalysisWorker(
             WorkInfo.STOP_REASON_DEVICE_STATE -> "device_idle"
             else -> "system_$reason"
         }
+
+        /**
+         * Runs inside the worker once an episode is done or has failed, so what comes next is queued even when the app
+         * isn't open. Not after a stop.
+         */
+        @Volatile
+        var onEpisodeEnded: (suspend (Context, String) -> Unit)? = null
+
+        /** Stopped by the app for something more urgent, which isn't the user's Cancel. */
+        private val makingWayFor = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
         const val ANALYSIS_QUEUE_NAME = "hushcast_analysis_queue"
         private const val NOTIFICATION_ID_BASE = 41001
@@ -511,9 +543,10 @@ class EpisodeAnalysisWorker(
             feedTranscriptRaw: String? = null,
             feedTranscriptMime: String = "",
             force: Boolean = false,
-            note: String? = null
+            note: String? = null,
+            chargingOnly: Boolean = HushCastPrefs.isAnalyzeOnlyWhileCharging(context),
+            after: String? = null
         ) {
-            val chargingOnly = HushCastPrefs.isAnalyzeOnlyWhileCharging(context)
             val transcriptPath = stageTranscriptFile(context, episodeId, feedTranscriptRaw)
             val builder = OneTimeWorkRequestBuilder<EpisodeAnalysisWorker>()
                 .addTag(ANALYSIS_QUEUE_NAME)
@@ -529,9 +562,11 @@ class EpisodeAnalysisWorker(
                         KEY_ACTION_MODE to actionMode.name,
                         KEY_FEED_TRANSCRIPT_PATH to transcriptPath,
                         KEY_FEED_TRANSCRIPT_MIME to feedTranscriptMime,
-                        KEY_NOTE to note
+                        KEY_NOTE to note,
+                        KEY_AFTER to after
                     )
                 )
+            if (after != null) builder.addTag("$AFTER_TAG_PREFIX$after")
             if (chargingOnly) {
                 builder.setConstraints(
                     Constraints.Builder()
@@ -607,6 +642,25 @@ class EpisodeAnalysisWorker(
         }
 
         const val REALIGN_TAG = "hushcast_realign"
+
+        /** Stops [episodeId] so another can go first. What it has done is kept, and it can be queued again any time. */
+        fun makeWay(context: Context, episodeId: String) {
+            val app = context.applicationContext
+            enqueueExecutor.execute {
+                val wm = WorkManager.getInstance(app)
+                makingWayFor += episodeId
+                val running = runCatching { wm.getWorkInfosForUniqueWork(uniqueWorkName(episodeId)).get() }
+                    .getOrDefault(emptyList()).any { it.state == WorkInfo.State.RUNNING }
+                // Never started, so there's nothing for the worker to clear.
+                if (!running) makingWayFor -= episodeId
+                runCatching { wm.cancelUniqueWork(uniqueWorkName(episodeId)).result.get() }
+            }
+        }
+
+        /** Waits until everything asked for so far is in WorkManager's queue, or out of it. Not on the main thread. */
+        fun awaitQueue() {
+            runCatching { enqueueExecutor.submit {}.get(10, TimeUnit.SECONDS) }
+        }
 
         fun cancelEpisode(context: Context, episodeId: String) {
             WorkManager.getInstance(context).cancelUniqueWork(uniqueWorkName(episodeId))

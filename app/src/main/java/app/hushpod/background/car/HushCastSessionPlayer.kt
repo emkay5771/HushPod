@@ -51,6 +51,8 @@ class HushCastSessionPlayer(
     }
 
     private fun clampToCheckedCeiling(targetMs: Long): Long {
+        // In a book the player asks what to do past there (PlaybackService.onSeekInBook).
+        if (app.hushpod.local.LocalAudio.isLocal(HushCastEngineBridge.currentEpisodeId)) return targetMs
         val ceiling = HushCastEngineBridge.checkedAudioCeilingMs
         if (ceiling < 0L || ceiling == Long.MAX_VALUE) return targetMs
         val safeMax = (ceiling - 2_000L).coerceAtLeast(player.currentPosition.coerceAtLeast(0L))

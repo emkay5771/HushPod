@@ -23,7 +23,7 @@ import java.io.FileOutputStream
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Podcast and episode artwork for the car as content:// URIs: Android Auto only loads local artwork
+ * Podcast, episode and folder show artwork for the car as content:// URIs: Android Auto only loads local artwork
  * (content:// or android.resource://), not web addresses.
  *
  * The web address travels in the URI. The first read fetches it through Coil and keeps a copy in
@@ -37,14 +37,14 @@ class CarArtworkProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         if (mode != "r") throw FileNotFoundException("Read only")
         val ctx = context ?: throw FileNotFoundException("No context")
-        val url = urlOf(uri) ?: throw FileNotFoundException("Not an artwork URI")
+        val url = urlOf(ctx, uri) ?: throw FileNotFoundException("Not an artwork URI")
         val file = cachedOrFetched(ctx, url) ?: throw FileNotFoundException("Artwork unavailable")
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
     override fun getType(uri: Uri): String? {
         val ctx = context ?: return null
-        val url = urlOf(uri) ?: return null
+        val url = urlOf(ctx, uri) ?: return null
         val file = cacheFile(ctx, url)
         if (!file.exists()) return null
         val head = ByteArray(4)
@@ -81,23 +81,31 @@ class CarArtworkProvider : ContentProvider() {
         /** The content:// URI for web artwork at [url]; null when [url] isn't an http(s) address. */
         fun uriFor(context: Context, url: String?): Uri? {
             val clean = url?.trim().orEmpty()
+            if (app.hushpod.local.LocalCovers.fileFor(context, clean) != null) return build(context, clean)
             if (!clean.startsWith("https://", ignoreCase = true) && !clean.startsWith("http://", ignoreCase = true)) {
                 return null
             }
-            return Uri.Builder()
+            return build(context, clean)
+        }
+
+        private fun build(context: Context, clean: String): Uri =
+            Uri.Builder()
                 .scheme(ContentResolver.SCHEME_CONTENT)
                 .authority(authority(context))
                 .appendPath(PATH)
                 .appendPath(Base64.encodeToString(clean.toByteArray(Charsets.UTF_8), B64_FLAGS))
                 .build()
-        }
 
-        private fun urlOf(uri: Uri): String? {
+        /** A web address, or the cover of a folder show in HushPod's own storage. No other file is ever given out. */
+        private fun urlOf(context: Context, uri: Uri): String? {
             val segments = uri.pathSegments
             if (segments.size != 2 || segments[0] != PATH) return null
             val url = runCatching { String(Base64.decode(segments[1], B64_FLAGS), Charsets.UTF_8) }.getOrNull()
                 ?: return null
-            return url.takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true) }
+            return url.takeIf {
+                it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true) ||
+                    app.hushpod.local.LocalCovers.fileFor(context, it) != null
+            }
         }
 
         private fun cacheFile(context: Context, url: String): File =

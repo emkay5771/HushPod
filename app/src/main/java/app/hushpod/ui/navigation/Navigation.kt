@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.net.toUri
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -30,6 +31,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.hushpod.api.db.model.PodcastEpisodeModel
 import app.hushpod.ui.DetailPaneKey
+import app.hushpod.ui.local.AddFolderRoute
 import app.hushpod.ui.route.add.AddPodcastRoute
 import app.hushpod.ui.route.content.ContinuePlayingRoute
 import app.hushpod.ui.route.content.LocallyAvailableRoute
@@ -93,6 +95,10 @@ data object Restore : PodiumNavKey(showNavBar = false, showMediaPlayer = false)
 
 @Serializable
 data class OpmlImporting(val initialUri: String? = null) : PodiumNavKey(showNavBar = false, showMediaPlayer = false)
+
+/** Checks a folder from the phone and adds the shows in it. */
+@Serializable
+data class AddFolder(val treeUri: String, val visit: Long) : PodiumNavKey(showNavBar = false, showMediaPlayer = false)
 
 @Serializable
 data object Oobe : PodiumNavKey(showNavBar = false, showMediaPlayer = false)
@@ -324,10 +330,29 @@ fun Navigation(
                 is AddPodcast -> NavEntry(key) {
                     AddPodcastRoute(
                         onOpenPodcast = onClickPodcast,
-                        onImportOpml = { backStack.add(OpmlImporting()) }
+                        onImportOpml = { backStack.add(OpmlImporting()) },
+                        onAddFolder = { backStack.add(AddFolder(it.toString(), System.currentTimeMillis())) }
                     ) {
                         backStack.removeLastOrNull()
                     }
+                }
+
+                is AddFolder -> NavEntry(key) {
+                    val leave = { backStack.removeAll { it is AddFolder || it is AddPodcast } }
+                    AddFolderRoute(
+                        treeUri = key.treeUri.toUri(),
+                        visit = key.visit,
+                        onChooseAgain = {
+                            backStack.removeLastOrNull()
+                            backStack.add(AddFolder(it.toString(), System.currentTimeMillis()))
+                        },
+                        onOpenShow = {
+                            onClickPodcast(it)
+                            leave()
+                        },
+                        onAddedSeveral = { leave() },
+                        onBack = { backStack.removeLastOrNull() }
+                    )
                 }
 
                 is Settings -> NavEntry(key) {

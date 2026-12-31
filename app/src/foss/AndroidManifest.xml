@@ -11,5 +11,20 @@
             android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
             android:exported="false"
             android:theme="@style/Theme.Podium" />
+
+        <!-- "Back to HushPod" on the pages people see after paying on the website -->
+        <activity
+            android:name=".billing.BillingReturnActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hushpod" android:host="billing" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

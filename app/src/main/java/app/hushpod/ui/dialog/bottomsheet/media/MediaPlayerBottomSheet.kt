@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.material.icons.rounded.RemoveModerator
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -152,6 +153,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.hushpod.api.db.model.PodcastEpisodeModel
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.dsp.ReadinessBadge
@@ -169,6 +171,9 @@ import app.hushpod.R
 import androidx.compose.ui.res.stringResource
 import app.hushpod.api.chapters.ResolvedChapter
 import app.hushpod.background.HushCastEngineBridge
+import app.hushpod.billing.HushPodPlusMark
+import app.hushpod.local.LocalAudio
+import app.hushpod.local.isLocal
 import app.hushpod.manager.DownloadManager
 import app.hushpod.ui.component.common.SheetOverscroll
 import app.hushpod.ui.component.common.SwitchableDynamicMaterialExpressiveTheme
@@ -178,6 +183,16 @@ import app.hushpod.ui.component.media.OneTapUndoAdSkipBanner
 import app.hushpod.ui.dialog.ShimmerAsyncImage
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
+import app.hushpod.ui.local.BleepingSheet
+import app.hushpod.ui.local.BookWordsPanel
+import app.hushpod.ui.local.PlayerFilterLine
+import app.hushpod.ui.local.PlayerLocalDetails
+import app.hushpod.ui.local.PlayerLocalPill
+import app.hushpod.ui.local.rememberBookFilter
+import app.hushpod.ui.local.rememberPlaysOriginal
+import app.hushpod.ui.component.plus.PlusCornerBadge
+import app.hushpod.ui.route.settings.pane.rememberPlusAccess
+import app.hushpod.ui.websync.PlusOfferSheet
 import app.hushpod.ui.theme.Typography
 import app.hushpod.ui.vm.MediaPlayerViewModel
 import app.hushpod.ui.vm.SourceTypeState
@@ -280,7 +295,17 @@ fun MediaPlayerBottomSheet(
     val isCastingExternal by HushCastEngineBridge.isCastingExternal.collectAsStateWithLifecycle()
     val sleepTimerMinutes = vm.getSleepTimerState().value
 
-    val muteWindows = remember(muteEntities) { muteEntities.map { it.toDomain() } }
+    // A file from the phone: its words are found, and bleeped or read along with, per show.
+    val isLocal = LocalAudio.isLocal(episodeId)
+    val plusAccess = rememberPlusAccess()
+    val bookFilter = rememberBookFilter(vm.metadataOrigin)
+    val playsOriginal = rememberPlaysOriginal(episodeId)
+    val bleepsBook = isLocal && bookFilter?.show?.bleep == true && !playsOriginal
+    var showPlusForReading by remember { mutableStateOf(false) }
+    // Reading along finds the words on the list too, but nothing is bleeped then.
+    val muteWindows = remember(muteEntities, isLocal, bleepsBook) {
+        if (isLocal && !bleepsBook) emptyList() else muteEntities.map { it.toDomain() }
+    }
     val adWindows = remember(adEntities) { adEntities.map { it.toDomain() } }
     val podcastAdPolicyEntity by remember(vm.metadataOrigin) {
         val origin = vm.metadataOrigin
@@ -300,8 +325,14 @@ fun MediaPlayerBottomSheet(
         runCatching { analysisStatus?.badge?.let { ReadinessBadge.valueOf(it) } }.getOrNull()
             ?: ReadinessBadge.NOT_PROCESSED
     }
-    val isProcessed = shieldBadge == ReadinessBadge.READY || shieldBadge == ReadinessBadge.WORD_MUTE_READY
-    val protectionActive = wordMutingGlobal || adPolicyGlobal == AdPolicyMode.AUTO_SKIP
+    val isProcessed = if (isLocal) bleepsBook
+        else shieldBadge == ReadinessBadge.READY || shieldBadge == ReadinessBadge.WORD_MUTE_READY
+    val protectionActive = isLocal || wordMutingGlobal || adPolicyGlobal == AdPolicyMode.AUTO_SKIP
+    val shieldPercent = when {
+        isLocal -> bookFilter?.percent?.takeIf { bleepsBook && bookFilter.runningId == episodeId }
+        shieldBadge == ReadinessBadge.ANALYZING -> (analysisStatus?.progressPercent ?: 0).coerceIn(0, 100)
+        else -> null
+    }
 
     // S5: File.exists() runs off the main thread.
     val isDownloaded by androidx.compose.runtime.produceState(
@@ -399,7 +430,7 @@ fun MediaPlayerBottomSheet(
     val activeSource = remember(activeSourceRaw) { app.hushpod.background.PlaybackStatePrefs.parseSource(activeSourceRaw) }
     val waitingFilteringEpId by HushCastEngineBridge.waitingForFilteringEpisodeId.collectAsStateWithLifecycle()
     val waitingFilteringError by HushCastEngineBridge.waitingForFilteringErrorFlow.collectAsStateWithLifecycle()
-    val isCheckingCleanAudio = !waitingFilteringEpId.isNullOrBlank() && waitingFilteringEpId == episodeId && waitingFilteringError.isNullOrBlank()
+    val isCheckingCleanAudio = !isLocal && !waitingFilteringEpId.isNullOrBlank() && waitingFilteringEpId == episodeId && waitingFilteringError.isNullOrBlank()
     val scannerStations by remember(appDb, scannerEnabled) {
         if (scannerEnabled) appDb.stations().observeActiveStations()
         else kotlinx.coroutines.flow.flowOf(emptyList())
@@ -494,8 +525,15 @@ fun MediaPlayerBottomSheet(
         // Actions the user never placed come after theirs, Transcript first (T1).
         PlayerToolbarOrder.ordered(configuredToolbarActions, availablePlayerActions)
     }
-    val shortcutActions = remember(orderedAllActions, toolbarVisibleCount) { orderedAllActions.take(toolbarVisibleCount) }
-    val overflowActions = remember(orderedAllActions, toolbarVisibleCount) { orderedAllActions.drop(toolbarVisibleCount) }
+    // A file from the phone has nothing to download. The list itself stays whole for Customize.
+    val shownActions = remember(orderedAllActions, isLocal) {
+        if (!isLocal) orderedAllActions
+        else orderedAllActions - PlayerToolbarAction.DOWNLOAD
+    }
+    val shortcutActions = remember(shownActions, toolbarVisibleCount) { shownActions.take(toolbarVisibleCount) }
+    val overflowActions = remember(shownActions, toolbarVisibleCount) { shownActions.drop(toolbarVisibleCount) }
+    val transcriptLocked = isLocal && plusAccess.locked
+    LaunchedEffect(transcriptLocked) { if (transcriptLocked) showTranscriptOverlay = false }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     fun dismissGracefully(after: () -> Unit = {}) {
@@ -557,8 +595,12 @@ fun MediaPlayerBottomSheet(
             PlayerToolbarAction.SPEED -> showSpeedBottomSheet = true
             PlayerToolbarAction.SLEEP -> showSleepTimerBottomSheet = true
             PlayerToolbarAction.TRANSCRIPT -> {
-                if (isTwoPaneActive) {
+                if (transcriptLocked) {
+                    showPlusForReading = true
+                } else if (isTwoPaneActive) {
                     companionTabKey = "TRANSCRIPT"
+                } else if (isLocal) {
+                    showTranscriptOverlay = true
                 } else {
                     when (val ts = transcriptState) {
                         is TranscriptLoadState.Ready -> showTranscriptOverlay = true
@@ -752,9 +794,9 @@ fun MediaPlayerBottomSheet(
                 } else {
                     stringResource(R.string.scanner_channel_up_next)
                 }
-                val companionTabs = remember(resolvedChapters.isNotEmpty(), upNextLabel) {
+                val companionTabs = remember(resolvedChapters.isNotEmpty(), upNextLabel, transcriptLocked) {
                     buildList {
-                        add("TRANSCRIPT" to "Transcript")
+                        if (!transcriptLocked) add("TRANSCRIPT" to "Transcript")
                         if (resolvedChapters.isNotEmpty()) add("CHAPTERS" to "Chapters")
                         add("NOTES" to "Details")
                         add("UP_NEXT" to upNextLabel)
@@ -1389,6 +1431,7 @@ fun MediaPlayerBottomSheet(
                                                     }
                                                 }
                                             )
+                                            PlayerLocalPill(vm.metadataOrigin)
                                             PlayerStreamingDownloadRow(
                                                 visible = vm.mediaSourceType is SourceTypeState.Streaming && !downloadBannerDismissedForEp && !isDownloaded,
                                                 onDownload = {
@@ -1441,6 +1484,7 @@ fun MediaPlayerBottomSheet(
                                         compact = false,
                                         chapters = resolvedChapters
                                     )
+                                    PlayerFilterLine(bookFilter, episodeId)
                                     Spacer(Modifier.height(8.dp))
                                     PlayerTransportControls(
                                         isPlaying = vm.isPlaying,
@@ -1474,11 +1518,9 @@ fun MediaPlayerBottomSheet(
                                     )
                                     Spacer(Modifier.height(8.dp))
                                     PlayerActionToolbar(
-                                        analysisPercent = if (shieldBadge == ReadinessBadge.ANALYZING) {
-                                            (analysisStatus?.progressPercent ?: 0).coerceIn(0, 100)
-                                        } else {
-                                            null
-                                        },
+                                        isLocal = isLocal,
+                                        transcriptLocked = transcriptLocked,
+                                        analysisPercent = shieldPercent,
                                         shortcutActions = shortcutActions,
                                         isProcessed = isProcessed,
                                         protectionActive = protectionActive,
@@ -1582,14 +1624,15 @@ fun MediaPlayerBottomSheet(
                                                 muteWindows = muteWindows,
                                                 onClose = { companionTabKey = "NOTES" },
                                                 onSeekToMs = { vm.seek(it) },
-                                                onMuteWord = { word -> pendingWordMute = word },
-                                                onShareTxt = { lines ->
+                                                onMuteWord = if (isLocal && !bleepsBook) null else { word -> pendingWordMute = word },
+                                                onShareTxt = if (isLocal) null else { lines ->
                                                     playerVm.shareTranscriptTxt(
                                                         context = context,
                                                         episodeTitle = vm.mediaMetadata?.title?.toString() ?: "Episode",
                                                         lines = lines
                                                     )
                                                 },
+                                                noWords = bookFilter?.let { filter -> { BookWordsPanel(filter, episodeId) } },
                                                 onRetry = { playerVm.retryPublisherTranscript() },
                                                 onProcessNow = { triggerAnalyzeNow() },
                                                 onDownloadNow = { triggerDownloadNow() },
@@ -1630,6 +1673,7 @@ fun MediaPlayerBottomSheet(
                                                 ?: vm.mediaMetadata?.description?.toString()
                                                 ?: ""
                                             PlayerNotesContent(
+                                                localFile = currentEpisodeBundle?.episode?.takeIf { it.isLocal },
                                                 description = desc,
                                                 episodeSummary = episodeSummary,
                                                 constrainReadingWidth = true,
@@ -1732,6 +1776,7 @@ fun MediaPlayerBottomSheet(
                                                         }
                                                     }
                                                 )
+                                                PlayerLocalPill(vm.metadataOrigin)
                                                 PlayerStreamingDownloadRow(
                                                     visible = vm.mediaSourceType is SourceTypeState.Streaming && !downloadBannerDismissedForEp && !isDownloaded,
                                                     onDownload = {
@@ -1799,6 +1844,7 @@ fun MediaPlayerBottomSheet(
                                                     compact = false,
                                                     chapters = resolvedChapters
                                                 )
+                                                PlayerFilterLine(bookFilter, episodeId)
                                                 Spacer(Modifier.height(12.dp))
                                                 PlayerTransportControls(
                                                     isPlaying = vm.isPlaying,
@@ -1911,6 +1957,7 @@ fun MediaPlayerBottomSheet(
                                                         }
                                                     }
                                                 )
+                                                PlayerLocalPill(vm.metadataOrigin, small = true)
                                                 PlayerStreamingDownloadRow(
                                                     visible = vm.mediaSourceType is SourceTypeState.Streaming && !downloadBannerDismissedForEp && !isDownloaded,
                                                     onDownload = {
@@ -1961,6 +2008,7 @@ fun MediaPlayerBottomSheet(
                                                 compact = true,
                                                 chapters = resolvedChapters
                                             )
+                                            PlayerFilterLine(bookFilter, episodeId)
 
                                             PlayerTransportControls(
                                                 isPlaying = vm.isPlaying,
@@ -2190,6 +2238,7 @@ fun MediaPlayerBottomSheet(
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
+                                                PlayerLocalPill(vm.metadataOrigin)
                                                 // Item 14: hidden once the file is on the phone (the stream
                                                 // item is swapped for the file a moment later).
                                                 if (vm.mediaSourceType is SourceTypeState.Streaming && !downloadBannerDismissedForEp && !isDownloaded) {
@@ -2317,14 +2366,15 @@ fun MediaPlayerBottomSheet(
                                                 muteWindows = muteWindows,
                                                 onClose = { showTranscriptOverlay = false },
                                                 onSeekToMs = { vm.seek(it) },
-                                                onMuteWord = { word -> pendingWordMute = word },
-                                                onShareTxt = { lines ->
+                                                onMuteWord = if (isLocal && !bleepsBook) null else { word -> pendingWordMute = word },
+                                                onShareTxt = if (isLocal) null else { lines ->
                                                     playerVm.shareTranscriptTxt(
                                                         context = context,
                                                         episodeTitle = vm.mediaMetadata?.title?.toString() ?: "Episode",
                                                         lines = lines
                                                     )
                                                 },
+                                                noWords = bookFilter?.let { filter -> { BookWordsPanel(filter, episodeId) } },
                                                 onRetry = { playerVm.retryPublisherTranscript() },
                                                 onProcessNow = {
                                                     showTranscriptOverlay = false
@@ -2373,6 +2423,7 @@ fun MediaPlayerBottomSheet(
                                                 chapters = resolvedChapters
                                             )
                                         }
+                                        if (!showTranscriptOverlay) PlayerFilterLine(bookFilter, episodeId, Modifier.padding(top = 4.dp))
 
                                         Spacer(Modifier.height(if (showTranscriptOverlay) 4.dp else 10.dp))
 
@@ -2418,6 +2469,7 @@ fun MediaPlayerBottomSheet(
                                     ?: vm.mediaMetadata?.description?.toString()
                                     ?: ""
                                 PlayerNotesContent(
+                                    localFile = currentEpisodeBundle?.episode?.takeIf { it.isLocal },
                                     description = desc,
                                     episodeSummary = episodeSummary,
                                     constrainReadingWidth = false,
@@ -2502,11 +2554,9 @@ fun MediaPlayerBottomSheet(
                               }
                           ) {
                             PlayerActionToolbar(
-                                analysisPercent = if (shieldBadge == ReadinessBadge.ANALYZING) {
-                                    (analysisStatus?.progressPercent ?: 0).coerceIn(0, 100)
-                                } else {
-                                    null
-                                },
+                                isLocal = isLocal,
+                                transcriptLocked = transcriptLocked,
+                                analysisPercent = shieldPercent,
                                 shortcutActions = shortcutActions,
                                 isProcessed = isProcessed,
                                 protectionActive = protectionActive,
@@ -2640,6 +2690,8 @@ fun MediaPlayerBottomSheet(
     // Bottom sheets & dialogs
     if (showMoreMenu) {
         PlayerMoreActionsSheet(
+            isLocal = isLocal,
+            transcriptLocked = transcriptLocked,
             overflowActions = overflowActions,
             isProcessed = isProcessed,
             protectionActive = protectionActive,
@@ -2767,7 +2819,10 @@ fun MediaPlayerBottomSheet(
         )
     }
 
-    if (showHushCastSheet) {
+    if (showPlusForReading) PlusOfferSheet(onDismiss = { showPlusForReading = false })
+    if (showHushCastSheet && isLocal) {
+        bookFilter?.let { BleepingSheet(it, episodeId, onDismiss = { showHushCastSheet = false }) }
+    } else if (showHushCastSheet) {
         PlayerHushCastSheet(
             episodeId = episodeId,
             episodeTitle = vm.mediaMetadata?.title?.toString() ?: "",
@@ -3491,6 +3546,8 @@ private fun PlayerStreamingDownloadRow(
 
 @Composable
 private fun PlayerNotesContent(
+    /** Set for a file from the phone, which has no show notes. */
+    localFile: PodcastEpisodeModel? = null,
     description: String,
     episodeSummary: String?,
     constrainReadingWidth: Boolean,
@@ -3502,6 +3559,10 @@ private fun PlayerNotesContent(
             .verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.TopCenter
     ) {
+        if (localFile != null) {
+            Box(if (constrainReadingWidth) Modifier.widthIn(max = 680.dp) else Modifier) { PlayerLocalDetails(localFile) }
+            return@Box
+        }
         Column(
             modifier = Modifier
                 .then(if (constrainReadingWidth) Modifier.widthIn(max = 680.dp) else Modifier)
@@ -3726,10 +3787,12 @@ private fun playerToolbarActionIcon(
     isProcessed: Boolean,
     protectionActive: Boolean,
     isFavorite: Boolean,
-    isDownloaded: Boolean
+    isDownloaded: Boolean,
+    isLocal: Boolean
 ) = when (action) {
     PlayerToolbarAction.HUSHCAST, PlayerToolbarAction.ANALYZE ->
-        if (isProcessed && protectionActive) Icons.Rounded.Shield else Icons.Outlined.Shield
+        if (isLocal && !isProcessed) Icons.Rounded.RemoveModerator
+        else if (isProcessed && protectionActive) Icons.Rounded.Shield else Icons.Outlined.Shield
     PlayerToolbarAction.SPEED -> Icons.Filled.Speed
     PlayerToolbarAction.SLEEP -> Icons.Filled.Bedtime
     PlayerToolbarAction.TRANSCRIPT -> Icons.Rounded.Subtitles
@@ -3741,7 +3804,18 @@ private fun playerToolbarActionIcon(
 }
 
 @Composable
+private fun PlayerToolbarAction.uiLabel(isLocal: Boolean, bleeps: Boolean): String =
+    if (isLocal && (this == PlayerToolbarAction.HUSHCAST || this == PlayerToolbarAction.ANALYZE)) {
+        stringResource(if (bleeps) R.string.local_filter_on else R.string.local_filter_off)
+    } else {
+        uiLabel()
+    }
+
+@Composable
 private fun PlayerActionToolbar(
+    isLocal: Boolean,
+    /** The transcript comes with Plus, which this listener doesn't have. */
+    transcriptLocked: Boolean,
     /** Processing progress while the episode is being analyzed, drawn as a ring on the HushPod icon (R16). */
     analysisPercent: Int?,
     shortcutActions: List<PlayerToolbarAction>,
@@ -3777,10 +3851,12 @@ private fun PlayerActionToolbar(
                 isProcessed = isProcessed,
                 protectionActive = protectionActive,
                 isFavorite = isFavorite,
-                isDownloaded = isDownloaded
+                isDownloaded = isDownloaded,
+                isLocal = isLocal
             )
 
-            val isTranscriptUnavailable = !isTwoPane && action == PlayerToolbarAction.TRANSCRIPT &&
+            val needsPlus = transcriptLocked && action == PlayerToolbarAction.TRANSCRIPT
+            val isTranscriptUnavailable = !isTwoPane && !needsPlus && action == PlayerToolbarAction.TRANSCRIPT &&
                 transcriptState !is TranscriptLoadState.Ready
             val alpha = if (isTranscriptUnavailable) 0.40f else 1f
 
@@ -3795,7 +3871,8 @@ private fun PlayerActionToolbar(
                     ) {
                         Icon(
                             imageVector = icon,
-                            contentDescription = action.uiLabel(),
+                            contentDescription = if (needsPlus) stringResource(R.string.local_filter_transcript_plus)
+                                else action.uiLabel(isLocal, bleeps = isProcessed),
                             tint = when {
                                 isTwoPane && action == PlayerToolbarAction.TRANSCRIPT && isTranscriptTabSelected ->
                                     MaterialTheme.colorScheme.primary
@@ -3806,6 +3883,10 @@ private fun PlayerActionToolbar(
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                             }
                         )
+                    }
+
+                    if (needsPlus) {
+                        PlusCornerBadge(Modifier.align(Alignment.TopEnd).padding(4.dp).clearAndSetSemantics { })
                     }
 
                     if ((action == PlayerToolbarAction.HUSHCAST || action == PlayerToolbarAction.ANALYZE) && analysisPercent != null) {
@@ -3847,6 +3928,8 @@ private fun PlayerActionToolbar(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PlayerMoreActionsSheet(
+    isLocal: Boolean,
+    transcriptLocked: Boolean,
     overflowActions: List<PlayerToolbarAction>,
     isProcessed: Boolean,
     protectionActive: Boolean,
@@ -3897,12 +3980,18 @@ private fun PlayerMoreActionsSheet(
                                 isProcessed = isProcessed,
                                 protectionActive = protectionActive,
                                 isFavorite = isFavorite,
-                                isDownloaded = isDownloaded
+                                isDownloaded = isDownloaded,
+                                isLocal = isLocal
                             ),
                             contentDescription = null
                         )
                     },
-                    content = { Text(action.uiLabel()) },
+                    content = { Text(action.uiLabel(isLocal, bleeps = isProcessed)) },
+                    trailingContent = if (transcriptLocked && action == PlayerToolbarAction.TRANSCRIPT) {
+                        { HushPodPlusMark(size = 16.dp) }
+                    } else {
+                        null
+                    },
                     modifier = if (overflowActions.size == 1) {
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                     } else {

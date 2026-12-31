@@ -11,6 +11,7 @@ import app.hushpod.automute.engine.ChapterGenerator
 import app.hushpod.automute.engine.CpuTopology
 import app.hushpod.automute.engine.Decoder
 import app.hushpod.automute.engine.Embedder
+import app.hushpod.automute.engine.EpisodeAudio
 import app.hushpod.automute.engine.FrameExtractor
 import app.hushpod.automute.engine.Frames
 import app.hushpod.automute.engine.HushCastPrefs
@@ -43,10 +44,10 @@ import app.hushpod.automute.transcript.DaiRetimer
 import app.hushpod.automute.transcript.TranscriptParser
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.io.File
 import java.util.concurrent.CancellationException
 
 data class AnalysisProgress(
@@ -83,7 +84,7 @@ class AutoMuteAnalyzer(
 
     suspend fun analyzeEpisode(
         episodeId: String,
-        audioFile: File,
+        audio: EpisodeAudio,
         knownSha256: String? = null,
         quickWordMuteOnly: Boolean = false,
         feedTranscriptRaw: String? = null,
@@ -100,7 +101,7 @@ class AutoMuteAnalyzer(
         try {
             return withContext(CpuTopology.analysisDispatcher) {
                 runPipeline(
-                    episodeId, audioFile, knownSha256, quickWordMuteOnly, feedTranscriptRaw,
+                    episodeId, audio, knownSha256, quickWordMuteOnly, feedTranscriptRaw,
                     feedTranscriptMime, resolvedPrePad, resolvedPostPad, defaultActionMode, onProgress
                 ) { stage = it }
             }
@@ -114,7 +115,7 @@ class AutoMuteAnalyzer(
 
     private suspend fun runPipeline(
         episodeId: String,
-        audioFile: File,
+        audio: EpisodeAudio,
         knownSha256: String?,
         quickWordMuteOnly: Boolean,
         feedTranscriptRaw: String?,
@@ -187,7 +188,7 @@ class AutoMuteAnalyzer(
         val effectiveQuickWordMuteOnly = quickWordMuteOnly || !modelManager.areAdModelsReady()
         pruneOrphanCheckpointsOnce()
 
-        val sha256 = knownSha256?.takeIf { it.isNotBlank() } ?: StreamingSha256.hashFile(audioFile)
+        val sha256 = knownSha256?.takeIf { it.isNotBlank() } ?: StreamingSha256.hashFile(audio.file)
         currentSha = sha256
 
         // R2: Skip full run if already READY for this sha256 at current pipeline version
@@ -204,7 +205,7 @@ class AutoMuteAnalyzer(
             )
         ) {
             val blob = realignIfNeeded(
-                existingIndex!!, BlobCodec.decompress(existingIndex.compressedBlob), audioFile, defaultActionMode,
+                existingIndex!!, BlobCodec.decompress(existingIndex.compressedBlob), audio, defaultActionMode,
                 shouldAbort = shouldAbort
             )
             // applyWordRules also removes other hashes' results (A5), in the same transaction.
@@ -226,7 +227,7 @@ class AutoMuteAnalyzer(
 
         if (existingIndex != null && (existingStatus?.pipelineVersion ?: 0) >= CURRENT_PIPELINE_VERSION) {
             val blob = realignIfNeeded(
-                existingIndex, BlobCodec.decompress(existingIndex.compressedBlob), audioFile, defaultActionMode,
+                existingIndex, BlobCodec.decompress(existingIndex.compressedBlob), audio, defaultActionMode,
                 shouldAbort = shouldAbort
             )
             words = blob.words
@@ -240,7 +241,8 @@ class AutoMuteAnalyzer(
                 val extractor = FrameExtractor()
                 var lastPct = 5
                 val info = AudioDecoder.decode(
-                    path = audioFile.absolutePath,
+                    path = audio.address,
+                    openWith = audio::attachTo,
                     frames = extractor,
                     pcm16k = null,
                     shouldAbort = shouldAbort
@@ -267,7 +269,7 @@ class AutoMuteAnalyzer(
             var daiSegments: List<Segment> = emptyList()
 
             if (parsedFeed != null) {
-                val durSec = AudioDecoder.probeDurationSec(audioFile.absolutePath)
+                val durSec = AudioDecoder.probeDurationSec(audio)
                 if (durSec >= MIN_FEED_CHECK_DUR_SEC) {
                     writeStatus(5, "Lining up the transcript", ReadinessBadge.ANALYZING)
                     val enabledRules = dao.effectiveRules(context, episodeId)
@@ -280,7 +282,7 @@ class AutoMuteAnalyzer(
                         try {
                             runCatching {
                                 DaiRetimer.retimeTranscript(
-                                    audioPath = audioFile.absolutePath,
+                                    audioPath = audio.address,
                                     durationSec = durSec,
                                     parsedFeed = parsedFeed,
                                     transcriber = parakeet,
@@ -344,7 +346,8 @@ class AutoMuteAnalyzer(
                     val extractor = FrameExtractor()
                     var lastPct = 42
                     val info = AudioDecoder.decode(
-                        path = audioFile.absolutePath,
+                        path = audio.address,
+                        openWith = audio::attachTo,
                         frames = extractor,
                         pcm16k = null,
                         shouldAbort = shouldAbort
@@ -377,11 +380,12 @@ class AutoMuteAnalyzer(
                 val allowProgressiveMutes = existingStatusSnapshot?.badge != ReadinessBadge.READY.name
                 val progressiveRules = if (allowProgressiveMutes) dao.allMatchableRules() else emptyList()
                 val progressiveRulesById = progressiveRules.associateBy { it.id }
-                val totalDurSec = AudioDecoder.probeDurationSec(audioFile.absolutePath).coerceAtLeast(1.0)
+                val totalDurSec = AudioDecoder.probeDurationSec(audio).coerceAtLeast(1.0)
                 try {
                     setStage("Transcribing speech (Parakeet 110M)")
                     val info = AudioDecoder.decode(
-                        path = audioFile.absolutePath,
+                        path = audio.address,
+                        openWith = audio::attachTo,
                         frames = extractor,
                         pcm16k = null,
                         shouldAbort = shouldAbort,
@@ -389,6 +393,8 @@ class AutoMuteAnalyzer(
                             if (shouldAbort()) throw CancellationException("Analysis cancelled")
                             val idx = chunkIdx++
                             val saved = checkpoints[idx]
+                            // Going back over chunks an earlier run saved: their words are matched once, at the last.
+                            val catchingUp = saved != null && checkpoints.containsKey(idx + 1)
                             val chunkDurSec = chunkPcm.durationSeconds.coerceAtLeast(1.0)
                             if (saved != null) {
                                 val cWords = json.decodeFromString<List<Word>>(saved.wordsJson)
@@ -427,7 +433,7 @@ class AutoMuteAnalyzer(
                             }
                             // Progressive per-chunk word-muting: publish matched mute segments as each chunk finishes
                             // so live playback gets word-muting within seconds without waiting for 100% completion.
-                            if (allowProgressiveMutes && progressiveRules.isNotEmpty() && allWords.isNotEmpty()) {
+                            if (!catchingUp && allowProgressiveMutes && progressiveRules.isNotEmpty() && allWords.isNotEmpty()) {
                                 val windows = WordMatcher.matchWords(allWords, progressiveRules, prePadMs, postPadMs, defaultActionMode, mergeAcrossRules = false)
                                 if (windows.size != lastProgressiveMuteCount) {
                                     lastProgressiveMuteCount = windows.size
@@ -449,7 +455,9 @@ class AutoMuteAnalyzer(
                                     }
                                 }
                             }
-                            reportProcessedUpTo(episodeId, ((chunkStartSec + chunkDurSec) * 1000.0).toLong())
+                            if (!catchingUp) {
+                                reportProcessedUpTo(episodeId, ((chunkStartSec + chunkDurSec) * 1000.0).toLong())
+                            }
                             val endFrac = ((chunkStartSec + chunkDurSec) / totalDurSec).toFloat().coerceIn(0f, 1f)
                             val endPct = maxOf(lastTranscribePct, (5 + (endFrac * 54f).toInt()).coerceIn(5, 59))
                             if (endPct > lastTranscribePct) {
@@ -786,7 +794,7 @@ class AutoMuteAnalyzer(
      */
     suspend fun realignApproximateMatches(
         episodeId: String,
-        audioFile: File,
+        audio: EpisodeAudio,
         defaultActionMode: MuteActionMode = MuteActionMode.HARD_SILENCE,
         prePadMs: Long? = null,
         postPadMs: Long? = null,
@@ -795,9 +803,9 @@ class AutoMuteAnalyzer(
         val sha = dao.getStatus(episodeId)?.fileSha256?.takeIf { it.isNotBlank() } ?: return@withContext 0
         val index = dao.getWordIndex(sha) ?: return@withContext 0
         val blob = BlobCodec.decompress(index.compressedBlob)
-        if (blob.approxSpans.isEmpty() || !audioFile.exists()) return@withContext 0
+        if (blob.approxSpans.isEmpty() || !audio.exists()) return@withContext 0
         val job = currentCoroutineContext()[Job]
-        val updated = realignIfNeeded(index, blob, audioFile, defaultActionMode, persist = false, overrideSettings = overrideSettings) { job?.isActive == false }
+        val updated = realignIfNeeded(index, blob, audio, defaultActionMode, persist = false, overrideSettings = overrideSettings) { job?.isActive == false }
         if (updated === blob) return@withContext 0
         val precision = HushCastPrefs.getMuteTimingPrecision(context)
         // The new word times and the mute segments matched on them are saved in one transaction.
@@ -831,13 +839,13 @@ class AutoMuteAnalyzer(
     private suspend fun realignIfNeeded(
         index: EpisodeWordIndexEntity,
         blob: WordIndexBlob,
-        audioFile: File,
+        audio: EpisodeAudio,
         defaultActionMode: MuteActionMode,
         persist: Boolean = true,
         overrideSettings: app.hushpod.automute.matcher.FilterSettings? = null,
         shouldAbort: () -> Boolean
     ): WordIndexBlob {
-        if (blob.approxSpans.isEmpty() || !audioFile.exists()) return blob
+        if (blob.approxSpans.isEmpty() || !audio.exists()) return blob
         val rules: List<MuteRule> = dao.effectiveRules(context, index.episodeId, overrideSettings)
         val compiled = WordMatcher.compileRules(rules, defaultActionMode)
         if (CueRealigner.spansNeedingRealign(blob.words, blob.approxSpans, compiled).isEmpty()) return blob
@@ -857,7 +865,7 @@ class AutoMuteAnalyzer(
                 compiled = compiled,
                 durationSec = index.durationSec,
                 clips = DaiRetimer.parakeetClips(
-                    audioFile.absolutePath, parakeet, shouldAbort
+                    audio.address, parakeet, shouldAbort
                 )
             )
         } catch (c: CancellationException) {
@@ -1065,11 +1073,23 @@ class AutoMuteAnalyzer(
             kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
 
         fun reportProcessedUpTo(episodeId: String, positionMs: Long) {
-            val cur = processedUpToMsByEpisode.value
-            val prev = cur[episodeId] ?: 0L
-            if (positionMs > prev) {
-                processedUpToMsByEpisode.value = cur + (episodeId to positionMs)
+            processedUpToMsByEpisode.update { cur ->
+                if (positionMs > (cur[episodeId] ?: 0L)) cur + (episodeId to positionMs) else cur
             }
+        }
+
+        /**
+         * After the app restarts, how far an unfinished file was filtered is only in its saved chunks. The mutes of
+         * the last one may not be saved, so this stops where that one starts.
+         */
+        suspend fun restoreProcessedUpTo(dao: app.hushpod.automute.storage.AutoMuteDao, episodeId: String, sha256: String) {
+            val startSec = dao.lastCheckpointStartSec(checkpointKeyParakeet(sha256)) ?: return
+            reportProcessedUpTo(episodeId, (startSec * 1000.0).toLong())
+        }
+
+        /** The file changed or its results were deleted, so nothing of it is filtered any more. */
+        fun forgetProcessed(episodeId: String) {
+            processedUpToMsByEpisode.update { it - episodeId }
         }
 
         internal fun checkpointKey(sha256: String, tinyModel: Boolean): String =

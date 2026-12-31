@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="billing_cloud_title">HushPod Cloud</string>
-    <string name="billing_cloud_subtitle">Bilgisayarınızda dinleyin, bölümleri telefonunuzun pilini harcamadan hızla filtreletin, istediğiniz simgeyi, temayı veya sesi seçin.</string>
+    <string name="billing_cloud_subtitle">Bilgisayarınızda dinleyin, podcast bölümlerini telefonunuzun pilini harcamadan hızla filtreletin, istediğiniz simgeyi, temayı veya sesi seçin.</string>
     <string name="billing_selected">Seçili</string>
     <string name="billing_current_badge">Mevcut</string>
     <string name="billing_grace_suffix"> (Ek süre)</string>
@@ -28,7 +28,7 @@
     <string name="billing_auto_renew_disclosure">Abonelikler, Google Play Abonelikler bölümünden yenileme tarihinden en az 24 saat önce iptal edilmedikçe her ay otomatik yenilenir. Hesabınız aktif olduğu sürece ek paket saatlerinin süresi dolmaz.</string>
     <string name="billing_no_activity">Satın alma açılamadı. Yeniden deneyin.</string>
     <string name="billing_active">HushPod Cloud aktif!</string>
-    <string name="billing_pending_external">Tarayıcınızda ödemeyi tamamlayın, ardından Satın alımları geri yükle\'ye dokunun.</string>
+    <string name="billing_pending_external">Tarayıcınızda tamamlayın, ardından buraya dönün.</string>
     <string name="billing_cancelled">Satın alma iptal edildi.</string>
     <string name="billing_restored">%1$s geri yüklendi (%2$s kaldı).</string>
     <string name="billing_no_active_sub">Aktif bulut aboneliği bulunamadı.</string>
@@ -46,7 +46,7 @@
     <string name="hushcast_reprocess_cloud_title">HushPod Cloud\'da yeniden filtrelensin mi?</string>
     <string name="hushcast_reprocess_cloud_body">Bölüm yeniden filtrelenir ve bulut saati harcanır.</string>
     <string name="hushcast_reprocess_cloud_confirm">Yeniden filtrele</string>
-    <string name="billing_auto_renew_disclosure_web">Abonelikler, faturalandırma portalınızdan yenileme tarihinden önce iptal edilmediği sürece her ay otomatik olarak yenilenir. Ek saatler hesabınız aktif olduğu sürece sona ermez.</string>
+    <string name="billing_auto_renew_disclosure_web">Abonelikler, iptal edene kadar her ay yenilenir. Aboneliği yönet ile istediğiniz zaman iptal edebilirsiniz. Ek saatler hesabınız aktif olduğu sürece sona ermez.</string>
     <string name="billing_section_monthly">Aylık planlar</string>
     <string name="billing_section_topup">Ek saatler</string>
     <string name="billing_section_free">Veya kendiniz çalıştırın</string>
@@ -72,7 +72,10 @@
     <string name="billing_compare_web_sync_plus">Dahil</string>
     <string name="billing_compare_battery">Pil ve depolama</string>
     <string name="billing_compare_battery_free">520 MB indirme</string>
-    <string name="billing_compare_battery_plus">İndirme gerekmez</string>
+    <string name="billing_compare_battery_plus">Podcast’ler için indirme gerekmez</string>
+    <string name="billing_compare_books">Sesli kitaplar</string>
+    <string name="billing_compare_books_free">Dinleme</string>
+    <string name="billing_compare_books_plus">Dinleme ve metni takip</string>
     <string name="billing_compare_icons">Uygulama simgeleri</string>
     <string name="billing_compare_icons_free">Temel</string>
     <string name="billing_compare_icons_plus">Tüm simgeler</string>
@@ -120,4 +123,11 @@
     <string name="billing_compare_hours">Bulut saatleri</string>
     <string name="billing_compare_hours_free">Yok</string>
     <string name="billing_compare_hours_plus">Ayda 12–100</string>
+    <string name="billing_trial_hours">İlk %1$d gün ücretsizdir ve en fazla %2$d bulut saati içerir. Aylık saatlerinizin tamamı ilk ödemeyle başlar.</string>
+    <string name="billing_change_plan">Planı değiştir</string>
+    <string name="billing_downgrade_booked">%2$s tarihinde %1$s planına geçeceksiniz. O zamana kadar hiçbir şey değişmez.</string>
+    <string name="billing_downgrade_booked_no_date">Bu ay bitince %1$s planına geçeceksiniz. O zamana kadar hiçbir şey değişmez.</string>
+    <string name="billing_checking">Satın alma işleminiz kontrol ediliyor…</string>
+    <string name="billing_not_seen_yet">Henüz bir ödeme görünmüyor. Az önce ödediyseniz bir dakika bekleyip Satın alımları geri yükle seçeneğine dokunun.</string>
+    <string name="billing_manage_failed">Faturalandırma sayfası açılamadı. Tekrar deneyin.</string>
 </resources>

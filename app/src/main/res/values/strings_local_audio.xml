@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shows made from folders on the phone: audiobooks and other audio. -->
+    <string name="local_or">or</string>
+    <string name="local_add_folder_button">Add a folder from your phone</string>
+    <string name="local_add_folder_hint">For audiobooks and other audio you already have.</string>
+
+    <string name="local_add_title_one">Add folder</string>
+    <string name="local_add_title_many">Add folders</string>
+    <string name="local_add_reading">Looking through the folder…</string>
+    <string name="local_add_empty_title">No audio in this folder</string>
+    <string name="local_add_empty_text">Choose a folder that has audio files in it, like MP3 or M4B.</string>
+    <string name="local_add_unreadable_title">HushPod can’t open this folder</string>
+    <string name="local_add_unreadable_text">Try again, or choose another one.</string>
+    <string name="local_add_choose_other">Choose another folder</string>
+    <string name="local_add_each_folder">Each folder becomes its own show.</string>
+    <string name="local_add_already">Already added</string>
+    <string name="local_add_note_title_one">Before you add it</string>
+    <string name="local_add_note_title_many">Before you add them</string>
+    <string name="local_add_note_web_one">It stays on this phone, so you won’t find it on HushPod Web.</string>
+    <string name="local_add_note_web_many">They stay on this phone, so you won’t find them on HushPod Web.</string>
+    <string name="local_add_show">Add show</string>
+    <plurals name="local_add_shows">
+        <item quantity="one">Add %1$d show</item>
+        <item quantity="other">Add %1$d shows</item>
+    </plurals>
+    <plurals name="local_added_shows">
+        <item quantity="one">%1$d show added</item>
+        <item quantity="other">%1$d shows added</item>
+    </plurals>
+    <string name="local_added_already">You already have this one</string>
+    <string name="local_add_failed">HushPod couldn’t add this folder. Try again.</string>
+    <plurals name="local_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+
+    <string name="local_kind_audiobook">Audiobook</string>
+    <string name="local_kind_audio">Other audio</string>
+    <string name="local_from_phone">From your phone</string>
+
+    <string name="local_start">Start</string>
+    <string name="local_continue">Continue</string>
+    <string name="local_pause">Pause</string>
+    <string name="local_play_again">Play again</string>
+    <string name="local_tab_parts">Parts</string>
+    <string name="local_tab_files">Files</string>
+    <string name="local_part">Part %1$d</string>
+    <string name="local_part_of">Part %1$d of %2$d</string>
+    <string name="local_file_of">%1$d of %2$d</string>
+    <plurals name="local_chapters">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
+    <string name="local_no_match">Nothing matches these filters.</string>
+    <string name="local_mark_all_text">Everything in %1$s will be marked as played.</string>
+    <string name="local_marked_all">Marked as played</string>
+
+    <string name="local_check_files">Check for new files</string>
+    <plurals name="local_new_files">
+        <item quantity="one">%1$d new file added</item>
+        <item quantity="other">%1$d new files added</item>
+    </plurals>
+    <string name="local_no_new_files">No new files</string>
+    <string name="local_missing_title">HushPod can’t find this folder</string>
+    <string name="local_missing_text">It may have been moved, renamed or deleted. HushPod still remembers where you stopped.</string>
+    <string name="local_choose_folder">Choose folder</string>
+    <string name="local_folder_found">Folder found</string>
+    <string name="local_other_files">These aren’t the files from %1$s</string>
+
+    <string name="local_remove">Remove from HushPod</string>
+    <string name="local_remove_title">Remove %1$s?</string>
+    <string name="local_remove_text">The files stay on your phone. HushPod won’t remember where you stopped.</string>
+    <string name="local_remove_confirm">Remove</string>
+    <string name="local_removed">%1$s removed</string>
+
+    <string name="local_info_folder">Folder</string>
+    <string name="local_info_file">File</string>
+    <string name="local_info_show">Show</string>
+    <string name="local_info_length">Length</string>
+    <string name="local_info_size">Size</string>
+    <string name="local_info_not_working">What doesn’t work</string>
+    <string name="local_info_web">HushPod Web</string>
+    <string name="local_info_web_text">Not there, because the files stay on this phone.</string>
+
+    <string name="local_settings_name">Name</string>
+    <string name="local_settings_kind">Show as</string>
+    <string name="local_settings_order">Play in this order</string>
+    <string name="local_order_track">Track number</string>
+    <string name="local_order_track_hint">Uses the numbers saved in the files</string>
+    <string name="local_order_name">File name</string>
+    <string name="local_order_name_hint">From A to Z</string>
+
+    <string name="local_error_file">HushPod can’t open this file. It may have been moved or deleted.</string>
+
+    <string name="local_list_next_part">The playlist plays the next unplayed part each time.</string>
+    <string name="local_list_next_file">The playlist plays the next unplayed file each time.</string>
+    <string name="local_next">Next: %1$s</string>
+    <string name="local_finished">Finished</string>
+    <string name="local_station_today_done">Today’s part is done</string>
+    <string name="local_station_skipped">Skipped, because bleeping is off</string>
+    <string name="local_station_one_a_day">One part a day</string>
+    <string name="local_queue_empty">Up Next is empty</string>
+    <string name="local_queue_then">Then %1$s continues with “%2$s”.</string>
+    <string name="local_queue_next">Next, %1$s continues with “%2$s”.</string>
+</resources>

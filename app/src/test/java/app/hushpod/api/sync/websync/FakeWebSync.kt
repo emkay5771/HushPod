@@ -100,6 +100,13 @@ class FakeLibrary : WebSyncLocal {
     var upNext = listOf<String>()
     var current: String? = null
     var currentPlayedAt = 0L
+    /** When anything last played here, also something that isn't current any more. */
+    var lastPlayedAt = 0L
+    /** Playing, or with a station on. */
+    var busy = false
+    /** Episodes the phone has never seen, and has to get from their feed. */
+    val unknown = mutableSetOf<String>()
+    var lookups = 0
     /** Feeds that don't answer right now. */
     val downFeeds = mutableSetOf<String>()
     var beforeReplace: () -> Unit = {}
@@ -131,6 +138,7 @@ class FakeLibrary : WebSyncLocal {
                 else if (rawKey !in shows) shows[rawKey] = "Feed title of $rawKey"
             }
             "playback" -> {
+                if (rawKey in unknown) return WebSyncLocal.Applied.LATER
                 val at = payload.getLong("listenedAt") / 1000
                 if (deleted || (progress[rawKey]?.listenedAtSec ?: 0) >= at) return WebSyncLocal.Applied.KEPT_LOCAL
                 progress[rawKey] = Progress((payload.getLong("positionMs") / 1000).toInt(), payload.getBoolean("played"), at)
@@ -145,7 +153,38 @@ class FakeLibrary : WebSyncLocal {
     }
 
     override suspend fun currentEpisode(): WebSyncLocal.CurrentEpisode? =
-        current?.let { WebSyncLocal.CurrentEpisode(item(it), currentPlayedAt) }
+        current?.takeUnless { progress[it]?.played == true }?.let { WebSyncLocal.CurrentEpisode(item(it), currentPlayedAt) }
+
+    override suspend fun lastPlayedAtMs(): Long = maxOf(lastPlayedAt, currentPlayedAt)
+
+    override suspend fun isBusy(): Boolean = busy
+
+    override suspend fun find(item: SyncQueueItem): Boolean {
+        lookups++
+        if (item.key.substringBefore("\n") in downFeeds) return false
+        unknown.remove(item.key)
+        return true
+    }
+
+    override suspend fun showPaused(item: SyncQueueItem): Boolean {
+        if (busy) return false
+        moveOnTo(item.key, playedAt = 0)
+        return true
+    }
+
+    override suspend fun dropFinished(atMs: Long): Boolean {
+        if (busy) return false
+        if (progress[current]?.played == true) moveOnTo(upNext.firstOrNull(), playedAt = atMs)
+        return true
+    }
+
+    private fun moveOnTo(next: String?, playedAt: Long) {
+        lastPlayedAt = maxOf(lastPlayedAt, currentPlayedAt)
+        val keep = current?.takeUnless { it == next || progress[it]?.played == true }
+        upNext = (listOfNotNull(keep) + upNext).distinct() - setOfNotNull(next)
+        current = next
+        currentPlayedAt = if (next == null) 0 else playedAt
+    }
 
     override suspend fun queue(): List<SyncQueueItem> = upNext.map(::item)
 

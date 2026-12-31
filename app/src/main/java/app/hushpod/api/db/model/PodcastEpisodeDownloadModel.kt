@@ -17,6 +17,38 @@ enum class PodcastEpisodeDownloadState(
     FAILED(3, R.string.common_error)
 }
 
+/** What asked for a download. Stations only ever remove what they downloaded themselves. */
+object DownloadStarter {
+    const val YOU = ""
+
+    /** Up Next, or an episode that started playing. */
+    const val QUEUE = "queue"
+
+    /** The show's own "download new episodes" setting. */
+    const val SHOW = "show"
+
+    /** An older episode, filtered again because the filtering got better. */
+    const val AGAIN = "again"
+
+    private const val STATION = "station:"
+
+    fun station(id: String): String = STATION + id
+
+    fun stationId(startedBy: String): String? =
+        startedBy.takeIf { it.startsWith(STATION) }?.removePrefix(STATION)
+
+    /** Nobody picked these, so they leave the last cloud hours alone. */
+    fun isBackground(startedBy: String): Boolean =
+        startedBy == SHOW || startedBy == AGAIN || stationId(startedBy) != null
+
+    /** Whose download it is when [next] asks for one that [current] already has. */
+    fun owner(current: String?, next: String): String = when {
+        current == null || next == YOU -> next
+        stationId(current) != null && next == SHOW -> SHOW
+        else -> current
+    }
+}
+
 @Entity(
     tableName = "podcastEpisodeDownload",
     foreignKeys = [ForeignKey(
@@ -39,7 +71,13 @@ data class PodcastEpisodeDownloadModel(
     @ColumnInfo("size")
     val size: Long,
     @ColumnInfo("timestamp")
-    val timestamp: Long
+    val timestamp: Long,
+    /** See [DownloadStarter]. Empty for everything downloaded before this was kept. */
+    @ColumnInfo("startedBy", defaultValue = "")
+    val startedBy: String = DownloadStarter.YOU,
+    /** When a station last had this episode coming up, in milliseconds. */
+    @ColumnInfo("wantedAt", defaultValue = "0")
+    val wantedAt: Long = 0L
 ) {
     fun parseState(): PodcastEpisodeDownloadState {
         return PodcastEpisodeDownloadState.entries.find { it.value == state }

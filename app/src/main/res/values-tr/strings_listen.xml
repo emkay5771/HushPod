@@ -9,7 +9,8 @@
     <string name="web_sync_paste_message">%1$s adresindeki kodu kopyalayıp buraya yapıştırın.</string>
     <string name="plus_launch_message">Telefonunuzda filtreleme her zaman ücretsiz olacak. Plus şunları ekler:</string>
     <string name="plus_launch_listen">Bilgisayarınızda kaldığınız yerden dinleyin</string>
-    <string name="plus_launch_cloud">Bölümler telefonunuzun pilini harcamadan hızla filtrelenir</string>
+    <string name="plus_launch_read">Sesli kitaplarınızın metnini takip edin</string>
+    <string name="plus_launch_cloud">Podcast bölümleri telefonunuzun pilini harcamadan hızla filtrelenir</string>
     <string name="plus_launch_looks">Tüm simgeler ve temalar, kendi oluşturduklarınız dahil</string>
     <string name="plus_launch_sounds">Susturulan sözler ve atlanan reklamlar için daha fazla ses</string>
     <string name="listen_offer_message">Planınıza dahil. Bilgisayarınızda %1$s adresini açıp gösterilen kodu tarayın. Podcast\'leriniz ve ilerlemeniz de gelir.</string>

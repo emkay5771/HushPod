@@ -2,6 +2,8 @@
 
 package app.hushpod.ui.scanner
 
+import app.hushpod.local.LocalAudio
+import app.hushpod.local.isLocal
 import app.hushpod.ui.theme.expressiveMenuShape
 import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -330,6 +332,8 @@ fun StatusShield(
     isDownloaded: Boolean,
     modifier: Modifier = Modifier
 ) {
+    // Files from the phone aren't filtered.
+    if (LocalAudio.isLocal(episodeId)) return
     val status = rememberShieldStatus(episodeId)
     val check = rememberAudioCheckAction(episodeId, episodeTitle, isDownloaded)
     StatusShield(status = status, onCheck = check, modifier = modifier)
@@ -525,7 +529,7 @@ fun LineupRow(
         secondaryAction?.let { a -> add(CustomAccessibilityAction(a.label) { a.onClick(); true }) }
         extraMenuItems.forEach { item -> add(CustomAccessibilityAction(item.label) { item.onClick(); true }) }
         add(CustomAccessibilityAction(infoLabel) { onOpenInfo(); true })
-        if (status.canCheck) add(CustomAccessibilityAction(checkLabel) { startCheck(); true })
+        if (status.canCheck && !bundle.episode.isLocal) add(CustomAccessibilityAction(checkLabel) { startCheck(); true })
     }
 
     val shape = ListItemDefaults.segmentedShapes(index = index, count = count).shape
@@ -614,7 +618,7 @@ fun LineupRow(
                     )
                 }
             }
-            StatusShield(status = status, onCheck = startCheck)
+            if (!bundle.episode.isLocal) StatusShield(status = status, onCheck = startCheck)
             if (secondaryAction != null) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),

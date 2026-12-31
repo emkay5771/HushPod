@@ -143,11 +143,12 @@
     <string name="privacy_cloud_delete">Bulut hesabını sil</string>
     <string name="privacy_cloud_delete_body">HushPod Cloud\'dan anonim hesabınızı ve kullanımınızı silmesini isteyin</string>
     <string name="privacy_cloud_delete_title">Bulut hesabınız silinsin mi?</string>
-    <string name="privacy_cloud_delete_text">Bu işlem, HushPod Cloud\'dan anonim hesabınızı ve kullanım geçmişini silmesini ister. Bu telefondaki podcast\'leriniz, indirmeleriniz ve ayarlarınız kalır. Abone olduysanız aboneliği Google Play\'den veya fatura portalınızdan ayrıca iptal edin.</string>
+    <string name="privacy_cloud_delete_text">Bu işlem, HushPod Cloud\'dan anonim hesabınızı ve kullanım geçmişini silmesini ister. Bu telefondaki podcast\'leriniz, indirmeleriniz ve ayarlarınız kalır. Google Play\'den abone olduysanız aboneliği orada da iptal edin. Diğer planlar hemen sona erer.</string>
     <string name="privacy_cloud_delete_confirm">Sil</string>
     <string name="privacy_cloud_deleting">Siliniyor…</string>
     <string name="privacy_cloud_deleted">Bulut hesabı silindi.</string>
     <string name="privacy_cloud_delete_failed">Bulut hesabı silinemedi. Tekrar deneyin.</string>
+    <string name="privacy_cloud_delete_plan_failed">Planınız iptal edilemediği için hiçbir şey silinmedi. Birkaç dakika sonra tekrar deneyin.</string>
     <string name="oobe_quality_title">Filtreleme kalitesi</string>
     <string name="oobe_quality_body">Telefonunuzda gizli filtreleme yapmak için HushPod yapay zekâ dosyalarını bir kez indirir. Bu telefon için en uygun seçeneği belirledik — Ayarlar\'dan istediğiniz zaman değiştirebilirsiniz.</string>
     <string name="oobe_quality_recommended">Önerilen</string>

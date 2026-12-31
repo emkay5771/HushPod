@@ -112,9 +112,13 @@ class FullSynchronizationWorker(
             settingsRepository.sync.setTimestampSubscriptions(subscriptionsResult.result.timestamp)
             settingsRepository.sync.setTimestampEpisodeActions(episodeActionsResult.result.timestamp)
 
-            client.subscriptions.upload(db.podcastSubscriptions().allOrigins())
+            client.subscriptions.upload(
+                db.podcastSubscriptions().allOrigins().filterNot(app.hushpod.local.LocalAudio::isLocal)
+            )
             client.episodeActions.upload(
-                db.podcastEpisodePlayStates().allSync().map {
+                db.podcastEpisodePlayStates().allSync().filterNot {
+                    app.hushpod.local.LocalAudio.isLocal(it.episode.origin)
+                }.map {
                     it.toEpisodeAction(
                         deviceId = deviceId
                     )

@@ -55,17 +55,17 @@ class AppDatabaseMigration21Test {
         assertEquals(20, MIGRATION_20_21.startVersion)
         assertEquals(21, MIGRATION_20_21.endVersion)
         assertTrue(ALL_MIGRATIONS.contains(MIGRATION_20_21))
-        // A contiguous chain 1 -> 24, so every older install can upgrade in place.
+        // A contiguous chain 1 -> 27, so every older install can upgrade in place.
         ALL_MIGRATIONS.toList().zipWithNext().forEach { (a, b) -> assertEquals(a.endVersion, b.startVersion) }
         assertEquals(1, ALL_MIGRATIONS.first().startVersion)
-        assertEquals(24, ALL_MIGRATIONS.last().endVersion)
-        assertEquals(24, MAX_APP_DB_VERSION)
+        assertEquals(27, ALL_MIGRATIONS.last().endVersion)
+        assertEquals(27, MAX_APP_DB_VERSION)
     }
 
     @Test
-    fun `latest exported schema is version 24`() {
+    fun `latest exported schema is version 27`() {
         val latest = schemaDir().listFiles()!!.mapNotNull { it.nameWithoutExtension.toIntOrNull() }.max()
-        assertEquals(24, latest)
+        assertEquals(27, latest)
     }
 
     @Test
@@ -101,5 +101,64 @@ class AppDatabaseMigration21Test {
                 .filter { it[1] == table }.map { it[2] }.toSet()
             assertEquals(migrated, added)
         }
+    }
+
+    @Test
+    fun `migration 24 to 25 creates the folder tables exactly as the version 25 schema has them`() {
+        val executed = mutableListOf<String>()
+        MIGRATION_24_25.migrate(recordingDb(executed))
+        fun flat(sql: String) = sql.replace(Regex("\\s+"), " ").replace("( ", "(").replace(" )", ")").trim()
+
+        val root = Json.parseToJsonElement(File(schemaDir(), "25.json").readText()).jsonObject
+        val entities = root["database"]!!.jsonObject["entities"]!!.jsonArray.map { it.jsonObject }
+        val before = Json.parseToJsonElement(File(schemaDir(), "24.json").readText()).jsonObject["database"]!!
+            .jsonObject["entities"]!!.jsonArray.map { it.jsonObject["tableName"]!!.jsonPrimitive.content }.toSet()
+        val new = entities.filter { it["tableName"]!!.jsonPrimitive.content !in before }
+        assertEquals(setOf("localShow", "localFile"), new.map { it["tableName"]!!.jsonPrimitive.content }.toSet())
+
+        val expected = new.flatMap { entity ->
+            val table = entity["tableName"]!!.jsonPrimitive.content
+            val indices = entity["indices"]?.jsonArray.orEmpty().map { it.jsonObject["createSql"]!!.jsonPrimitive.content }
+            (listOf(entity["createSql"]!!.jsonPrimitive.content) + indices).map { flat(it.replace("\${TABLE_NAME}", table)) }
+        }.toSet()
+        assertEquals(expected, executed.map(::flat).toSet())
+    }
+
+    @Test
+    fun `migration 25 to 26 adds exactly the filtering columns, all off`() {
+        val executed = mutableListOf<String>()
+        MIGRATION_25_26.migrate(recordingDb(executed))
+        val added = executed.map {
+            Regex("ALTER TABLE `localShow` ADD COLUMN `(\\w+)` INTEGER NOT NULL DEFAULT 0").matchEntire(it.trim())!!.groupValues[1]
+        }.toSet()
+        val before = fields(25, "localShow")
+        val after = fields(26, "localShow")
+        assertEquals(after.keys - before.keys, added)
+        for (column in added) {
+            assertEquals("0", after.getValue(column)["defaultValue"]!!.jsonPrimitive.content)
+            assertTrue(after.getValue(column)["notNull"]!!.jsonPrimitive.boolean)
+        }
+    }
+
+    @Test
+    fun `migration 26 to 27 adds exactly who started a download, and keeps the others the user's`() {
+        val executed = mutableListOf<String>()
+        MIGRATION_26_27.migrate(recordingDb(executed))
+        val added = executed.associate {
+            val (name, type, default) =
+                Regex("ALTER TABLE `podcastEpisodeDownload` ADD COLUMN `(\\w+)` (\\w+) NOT NULL DEFAULT (.+)")
+                    .matchEntire(it.trim())!!.destructured
+            name to (type to default)
+        }
+        val before = fields(26, "podcastEpisodeDownload")
+        val after = fields(27, "podcastEpisodeDownload")
+        assertEquals(after.keys - before.keys, added.keys)
+        for ((column, definition) in added) {
+            val field = after.getValue(column)
+            assertEquals(definition.first, field["affinity"]!!.jsonPrimitive.content)
+            assertEquals(definition.second, field["defaultValue"]!!.jsonPrimitive.content)
+            assertTrue(field["notNull"]!!.jsonPrimitive.boolean)
+        }
+        assertEquals("''", added.getValue("startedBy").second)
     }
 }

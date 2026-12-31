@@ -326,7 +326,7 @@ class CarMediaItems(private val context: Context) {
             if (e.explicit) putLong(MediaConstants.EXTRAS_KEY_IS_EXPLICIT, MediaConstants.EXTRAS_VALUE_ATTRIBUTE_PRESENT)
             putLong(
                 MediaConstants.EXTRAS_KEY_DOWNLOAD_STATUS,
-                when (b.download?.state) {
+                when (if (app.hushpod.local.LocalAudio.isLocal(e.origin)) PodcastEpisodeDownloadState.DOWNLOADED.value else b.download?.state) {
                     PodcastEpisodeDownloadState.DOWNLOADED.value -> MediaConstants.EXTRAS_VALUE_STATUS_DOWNLOADED
                     PodcastEpisodeDownloadState.DOWNLOADING.value -> MediaConstants.EXTRAS_VALUE_STATUS_DOWNLOADING
                     else -> MediaConstants.EXTRAS_VALUE_STATUS_NOT_DOWNLOADED
@@ -345,12 +345,12 @@ class CarMediaItems(private val context: Context) {
                         CarText.episodeSubtitle(
                             strings,
                             podcastName = podcastName,
-                            episodeNumber = e.episodeNumber,
+                            episodeNumber = e.episodeNumber.takeUnless { app.hushpod.local.LocalAudio.isLocal(e.origin) },
                             durationSec = e.duration,
                             positionSec = positionSec,
                             played = played,
                             // Inside one podcast the date tells episodes apart; mixed lists lead with the podcast.
-                            dateLabel = if (podcastName == null && e.pubDate > 0L) formatPubDate(context, e.pubDate) else null
+                            dateLabel = if (podcastName == null && e.pubDate > 0L && !app.hushpod.local.LocalAudio.isLocal(e.origin)) formatPubDate(context, e.pubDate) else null
                         )
                     )
                     .setArtist(podcastName ?: e.podcastTitle)

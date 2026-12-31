@@ -67,6 +67,24 @@ data class WordIndexRef(
     val episodeId: String
 )
 
+/** What the ids of files from a folder on the phone start with. They're filtered for words only, never for ads. */
+const val FOLDER_FILE_ID_PREFIX = "local-folder:"
+
+/** An [EpisodeWordIndexEntity] without its blob. */
+data class WordIndexHeader(
+    val episodeId: String,
+    val durationSec: Double,
+    val wordCount: Int,
+    val createdAt: Long,
+    val encoderDelayMs: Int,
+    val blobBytes: Long
+)
+
+class BlobPiece(val piece: ByteArray)
+
+/** Android can't read a row over 2 MB, which the words of a very long audiobook are, so blobs are read in pieces. */
+internal const val BLOB_PIECE_BYTES = 512 * 1024
+
 @Entity(
     tableName = "mute_segments",
     indices = [Index("fileSha256"), Index("episodeId")]
@@ -243,17 +261,46 @@ interface AutoMuteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertWordIndex(entity: EpisodeWordIndexEntity)
 
-    @Query("SELECT * FROM episode_word_index WHERE fileSha256 = :sha256 LIMIT 1")
-    suspend fun getWordIndex(sha256: String): EpisodeWordIndexEntity?
+    @Query(
+        """
+        SELECT episodeId, durationSec, wordCount, createdAt, encoderDelayMs, length(compressedBlob) AS blobBytes
+        FROM episode_word_index WHERE fileSha256 = :sha256 LIMIT 1
+        """
+    )
+    suspend fun wordIndexHeader(sha256: String): WordIndexHeader?
+
+    /** [from] counts from 1. */
+    @Query("SELECT substr(compressedBlob, :from, :count) AS piece FROM episode_word_index WHERE fileSha256 = :sha256")
+    suspend fun wordIndexPiece(sha256: String, from: Long, count: Int): BlobPiece?
+
+    @androidx.room.Transaction
+    suspend fun getWordIndex(sha256: String): EpisodeWordIndexEntity? {
+        val header = wordIndexHeader(sha256) ?: return null
+        val blob = ByteArrayOutputStream(header.blobBytes.toInt())
+        while (blob.size() < header.blobBytes) {
+            val piece = wordIndexPiece(sha256, blob.size() + 1L, BLOB_PIECE_BYTES)?.piece
+            if (piece == null || piece.isEmpty()) return null
+            blob.write(piece)
+        }
+        return EpisodeWordIndexEntity(
+            fileSha256 = sha256,
+            episodeId = header.episodeId,
+            durationSec = header.durationSec,
+            wordCount = header.wordCount,
+            compressedBlob = blob.toByteArray(),
+            createdAt = header.createdAt,
+            encoderDelayMs = header.encoderDelayMs
+        )
+    }
 
     @Query("SELECT durationSec FROM episode_word_index WHERE fileSha256 = :sha256 LIMIT 1")
     suspend fun getWordIndexDurationSec(sha256: String): Double?
 
-    @Query("SELECT * FROM episode_word_index WHERE episodeId = :episodeId ORDER BY createdAt DESC LIMIT 1")
-    suspend fun getWordIndexByEpisode(episodeId: String): EpisodeWordIndexEntity?
+    @Query("SELECT fileSha256 FROM episode_word_index WHERE episodeId = :episodeId ORDER BY createdAt DESC LIMIT 1")
+    suspend fun wordIndexKeyFor(episodeId: String): String?
 
-    @Query("SELECT * FROM episode_word_index")
-    suspend fun getAllWordIndices(): List<EpisodeWordIndexEntity>
+    suspend fun getWordIndexByEpisode(episodeId: String): EpisodeWordIndexEntity? =
+        wordIndexKeyFor(episodeId)?.let { getWordIndex(it) }
 
     @Query("SELECT fileSha256, episodeId FROM episode_word_index")
     suspend fun getAllWordIndexRefs(): List<WordIndexRef>
@@ -407,6 +454,13 @@ interface AutoMuteDao {
     @Query("SELECT * FROM episode_analysis_status WHERE episodeId = :episodeId LIMIT 1")
     suspend fun getStatus(episodeId: String): EpisodeAnalysisStatusEntity?
 
+    /** The files of one folder show. Their ids are the show's, a colon and a name of their own. */
+    @Query("SELECT * FROM episode_analysis_status WHERE episodeId LIKE :origin || ':%'")
+    fun observeStatusesOfShow(origin: String): Flow<List<EpisodeAnalysisStatusEntity>>
+
+    @Query("SELECT * FROM episode_analysis_status WHERE episodeId LIKE '$FOLDER_FILE_ID_PREFIX%'")
+    suspend fun getFolderFileStatuses(): List<EpisodeAnalysisStatusEntity>
+
     @Query("SELECT * FROM episode_analysis_status WHERE episodeId = :episodeId LIMIT 1")
     fun observeStatus(episodeId: String): Flow<EpisodeAnalysisStatusEntity?>
 
@@ -501,11 +555,18 @@ interface AutoMuteDao {
     @Query("SELECT * FROM episode_chunk_checkpoints WHERE fileSha256 = :sha256 ORDER BY chunkIndex ASC")
     suspend fun getCheckpoints(sha256: String): List<EpisodeChunkCheckpointEntity>
 
+    @Query("SELECT * FROM episode_chunk_checkpoints WHERE fileSha256 = :key AND chunkIndex >= :from ORDER BY chunkIndex ASC LIMIT :count")
+    suspend fun getCheckpointsFrom(key: String, from: Int, count: Int): List<EpisodeChunkCheckpointEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCheckpoint(entity: EpisodeChunkCheckpointEntity)
 
     @Query("DELETE FROM episode_chunk_checkpoints WHERE fileSha256 = :sha256")
     suspend fun deleteCheckpoints(sha256: String)
+
+    /** Where the last chunk that was listened to starts, in seconds. Null when none was. */
+    @Query("SELECT MAX(chunkStartSec) FROM episode_chunk_checkpoints WHERE fileSha256 = :key")
+    suspend fun lastCheckpointStartSec(key: String): Double?
 
     /**
      * Every checkpoint row of a file: keys "sha:..." (per model and pipeline version) and the
@@ -574,11 +635,13 @@ interface AutoMuteDao {
     @Query("DELETE FROM episode_analysis_status WHERE episodeId = :episodeId")
     suspend fun resetEpisodeStatusOnly(episodeId: String)
 
+    /** Files from a folder on the phone don't count: one audiobook can have a hundred, and they go with their show. */
     @Query(
         """
         DELETE FROM episode_word_index
-        WHERE fileSha256 NOT IN (
-            SELECT fileSha256 FROM episode_word_index ORDER BY createdAt DESC LIMIT :keepCount
+        WHERE episodeId NOT LIKE '$FOLDER_FILE_ID_PREFIX%' AND fileSha256 NOT IN (
+            SELECT fileSha256 FROM episode_word_index WHERE episodeId NOT LIKE '$FOLDER_FILE_ID_PREFIX%'
+            ORDER BY createdAt DESC LIMIT :keepCount
         )
         """
     )

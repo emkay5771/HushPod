@@ -12,6 +12,8 @@ import app.hushpod.background.work.DeleteOldDownloadsWork
 import app.hushpod.background.work.DeletePlayedDownloadsWork
 import app.hushpod.background.work.ProcessOrphanDownloadsWork
 import app.hushpod.manager.DatabaseManager
+import app.hushpod.scanner.StationPrewarmScheduler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
@@ -35,6 +37,10 @@ class NightlyWorker(
 
             DeletePlayedDownloadsWork(applicationContext, db)
                 .doWork()
+
+            // Makes room even if no show has been checked for new episodes lately.
+            runCatching { StationPrewarmScheduler.prewarmAllStationsIfEligible(applicationContext, db) }
+                .onFailure { if (it is CancellationException) throw it else it.printStackTrace() }
 
             ProcessOrphanDownloadsWork(applicationContext, db)
                 .doWork()

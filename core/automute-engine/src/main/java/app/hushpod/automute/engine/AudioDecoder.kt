@@ -141,10 +141,19 @@ object AudioDecoder {
         }
     }
 
-    fun probeDurationSec(path: String): Double {
+    /**
+     * Keeps MediaCodec from cutting the encoder's silence off the front. It's cut here, and doing it twice made every
+     * word 50 to 100 ms early in AAC files.
+     */
+    private fun MediaFormat.withoutTrimming(): MediaFormat = apply {
+        setInteger(MediaFormat.KEY_ENCODER_DELAY, 0)
+        setInteger(MediaFormat.KEY_ENCODER_PADDING, 0)
+    }
+
+    fun probeDurationSec(audio: EpisodeAudio): Double {
         val ex = MediaExtractor()
         try {
-            ex.setDataSource(path)
+            audio.attachTo(ex)
             val track = (0 until ex.trackCount).firstOrNull {
                 ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
             } ?: return 0.0
@@ -189,21 +198,22 @@ object AudioDecoder {
             } else {
                 0
             }
-            val encoderDelayUs = (encoderDelaySamples * 1_000_000L) / rate.coerceAtLeast(1)
+            // Counted at the rate that comes out, like the player does. HE-AAC comes out at twice the file's own rate.
+            fun encoderDelayUs() = (encoderDelaySamples * 1_000_000L) / rate.coerceAtLeast(1)
 
             var encoding = AudioFormat.ENCODING_PCM_16BIT
             codec = MediaCodec.createDecoderByType(mime)
             try {
                 format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_FLOAT)
-                codec.configure(format, null, null, 0)
+                codec.configure(format.withoutTrimming(), null, null, 0)
             } catch (_: Exception) {
                 codec.reset()
-                codec.configure(ex.getTrackFormat(track), null, null, 0)
+                codec.configure(ex.getTrackFormat(track).withoutTrimming(), null, null, 0)
             }
             codec.start()
 
-            val startUs = (startSec.coerceAtLeast(0.0) * 1_000_000.0).toLong() + encoderDelayUs
-            val endUs = (endSec.coerceAtLeast(startSec + 0.1) * 1_000_000.0).toLong() + encoderDelayUs
+            var startUs = (startSec.coerceAtLeast(0.0) * 1_000_000.0).toLong() + encoderDelayUs()
+            var endUs = (endSec.coerceAtLeast(startSec + 0.1) * 1_000_000.0).toLong() + encoderDelayUs()
             if (startUs > 0L) {
                 ex.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             }
@@ -243,7 +253,11 @@ object AudioDecoder {
                         }
                         if (newRate != rate) {
                             resampler.close()
+                            startUs -= encoderDelayUs()
+                            endUs -= encoderDelayUs()
                             rate = newRate
+                            startUs += encoderDelayUs()
+                            endUs += encoderDelayUs()
                             resampler = Resampler(rate, WHISPER_SR)
                         }
                     } else if (o >= 0) {
@@ -304,13 +318,14 @@ object AudioDecoder {
         frames: FrameExtractor? = null,
         pcm16k: PcmBuffer? = null,
         shouldAbort: () -> Boolean = { false },
+        openWith: (MediaExtractor) -> Unit = { it.setDataSource(path) },
         onPcmChunk: ((chunkStartSec: Double, pcm: PcmBuffer) -> Unit)? = null,
         onProgress: ((Float) -> Unit)? = null
     ): Info {
         val ex = MediaExtractor()
         var codec: MediaCodec? = null
         try {
-            ex.setDataSource(path)
+            openWith(ex)
             val track = (0 until ex.trackCount).firstOrNull {
                 ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
             } ?: error("no audio track in $path")
@@ -321,7 +336,10 @@ object AudioDecoder {
             var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
 
-            if (mime == "audio/mpeg" && !path.startsWith("http", ignoreCase = true) && AudioJni.isAvailable) {
+            // The native reader opens files by path, so content:// audio goes through MediaCodec below.
+            if (mime == "audio/mpeg" && !path.startsWith("http", ignoreCase = true) &&
+                !EpisodeAudio.isContent(path) && AudioJni.isAvailable
+            ) {
                 val mp3Handle = AudioJni.mp3Open(path)
                 if (mp3Handle != 0L) {
                     ex.release()
@@ -340,10 +358,10 @@ object AudioDecoder {
             codec = MediaCodec.createDecoderByType(mime)
             try {
                 format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_FLOAT)
-                codec.configure(format, null, null, 0)
+                codec.configure(format.withoutTrimming(), null, null, 0)
             } catch (_: Exception) {
                 codec.reset()
-                codec.configure(ex.getTrackFormat(track), null, null, 0)
+                codec.configure(ex.getTrackFormat(track).withoutTrimming(), null, null, 0)
             }
             codec.start()
 

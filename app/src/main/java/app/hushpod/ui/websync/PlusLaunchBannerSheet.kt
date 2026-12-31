@@ -1,5 +1,6 @@
 package app.hushpod.ui.websync
 
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -118,18 +119,35 @@ private const val SETTLE_MS = 1_500L
 fun PlusLaunchBannerSheet(
     onSeePlans: () -> Unit,
     onDismiss: () -> Unit,
+    title: String = stringResource(R.string.plus_launch_title),
 ) {
     AnnouncementSheet(
-        title = stringResource(R.string.plus_launch_title),
+        title = title,
         message = stringResource(R.string.plus_launch_message),
         action = stringResource(R.string.plus_launch_cta),
         onAction = onSeePlans,
         onDismiss = onDismiss,
     ) {
+        AnnouncementPoint(Icons.Rounded.Subtitles, stringResource(R.string.plus_launch_read))
         AnnouncementPoint(Icons.Rounded.Computer, stringResource(R.string.plus_launch_listen))
         AnnouncementPoint(Icons.Rounded.Bolt, stringResource(R.string.plus_launch_cloud))
         AnnouncementPoint(Icons.Rounded.Palette, stringResource(R.string.plus_launch_looks))
         AnnouncementPoint(Icons.Rounded.MusicNote, stringResource(R.string.plus_launch_sounds))
+    }
+}
+
+/** What Plus adds, and then the plans. For someone who tapped something that comes with Plus. */
+@Composable
+fun PlusOfferSheet(onDismiss: () -> Unit) {
+    var showPlans by remember { mutableStateOf(false) }
+    if (showPlans) {
+        PaywallSheet(visible = true, onDismiss = onDismiss)
+    } else {
+        PlusLaunchBannerSheet(
+            onSeePlans = { showPlans = true },
+            onDismiss = onDismiss,
+            title = "HushPod Plus",
+        )
     }
 }
 

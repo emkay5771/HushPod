@@ -112,6 +112,9 @@ object HushCastPrefs {
     fun isAnalyzeOnlyWhileCharging(context: Context): Boolean =
         prefs(context).getBoolean(KEY_CHARGING_ONLY, false)
 
+    fun analyzeOnlyWhileChargingFlow(context: Context): Flow<Boolean> =
+        prefsFlow(context) { isAnalyzeOnlyWhileCharging(context) }
+
     fun setAnalyzeOnlyWhileCharging(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_CHARGING_ONLY, enabled).apply()
     }

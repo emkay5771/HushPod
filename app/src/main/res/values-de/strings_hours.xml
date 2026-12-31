@@ -32,4 +32,50 @@
     <string name="filter_step_hours_charging">Nicht genug Cloud-Stunden. Dieses Handy filtert die Folge beim Laden</string>
     <string name="filter_step_hours_files">Nicht genug Cloud-Stunden. Dieses Handy filtert, sobald die Filterdateien da sind</string>
     <string name="filter_step_hours_saved">Nicht genug Cloud-Stunden. Noch nicht gefiltert</string>
+    <string name="hours_cloud_title">Cloud-Stunden</string>
+    <string name="hours_left_of">Noch %1$s von %2$s</string>
+    <string name="hours_left_until">Noch %1$s von %2$s bis %3$s</string>
+    <string name="hours_use_title">Diesen Monat genutzt</string>
+    <string name="hours_use_none">Noch nichts</string>
+    <string name="hours_use_station">Sender</string>
+    <string name="hours_use_show">Automatische Downloads</string>
+    <string name="hours_use_you">Von dir ausgewählt</string>
+    <string name="hours_use_you_desc">Deine Downloads, „Nächste Titel“ und was du abspielst</string>
+    <string name="hours_use_again">Erneut gefiltert</string>
+    <string name="hours_use_again_desc">Ältere Folgen, nachdem das Filtern besser wurde</string>
+    <string name="hours_use_other">Alles andere</string>
+    <string name="hours_use_other_desc">Die Website, deine anderen Geräte oder vor diesem Update</string>
+    <plurals name="hours_kept_later">
+        <item quantity="one">Die letzte Stunde bleibt für Folgen, die du selbst auswählst.</item>
+        <item quantity="other">Die letzten %1$d Stunden bleiben für Folgen, die du selbst auswählst.</item>
+    </plurals>
+    <plurals name="hours_kept_now">
+        <item quantity="one">Deine letzte Stunde bleibt jetzt für Folgen, die du selbst auswählst.</item>
+        <item quantity="other">Deine letzten %1$d Stunden bleiben jetzt für Folgen, die du selbst auswählst.</item>
+    </plurals>
+    <string name="hours_close">Schließen</string>
+    <plurals name="hours_kept_notice_title">
+        <item quantity="one">Noch %1$d Cloud-Stunde</item>
+        <item quantity="other">Noch %1$d Cloud-Stunden</item>
+    </plurals>
+    <string name="hours_kept_notice_phone">Sie bleiben jetzt für Folgen, die du selbst auswählst. Den Rest filtert dieses Handy, bis sich deine Stunden am %1$s erneuern.</string>
+    <string name="hours_kept_notice_play">Sie bleiben jetzt für Folgen, die du selbst auswählst. Alle anderen werden erst beim Abspielen gefiltert, bis sich deine Stunden am %1$s erneuern.</string>
+    <string name="hours_kept_notice_phone_no_date">Sie bleiben jetzt für Folgen, die du selbst auswählst. Den Rest filtert dieses Handy.</string>
+    <string name="hours_kept_notice_play_no_date">Sie bleiben jetzt für Folgen, die du selbst auswählst. Alle anderen werden erst beim Abspielen gefiltert.</string>
+    <string name="hours_kept_note_phone">Dieses Handy filtert. Deine letzten Cloud-Stunden bleiben für das, was du selbst auswählst.</string>
+    <string name="filter_step_hours_kept">Deine letzten Cloud-Stunden bleiben aufgehoben. Wird beim Abspielen gefiltert</string>
+    <plurals name="filter_new_auto_phone">
+        <item quantity="one">In der Cloud, bis noch %1$d Stunde übrig ist, danach auf diesem Handy. Der Rest bleibt für das, was du selbst auswählst.</item>
+        <item quantity="other">In der Cloud, bis noch %1$d Stunden übrig sind, danach auf diesem Handy. Der Rest bleibt für das, was du selbst auswählst.</item>
+    </plurals>
+    <plurals name="filter_new_auto_play">
+        <item quantity="one">In der Cloud, bis noch %1$d Stunde übrig ist, danach erst beim Abspielen. Der Rest bleibt für das, was du selbst auswählst.</item>
+        <item quantity="other">In der Cloud, bis noch %1$d Stunden übrig sind, danach erst beim Abspielen. Der Rest bleibt für das, was du selbst auswählst.</item>
+    </plurals>
+    <string name="filter_new_kept_phone">Auf diesem Handy, bis sich deine Stunden am %1$s erneuern. Deine letzten Cloud-Stunden bleiben für das, was du selbst auswählst.</string>
+    <string name="filter_new_kept_play">Erst beim Abspielen, bis sich deine Stunden am %1$s erneuern. Deine letzten Cloud-Stunden bleiben für das, was du selbst auswählst.</string>
+    <string name="filter_new_kept_phone_no_date">Vorerst auf diesem Handy. Deine letzten Cloud-Stunden bleiben für das, was du selbst auswählst.</string>
+    <string name="filter_new_kept_play_no_date">Vorerst erst beim Abspielen. Deine letzten Cloud-Stunden bleiben für das, was du selbst auswählst.</string>
+    <string name="filter_new_phone_desc">Immer auf diesem Handy. Deine Cloud-Stunden sind nur für das, was du selbst auswählst.</string>
+    <string name="filter_new_skip_desc">Sie werden unverändert geladen. Du kannst einzelne trotzdem selbst filtern.</string>
 </resources>

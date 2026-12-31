@@ -2,6 +2,7 @@ package app.hushpod.billing
 
 import app.hushpod.automute.desktop.CloudAuthStore
 import app.hushpod.automute.desktop.CloudEntitlementRepository
+import app.hushpod.automute.desktop.CloudEntitlementState
 import app.hushpod.automute.desktop.CloudHttpTransport
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -90,5 +91,30 @@ class StripeWebBillingProviderTest {
             "HTTPS://checkout.stripe.com/c/pay/cs_test_123",
             (result as PurchaseResult.PendingExternalCheckout).checkoutUrl
         )
+    }
+
+    @Test
+    fun `a running Stripe plan is managed and switched on its own page`() {
+        val provider = providerReturningUrl("https://checkout.stripe.com/x")
+        val plus = CloudEntitlementState(planId = "plus", status = "ACTIVE", provider = "STRIPE", includedSeconds = 10, remainingSeconds = 10)
+        assertTrue(provider.canManage(plus) && provider.switchesOnManagePage(plus))
+        val onHold = plus.copy(planId = "free", status = "ON_HOLD", remainingSeconds = 0)
+        assertTrue(provider.canManage(onHold) && provider.switchesOnManagePage(onHold))
+
+        val ended = plus.copy(planId = "free", status = "EXPIRED", remainingSeconds = 0)
+        assertFalse(provider.canManage(ended) || provider.switchesOnManagePage(ended))
+        val onlyHours = plus.copy(planId = "topup", topupSeconds = 10)
+        assertFalse("bought hours are no plan to switch", provider.switchesOnManagePage(onlyHours))
+        val never = CloudEntitlementState()
+        assertFalse(provider.canManage(never) || provider.switchesOnManagePage(never))
+    }
+
+    @Test
+    fun `the free week is not offered a second time`() {
+        val plans = HushCastPlans.defaultPlans.map { it.copy(trialDays = 7) }
+        val used = CloudEntitlementState(provider = "STRIPE")
+        assertTrue(plans.withoutUsedTrial(used, playDecides = false).all { it.trialDays == null })
+        assertEquals(plans, plans.withoutUsedTrial(CloudEntitlementState(), playDecides = false))
+        assertEquals(plans, plans.withoutUsedTrial(used, playDecides = true))
     }
 }

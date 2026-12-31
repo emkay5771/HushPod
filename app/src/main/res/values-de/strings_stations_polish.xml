@@ -6,8 +6,6 @@
     <string name="lineup_action_wait_for_new">Auf neue warten</string>
     <string name="station_editor_advanced_rules">Erweiterte Regeln</string>
     <string name="station_editor_downloaded_only_short">Geladen</string>
-    <string name="station_editor_offline_off">Vorladen aus</string>
-    <string name="station_editor_offline_next_n">Nächste %1$d offline</string>
     <string name="settings_car_skip_button_header">Wiedergabesteuerung</string>
     <string name="settings_car_skip_button_label">Überspringen-Taste</string>
     <string name="settings_car_skip_button_description">Legt fest, was die Überspringen-Taste im Auto tut. Ohne Kapitel wird die Folge übersprungen.</string>

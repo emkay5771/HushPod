@@ -19,6 +19,7 @@ import app.hushpod.ui.view.model.AddPodcastView
 fun AddPodcastRoute(
     onOpenPodcast: (origin: String) -> Unit,
     onImportOpml: (() -> Unit)? = null,
+    onAddFolder: ((android.net.Uri) -> Unit)? = null,
     onBack: () -> Unit
 ) {
     Scaffold(
@@ -39,7 +40,8 @@ fun AddPodcastRoute(
             Modifier.padding(inset)
         ) {
             AddPodcastView(
-                onImportOpml = onImportOpml
+                onImportOpml = onImportOpml,
+                onAddFolder = onAddFolder
             ) {
                 onOpenPodcast(it)
                 onBack()

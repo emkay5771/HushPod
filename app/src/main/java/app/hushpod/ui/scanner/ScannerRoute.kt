@@ -235,6 +235,7 @@ import app.hushpod.scanner.StationLineupResult
 import app.hushpod.scanner.StationPortabilityManager
 import app.hushpod.scanner.StationSelectionEngine
 import app.hushpod.scanner.pubDateMs
+import app.hushpod.scanner.releasedAtMs
 import app.hushpod.R
 import androidx.compose.ui.res.stringResource
 import app.hushpod.ui.component.PodiumSnackbarHost
@@ -3941,7 +3942,7 @@ private fun OnAirEditorialCard(
                     } else {
                         ((leadBundle?.episode?.duration ?: 0) - (leadBundle?.playState?.state ?: 0)).coerceAtLeast(0)
                     }
-                    val released = displayBundle?.episode?.pubDateMs?.let { releaseAgeLabel(it) }.orEmpty()
+                    val released = displayBundle?.episode?.releasedAtMs?.let { releaseAgeLabel(it) }.orEmpty()
                     val minutesLeft = if (remainingSec > 0) formatMinutesLeft(remainingSec) else ""
                     val enrichedSub = buildString {
                         append(displayShow)

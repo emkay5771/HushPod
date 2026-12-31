@@ -64,8 +64,7 @@
     <string name="station_editor_import_subtitle">Geteilter Scanner-Sender · %1$s</string>
     <string name="station_editor_import_will_subscribe">Wird abonniert und hinzugefügt</string>
     <string name="station_editor_imported_station_name">Importierter Sender</string>
-    <string name="station_editor_keep_ready_next_count">Nächste %1$d</string>
-    <string name="station_editor_keep_ready_offline_description">Lädt die nächsten Episoden über WLAN herunter und prüft sie</string>
+    <string name="station_editor_keep_ready_offline_description">Lädt und filtert, was als Nächstes kommt</string>
     <string name="station_editor_keep_ready_offline_wifi">Über WLAN offline bereithalten</string>
     <string name="station_editor_length_20_to_45">20–45 Minuten</string>
     <string name="station_editor_length_any">Beliebige Länge</string>

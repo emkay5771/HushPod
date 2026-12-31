@@ -633,9 +633,9 @@ fun HushPodPlusMembershipSheet(
                 ) {
                     Text(stringResource(R.string.billing_member_change_plan))
                 }
-                if (entitlement.provider == "PLAY") {
+                rememberManageSubscription(entitlement)?.let { manageSubscription ->
                     OutlinedButton(
-                        onClick = { openManageSubscription(context) },
+                        onClick = manageSubscription,
                         shape = RoundedCornerShape(50),
                         modifier = Modifier
                             .fillMaxWidth()

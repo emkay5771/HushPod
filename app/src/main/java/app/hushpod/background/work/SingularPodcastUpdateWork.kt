@@ -3,6 +3,7 @@ package app.hushpod.background.work
 import android.content.Context
 import app.hushpod.api.chapters.EpisodeChapterHelper
 import app.hushpod.api.db.AppDatabase
+import app.hushpod.api.db.model.DownloadStarter
 import app.hushpod.api.db.model.FEED_EXTRAS_VERSION
 import app.hushpod.api.db.model.PodcastModel
 import app.hushpod.api.rss.FetchPodcastClient
@@ -25,6 +26,13 @@ class SingularPodcastUpdateWork(
         oldPodcast: PodcastModel
     ): Result<Int> {
         return try {
+            if (app.hushpod.local.LocalAudio.isLocal(oldPodcast.origin)) {
+                return when (val r = app.hushpod.local.LocalAudioManager(context, db).refresh(oldPodcast.origin)) {
+                    is app.hushpod.local.LocalRefresh.Done -> Result.success(r.added)
+                    // The page itself says the folder is missing and offers to choose it again.
+                    app.hushpod.local.LocalRefresh.Missing -> Result.success(0)
+                }
+            }
             val episodeIds = db.podcastEpisodes().getEpisodeIds(oldPodcast.origin).toHashSet()
             val response = fetchPodcastClient.fetchNoCache(oldPodcast.fetchFeedUrl())
 
@@ -77,7 +85,13 @@ class SingularPodcastUpdateWork(
             if (subscription?.enableAutoDownload == true && inserted.isNotEmpty()) {
                 for (episode in inserted) {
                     try {
-                        DownloadManager.downloadEpisode(context, db, episode.id)
+                        DownloadManager.downloadEpisode(
+                            context = context,
+                            db = db,
+                            episodeId = episode.id,
+                            auto = true,
+                            startedBy = DownloadStarter.SHOW
+                        )
                     } catch (c: CancellationException) {
                         throw c
                     } catch (e: Exception) {

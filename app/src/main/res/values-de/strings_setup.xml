@@ -143,11 +143,12 @@
     <string name="privacy_cloud_delete">Cloud-Konto löschen</string>
     <string name="privacy_cloud_delete_body">HushPod Cloud bitten, dein anonymes Konto und die Nutzung zu löschen</string>
     <string name="privacy_cloud_delete_title">Cloud-Konto löschen?</string>
-    <string name="privacy_cloud_delete_text">Damit wird HushPod Cloud gebeten, dein anonymes Konto und seinen Nutzungsverlauf zu löschen. Deine Podcasts, Downloads und Einstellungen auf diesem Handy bleiben erhalten. Wenn du ein Abo hast, kündige es separat in Google Play oder in deinem Abrechnungsportal.</string>
+    <string name="privacy_cloud_delete_text">Damit wird HushPod Cloud gebeten, dein anonymes Konto und seinen Nutzungsverlauf zu löschen. Deine Podcasts, Downloads und Einstellungen auf diesem Handy bleiben erhalten. Wenn du ein Abo in Google Play hast, kündige es auch dort. Jedes andere Abo endet sofort.</string>
     <string name="privacy_cloud_delete_confirm">Löschen</string>
     <string name="privacy_cloud_deleting">Wird gelöscht…</string>
     <string name="privacy_cloud_deleted">Cloud-Konto gelöscht.</string>
     <string name="privacy_cloud_delete_failed">Das Cloud-Konto konnte nicht gelöscht werden. Versuche es erneut.</string>
+    <string name="privacy_cloud_delete_plan_failed">Dein Abo konnte nicht gekündigt werden, deshalb wurde nichts gelöscht. Versuche es in ein paar Minuten erneut.</string>
     <string name="oobe_quality_title">Filterqualität</string>
     <string name="oobe_quality_body">Zum privaten Filtern auf deinem Handy lädt HushPod einmalig KI-Dateien herunter. Wir haben die beste Option für dieses Gerät vorausgewählt — du kannst sie jederzeit in den Einstellungen ändern.</string>
     <string name="oobe_quality_recommended">Empfohlen</string>

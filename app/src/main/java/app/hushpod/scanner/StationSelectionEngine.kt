@@ -1,5 +1,6 @@
 package app.hushpod.scanner
 
+import app.hushpod.local.LocalAudio
 import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.api.db.model.PodcastEpisodeDownloadState
 import app.hushpod.api.db.model.PodcastModel
@@ -88,7 +89,9 @@ data class StationLineupResult(
     val effectiveFallback: StationFallback,
     val hasInfiniteContinuation: Boolean,
     val totalPrimaryAdjustedSec: Int,
-    val hasMoreContinuationBeyondPage: Boolean = false
+    val hasMoreContinuationBeyondPage: Boolean = false,
+    /** "One episode a day" shows with more to play, but not before tomorrow. */
+    val moreTomorrowOrigins: Set<String> = emptySet()
 ) {
     val allPlayableItems: List<StationLineupItem>
         get() = primaryItems + continuationItems
@@ -166,6 +169,18 @@ object StationSelectionEngine {
          * judged from what is left to play instead of what the show released.
          */
         historyByOrigin: Map<String, List<app.hushpod.api.db.model.PodcastEpisodeModel>> = emptyMap(),
+        /**
+         * When each show last had an episode finished, in seconds ([PlaybackOrchestrator.loadHeardAtByOrigin]).
+         * [episodesByOrigin] can't tell: a finished episode is no longer in it. "One episode a day" needs this.
+         */
+        heardAtSecByOrigin: Map<String, Long> = emptyMap(),
+        /**
+         * Also offers what "One episode a day" holds back until later days. For getting episodes ready ahead of
+         * time only, never for playing.
+         */
+        includeLaterDays: Boolean = false,
+        /** Folder shows with Bleep words on. The others don't play on a station that filters everything first. */
+        bleepedOrigins: Set<String> = emptySet(),
         effectiveSpeedForPodcast: (PodcastModel) -> Float = { details.station.speed ?: 1.0f },
         nowMs: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault(),
@@ -205,10 +220,15 @@ object StationSelectionEngine {
                 )
             }
 
+        // Folder shows (audiobooks) only play where the listener put them, and where every episode is filtered first
+        // only with bleeping on.
+        fun canPlayLocal(origin: String) =
+            !LocalAudio.isLocal(origin) || !station.holdUntilClean || origin in bleepedOrigins
         val stationShows: List<StationShowModel> = when (station.scopeEnum) {
             StationScope.ALL_SHOWS -> {
                 val explicitByOrigin = details.shows.associateBy { it.origin }
                 subscribedPodcasts
+                    .filterNot { LocalAudio.isLocal(it.origin) }
                     .sortedBy { it.fetchTitle().lowercase(Locale.ROOT) }
                     .mapIndexed { idx, pod ->
                         val prev = explicitByOrigin[pod.origin]
@@ -222,7 +242,7 @@ object StationSelectionEngine {
                     }
                     .sortedBy { it.priorityRank }
             }
-            StationScope.SELECTED_SHOWS -> details.orderedShows.filter { it.origin in podcastsByOrigin }
+            StationScope.SELECTED_SHOWS -> details.orderedShows.filter { it.origin in podcastsByOrigin && canPlayLocal(it.origin) }
         }
 
         // Per-show episode lists, made only for the shows this station uses.
@@ -246,6 +266,7 @@ object StationSelectionEngine {
         }
 
         fun isDownloaded(bundle: PodcastEpisodeBundle): Boolean {
+            if (LocalAudio.isLocal(bundle.episode.origin)) return true
             if (bundle.download?.state == PodcastEpisodeDownloadState.DOWNLOADED.value) return true
             return readinessByEpisodeId[bundle.episode.id]?.isDownloadedOnDisk == true
         }
@@ -296,12 +317,14 @@ object StationSelectionEngine {
             continuationReason: String? = null
         ): StationLineupItem {
             val ageMs = (nowMs - bundle.episode.pubDateMs).coerceAtLeast(0L)
-            val freshBadge = if (bundle.episode.pubDateMs >= dayStartCutoffMs && ageMs <= 18L * HOUR_MS) {
+            // A file's date is only its place in the book.
+            val isLocal = LocalAudio.isLocal(podcast.origin)
+            val freshBadge = if (!isLocal && bundle.episode.pubDateMs >= dayStartCutoffMs && ageMs <= 18L * HOUR_MS) {
                 val hours = (ageMs / HOUR_MS).toInt()
                 if (hours <= 0) "New today · Just now" else "New today · ${hours}h ago"
             } else null
 
-            val expectedNewAt = if (freshBadge == null && kind == LineupEntryKind.FRESH) {
+            val expectedNewAt = if (!isLocal && freshBadge == null && kind == LineupEntryKind.FRESH) {
                 val showEpisodes = episodesOnlyFor(podcast.origin)
                 ShowTypeClassifier.estimateUpcomingDropTime(bundle.episode, showEpisodes, nowMs, zoneId)
             } else null
@@ -341,6 +364,7 @@ object StationSelectionEngine {
             if (resumeBundle != null &&
                 resumePod != null &&
                 resumeBundle.playState?.played != true &&
+                canPlayLocal(resumePod.origin) &&
                 (!station.downloadedOnly || isDownloaded(resumeBundle))
             ) {
                 val stType = classifiedByOrigin[resumePod.origin]?.type
@@ -365,6 +389,7 @@ object StationSelectionEngine {
             if (detour.episodeId in usedEpisodeIds || detour.episodeId in dismissedIds) continue
             val bundle = allEpisodesById[detour.episodeId] ?: continue
             if (bundle.playState?.played == true) continue
+            if (!canPlayLocal(bundle.episode.origin)) continue
             if (station.downloadedOnly && !isDownloaded(bundle)) continue
             val pod = podcastsByOrigin[bundle.episode.origin]
                 ?: PodcastModel(
@@ -406,12 +431,30 @@ object StationSelectionEngine {
             val continuationCandidates: List<PodcastEpisodeBundle>
         )
 
+        fun heardToday(origin: String) = (heardAtSecByOrigin[origin] ?: 0L) * 1_000L >= dayStartCutoffMs
+
+        val moreTomorrowOrigins = HashSet<String>()
         val perShowList = ArrayList<PerShowCandidates>(stationShows.size)
         for (show in stationShows) {
             val pod = podcastsByOrigin[show.origin] ?: continue
             val classified = classifiedByOrigin[show.origin] ?: continue
             val rawBundles = episodesByOrigin[show.origin].orEmpty()
                 .sortedByDescending { it.episode.pubDateMs }
+
+            if (LocalAudio.isLocal(show.origin)) {
+                val fresh = localCandidates(
+                    parts = rawBundles.filter { it.episode.id !in usedEpisodeIds },
+                    allInOrder = show.serializedPacingEnum == SerializedPacing.CONTINUOUS,
+                    onAirToday = resumeOnAir && turnOrigin == show.origin,
+                    dismissedIds = dismissedIds,
+                    dayStartCutoffMs = dayStartCutoffMs
+                )
+                if (fresh.isEmpty() && heardToday(show.origin) && rawBundles.any { it.playState?.played != true }) {
+                    moreTomorrowOrigins += show.origin
+                }
+                perShowList += PerShowCandidates(show, pod, classified, fresh, emptyList())
+                continue
+            }
 
             when (classified.type) {
                 ResolvedShowType.NEWS -> {
@@ -436,9 +479,7 @@ object StationSelectionEngine {
                         rawBundles.filter { it.episode.id !in usedEpisodeIds && passesBaseEligibility(it) }
                     )
                     val pacing = show.serializedPacingEnum
-                    val playedOneToday = rawBundles.any {
-                        it.playState?.played == true && it.playState.lastUpdate >= dayStartCutoffMs
-                    }
+                    val playedOneToday = heardToday(show.origin)
                     // The on-air episode is this show's one for today, like one already played today.
                     val onAirToday = resumeOnAir && turnOrigin == show.origin
                     val fresh = when {
@@ -447,8 +488,15 @@ object StationSelectionEngine {
                         playedOneToday || onAirToday -> emptyList()
                         else -> eligibleAll.take(1)
                     }
-                    val freshIds = fresh.mapTo(HashSet()) { it.episode.id }
-                    val cont = eligibleAll.filterNot { it.episode.id in freshIds }
+                    if (fresh.isEmpty() && playedOneToday && eligibleAll.isNotEmpty()) moreTomorrowOrigins += show.origin
+                    // What's left waits for its own day, also when the station keeps playing: after today's episode
+                    // there is nothing more from this show until tomorrow.
+                    val cont = if (includeLaterDays) {
+                        val freshIds = fresh.mapTo(HashSet()) { it.episode.id }
+                        eligibleAll.filterNot { it.episode.id in freshIds }
+                    } else {
+                        emptyList()
+                    }
                     perShowList += PerShowCandidates(show, pod, classified, fresh, cont)
                 }
 
@@ -662,8 +710,33 @@ object StationSelectionEngine {
             hasInfiniteContinuation = effectiveFallback == StationFallback.KEEP_PLAYING &&
                 (continuationItems.isNotEmpty() || hasMoreContinuationBeyondPage),
             totalPrimaryAdjustedSec = totalPrimarySec,
-            hasMoreContinuationBeyondPage = hasMoreContinuationBeyondPage
+            hasMoreContinuationBeyondPage = hasMoreContinuationBeyondPage,
+            moreTomorrowOrigins = moreTomorrowOrigins
         )
+    }
+
+    /**
+     * What a folder show gives a station: its unplayed parts in order. A book is never shuffled, thinned by length
+     * or left out for its date, and "One part a day" holds in every play style: after today's part there is nothing
+     * more until tomorrow, not even when the station keeps playing. A part skipped today doesn't bring the next one
+     * forward either, because that would tell the story out of order.
+     */
+    internal fun localCandidates(
+        parts: List<PodcastEpisodeBundle>,
+        allInOrder: Boolean,
+        onAirToday: Boolean,
+        dismissedIds: Set<String>,
+        dayStartCutoffMs: Long
+    ): List<PodcastEpisodeBundle> {
+        val unplayed = parts.filter { it.playState?.played != true }.sortedBy { it.episode.pubDateMs }
+        if (allInOrder) return unplayed.filter { it.episode.id !in dismissedIds }
+        val heardToday = parts.any { p ->
+            val state = p.playState ?: return@any false
+            // Listened to, not only marked as played to catch up. `lastUpdate` is in seconds.
+            state.played && state.state > 0 && state.lastUpdate * 1_000L >= dayStartCutoffMs
+        }
+        if (heardToday || onAirToday) return emptyList()
+        return listOfNotNull(unplayed.firstOrNull()?.takeIf { it.episode.id !in dismissedIds })
     }
 
     /**
@@ -674,7 +747,8 @@ object StationSelectionEngine {
         origin: String,
         bundles: List<PodcastEpisodeBundle>
     ): List<PodcastEpisodeBundle> {
-        if (bundles.size <= 1) return bundles
+        // A folder's files have their order already; "Part 1" in two chapter titles isn't a hint there.
+        if (bundles.size <= 1 || LocalAudio.isLocal(origin)) return bundles
         val byStem = LinkedHashMap<String, MutableList<Pair<Int, PodcastEpisodeBundle>>>()
         for (b in bundles) {
             val key = ShowTypeClassifier.extractMultiPartKey(origin, b.episode.title) ?: continue

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_keep_none">Nothing downloads ahead.</string>
+    <string name="station_keep_none_short">Nothing downloads ahead</string>
+    <string name="station_keep_none_streams">Nothing downloads ahead. Episodes stream when you play them.</string>
+    <plurals name="station_keep_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="station_keep_summary">
+        <item quantity="one">%1$d hour offline</item>
+        <item quantity="other">%1$d hours offline</item>
+    </plurals>
+    <plurals name="station_keep_next">
+        <item quantity="one">Your next episode: %2$s, about %3$s.</item>
+        <item quantity="other">Your next %1$d episodes: %2$s, about %3$s.</item>
+    </plurals>
+    <string name="station_keep_nothing_coming">Nothing is coming up on this station right now.</string>
+    <string name="station_keep_full">No more fit right now. Stations share %1$s.</string>
+    <string name="station_keep_full_change">Change the limit</string>
+    <string name="station_keep_phone_full">This phone is almost full, so no more will download for now.</string>
+    <string name="station_keep_cloud">Uses up to %1$s of your cloud hours now. After that, only new episodes do.</string>
+    <string name="station_keep_cloud_kept_phone">This phone filters these, because your last cloud hours are kept for what you pick.</string>
+    <string name="station_keep_cloud_kept_play">These are filtered when you play them, because your last cloud hours are kept for what you pick.</string>
+    <string name="station_storage_title">Storage for stations</string>
+    <string name="station_storage_used">%1$s of %2$s used</string>
+    <string name="station_storage_up_to">Up to %1$s</string>
+    <string name="station_storage_used_no_limit">%1$s used, no limit</string>
+    <string name="station_storage_full">Full at %1$s. More downloads as you finish episodes.</string>
+    <string name="station_storage_phone_full">This phone is almost full, so stations have stopped downloading</string>
+    <string name="station_storage_about">For what stations download by themselves. Your own downloads and Up Next don\'t count, and stations never remove them.</string>
+    <string name="station_storage_no_limit">No limit</string>
+    <string name="station_storage_hours">About %1$d hours</string>
+    <string name="station_storage_now">Used now</string>
+    <string name="station_storage_nothing">Nothing yet</string>
+    <string name="station_storage_deleted">Deleted stations</string>
+    <string name="station_storage_removed">Finished episodes are removed after a day.</string>
+</resources>

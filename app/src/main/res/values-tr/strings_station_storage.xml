@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_keep_none">Önceden hiçbir şey indirilmez.</string>
+    <string name="station_keep_none_short">Önceden indirme yok</string>
+    <string name="station_keep_none_streams">Önceden hiçbir şey indirilmez. Bölümler oynatırken internetten çalınır.</string>
+    <plurals name="station_keep_hours">
+        <item quantity="one">%1$d saat</item>
+        <item quantity="other">%1$d saat</item>
+    </plurals>
+    <plurals name="station_keep_summary">
+        <item quantity="one">%1$d saat çevrimdışı</item>
+        <item quantity="other">%1$d saat çevrimdışı</item>
+    </plurals>
+    <plurals name="station_keep_next">
+        <item quantity="one">Sıradaki bölümünüz: %2$s, yaklaşık %3$s.</item>
+        <item quantity="other">Sıradaki %1$d bölümünüz: %2$s, yaklaşık %3$s.</item>
+    </plurals>
+    <string name="station_keep_nothing_coming">Şu anda bu istasyonda sırada bir şey yok.</string>
+    <string name="station_keep_full">Şu anda daha fazlası sığmıyor. İstasyonlar %1$s alanı paylaşıyor.</string>
+    <string name="station_keep_full_change">Sınırı değiştir</string>
+    <string name="station_keep_phone_full">Bu telefon neredeyse dolu, bu yüzden şimdilik başka bir şey indirilmeyecek.</string>
+    <string name="station_keep_cloud">Şimdi bulut saatlerinizden en fazla %1$s kullanır. Sonra yalnızca yeni bölümler kullanır.</string>
+    <string name="station_keep_cloud_kept_phone">Bunları bu telefon filtreler, çünkü son bulut saatleriniz sizin seçtikleriniz için saklanır.</string>
+    <string name="station_keep_cloud_kept_play">Bunlar oynattığınızda filtrelenir, çünkü son bulut saatleriniz sizin seçtikleriniz için saklanır.</string>
+    <string name="station_storage_title">İstasyonlar için depolama</string>
+    <string name="station_storage_used">%2$s alanın %1$s kadarı dolu</string>
+    <string name="station_storage_up_to">En fazla %1$s</string>
+    <string name="station_storage_used_no_limit">%1$s dolu, sınır yok</string>
+    <string name="station_storage_full">%1$s doldu. Bölümleri bitirdikçe yenileri iner.</string>
+    <string name="station_storage_phone_full">Bu telefon neredeyse dolu, bu yüzden istasyonlar indirmeyi durdurdu</string>
+    <string name="station_storage_about">İstasyonların kendiliğinden indirdikleri için. Kendi indirdikleriniz ve “Sıradaki” listesi sayılmaz, istasyonlar bunları asla silmez.</string>
+    <string name="station_storage_no_limit">Sınır yok</string>
+    <string name="station_storage_hours">Yaklaşık %1$d saat</string>
+    <string name="station_storage_now">Şu anda kullanılan</string>
+    <string name="station_storage_nothing">Henüz yok</string>
+    <string name="station_storage_deleted">Silinen istasyonlar</string>
+    <string name="station_storage_removed">Biten bölümler bir gün sonra silinir.</string>
+</resources>

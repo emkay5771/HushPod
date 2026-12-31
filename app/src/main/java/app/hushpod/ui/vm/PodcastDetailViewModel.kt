@@ -1,6 +1,7 @@
 package app.hushpod.ui.vm
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
@@ -22,6 +23,10 @@ import app.hushpod.api.db.dao.PodcastEpisodesOrderBy
 import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.api.db.model.PodcastModel
 import app.hushpod.background.work.SingularPodcastUpdateWork
+import app.hushpod.local.LocalAudioManager
+import app.hushpod.local.LocalRefresh
+import app.hushpod.local.LocalRelink
+import app.hushpod.local.isLocal
 import app.hushpod.manager.SubscriptionManager
 import app.hushpod.ui.component.model.podcast.PodcastSearchFilterOrderBarState
 import app.hushpod.ui.view.model.Destinations
@@ -36,6 +41,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 private data class QueryBundle(
     val search: String,
@@ -64,6 +71,8 @@ class PodcastDetailViewModel(
     val hasSeasons = db.podcastEpisodes().hasSeasons(podcast.origin)
 
     init {
+        // A folder's files are listed in the order they play, whatever the order for podcasts is.
+        if (podcast.isLocal) searchFilterOrderBarState.setOrder(PodcastEpisodesOrder.ASCENDING)
         settingsRepository?.let { repo ->
             viewModelScope.launch {
                 repo.appearance.episodeListDefaults.collect { defaults ->
@@ -198,6 +207,40 @@ class PodcastDetailViewModel(
             }
 
             db.podcasts().delete(podcast)
+        }
+    }
+
+    /** A folder show: takes it out of HushPod and leaves the files alone. */
+    fun removeLocalShow(context: Context, onRemoved: () -> Unit) {
+        viewModelScope.launch {
+            LocalAudioManager(context, db).remove(podcast.origin)
+            onRemoved()
+        }
+    }
+
+    /** Looks for new, renamed and deleted files. */
+    fun checkFiles(context: Context, onResult: (LocalRefresh) -> Unit) {
+        viewModelScope.launch {
+            isRefreshing = true
+            try {
+                onResult(withContext(Dispatchers.IO) { LocalAudioManager(context, db).refresh(podcast.origin) })
+            } finally {
+                isRefreshing = false
+            }
+        }
+    }
+
+    fun relink(context: Context, treeUri: Uri, onResult: (LocalRelink) -> Unit) {
+        viewModelScope.launch {
+            isRefreshing = true
+            try {
+                onResult(withContext(Dispatchers.IO) { LocalAudioManager(context, db).relink(podcast.origin, treeUri) })
+            } catch (e: IOException) {
+                android.util.Log.w("PodcastDetail", "Couldn't keep the folder", e)
+                onResult(LocalRelink.Unreadable)
+            } finally {
+                isRefreshing = false
+            }
         }
     }
 

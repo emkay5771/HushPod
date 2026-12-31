@@ -64,8 +64,7 @@
     <string name="station_editor_import_subtitle">Paylaşılan Scanner istasyonu · %1$s</string>
     <string name="station_editor_import_will_subscribe">Abone olunup eklenecek</string>
     <string name="station_editor_imported_station_name">İçe aktarılan istasyon</string>
-    <string name="station_editor_keep_ready_next_count">Sonraki %1$d</string>
-    <string name="station_editor_keep_ready_offline_description">Sonraki bölümleri Wi-Fi ile indirir ve kontrol eder</string>
+    <string name="station_editor_keep_ready_offline_description">Sırada ne varsa indirir ve filtreler</string>
     <string name="station_editor_keep_ready_offline_wifi">Wi-Fi ile çevrimdışı hazır tut</string>
     <string name="station_editor_length_20_to_45">20–45 dakika</string>
     <string name="station_editor_length_any">Her uzunluk</string>

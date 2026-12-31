@@ -41,6 +41,8 @@ import androidx.compose.material.icons.rounded.Power
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
@@ -146,6 +148,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
+/** The files for finding ads, which only podcasts have. */
+private const val AD_FILES_MB = 410
+
 enum class HushCastSettingsSection(@param:StringRes val titleRes: Int) {
     HUB(R.string.app_name),
     MUTING(R.string.filter_section_muting),
@@ -189,6 +194,8 @@ fun SettingsHushCastPane(
     val reclaimedByCategory by autoMuteDb.dao().observeReclaimedTimeByCategory().collectAsStateWithLifecycle(initialValue = emptyList())
     val topPodcastsReclaimed by autoMuteDb.dao().observeTopPodcastsReclaimed(8).collectAsStateWithLifecycle(initialValue = emptyList())
     var modelsReady by remember { mutableStateOf(modelManager.areAllModelsReady()) }
+    var wordFilesReady by remember { mutableStateOf(modelManager.areWordMuteModelsReady()) }
+    var adFilesReady by remember { mutableStateOf(modelManager.areAdModelsReady()) }
     var downloadedMb by remember { mutableStateOf((modelManager.totalDownloadedBytes() / (1024L * 1024L)).toInt()) }
     // A model download started elsewhere (the setup wizard runs ModelDownloadWorker in the
     // background) refreshes this page when it finishes.  Without this the page kept showing
@@ -200,10 +207,14 @@ fun SettingsHushCastPane(
     LaunchedEffect(backgroundModelWork.map { it.state }) {
         if (backgroundModelWork.any { it.state == androidx.work.WorkInfo.State.SUCCEEDED }) {
             modelsReady = modelManager.areAllModelsReady()
+            wordFilesReady = modelManager.areWordMuteModelsReady()
+            adFilesReady = modelManager.areAdModelsReady()
             downloadedMb = (modelManager.totalDownloadedBytes() / (1024L * 1024L)).toInt()
         }
     }
     var downloadProgress by remember { mutableStateOf<ModelDownloadProgress?>(null) }
+    val chargingOnly by remember(context) { HushCastPrefs.analyzeOnlyWhileChargingFlow(context) }
+        .collectAsStateWithLifecycle(initialValue = remember(context) { HushCastPrefs.isAnalyzeOnlyWhileCharging(context) })
     var downloadError by remember { mutableStateOf<String?>(null) }
 
     val wordMutingEnabled by settingsRepository.hushCast.wordMutingEnabled.collectAsStateWithLifecycle(
@@ -1074,17 +1085,14 @@ fun SettingsHushCastPane(
                         }
 
                         if (workerMode == WorkerMode.HUSHCAST_CLOUD) {
+                            val hasHours = cloudEntitlement.hasPlan || cloudEntitlement.totalAvailableSeconds > 0
+                            if (hasHours) {
+                                row { pos -> app.hushpod.billing.CloudHoursSetting(cloudEntitlement, pos.index, pos.count) }
+                            }
                             row { pos ->
                                 SettingsGroupSurface(position = pos) {
                                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        if (cloudEntitlement.status == "ACTIVE" ||
-                                            cloudEntitlement.status == "GRACE" ||
-                                            cloudEntitlement.totalAvailableSeconds > 0
-                                        ) {
-                                            app.hushpod.billing.CloudUsageMeterCard(
-                                                entitlement = cloudEntitlement
-                                            )
-                                        } else {
+                                        if (!hasHours) {
                                             androidx.compose.material3.Surface(
                                                 shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1163,13 +1171,9 @@ fun SettingsHushCastPane(
                                                 Text("Restore")
                                             }
                                         }
-                                        if (app.hushpod.billing.HushCastBillingGraph.managesSubscriptionsInPlay &&
-                                            cloudEntitlement.provider == "PLAY"
-                                        ) {
-                                            TextButton(
-                                                onClick = { app.hushpod.billing.openManageSubscription(context) }
-                                            ) {
-                                                Text("Manage subscription")
+                                        app.hushpod.billing.rememberManageSubscription(cloudEntitlement)?.let { manageSubscription ->
+                                            TextButton(onClick = manageSubscription) {
+                                                Text(stringResource(R.string.billing_manage_subscription))
                                             }
                                         }
                                     }
@@ -1293,20 +1297,33 @@ fun SettingsHushCastPane(
                     ) {
                         row { pos ->
                             SettingsGroupSurface(position = pos) {
-                                val autoOptions = listOf(
-                                    DownloadAnalysisMethod.AUTO to stringResource(R.string.filter_new_auto),
-                                    DownloadAnalysisMethod.ON_DEVICE to stringResource(R.string.filter_where_phone),
-                                    DownloadAnalysisMethod.SKIP_ANALYSIS to stringResource(R.string.filter_new_skip)
-                                )
-                                app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
-                                    options = autoOptions,
-                                    selected = autoOptions.firstOrNull { it.first == autoDownloadMethod } ?: autoOptions.first(),
-                                    onSelect = { (method, _) ->
-                                        autoDownloadMethod = method
-                                        HushCastPrefs.setAutoDownloadMethod(context, method)
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    val autoOptions = listOf(
+                                        DownloadAnalysisMethod.AUTO to stringResource(R.string.filter_new_auto),
+                                        DownloadAnalysisMethod.ON_DEVICE to stringResource(R.string.filter_where_phone),
+                                        DownloadAnalysisMethod.SKIP_ANALYSIS to stringResource(R.string.filter_new_skip)
+                                    )
+                                    app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
+                                        options = autoOptions,
+                                        selected = autoOptions.firstOrNull { it.first == autoDownloadMethod } ?: autoOptions.first(),
+                                        onSelect = { (method, _) ->
+                                            autoDownloadMethod = method
+                                            HushCastPrefs.setAutoDownloadMethod(context, method)
+                                        }
+                                    ) { (_, label) ->
+                                        Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     }
-                                ) { (_, label) ->
-                                    Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    if (workerMode == WorkerMode.HUSHCAST_CLOUD && cloudEntitlement.hasPlan) {
+                                        Text(
+                                            text = app.hushpod.billing.newDownloadsText(
+                                                method = autoDownloadMethod,
+                                                plan = cloudEntitlement,
+                                                phoneReady = remember(modelsReady) { modelManager.areWordMuteModelsReady() }
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1319,15 +1336,35 @@ fun SettingsHushCastPane(
                     } else {
                         R.string.filter_files_optional_computer
                     }
+                    val downloadingMb = (
+                        downloadProgress?.bytesDownloaded
+                            ?: backgroundModelWork.firstOrNull { it.state == androidx.work.WorkInfo.State.RUNNING }
+                                ?.progress?.getLong(app.hushpod.automute.worker.ModelDownloadWorker.KEY_BYTES_DONE, 0L)
+                        )?.let { (it / (1024 * 1024)).toInt() }
                     settingsGroup(header = filesHeader, key = "models") {
                         row { pos ->
                             SettingsListItem(
-                                icon = { Icon(Icons.Rounded.Download, contentDescription = null) },
-                                label = stringResource(R.string.filter_files_label),
+                                icon = { Icon(Icons.Rounded.Subtitles, contentDescription = null) },
+                                label = stringResource(R.string.local_filter_files_words),
                                 description = when {
-                                    modelsReady -> stringResource(R.string.filter_files_ready_short, downloadedMb)
+                                    wordFilesReady -> stringResource(R.string.local_filter_files_ready)
+                                    downloadingMb != null -> stringResource(R.string.filter_files_progress, downloadingMb)
+                                    else -> stringResource(R.string.local_filter_files_words_missing, app.hushpod.local.LocalFilter.WORD_FILES_MB)
+                                },
+                                index = pos.index,
+                                count = pos.count,
+                                onClick = { showLocalModels = !showLocalModels }
+                            )
+                        }
+                        row { pos ->
+                            SettingsListItem(
+                                icon = { Icon(Icons.Rounded.SkipNext, contentDescription = null) },
+                                label = stringResource(R.string.local_filter_files_ads),
+                                description = when {
+                                    adFilesReady -> stringResource(R.string.local_filter_files_ready)
+                                    wordFilesReady && downloadingMb != null -> stringResource(R.string.filter_files_progress, downloadingMb)
                                     remoteProcessingActive -> stringResource(optionalFilesText)
-                                    else -> stringResource(R.string.filter_files_missing)
+                                    else -> stringResource(R.string.local_filter_files_ads_missing, AD_FILES_MB)
                                 },
                                 trailingContent = {
                                     Icon(
@@ -1349,10 +1386,10 @@ fun SettingsHushCastPane(
                                             when {
                                                 modelsReady && !needsUpgrade -> stringResource(R.string.filter_files_ready, downloadedMb)
                                                 needsUpgrade -> stringResource(R.string.filter_files_faster)
-                                                remoteProcessingActive -> stringResource(optionalFilesText)
                                                 else -> stringResource(
                                                     R.string.filter_files_offer,
-                                                    OobeDownloadGate.formatMb(ModelManager.PARAKEET_BUNDLE_ESTIMATED_BYTES)
+                                                    if (wordFilesReady) "$AD_FILES_MB MB"
+                                                    else OobeDownloadGate.formatMb(ModelManager.PARAKEET_BUNDLE_ESTIMATED_BYTES)
                                                 )
                                             },
                                             style = MaterialTheme.typography.bodySmall
@@ -1395,6 +1432,10 @@ fun SettingsHushCastPane(
                                                                 modelManager.ensureAllModels { prog -> downloadProgress = prog }
                                                             }
                                                             modelsReady = modelManager.areAllModelsReady()
+                                                            wordFilesReady = modelManager.areWordMuteModelsReady()
+                                                            adFilesReady = modelManager.areAdModelsReady()
+                                                            // Audiobooks may have been waiting for them.
+                                                            app.hushpod.local.LocalFilter.sync(context)
                                                             downloadedMb = (modelManager.totalDownloadedBytes() / (1024L * 1024L)).toInt()
                                                         } catch (t: Throwable) {
                                                             downloadError = resources.getString(R.string.filter_download_failed)
@@ -1416,6 +1457,8 @@ fun SettingsHushCastPane(
                                                 OutlinedButton(onClick = {
                                                     modelManager.deleteAllModels()
                                                     modelsReady = false
+                                                    wordFilesReady = false
+                                                    adFilesReady = false
                                                     downloadedMb = 0
                                                 }) { Text(stringResource(R.string.filter_files_delete)) }
                                             }
@@ -1446,20 +1489,28 @@ fun SettingsHushCastPane(
                             )
                         }
                         row { pos ->
-                            var chargingOnly by remember { mutableStateOf(HushCastPrefs.isAnalyzeOnlyWhileCharging(context)) }
                             SettingsSwitchListItem(
                                 checked = chargingOnly,
                                 onCheckedChange = { enabled ->
-                                    chargingOnly = enabled
                                     HushCastPrefs.setAnalyzeOnlyWhileCharging(context, enabled)
                                 },
                                 icon = { Icon(Icons.Rounded.Power, contentDescription = null) },
                                 label = "Filter only while charging",
-                                description = "Waits until your phone is plugged in to save battery and stay cool.",
+                                description = stringResource(R.string.local_filter_app_charging_hint),
                                 index = pos.index,
                                 count = pos.count
                             )
                         }
+                    }
+                    item(key = "battery_note") {
+                        Text(
+                            stringResource(
+                                if (chargingOnly) R.string.local_filter_app_charging_all else R.string.local_filter_app_charging_one
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                        )
                     }
                 }
             }

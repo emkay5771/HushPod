@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.hushpod.automute.desktop.PlanNotCanceledException
 import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.engine.WorkerMode
 import app.hushpod.ACCOUNT_DELETION_URL
@@ -167,7 +168,9 @@ fun SettingsPrivacyPane(
                                 }
                                 snackbarHostState.showSnackbar(resources.getString(R.string.privacy_cloud_deleted))
                             }.onFailure {
-                                snackbarHostState.showSnackbar(resources.getString(R.string.privacy_cloud_delete_failed))
+                                val message = if (it is PlanNotCanceledException) R.string.privacy_cloud_delete_plan_failed
+                                else R.string.privacy_cloud_delete_failed
+                                snackbarHostState.showSnackbar(resources.getString(message))
                             }
                         }
                     }

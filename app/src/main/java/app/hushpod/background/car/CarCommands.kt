@@ -299,6 +299,11 @@ class CarCommands(
         showNotice(context.getString(R.string.car_error_not_found, query), SessionError.ERROR_UNKNOWN, controller)
     }
 
+    /** A book stopped where it isn't filtered yet. The phone asks what to do; the car only says why it's quiet. */
+    fun showHeld(text: String) {
+        if (isCarMode) showNotice(text, SessionError.ERROR_INVALID_STATE)
+    }
+
     /**
      * A passing message for [controller] (the one that asked), or for the car through the platform session
      * when null. It's a non-fatal error: the car shows it briefly and the player's state is untouched, unlike

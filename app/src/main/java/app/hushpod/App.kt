@@ -26,6 +26,7 @@ class App : Application(), SingletonImageLoader.Factory {
         val settingsRepository = SettingsRepository(this)
 
         app.hushpod.background.PlaybackStatePrefs.loadActiveSource(this)
+        app.hushpod.local.LocalFilter.start(this)
 
         if (app.hushpod.billing.HushCastCloudFeature.enabled) {
             // Register Web Sync secret auth provider before anything touches CloudEntitlementRepository (#5).

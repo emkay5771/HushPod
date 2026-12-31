@@ -9,7 +9,8 @@
     <string name="web_sync_paste_message">Copy the code at %1$s, then paste it here.</string>
     <string name="plus_launch_message">Filtering on your phone will always be free. Plus adds a few extras:</string>
     <string name="plus_launch_listen">Listen on your computer and pick up where you left off</string>
-    <string name="plus_launch_cloud">Episodes filtered fast, without using your phone\'s battery</string>
+    <string name="plus_launch_read">Read along with your audiobooks</string>
+    <string name="plus_launch_cloud">Podcast episodes filtered fast, without using your phone\'s battery</string>
     <string name="plus_launch_looks">Every icon and theme, and themes you make yourself</string>
     <string name="plus_launch_sounds">More sounds for muted words and skipped ads</string>
     <string name="listen_offer_message">It\'s part of your plan. Open %1$s on your computer and scan the code it shows. Your shows and progress come along.</string>

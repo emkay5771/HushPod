@@ -466,6 +466,7 @@ class WebSyncEngineTest {
     @Test
     fun theBrowsersEpisodeStaysWhenItPlayedLast() = runTest {
         val phone = Phone("a")
+        phone.library.busy = true
         val browserAt = now
         browserPlays(b, browserAt)
         phone.library.current = a
@@ -500,6 +501,198 @@ class WebSyncEngineTest {
         phone.library.currentPlayedAt = now
         assertEquals(Outcome.OK, phone.sync())
         assertEquals("played again on the phone", a, serverCurrent())
+    }
+
+    private suspend fun browserListens(key: String, positionMs: Long, played: Boolean = false, atMs: Long = now) {
+        val (feed, guid) = key.split("\n")
+        browserPush("playback", key, FakeLibrary.playback(feed, guid, positionMs, played, atMs))
+    }
+
+    @Test
+    fun nowPlayingFollowsWhatTheBrowserPlayedLast() = runTest {
+        val phone = Phone("a")
+        phone.library.current = a
+        phone.library.currentPlayedAt = now
+        phone.library.upNext = listOf(b, c)
+        phone.sync()
+
+        browserPlays(c, now, items = listOf(b, c))
+        assertEquals(Outcome.OK, phone.sync())
+
+        assertEquals(c, phone.library.current)
+        assertEquals("the unfinished one is kept, and the one that's playing isn't also coming up", listOf(a, b), phone.library.upNext)
+        assertEquals(listOf(a, b), serverQueue())
+        assertEquals("the phone doesn't claim it, so the browser stays ahead", c, serverCurrent())
+        val revision = server.queueRevision
+        repeat(2) { assertEquals(Outcome.OK, phone.sync()) }
+        assertEquals("nothing is sent back and forth", revision, server.queueRevision)
+        assertEquals(c, phone.library.current)
+
+        // Played on here, then something else: the browser hears about that one.
+        phone.library.current = a
+        phone.library.upNext = listOf(b)
+        phone.library.currentPlayedAt = now
+        assertEquals(Outcome.OK, phone.sync())
+        assertEquals(a, serverCurrent())
+    }
+
+    @Test
+    fun anEpisodeTheBrowserAddedAndPlayedGoesStraightToNowPlaying() = runTest {
+        val phone = Phone("a")
+        phone.library.current = a
+        phone.library.upNext = listOf(b)
+        phone.sync()
+
+        browserPlays(c, now, items = listOf(b, c))
+        assertEquals(Outcome.OK, phone.sync())
+
+        assertEquals(c, phone.library.current)
+        assertEquals(listOf(a, b), phone.library.upNext)
+        assertEquals(listOf(a, b), serverQueue())
+    }
+
+    @Test
+    fun nowPlayingStaysWhileThePhoneIsPlayingOrHasAStationOn() = runTest {
+        val phone = Phone("a")
+        phone.library.current = a
+        phone.library.busy = true
+        browserPlays(b, now)
+
+        assertEquals(Outcome.OK, phone.sync())
+        assertEquals(a, phone.library.current)
+        assertEquals("nothing is looked up meanwhile", 0, phone.library.lookups)
+
+        phone.library.busy = false
+        assertEquals(Outcome.OK, phone.sync())
+        assertEquals("it wasn't forgotten", b, phone.library.current)
+    }
+
+    @Test
+    fun nowPlayingStaysWhenThePhonePlayedSomethingLater() = runTest {
+        val phone = Phone("a")
+        browserPlays(b, now - 60_000)
+        phone.library.current = a // loaded, but the one played last was another
+        phone.library.lastPlayedAt = now
+
+        assertEquals(Outcome.OK, phone.sync())
+        assertEquals(a, phone.library.current)
+    }
+
+    @Test
+    fun theSameThingIsFollowedOnlyOnce() = runTest {
+        val phone = Phone("a")
+        phone.library.current = a
+        browserPlays(b, now)
+        phone.sync()
+        assertEquals(b, phone.library.current)
+
+        phone.library.current = c // chosen on the phone, but not played yet
+        assertEquals(Outcome.OK, phone.sync())
+        assertEquals(c, phone.library.current)
+    }
+
+    @Test
+    fun anEpisodeThePhoneNeverHadStartsWhereTheBrowserLeftIt() = runTest {
+        val phone = Phone("a")
+        phone.library.unknown += b
+        browserListens(b, 754_000)
+        browserPlays(b, now)
+
+        assertEquals(Outcome.OK, phone.sync())
+
+        assertEquals(b, phone.library.current)
+        assertEquals(754, phone.library.progress[b]?.positionSec)
+    }
+
+    @Test
+    fun anEpisodeThatCantBeFoundIsLookedForAgainLaterAndANewerOneAtOnce() = runTest {
+        val phone = Phone("a")
+        val elsewhere = "https://down.example/feed\n1"
+        phone.library.downFeeds += "https://down.example/feed"
+        browserPlays(elsewhere, now)
+        repeat(3) { assertEquals(Outcome.OK, phone.sync()) }
+        assertEquals(null, phone.library.current)
+        assertEquals("not on every sync", 1, phone.library.lookups)
+        assertEquals("the others still see it", elsewhere, serverCurrent())
+
+        phone.library.downFeeds.clear()
+        now += 3_600_000
+        phone.sync()
+        assertEquals(elsewhere, phone.library.current)
+
+        phone.library.downFeeds += "https://down.example/feed"
+        browserPlays("https://down.example/feed\n2", now)
+        phone.sync()
+        browserPlays(b, now)
+        phone.sync()
+        assertEquals(b, phone.library.current)
+    }
+
+    @Test
+    fun finishingInTheBrowserMovesThePhoneOnToTheNextOne() = runTest {
+        val phone = Phone("a")
+        phone.library.current = a
+        phone.library.currentPlayedAt = now
+        phone.library.upNext = listOf(b, c)
+        phone.sync()
+
+        browserListens(a, 0, played = true)
+        browserPlays(null, now, items = listOf(b, c))
+        assertEquals(Outcome.OK, phone.sync())
+
+        assertEquals(b, phone.library.current)
+        assertEquals(listOf(c), phone.library.upNext)
+        assertEquals("b left the list, so it's shown as the current one", b, serverCurrent())
+        assertEquals(listOf(c), serverQueue())
+    }
+
+    @Test
+    fun finishingTheLastOneInTheBrowserEmptiesNowPlaying() = runTest {
+        val phone = Phone("a")
+        phone.library.current = a
+        phone.library.currentPlayedAt = now
+        phone.sync()
+
+        browserListens(a, 0, played = true)
+        browserPlays(null, now)
+        assertEquals(Outcome.OK, phone.sync())
+
+        assertEquals(null, phone.library.current)
+        assertEquals(null, serverCurrent())
+    }
+
+    @Test
+    fun aFinishedEpisodeMakesWayWithoutGoingBackToUpNext() = runTest {
+        val phone = Phone("a")
+        phone.library.current = a
+        phone.library.currentPlayedAt = now
+        phone.library.upNext = listOf(b, c)
+        phone.sync()
+
+        browserListens(a, 0, played = true)
+        browserPlays(b, now, items = listOf(b, c))
+        assertEquals(Outcome.OK, phone.sync())
+
+        assertEquals(b, phone.library.current)
+        assertEquals(listOf(c), phone.library.upNext)
+    }
+
+    @Test
+    fun aListSavedMeanwhileDoesntPutTheCurrentEpisodeBackInUpNext() = runTest {
+        val phone = Phone("a")
+        phone.library.current = a
+        phone.library.upNext = listOf(b)
+        phone.sync()
+        browserPlays(c, now, items = listOf(b, c))
+        val playedAt = now
+        var first = true
+        server.onGetQueue = { if (first) { first = false; browserPlays(c, playedAt, items = listOf(c, b)) } }
+
+        assertEquals(Outcome.OK, phone.sync())
+        assertEquals(c, phone.library.current)
+        assertFalse(c in phone.library.upNext)
+        assertFalse(c in serverQueue())
+        assertEquals(setOf(a, b), serverQueue().toSet())
     }
 
     @Test

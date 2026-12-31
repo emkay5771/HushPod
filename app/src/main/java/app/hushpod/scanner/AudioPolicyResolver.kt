@@ -83,7 +83,46 @@ data class ResolvedAudioPolicy(
 ) {
     val isAnyProtectionActive: Boolean
         get() = wordMutingEnabled || adPolicy != AdPolicyMode.OFF
+
+    /** The same, with nothing filtered and nothing to wait for. Speed stays. */
+    fun asOriginalAudio(): ResolvedAudioPolicy =
+        copy(wordMutingEnabled = false, adPolicy = AdPolicyMode.OFF, holdUntilClean = false)
+
+    /**
+     * How a file from a folder on the phone plays: as it was recorded, or with the words on the listener's list
+     * bleeped and never past what's filtered. Ads are left in, because nothing looks for them in these files.
+     *
+     * @param bleeps the show's own switch. The one for podcasts doesn't count here.
+     * @param original "Original audio for this part" is on.
+     * @param hasOwnWords there are words of the listener's own on the list, and they're on.
+     */
+    fun forFolderFile(
+        bleeps: Boolean,
+        original: Boolean,
+        stationIsOriginal: Boolean,
+        globalFilters: FilterSettings,
+        hasOwnWords: Boolean
+    ): ResolvedAudioPolicy =
+        if (!bleeps || original) {
+            asOriginalAudio()
+        } else {
+            copy(
+                wordMutingEnabled = true,
+                adPolicy = AdPolicyMode.OFF,
+                holdUntilClean = true,
+                // A station of originals says nothing about which words this show is bleeped for.
+                filterSettings = (if (stationIsOriginal) globalFilters else filterSettings).orUsualWords(hasOwnWords)
+            )
+        }
 }
+
+/** Nothing is on the word list, which is how it is for anyone who skipped setup. */
+fun FilterSettings.isWordListOff(hasOwnWords: Boolean): Boolean =
+    profanity == ProfanityLevel.OFF && !explicit && !religious && !hasOwnWords
+
+/** With nothing on the list, "Bleep words" would bleep nothing at all. So it bleeps what Standard does. */
+fun FilterSettings.orUsualWords(hasOwnWords: Boolean): FilterSettings =
+    if (isWordListOff(hasOwnWords)) copy(profanity = ProfanityLevel.STANDARD) else this
 
 /**
  * Pure 4-tier audio policy resolver:

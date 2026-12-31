@@ -47,10 +47,15 @@ class PodcastEpisodeDownloadWork(
     var outOfHours: app.hushpod.billing.OutOfHoursStep? = null
         private set
 
+    /** The cloud job that filtered the episode, and what it used. Null when the server doesn't say. */
+    private var usedHours: Pair<String, Int>? = null
+
     suspend fun doWork(
         episodeId: String,
         downloadMethod: app.hushpod.automute.engine.DownloadAnalysisMethod = app.hushpod.automute.engine.DownloadAnalysisMethod.AUTO,
         isAuto: Boolean = false,
+        /** One of [app.hushpod.api.db.model.DownloadStarter]. */
+        startedBy: String = "",
         forceReprocess: Boolean = false,
         forceCloudReprocess: Boolean = false,
         reprocessStage: String? = null,
@@ -123,7 +128,12 @@ class PodcastEpisodeDownloadWork(
                 if (workerActive && workerMode == app.hushpod.automute.engine.WorkerMode.HUSHCAST_CLOUD && workerToken.isBlank()) {
                     workerToken = app.hushpod.automute.desktop.DesktopWorkerClient.cloudTokenRefresher?.invoke().orEmpty()
                 }
-                val shouldTryDesktop = when (effectiveDownloadMethod) {
+                // The last cloud hours are for what the user picks. This phone takes the rest, or they wait.
+                val keepHours = workerActive && isAuto &&
+                    effectiveDownloadMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.AUTO &&
+                    app.hushpod.api.db.model.DownloadStarter.isBackground(startedBy) &&
+                    app.hushpod.billing.CloudHours.keepsLastHours(context)
+                val shouldTryDesktop = !keepHours && when (effectiveDownloadMethod) {
                     app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP,
                     app.hushpod.automute.engine.DownloadAnalysisMethod.AUTO -> workerActive
                     app.hushpod.automute.engine.DownloadAnalysisMethod.ON_DEVICE,
@@ -164,6 +174,9 @@ class PodcastEpisodeDownloadWork(
                         false
                     }
                     if (offloaded) {
+                        if (workerMode == app.hushpod.automute.engine.WorkerMode.HUSHCAST_CLOUD) {
+                            runCatching { recordHours(startedBy, episode.origin, podcastModel?.title) }
+                        }
                         outcome = DownloadWorkOutcome.Success
                         stateHandled = true
                         return@withPermit outcome
@@ -289,6 +302,10 @@ class PodcastEpisodeDownloadWork(
                         if (workerOffFallback) {
                             noteStatus("Your computer isn't connected. Turn it on in Settings to filter this episode")
                         }
+                        if (keepHours) {
+                            noteStatus("Your last cloud hours are kept. Filtered when you play it")
+                            app.hushpod.billing.CloudHours.tellOnce(context, phoneReady = false)
+                        }
                         if (saveUnfiltered) {
                             noteStatus(
                                 if (outOfHours == app.hushpod.billing.OutOfHoursStep.WAIT_FOR_FILES) {
@@ -301,6 +318,7 @@ class PodcastEpisodeDownloadWork(
                             tellOutOfHours()
                         }
                     } else {
+                        if (keepHours) app.hushpod.billing.CloudHours.tellOnce(context, phoneReady = true)
                         val sha256 = withContext(Dispatchers.IO) {
                             app.hushpod.automute.hash.StreamingSha256.hashFile(file)
                         }
@@ -321,10 +339,10 @@ class PodcastEpisodeDownloadWork(
                                 .fetchBestForAnalysis(episode)
                             val chargingOnly = app.hushpod.automute.engine.HushCastPrefs.isAnalyzeOnlyWhileCharging(context)
                             // The notification says why it's this phone's turn.
-                            val note = if (outOfHours != null) {
-                                context.getString(app.hushpod.R.string.hours_out_note_phone)
-                            } else {
-                                null
+                            val note = when {
+                                outOfHours != null -> context.getString(app.hushpod.R.string.hours_out_note_phone)
+                                keepHours -> context.getString(app.hushpod.R.string.hours_kept_note_phone)
+                                else -> null
                             }
                             if (isAuto && chargingOnly) {
                                 if (workerOffFallback) {
@@ -450,6 +468,21 @@ class PodcastEpisodeDownloadWork(
                 }
             }
         }
+    }
+
+    /** Remembers what this episode used, for the list of where the hours went. */
+    private suspend fun recordHours(startedBy: String, origin: String, showTitle: String?) {
+        val (jobId, seconds) = usedHours ?: return
+        val plans = app.hushpod.billing.HushCastBillingGraph.entitlementRepository(context)
+        runCatching { plans.refreshEntitlement() }
+        val key = app.hushpod.billing.CloudHours.keyFor(startedBy, origin)
+        val stationId = app.hushpod.api.db.model.DownloadStarter.stationId(startedBy)
+        val name = when {
+            stationId != null -> db.stations().getStationSync(stationId)?.station?.name
+            app.hushpod.billing.CloudHours.originOf(key) != null -> showTitle
+            else -> null
+        }
+        app.hushpod.billing.CloudHours.record(context, plans.entitlementState.value, key, name, jobId, seconds)
     }
 
     private fun usesCloud(): Boolean =
@@ -770,6 +803,9 @@ class PodcastEpisodeDownloadWork(
                 }
                 queueTicker?.cancel()
                 serverReady.set(true)
+                // Ready right away means the cloud already had it, so nothing was used this time.
+                val alreadyThere = reattached == null && job.state == "READY"
+                usedHours = (if (alreadyThere) 0 else ready.billedSeconds)?.let { (trackedJobId ?: job.jobId) to it }
                 val sha256 = ready.fileSha256 ?: return@coroutineScope false
                 Log.i("HushCastDesktop", "Job ${trackedJobId ?: job.jobId} READY ep=$episodeId sha=${sha256.take(12)}")
 

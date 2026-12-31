@@ -27,6 +27,8 @@ object PlaybackStatePrefs {
     private const val KEY_LAST_PLAYING_EPISODE_ID = "last_playing_episode_id"
     private const val KEY_PLAYED_EPISODE_ID = "played_episode_id"
     private const val KEY_PLAYED_AT = "played_at"
+    private const val KEY_PICKED_UP_EPISODE_IDS = "picked_up_episode_ids"
+    private const val KEY_BOOK_PLACE = "book_place"
     private const val KEY_ACTIVE_SOURCE = "active_source"
     private const val KEY_SCANNER_OFF_SOURCE = "scanner_off_source"
     private const val KEY_SCANNER_OFF_WAS_PLAYING = "scanner_off_was_playing"
@@ -130,11 +132,38 @@ object PlaybackStatePrefs {
             .apply()
     }
 
+    /** Up Next opens with this episode the next time HushPod starts, or with the first in the list when it's null. */
+    fun replaceLastPlayingEpisodeId(context: Context, episodeId: String?) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit { putString(KEY_LAST_PLAYING_EPISODE_ID, episodeId) }
+    }
+
     fun loadLastPlayingEpisodeId(context: Context): String? {
         return context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_LAST_PLAYING_EPISODE_ID, null)
     }
+
+    /**
+     * The part of an audiobook (or other folder show) the listener is up to, so the book goes on when Up Next runs
+     * out. Set by playing a part, not by a part that came up in Up Next: one queued out of order must not move the
+     * book's place. Null when a podcast episode was played instead.
+     */
+    fun saveBookPlace(context: Context, episodeId: String?) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit { if (episodeId == null) remove(KEY_BOOK_PLACE) else putString(KEY_BOOK_PLACE, episodeId) }
+        _bookPlaceFlow.value = episodeId
+    }
+
+    fun loadBookPlace(context: Context): String? =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_BOOK_PLACE, null)
+            .also { _bookPlaceFlow.value = it }
+
+    private val _bookPlaceFlow = MutableStateFlow<String?>(null)
+    val bookPlaceFlow: StateFlow<String?> = _bookPlaceFlow.asStateFlow()
 
     /** Remembers that [episodeId] was playing just now. */
     fun savePlayedAt(context: Context, episodeId: String, atMs: Long = System.currentTimeMillis()) {
@@ -150,5 +179,31 @@ object PlaybackStatePrefs {
     fun loadPlayedAt(context: Context, episodeId: String): Long {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return if (prefs.getString(KEY_PLAYED_EPISODE_ID, null) == episodeId) prefs.getLong(KEY_PLAYED_AT, 0L) else 0L
+    }
+
+    /** When anything was last playing on this phone. */
+    fun loadLastPlayedAt(context: Context): Long =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getLong(KEY_PLAYED_AT, 0L)
+
+    /**
+     * Remembers that another device puts [episodeId] in the player and that it hasn't been played here yet.
+     * Earlier ones are remembered as long as they're in [upNext]. False when this one already was.
+     */
+    @Synchronized
+    fun addPickedUpEpisodeId(context: Context, episodeId: String, upNext: Collection<String>): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val before = prefs.getStringSet(KEY_PICKED_UP_EPISODE_IDS, null).orEmpty()
+        prefs.edit { putStringSet(KEY_PICKED_UP_EPISODE_IDS, before.filter { it in upNext }.toSet() + episodeId) }
+        return episodeId !in before
+    }
+
+    /** Whether [episodeId] is one from [addPickedUpEpisodeId]. Forgets it if so. */
+    @Synchronized
+    fun takePickedUpEpisodeId(context: Context, episodeId: String): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val ids = prefs.getStringSet(KEY_PICKED_UP_EPISODE_IDS, null).orEmpty()
+        if (episodeId !in ids) return false
+        prefs.edit { putStringSet(KEY_PICKED_UP_EPISODE_IDS, ids - episodeId) }
+        return true
     }
 }

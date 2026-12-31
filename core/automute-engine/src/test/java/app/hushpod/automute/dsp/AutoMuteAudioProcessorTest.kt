@@ -104,6 +104,44 @@ class AutoMuteAudioProcessorTest {
         assertEquals(10000.toShort(), samples[180])
     }
 
+    /** Plays 300 ms at 1000 Hz from [positionMs] and returns where [window] starts to be silent, from the first sample. */
+    private fun AutoMuteAudioProcessor.silentFrom(positionMs: Long, window: LongRange): Int {
+        bufferPositionUs = positionMs * 1000L
+        // What Media3 says instead: the silence at both ends (96 + 44) taken off.
+        flush(AudioProcessor.StreamMetadata((positionMs - 140L).coerceAtLeast(0L) * 1000L))
+        bufferPositionUs = C.TIME_UNSET
+        updateWindows(listOf(MuteWindow(window.first, window.last, "bad", actionMode = MuteActionMode.HARD_SILENCE)))
+        queueInput(makePcm16Buffer(300, 1, 10000))
+        val out = output
+        // The third sample of the 5 ms fade is past halfway.
+        return (0 until 300).first { out.short < 5000 } - 3
+    }
+
+    @Test
+    fun wordsAreMutedInTheSamePlaceHoweverPlaybackStarts() {
+        val proc = AutoMuteAudioProcessor()
+        proc.nextEncoderDelayFrames = 96
+        proc.configure(AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT))
+        // Opened partway through: Media3 cuts 96 ms of real sound, so the first sample is at 10,000 ms.
+        assertEquals(100, proc.silentFrom(10_000L, 10_100L..10_200L))
+        // A skip: nothing is cut, and the block at 20,000 ms holds the sound of 19,904 ms.
+        assertEquals(196, proc.silentFrom(20_000L, 20_100L..20_200L))
+        // Back to the start: the silence in front is played this time.
+        assertEquals(196, proc.silentFrom(0L, 100L..200L))
+        // A new file, from its start: the silence is cut.
+        proc.configure(AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT))
+        assertEquals(100, proc.silentFrom(0L, 100L..200L))
+    }
+
+    @Test
+    fun aSecondFlushBeforeAnySoundKeepsThePosition() {
+        val proc = AutoMuteAudioProcessor()
+        proc.nextEncoderDelayFrames = 96
+        proc.configure(AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT))
+        proc.flush(AudioProcessor.StreamMetadata(0L))
+        assertEquals(100, proc.silentFrom(10_000L, 10_100L..10_200L))
+    }
+
     @Test
     fun copySettingsFromTakesTheUsersSettingsButNotTheWindows() {
         val main = AutoMuteAudioProcessor().apply {

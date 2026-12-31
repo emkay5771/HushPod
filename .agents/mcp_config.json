@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "android-diagnostics": {
+      "command": "/opt/homebrew/bin/npx",
+      "args": ["-y", "@us-all/android-mcp@1.14.4"]
+    },
+    "maestro": {
+      "command": "/Users/mkievman/.maestro/bin/maestro",
+      "args": ["mcp"]
+    }
+  }
+}

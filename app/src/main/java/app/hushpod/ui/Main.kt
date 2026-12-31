@@ -74,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -110,6 +111,7 @@ import app.hushpod.ui.view.model.PodcastDetailView
 import app.hushpod.ui.view.model.PodcastEpisodeDetailView
 import app.hushpod.ui.vm.MainViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
@@ -266,6 +268,19 @@ fun Main(
     var sharingStationFromEditor by remember { mutableStateOf<StationWithDetails?>(null) }
     var showTurnOffScannerConfirm by remember { mutableStateOf(false) }
     val rootSnackbarHostState = remember { SnackbarHostState() }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        // Only while the app is on screen: later, it would be about something long gone.
+        lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            app.hushpod.api.sync.websync.WebSyncPlayer.pickedUp.collect {
+                rootSnackbarHostState.showSnackbar(resources.getString(R.string.web_sync_picked_up))
+            }
+        }
+    }
+
+    LaunchedEffect(lifecycleOwner) {
+        app.hushpod.ui.helper.AppMessages.messages.collectLatest { rootSnackbarHostState.showSnackbar(it) }
+    }
 
     val allActiveStations by remember(db, scannerEnabled) {
         if (scannerEnabled) db.stations().observeActiveStations()
@@ -742,6 +757,8 @@ fun Main(
                                 // Forget an older turn-off; the player service saves what's on now (if anything).
                                 app.hushpod.background.PlaybackStatePrefs.saveScannerOffSource(context, null)
                                 settingsRepository.scanner.setScannerEnabled(false)
+                                // Stops what stations were still downloading.
+                                app.hushpod.scanner.StationPrewarmScheduler.enqueueAsync(context, now = true)
                                 backStack.clear()
                                 backStack.add(Home)
                                 listDetailBack()
@@ -756,6 +773,7 @@ fun Main(
                                     // the station that was on, playing or paused as it was then.
                                     val saved = app.hushpod.background.PlaybackStatePrefs.takeScannerOffSource(context)
                                     settingsRepository.scanner.setScannerEnabled(true)
+                                    app.hushpod.scanner.StationPrewarmScheduler.enqueueAsync(context, now = true)
                                     saved?.let { (raw, wasPlaying) -> playerVm.tuneSource(raw, autoPlay = wasPlaying) }
                                 }
                             }
@@ -817,6 +835,7 @@ fun Main(
         }
 
         SwipeQueuePromptDialogHost()
+        app.hushpod.ui.local.LocalFilterQuestions(playerVm)
 
         if (HushCastCloudFeature.enabled) {
             fun openListening() {
@@ -842,6 +861,15 @@ fun Main(
                 onOpenListen = ::openListening
             )
             app.hushpod.billing.OutOfHoursChoice(quiet = !settingUp && PendingBrowserLink.code == null)
+            app.hushpod.billing.CloudHoursSheet(
+                stationIds = allActiveStations.mapTo(HashSet()) { it.station.id },
+                onStation = { id -> allActiveStations.firstOrNull { it.station.id == id }?.let { editingStationFromLineup = it } },
+                onShow = { origin ->
+                    scope.launch {
+                        listDetailNavigator.navigateTo(ThreePaneScaffoldRole.Primary, DetailPaneKey.PodcastKey(origin))
+                    }
+                }
+            )
         }
     }
 

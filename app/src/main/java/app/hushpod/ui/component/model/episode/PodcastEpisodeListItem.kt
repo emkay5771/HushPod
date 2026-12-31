@@ -59,9 +59,11 @@ import app.hushpod.R
 import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.api.db.model.PodcastEpisodeDownloadState
 import app.hushpod.api.download.DownloadTracker
+import app.hushpod.local.isLocal
 import app.hushpod.manager.DownloadManager
 import app.hushpod.ui.dialog.ShimmerAsyncImage
 import app.hushpod.ui.formatPubDate
+import app.hushpod.ui.local.localOverline
 import kotlinx.coroutines.launch
 import app.hushpod.ui.theme.Typography
 import app.hushpod.ui.vm.MediaPlayerViewModel
@@ -74,9 +76,13 @@ import java.util.Locale
 fun PodcastEpisodeListItem(
     modifier: Modifier = Modifier,
     bundle: PodcastEpisodeBundle,
-    overlineText: String = LocalContext.current.let { ctx ->
-        remember(bundle.episode.pubDate) {
-            formatPubDate(ctx, bundle.episode.pubDate)
+    overlineText: String = if (bundle.episode.isLocal) {
+        localOverline(bundle.episode)
+    } else {
+        LocalContext.current.let { ctx ->
+            remember(bundle.episode.pubDate) {
+                formatPubDate(ctx, bundle.episode.pubDate)
+            }
         }
     },
     titleText: String = bundle.episode.title,
@@ -139,8 +145,11 @@ fun PodcastEpisodeListItem(
     val isDownloaded = !removalPending && bundle.download?.state == PodcastEpisodeDownloadState.DOWNLOADED.value
     val isDownloading = !removalPending && bundle.download?.state == PodcastEpisodeDownloadState.DOWNLOADING.value
     val isFailed = !removalPending && bundle.download?.state == PodcastEpisodeDownloadState.FAILED.value
-    val isProcessed = readinessBadge == ReadinessBadge.READY || readinessBadge == ReadinessBadge.WORD_MUTE_READY
-    val isAnalyzing = readinessBadge == ReadinessBadge.ANALYZING
+    // A file from the phone may be filtered only for its words, so what that means is for its show's page to say.
+    val isFolderFile = app.hushpod.local.LocalAudio.isLocal(bundle.episode.id)
+    val isProcessed = !isFolderFile &&
+        (readinessBadge == ReadinessBadge.READY || readinessBadge == ReadinessBadge.WORD_MUTE_READY)
+    val isAnalyzing = !isFolderFile && readinessBadge == ReadinessBadge.ANALYZING
     val isInQueue = inQueue ?: playerVm.queue.contains(bundle.episode.id)
     // S7: derived per row, so play/pause elsewhere only recomposes the row it concerns.
     val isCurrentlyEpisode by remember(playerVm, bundle.episode.id) {
@@ -236,7 +245,7 @@ fun PodcastEpisodeListItem(
                     playerVm.enqueue(context, bundle)
                 }
             )
-            if (!isDownloaded && !isDownloading) {
+            if (!isDownloaded && !isDownloading && !bundle.episode.isLocal) {
                 androidx.compose.material3.DropdownMenuItem(
                     text = { Text("Download") },
                     onClick = {
@@ -339,7 +348,7 @@ fun PodcastEpisodeListItem(
                         )
                     }
 
-                    val episodeNumberLabel = bundle.episode.episodeNumber?.takeIf { it > 0 }?.let {
+                    val episodeNumberLabel = bundle.episode.episodeNumber?.takeIf { it > 0 && !bundle.episode.isLocal }?.let {
                         stringResource(R.string.episode_number_short, it)
                     }
                     val formattedOverline = buildString {
@@ -347,7 +356,7 @@ fun PodcastEpisodeListItem(
                         append(overlineText)
                     }
 
-                    Text(
+                    if (formattedOverline.isNotEmpty()) Text(
                         text = formattedOverline.uppercase(locale),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

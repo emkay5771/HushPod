@@ -113,7 +113,9 @@ data class PodcastEpisodeModel(
         activeSource: String? = null
     ): MediaItem {
         val downloadFile = craftDownloadFile(context, createDir = false)
-        val isDownload = downloadFile.exists()
+        // A file from a folder on the phone is already here, at its own address.
+        val isLocal = app.hushpod.local.LocalAudio.isLocal(origin)
+        val isDownload = isLocal || downloadFile.exists()
 
         return MediaItem.Builder()
             .setMediaId("episode:$id")
@@ -156,7 +158,7 @@ data class PodcastEpisodeModel(
                     .build()
             )
             .setUri(
-                when(isDownload) {
+                when(isDownload && !isLocal) {
                     true -> Uri.fromFile(downloadFile)
                     false -> Uri.parse(audioUrl)
                 }

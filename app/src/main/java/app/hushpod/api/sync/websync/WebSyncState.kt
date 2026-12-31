@@ -29,6 +29,11 @@ class WebSyncState {
     /** Up Next entries the phone couldn't find yet. They stay in the list for the other devices. */
     var queueMissing: Set<String> = emptySet()
     var queueMissingRetryMs: Long = 0
+    /** The last thing another device played or finished that Now Playing has followed, so it's followed only once. */
+    var followedAtMs: Long = 0
+    /** The same for an episode the phone couldn't find, and when to look again. */
+    var followMissingAtMs: Long = 0
+    var followRetryMs: Long = 0
     /** The phone's own feed address -> the address the other devices use for that show. */
     val feedAliases = LinkedHashMap<String, String>()
     val uploadedFingerprints = LinkedHashSet<String>()
@@ -44,6 +49,9 @@ class WebSyncState {
         queueBase = emptyList()
         queueMissing = emptySet()
         queueMissingRetryMs = 0
+        followedAtMs = 0
+        followMissingAtMs = 0
+        followRetryMs = 0
         feedAliases.clear()
         uploadedFingerprints.clear()
         uploadedTranscripts.clear()
@@ -76,6 +84,9 @@ class WebSyncState {
         put("queueBase", JSONArray().also { out -> queueBase.forEach { out.put(JSONObject(it.json)) } })
         put("queueMissing", JSONArray(queueMissing.toList()))
         put("queueMissingRetryMs", queueMissingRetryMs)
+        put("followedAtMs", followedAtMs)
+        put("followMissingAtMs", followMissingAtMs)
+        put("followRetryMs", followRetryMs)
         put("feedAliases", JSONObject().also { out -> feedAliases.forEach { (k, v) -> out.put(k, v) } })
         put("uploadedFingerprints", JSONArray(uploadedFingerprints.toList()))
         put("uploadedTranscripts", JSONArray(uploadedTranscripts.toList()))
@@ -112,6 +123,9 @@ class WebSyncState {
             queueBase = obj.getJSONArray("queueBase").objects().mapNotNull(SyncQueueItem::parse)
             queueMissing = obj.getJSONArray("queueMissing").strings().toSet()
             queueMissingRetryMs = obj.optLong("queueMissingRetryMs")
+            followedAtMs = obj.optLong("followedAtMs")
+            followMissingAtMs = obj.optLong("followMissingAtMs")
+            followRetryMs = obj.optLong("followRetryMs")
             obj.getJSONObject("feedAliases").let { all -> all.keys().forEach { feedAliases[it] = all.getString(it) } }
             uploadedFingerprints += obj.getJSONArray("uploadedFingerprints").strings()
             uploadedTranscripts += obj.optJSONArray("uploadedTranscripts")?.strings().orEmpty()

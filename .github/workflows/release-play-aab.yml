@@ -62,6 +62,10 @@ jobs:
     needs: release-channel
     if: needs.release-channel.outputs.channel != 'prerelease'
     runs-on: ubuntu-latest
+    env:
+      # Off unless the box is ticked, or the repository variable PLAY_CLOUD_ENABLED is "true".
+      # Tagged releases can only use the variable, so set it once paid plans are live.
+      CLOUD_ENABLED: ${{ inputs.hushcast_cloud_enabled || vars.PLAY_CLOUD_ENABLED == 'true' }}
 
     steps:
       - name: Checkout repository
@@ -115,7 +119,7 @@ jobs:
           fi
 
       - name: Run unit tests and Play lint
-        run: ./gradlew -PhushcastCloudEnabled=${{ inputs.hushcast_cloud_enabled || false }} :core:automute-engine:testDebugUnitTest :app:testPlayDebugUnitTest :app:lintPlayDebug
+        run: ./gradlew -PhushcastCloudEnabled=${{ env.CLOUD_ENABLED }} :core:automute-engine:testDebugUnitTest :app:testPlayDebugUnitTest :app:lintPlayDebug
 
       - name: Build Play Store Release AAB
         if: env.HAS_KEYSTORE == 'true'
@@ -124,7 +128,7 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew -PhushcastCloudEnabled=${{ inputs.hushcast_cloud_enabled || false }} :app:bundlePlayRelease
+        run: ./gradlew -PhushcastCloudEnabled=${{ env.CLOUD_ENABLED }} :app:bundlePlayRelease
 
       - name: Verify Play Store AAB packaging & R8 rules
         if: env.HAS_KEYSTORE == 'true'

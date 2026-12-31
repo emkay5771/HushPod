@@ -17,6 +17,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.hushpod.SettingsRepository
+import app.hushpod.api.db.model.DownloadStarter
 import app.hushpod.api.db.model.PodcastEpisodeDownloadState
 import app.hushpod.background.work.DownloadWorkOutcome
 import app.hushpod.background.work.PodcastEpisodeDownloadWork
@@ -32,6 +33,7 @@ const val KEY_IS_AUTO = "KEY_IS_AUTO"
 const val KEY_FORCE_REPROCESS = "KEY_FORCE_REPROCESS"
 const val KEY_FORCE_CLOUD_REPROCESS = "KEY_FORCE_CLOUD_REPROCESS"
 const val KEY_REPROCESS_STAGE = "KEY_REPROCESS_STAGE"
+const val KEY_STARTED_BY = "KEY_STARTED_BY"
 
 class PodcastEpisodeDownloadWorker(
     context: Context,
@@ -69,6 +71,7 @@ class PodcastEpisodeDownloadWorker(
                 episodeId = episodeId,
                 downloadMethod = method,
                 isAuto = isAuto,
+                startedBy = inputData.getString(KEY_STARTED_BY).orEmpty(),
                 forceReprocess = forceReprocess,
                 forceCloudReprocess = forceCloudReprocess,
                 reprocessStage = reprocessStage,
@@ -125,7 +128,10 @@ class PodcastEpisodeDownloadWorker(
             when (outcome) {
                 DownloadWorkOutcome.Success -> {
                     android.util.Log.i("HushCastDesktop", "Worker success ep=$episodeId attempt=$runAttemptCount")
-                    runCatching {
+                    // A station gets several ready at once, and nobody is waiting for those.
+                    val quiet = worker.outOfHours == null &&
+                        DownloadStarter.stationId(inputData.getString(KEY_STARTED_BY).orEmpty()) != null
+                    if (!quiet) runCatching {
                         val resolvedTitle = lastTitle.ifBlank {
                             db.podcastEpisodes().getSyncNullable(episodeId)?.episode?.title.orEmpty()
                         }
@@ -402,14 +408,14 @@ class PodcastEpisodeDownloadWorker(
     }
 
     companion object {
-        private const val DOWNLOAD_CHANNEL_ID = "episode_downloads_live"
-        private const val DOWNLOAD_COMPLETE_CHANNEL_ID = "episode_downloads_complete"
+        internal const val DOWNLOAD_CHANNEL_ID = "episode_downloads_live"
+        internal const val DOWNLOAD_COMPLETE_CHANNEL_ID = "episode_downloads_complete"
 
         @Volatile
         private var channelsCreated = false
 
         /** S12: the download channels are created once per process, not on every progress update. */
-        private fun ensureNotificationChannels(context: Context) {
+        internal fun ensureNotificationChannels(context: Context) {
             if (channelsCreated) return
             synchronized(this) {
                 if (channelsCreated) return
@@ -450,7 +456,8 @@ class PodcastEpisodeDownloadWorker(
             downloadMethod: app.hushpod.automute.engine.DownloadAnalysisMethod? = null,
             forceReprocess: Boolean = false,
             forceCloudReprocess: Boolean = false,
-            reprocessStage: String? = null
+            reprocessStage: String? = null,
+            startedBy: String = ""
         ) {
             val downloadMetered = settingsRepository.behavior.downloadMetered.first()
             val downloadInRoaming = settingsRepository.behavior.downloadInRoaming.first()
@@ -467,7 +474,8 @@ class PodcastEpisodeDownloadWorker(
                 KEY_IS_AUTO to auto,
                 KEY_FORCE_REPROCESS to forceReprocess,
                 KEY_FORCE_CLOUD_REPROCESS to forceCloudReprocess,
-                KEY_REPROCESS_STAGE to reprocessStage
+                KEY_REPROCESS_STAGE to reprocessStage,
+                KEY_STARTED_BY to startedBy
             )
 
             val networkType = when (downloadMetered) {

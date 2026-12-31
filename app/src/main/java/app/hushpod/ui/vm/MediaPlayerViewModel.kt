@@ -250,6 +250,10 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         startPositionMs: Long? = null
     ) {
         appContext = context.applicationContext
+        app.hushpod.background.PlaybackStatePrefs.saveBookPlace(
+            context,
+            bundle.episode.id.takeIf(app.hushpod.local.LocalAudio::isLocal)
+        )
         val parsedActive = app.hushpod.background.PlaybackStatePrefs.loadParsedActiveSource(context)
         if (parsedActive !is app.hushpod.background.ActivePlaybackSource.UpNext) {
             val controller = mediaController ?: return
@@ -352,7 +356,7 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val oldDur = controller.duration
         val oldPos = controller.currentPosition
         val oldFinished = controller.playbackState == Player.STATE_ENDED ||
-            (oldDur > 1000L && (oldDur - oldPos) < 90_000L)
+            (oldDur > 1000L && (oldDur - oldPos) < app.hushpod.local.LocalAudio.nearEndMs(currentId))
 
         saveOutgoingEpisodePosition(currentId, oldPos, oldFinished)
         savedQueuePositionsMs.remove(bundle.episode.id)
@@ -545,7 +549,7 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val oldDur = controller.duration
         val oldPos = controller.currentPosition
         val oldFinished = controller.playbackState == Player.STATE_ENDED ||
-            (oldDur > 1000L && (oldDur - oldPos) < 90_000L)
+            (oldDur > 1000L && (oldDur - oldPos) < app.hushpod.local.LocalAudio.nearEndMs(currentId))
 
         val targetItem = controller.getMediaItemAt(playerIndex)
         val targetId = targetItem.getEpisodeId()
@@ -687,6 +691,22 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch(Dispatchers.IO) {
             app.hushpod.scanner.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, episodeId)
         }
+    }
+
+    /** For a folder show that is being removed: its files leave the player, and playing stops if it was one of them. */
+    fun removeLocalShow(origin: String) {
+        val controller = mediaController ?: return
+        for (index in controller.mediaItemCount - 1 downTo 0) {
+            val episodeId = controller.getMediaItemAt(index).mediaMetadata.extras?.getString(MediaMetadataExtra.EPISODE_ID.name)
+            if (episodeId?.startsWith("$origin:") != true) continue
+            if (index == controller.currentMediaItemIndex && index + 1 >= controller.mediaItemCount) {
+                controller.stop()
+                controller.clearMediaItems()
+                break
+            }
+            controller.removeMediaItem(index)
+        }
+        syncQueue(persist = true)
     }
 
     fun removeFromQueue(queuePos: Int) {
@@ -1222,9 +1242,18 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
 
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-            this@MediaPlayerViewModel.playerError = error.localizedMessage ?: error.errorCodeName
+            this@MediaPlayerViewModel.playerError = errorText(error)
             super.onPlayerError(error)
         }
+    }
+
+    /** A file from the phone that can't be read says so, instead of the player's "Source error". */
+    private fun errorText(error: androidx.media3.common.PlaybackException): String {
+        val unread = error.errorCode in androidx.media3.common.PlaybackException.ERROR_CODE_IO_UNSPECIFIED until
+            androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+        val local = app.hushpod.local.LocalAudio.isLocal(metadataEpisodeId)
+        return appContext?.takeIf { local && unread }?.getString(app.hushpod.R.string.local_error_file)
+            ?: error.localizedMessage ?: error.errorCodeName
     }
 
     fun registerMediaController(mediaController: MediaController) {
@@ -1232,9 +1261,7 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
         this@MediaPlayerViewModel.isPlaying = mediaController.isPlaying
         this@MediaPlayerViewModel.playWhenReady = mediaController.playWhenReady
-        this@MediaPlayerViewModel.playerError = mediaController.playerError?.let {
-            it.localizedMessage ?: it.errorCodeName
-        }
+        this@MediaPlayerViewModel.playerError = mediaController.playerError?.let(::errorText)
         this@MediaPlayerViewModel.currentDuration = mediaController.duration.coerceAtLeast(1L)
         this@MediaPlayerViewModel.currentPosition = mediaController.currentPosition
         this@MediaPlayerViewModel.lastProgressUpdate = System.currentTimeMillis()

@@ -22,7 +22,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.hushpod.api.db.model.PodcastModel
+import app.hushpod.local.isLocal
 import app.hushpod.ui.dialog.ShimmerAsyncImage
+import app.hushpod.ui.local.LocalCoverMark
 import app.hushpod.ui.theme.Typography
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
@@ -54,22 +56,27 @@ fun PodcastCard(
                     )
                     .padding(if (compact) 2.dp else 4.dp)
             ) {
-                ShimmerAsyncImage(
-                    modifier = if (fillCell) {
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(if (compact) 8.dp else 10.dp))
-                    } else {
-                        Modifier
-                            .size(96.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                    },
-                    model = podcast.imageUrl,
-                    contentDescription = podcast.fetchTitle(),
-                    contentScale = ContentScale.Crop,
-                    targetSizePx = if (compact) 192 else 256
-                )
+                Box {
+                    ShimmerAsyncImage(
+                        modifier = if (fillCell) {
+                            Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(if (compact) 8.dp else 10.dp))
+                        } else {
+                            Modifier
+                                .size(96.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                        },
+                        model = podcast.imageUrl,
+                        contentDescription = podcast.fetchTitle(),
+                        contentScale = ContentScale.Crop,
+                        targetSizePx = if (compact) 192 else 256
+                    )
+                    if (podcast.isLocal) {
+                        LocalCoverMark(podcast.origin, Modifier.align(Alignment.BottomStart).padding(4.dp))
+                    }
+                }
 
                 if (showTitles && !compact) {
                     Spacer(Modifier.height(6.dp))

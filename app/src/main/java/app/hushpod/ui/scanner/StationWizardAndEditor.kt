@@ -7,6 +7,10 @@
 package app.hushpod.ui.scanner
 
 import androidx.compose.runtime.snapshotFlow
+import app.hushpod.local.isLocal
+import app.hushpod.ui.local.TurnOnBleepingButton
+import app.hushpod.ui.local.localStationCueText
+import app.hushpod.ui.local.rememberBleepedOrigins
 import app.hushpod.ui.share.ShareCardFiles
 import app.hushpod.ui.share.StationCardPreview
 import app.hushpod.ui.share.StationCardState
@@ -217,6 +221,7 @@ import app.hushpod.scanner.StationPortabilityManager
 import app.hushpod.scanner.StationPrewarmScheduler
 import app.hushpod.scanner.StationSelectionEngine
 import app.hushpod.scanner.pubDateMs
+import app.hushpod.scanner.releasedAtMs
 import app.hushpod.ui.component.common.SheetOverscroll
 import app.hushpod.ui.dialog.ShimmerAsyncImage
 import app.hushpod.ui.theme.AppMotion
@@ -417,11 +422,11 @@ private fun computeDisplayedOrigins(
 }
 
 @Composable
-private fun nextEpisodeCue(item: StationLineupItem?): String {
+private fun nextEpisodeCue(item: StationLineupItem?, moreTomorrow: Boolean): String {
     if (item == null) {
-        return stringResource(R.string.station_editor_cue_caught_up)
+        return stringResource(if (moreTomorrow) R.string.lineup_empty_station_title else R.string.station_editor_cue_caught_up)
     }
-    val age = releaseAgeLabel(item.bundle.episode.pubDateMs)
+    val age = releaseAgeLabel(item.bundle.episode.releasedAtMs)
     val dur = listeningTimeShort(item.adjustedRemainingSec)
     val parts = buildList {
         if (age.isNotEmpty()) add(age)
@@ -745,6 +750,8 @@ fun NewStationWizardSheet(
     var podcastsLoaded by remember { mutableStateOf(false) }
     var episodesByOrigin by remember { mutableStateOf<Map<String, List<PodcastEpisodeBundle>>>(emptyMap()) }
     var recentEpisodesByOrigin by remember { mutableStateOf<Map<String, List<PodcastEpisodeBundle>>>(emptyMap()) }
+    var heardAtByOrigin by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    val bleepedOrigins = rememberBleepedOrigins()
     val gridState by PodcastGridOrganization.state.collectAsState()
 
     val globalSpeed by settingsRepository.behavior.playerPlaybackSpeed.collectAsState(initial = 1.0f)
@@ -757,6 +764,7 @@ fun NewStationWizardSheet(
     val allPrefs by settingsRepository.dataStore.data.collectAsState(initial = null)
 
     LaunchedEffect(Unit) {
+        heardAtByOrigin = withContext(Dispatchers.IO) { PlaybackOrchestrator.loadHeardAtByOrigin(db) }
         val pods = withContext(Dispatchers.IO) {
             val subOrigins = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
             db.podcasts().allSync().filter { it.origin in subOrigins }
@@ -856,6 +864,45 @@ fun NewStationWizardSheet(
         holdUntilClean = holdUntilClean,
         sourceFolderId = sourceFolderId,
         shows = selectedOrigins.map { StationShowModel(stationId = "", origin = it, priorityRank = 0) }
+    )
+    fun wizardStation(
+        id: String,
+        sortOrder: Int,
+        defaultName: String,
+        now: Long = System.currentTimeMillis()
+    ) = StationWithDetails(
+        station = StationModel(
+            id = id,
+            name = name.trim().ifBlank { defaultName },
+            iconId = iconId,
+            accentColor = accentHex,
+            sortOrder = sortOrder,
+            scope = stationScope.dbValue,
+            mode = mode.dbValue,
+            durationFilter = durationFilter.dbValue,
+            recencyFilter = recencyFilter.dbValue,
+            dayStartHour = dayStartHour,
+            fallback = fallback.dbValue,
+            rolloverStationId = if (fallback == StationFallback.ROLLOVER_STATION) rolloverStationId else null,
+            downloadedOnly = downloadedOnly,
+            keepOfflineCount = keepOfflineCount,
+            filterLevel = filterLevel,
+            filterExplicit = filterExplicit,
+            filterReligious = filterReligious,
+            adPolicy = adPolicy,
+            speed = speed,
+            holdUntilClean = holdUntilClean,
+            sourceFolderId = sourceFolderId,
+            createdAt = now,
+            updatedAt = now
+        ),
+        shows = if (stationScope == StationScope.SELECTED_SHOWS) {
+            selectedOrigins.distinct().mapIndexed { idx, origin ->
+                StationShowModel(stationId = id, origin = origin, priorityRank = idx)
+            }
+        } else {
+            emptyList()
+        }
     )
     val openedDraft = remember { currentWizardDraft() }
     // Set once a starter passed in by the caller has filled the Wizard: that pre-filled state is the
@@ -1082,7 +1129,9 @@ fun NewStationWizardSheet(
         selectedOrigins.toList(),
         podcasts,
         episodesByOrigin,
-        recentEpisodesByOrigin
+        recentEpisodesByOrigin,
+        heardAtByOrigin,
+        bleepedOrigins
     ) {
         // Restarts (and cancels this delay) on every key change, so a drag builds the preview once it settles.
         delay(PREVIEW_DEBOUNCE_MS)
@@ -1134,6 +1183,8 @@ fun NewStationWizardSheet(
                 subscribedPodcasts = podcasts,
                 episodesByOrigin = episodesByOrigin,
                 historyByOrigin = recentEpisodesByOrigin.mapValues { (_, list) -> list.map { it.episode } },
+                heardAtSecByOrigin = heardAtByOrigin,
+                bleepedOrigins = bleepedOrigins,
                 readinessByEpisodeId = readinessMap,
                 effectiveSpeedForPodcast = { pod ->
                     speed?.takeIf { it > 0f }
@@ -1319,7 +1370,7 @@ fun NewStationWizardSheet(
                             sourceFolderId = null
                             showFolderFilterId = null
                         },
-                        label = { Text(stringResource(R.string.station_editor_scope_all_shows, podcasts.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.station_editor_scope_all_shows, podcasts.count { !it.isLocal }), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         modifier = Modifier.minimumInteractiveComponentSize()
                     )
                     if (stationScope == StationScope.SELECTED_SHOWS) {
@@ -1557,8 +1608,18 @@ fun NewStationWizardSheet(
                     pod,
                     recentEpisodesByOrigin[origin] ?: episodesByOrigin[origin]
                 )
-                val cadenceLabel = cadence.displayLabel()
-                val nextCue = nextEpisodeCue(nextItemByOrigin[origin])
+                val cadenceLabel = if (pod.isLocal) "" else cadence.displayLabel()
+                val needsBleeping = pod.isLocal && holdUntilClean && origin !in bleepedOrigins
+                val nextCue = if (pod.isLocal) {
+                    localStationCueText(
+                        item = nextItemByOrigin[origin],
+                        waitsForFiltering = needsBleeping,
+                        oneADay = true,
+                        parts = episodesByOrigin[origin]
+                    )
+                } else {
+                    nextEpisodeCue(nextItemByOrigin[origin], previewLineup?.moreTomorrowOrigins?.contains(origin) == true)
+                }
                 val title = pod.fetchTitle()
                 val moveUpLabel = stringResource(R.string.station_editor_move_up, title)
                 val moveDownLabel = stringResource(R.string.station_editor_move_down, title)
@@ -1641,9 +1702,10 @@ fun NewStationWizardSheet(
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    maxLines = 1,
+                                    maxLines = if (needsBleeping) 3 else 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                if (needsBleeping) TurnOnBleepingButton(origin)
                             }
                             IconButton(
                                 onClick = {
@@ -1696,12 +1758,19 @@ fun NewStationWizardSheet(
                 recencyFilter = recencyFilter,
                 dayStartHour = dayStartHour,
                 downloadedOnly = downloadedOnly,
-                keepOfflineCount = keepOfflineCount,
                 onDurationFilter = { durationFilter = it },
                 onRecencyFilter = { recencyFilter = it },
                 onDayStartHour = { dayStartHour = it },
                 onDownloadedOnly = { downloadedOnly = it },
-                onKeepOfflineCount = { keepOfflineCount = it }
+                keepReady = {
+                    KeepReadySection(
+                        draft = { wizardStation("draft", sortOrder = Int.MAX_VALUE, defaultName = "", now = 0L) },
+                        hours = keepOfflineCount,
+                        db = db,
+                        settingsRepository = settingsRepository,
+                        onHours = { keepOfflineCount = it }
+                    )
+                }
             )
         }
         item(key = "step3_sound") {
@@ -1860,7 +1929,7 @@ fun NewStationWizardSheet(
         if (asPage) {
             item(key = "step4_summary") {
                 val showsValue = if (stationScope == StationScope.ALL_SHOWS) {
-                    stringResource(R.string.station_editor_scope_all_shows, podcasts.size)
+                    stringResource(R.string.station_editor_scope_all_shows, podcasts.count { !it.isLocal })
                 } else {
                     val count = pluralStringResource(R.plurals.scanner_settings_show_count, selectedOrigins.size, selectedOrigins.size)
                     val names = selectedOrigins.mapNotNull { podsByOrigin[it]?.fetchTitle() }
@@ -1878,7 +1947,7 @@ fun NewStationWizardSheet(
                     if (downloadedOnly) stringResource(R.string.station_editor_downloaded_episodes_only) else null
                 ).joinToString(" · ")
                 val showArtwork = if (stationScope == StationScope.ALL_SHOWS) {
-                    podcasts.map { it.imageUrl }
+                    podcasts.filterNot { it.isLocal }.map { it.imageUrl }
                 } else {
                     selectedOrigins.mapNotNull { podsByOrigin[it]?.imageUrl }
                 }
@@ -2163,6 +2232,7 @@ fun NewStationWizardSheet(
                             countText = previewCountLabel,
                             durationText = previewDurationLabel,
                             items = lineupNow?.primaryItems.orEmpty().take(5),
+                            moreTomorrow = !lineupNow?.moreTomorrowOrigins.isNullOrEmpty(),
                             accentColor = palette.accentText,
                             containerColor = palette.container,
                             collapsible = true,
@@ -2181,39 +2251,10 @@ fun NewStationWizardSheet(
                             val created = withContext(Dispatchers.IO) {
                                 val nextOrder = db.stations().nextSortOrder()
                                 val id = UUID.randomUUID().toString()
-                                val st = StationModel(
-                                    id = id,
-                                    name = name.trim().ifBlank { defaultStationName },
-                                    iconId = iconId,
-                                    accentColor = accentHex,
-                                    sortOrder = nextOrder,
-                                    scope = stationScope.dbValue,
-                                    mode = mode.dbValue,
-                                    durationFilter = durationFilter.dbValue,
-                                    recencyFilter = recencyFilter.dbValue,
-                                    dayStartHour = dayStartHour,
-                                    fallback = fallback.dbValue,
-                                    rolloverStationId = if (fallback == StationFallback.ROLLOVER_STATION) rolloverStationId else null,
-                                    downloadedOnly = downloadedOnly,
-                                    keepOfflineCount = keepOfflineCount,
-                                    filterLevel = filterLevel,
-                                    filterExplicit = filterExplicit,
-                                    filterReligious = filterReligious,
-                                    adPolicy = adPolicy,
-                                    speed = speed,
-                                    holdUntilClean = holdUntilClean,
-                                    sourceFolderId = sourceFolderId
-                                )
-                                val shows = if (stationScope == StationScope.SELECTED_SHOWS) {
-                                    selectedOrigins.distinct().mapIndexed { idx, origin ->
-                                        StationShowModel(stationId = id, origin = origin, priorityRank = idx)
-                                    }
-                                } else {
-                                    emptyList()
-                                }
+                                val (st, shows) = wizardStation(id, nextOrder, defaultStationName)
                                 db.stations().saveStationWithShows(st, shows)
                                 if ((keepOfflineCount ?: 0) > 0) {
-                                    StationPrewarmScheduler.enqueueAsync(context, onlyStationId = id)
+                                    StationPrewarmScheduler.enqueueAsync(context, now = true)
                                 }
                                 st
                             }
@@ -2411,6 +2452,8 @@ fun StationEditorSheet(
     var podcasts by remember { mutableStateOf<List<PodcastModel>>(emptyList()) }
     var episodesByOrigin by remember { mutableStateOf<Map<String, List<PodcastEpisodeBundle>>>(emptyMap()) }
     var recentEpisodesByOrigin by remember { mutableStateOf<Map<String, List<PodcastEpisodeBundle>>>(emptyMap()) }
+    var heardAtByOrigin by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    val bleepedOrigins = rememberBleepedOrigins()
     val gridState by PodcastGridOrganization.state.collectAsState()
 
     val globalSpeed by settingsRepository.behavior.playerPlaybackSpeed.collectAsState(initial = 1.0f)
@@ -2423,6 +2466,7 @@ fun StationEditorSheet(
     val allPrefs by settingsRepository.dataStore.data.collectAsState(initial = null)
 
     LaunchedEffect(Unit) {
+        heardAtByOrigin = withContext(Dispatchers.IO) { PlaybackOrchestrator.loadHeardAtByOrigin(db) }
         val pods = withContext(Dispatchers.IO) {
             val subOrigins = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
             db.podcasts().allSync().filter { it.origin in subOrigins }
@@ -2573,7 +2617,9 @@ fun StationEditorSheet(
         orderedShows.toList(),
         podcasts,
         episodesByOrigin,
-        recentEpisodesByOrigin
+        recentEpisodesByOrigin,
+        heardAtByOrigin,
+        bleepedOrigins
     ) {
         // Restarts (and cancels this delay) on every key change, so a drag builds the preview once it settles.
         delay(PREVIEW_DEBOUNCE_MS)
@@ -2605,6 +2651,8 @@ fun StationEditorSheet(
                 subscribedPodcasts = podcasts,
                 episodesByOrigin = episodesByOrigin,
                 historyByOrigin = recentEpisodesByOrigin.mapValues { (_, list) -> list.map { it.episode } },
+                heardAtSecByOrigin = heardAtByOrigin,
+                bleepedOrigins = bleepedOrigins,
                 readinessByEpisodeId = readinessMap,
                 effectiveSpeedForPodcast = { pod ->
                     speed?.takeIf { it > 0f }
@@ -2617,7 +2665,7 @@ fun StationEditorSheet(
     }
 
     val cadenceInsight = remember(stationScope, orderedOriginSet, podcasts, recentEpisodesByOrigin, episodesByOrigin) {
-        val targetPods = if (stationScope == StationScope.ALL_SHOWS) podcasts else {
+        val targetPods = if (stationScope == StationScope.ALL_SHOWS) podcasts.filterNot { it.isLocal } else {
             podcasts.filter { it.origin in orderedOriginSet }
         }
         if (targetPods.isEmpty()) null
@@ -2904,6 +2952,7 @@ fun StationEditorSheet(
                         durationText = listeningTimeShort(previewLineup?.totalPrimaryAdjustedSec ?: 0),
                         cadenceInsight = cadenceInsight?.displayLabel(),
                         items = previewLineup?.primaryItems.orEmpty().take(6),
+                        moreTomorrow = !previewLineup?.moreTomorrowOrigins.isNullOrEmpty(),
                         accentColor = palette.accentText,
                         containerColor = palette.container,
                         collapsible = true,
@@ -3059,7 +3108,7 @@ fun StationEditorSheet(
                                             stationScope = StationScope.ALL_SHOWS
                                             sourceFolderId = null
                                         },
-                                        label = { Text(stringResource(R.string.station_editor_scope_all_shows, podcasts.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        label = { Text(stringResource(R.string.station_editor_scope_all_shows, podcasts.count { !it.isLocal }), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                         modifier = Modifier.minimumInteractiveComponentSize()
                                     )
                                 }
@@ -3117,9 +3166,22 @@ fun StationEditorSheet(
                                     pod,
                                     recentEpisodesByOrigin[pod.origin] ?: episodesByOrigin[pod.origin]
                                 )
-                                val cadenceLabel = cadence.displayLabel()
+                                val cadenceLabel = if (pod.isLocal) "" else cadence.displayLabel()
                                 val isSerial = resolvedType == ResolvedShowType.SERIAL
-                                val nextCue = nextEpisodeCue(nextItemByOrigin[pod.origin])
+                                val needsBleeping = pod.isLocal && holdUntilClean && pod.origin !in bleepedOrigins
+                                val nextCue = if (pod.isLocal) {
+                                    localStationCueText(
+                                        item = nextItemByOrigin[pod.origin],
+                                        waitsForFiltering = needsBleeping,
+                                        oneADay = showModel.serializedPacingEnum == SerializedPacing.ONE_PER_CYCLE,
+                                        parts = episodesByOrigin[pod.origin]
+                                    )
+                                } else {
+                                    nextEpisodeCue(
+                                        nextItemByOrigin[pod.origin],
+                                        previewLineup?.moreTomorrowOrigins?.contains(pod.origin) == true
+                                    )
+                                }
                                 val showTitle = pod.fetchTitle()
                                 val moveUpLabel = stringResource(R.string.station_editor_move_up, showTitle)
                                 val moveDownLabel = stringResource(R.string.station_editor_move_down, showTitle)
@@ -3201,7 +3263,7 @@ fun StationEditorSheet(
                                                         } else {
                                                             MaterialTheme.colorScheme.onSurfaceVariant
                                                         },
-                                                        maxLines = 1,
+                                                        maxLines = if (needsBleeping) 3 else 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
@@ -3218,7 +3280,9 @@ fun StationEditorSheet(
                                                     )
                                                 }
                                             }
-                                            if (isSerial) {
+                                            if (needsBleeping) {
+                                                TurnOnBleepingButton(pod.origin, Modifier.padding(start = 12.dp, top = 4.dp))
+                                            } else if (isSerial) {
                                                 FlowRow(
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -3233,7 +3297,7 @@ fun StationEditorSheet(
                                                                     orderedShows[orderedIdx] = showModel.copy(serializedPacing = p.dbValue)
                                                                 }
                                                             },
-                                                            label = { Text(stringResource(p.labelRes()), style = MaterialTheme.typography.labelSmall) },
+                                                            label = { Text(stringResource(if (pod.isLocal && p == SerializedPacing.ONE_PER_CYCLE) R.string.local_station_one_a_day else p.labelRes()), style = MaterialTheme.typography.labelSmall) },
                                                             modifier = Modifier.minimumInteractiveComponentSize()
                                                         )
                                                     }
@@ -3269,12 +3333,11 @@ fun StationEditorSheet(
                                     }
                                     StationFallback.STOP -> add(stringResource(R.string.station_editor_then_stop))
                                 }
-                                if (keepOfflineCount != null && keepOfflineCount != 5) {
-                                    add(
-                                        if ((keepOfflineCount ?: 0) == 0) stringResource(R.string.station_editor_offline_off)
-                                        else stringResource(R.string.station_editor_offline_next_n, keepOfflineCount ?: 0)
-                                    )
-                                }
+                                val hours = keepOfflineCount ?: 0
+                                add(
+                                    if (hours <= 0) stringResource(R.string.station_keep_none_short)
+                                    else pluralStringResource(R.plurals.station_keep_summary, hours, hours)
+                                )
                             }.joinToString(" · ")
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
@@ -3333,12 +3396,19 @@ fun StationEditorSheet(
                                                     recencyFilter = recencyFilter,
                                                     dayStartHour = dayStartHour,
                                                     downloadedOnly = downloadedOnly,
-                                                    keepOfflineCount = keepOfflineCount,
                                                     onDurationFilter = { durationFilter = it },
                                                     onRecencyFilter = { recencyFilter = it },
                                                     onDayStartHour = { dayStartHour = it },
                                                     onDownloadedOnly = { downloadedOnly = it },
-                                                    onKeepOfflineCount = { keepOfflineCount = it }
+                                                    keepReady = {
+                                                        KeepReadySection(
+                                                            draft = ::currentDraftDetails,
+                                                            hours = keepOfflineCount,
+                                                            db = db,
+                                                            settingsRepository = settingsRepository,
+                                                            onHours = { keepOfflineCount = it }
+                                                        )
+                                                    }
                                                 )
                                             }
                                         }
@@ -3425,7 +3495,7 @@ fun StationEditorSheet(
                                             reorderedIds.add(moveToSlot.coerceIn(0, reorderedIds.size), updatedDetails.station.id)
                                             db.stations().reorderStations(reorderedIds)
                                         }
-                                        StationPrewarmScheduler.enqueueAsync(context, onlyStationId = updatedDetails.station.id)
+                                        StationPrewarmScheduler.enqueueAsync(context, now = true)
                                     }
                                     onSaved(updatedDetails.station)
                                 }
@@ -3524,6 +3594,8 @@ fun StationEditorSheet(
                             withContext(Dispatchers.IO) {
                                 db.stations().deleteStationAndCleanup(initial.id)
                             }
+                            // Stops what it was still downloading.
+                            StationPrewarmScheduler.enqueueAsync(context, now = true)
                             onDeleted(initial.id)
                         }
                     },
@@ -3766,12 +3838,11 @@ private fun EpisodesSection(
     recencyFilter: StationRecencyFilter,
     dayStartHour: Int,
     downloadedOnly: Boolean,
-    keepOfflineCount: Int?,
     onDurationFilter: (StationDurationFilter) -> Unit,
     onRecencyFilter: (StationRecencyFilter) -> Unit,
     onDayStartHour: (Int) -> Unit,
     onDownloadedOnly: (Boolean) -> Unit,
-    onKeepOfflineCount: (Int?) -> Unit
+    keepReady: @Composable () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.station_editor_episode_length), style = MaterialTheme.typography.labelLarge)
@@ -3811,32 +3882,7 @@ private fun EpisodesSection(
             onCheckedChange = onDownloadedOnly
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.station_editor_keep_ready_offline_wifi), style = MaterialTheme.typography.labelLarge)
-            Text(
-                stringResource(R.string.station_editor_keep_ready_offline_description),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            listOf(null, 3, 5, 10).forEach { cnt ->
-                FilterChip(
-                    selected = keepOfflineCount == cnt || (cnt == null && (keepOfflineCount ?: 0) <= 0),
-                    onClick = { onKeepOfflineCount(cnt) },
-                    label = {
-                        Text(
-                            if (cnt == null) stringResource(R.string.station_editor_off)
-                            else stringResource(R.string.station_editor_keep_ready_next_count, cnt)
-                        )
-                    },
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                )
-            }
-        }
+        keepReady()
     }
 }
 
@@ -4010,6 +4056,8 @@ internal fun LiveLineupPreviewCard(
     durationText: String,
     cadenceInsight: String? = null,
     items: List<StationLineupItem>,
+    // Nothing left because today's episode was heard, not because the filters leave everything out.
+    moreTomorrow: Boolean = false,
     accentColor: Color,
     containerColor: Color,
     collapsible: Boolean = true,
@@ -4080,7 +4128,13 @@ internal fun LiveLineupPreviewCard(
                 enter = AppMotion.expandVerticallyIn(),
                 exit = AppMotion.shrinkVerticallyOut()
             ) {
-                if (items.isEmpty()) {
+                if (items.isEmpty() && moreTomorrow) {
+                    Text(
+                        text = stringResource(R.string.lineup_empty_station_title),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                } else if (items.isEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -4962,7 +5016,7 @@ fun StationImportSheet(
                                                 fallbackName = importedFallbackName
                                             )
                                             db.stations().saveStationWithShows(st, shows)
-                                            StationPrewarmScheduler.enqueueAsync(context, onlyStationId = st.id)
+                                            StationPrewarmScheduler.enqueueAsync(context, now = true)
                                             st to failList
                                         }
                                         importing = false

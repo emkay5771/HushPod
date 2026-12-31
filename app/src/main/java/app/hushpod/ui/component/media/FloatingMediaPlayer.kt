@@ -312,7 +312,7 @@ fun FloatingMediaPlayer(
                     ) {
                         Column(Modifier.fillMaxSize()) {
                             if (showStationRail) {
-                                val isCheckingClean = !waitingEpisodeId.isNullOrBlank() &&
+                                val isCheckingClean = !app.hushpod.local.LocalAudio.isLocal(episodeId) && !waitingEpisodeId.isNullOrBlank() &&
                                     waitingEpisodeId == episodeId &&
                                     cleanAudioError == null
                                 // The channel's own colour, as on the dial.
@@ -461,7 +461,7 @@ fun FloatingMediaPlayer(
                                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                                     label = "artworkCorner"
                                 )
-                                val isCheckingClean = !waitingEpisodeId.isNullOrBlank() &&
+                                val isCheckingClean = !app.hushpod.local.LocalAudio.isLocal(episodeId) && !waitingEpisodeId.isNullOrBlank() &&
                                     waitingEpisodeId == episodeId &&
                                     cleanAudioError == null
                                 val isActivelyBuffering =

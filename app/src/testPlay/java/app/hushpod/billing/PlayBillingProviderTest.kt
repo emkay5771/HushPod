@@ -282,4 +282,36 @@ class PlayBillingProviderTest {
         assertEquals(null, PlayBillingProvider.parseIsoBillingPeriodDays(""))
         assertEquals(null, PlayBillingProvider.parseIsoBillingPeriodDays("invalid"))
     }
+
+    /** One subscription on this Google account, and nothing else. */
+    private fun gatewayWith(acknowledged: Boolean) =
+        object : PlayBillingProvider.RestoreGateway {
+            override suspend fun ensureConnected() {}
+            override suspend fun queryPurchases(productType: String) = PlayBillingProvider.QueryPurchasesOutcome(
+                responseCode = BillingClient.BillingResponseCode.OK,
+                debugMessage = "",
+                purchases = if (productType != BillingClient.ProductType.SUBS) emptyList() else listOf(
+                    PlayBillingProvider.RestorablePurchase("sub-tok", listOf(HushCastPlans.PLAY_PRODUCT_PLUS), true, acknowledged)
+                )
+            )
+            override suspend fun consumePurchase(purchaseToken: String) {}
+        }
+
+    @Test
+    fun `a booked downgrade is a success, even when the server can't be reached yet`() = runTest {
+        for (serverAnswer in listOf(200, 500)) {
+            val result = PlayBillingProvider.finishBookedChange(
+                HushCastPlans.PLAN_LITE, repoWithVerifyStatus(serverAnswer), gatewayWith(acknowledged = false)
+            )
+            assertEquals(PurchaseResult.Booked(HushCastPlans.PLAN_LITE, null), result)
+        }
+    }
+
+    @Test
+    fun `buying a plan this Google account already has brings it back`() = runTest {
+        val back = PlayBillingProvider.finishAlreadyOwned(repoWithVerifyStatus(200), gatewayWith(acknowledged = true))
+        assertEquals("plus", (back as PurchaseResult.Success).entitlement.planId)
+        val refused = PlayBillingProvider.finishAlreadyOwned(repoWithVerifyStatus(409), gatewayWith(acknowledged = true))
+        assertTrue(refused is PurchaseResult.Failure)
+    }
 }

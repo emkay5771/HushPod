@@ -7,6 +7,7 @@ import app.hushpod.PodcastGridOrganization
 import app.hushpod.SettingsRepository
 import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.api.db.model.PodcastEpisodeModel
+import app.hushpod.api.db.model.PodcastEpisodePlayStateModel
 import app.hushpod.api.db.model.PodcastModel
 import app.hushpod.api.db.model.StationModel
 import app.hushpod.automute.dsp.AdPolicyMode
@@ -34,6 +35,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.abs
 
 /** Web Sync's view of the phone's library, player and filter settings. Used for one sync run. */
 class RoomWebSyncLocal(
@@ -412,7 +414,7 @@ class RoomWebSyncLocal(
         return WebSyncLocal.Applied.SAVED
     }
 
-    // ---- Up Next ----
+    // ---- Now Playing and Up Next ----
 
     private var queueIdsRead: List<String> = emptyList()
     private val episodeIdByKey = HashMap<String, String>()
@@ -421,13 +423,96 @@ class RoomWebSyncLocal(
         WebSyncPlayer.current?.upNextIds() ?: db.playbackQueue().getQueueSync().map { it.episodeId }
 
     override suspend fun currentEpisode(): WebSyncLocal.CurrentEpisode? {
-        val id = (WebSyncPlayer.current?.currentEpisodeId() ?: PlaybackStatePrefs.loadLastPlayingEpisodeId(appContext))
-            ?.takeIf { it.isNotBlank() } ?: return null
+        val id = loadedEpisodeId() ?: return null
         if (db.podcastEpisodePlayStates().getNullable(id)?.played == true) return null
         val episode = db.podcastEpisodes().getSyncNullable(id)?.episode ?: return null
         val scan = finishedScans(listOf(id))[id]
         val item = episodeJson(episode, scan)?.let(SyncQueueItem::parse) ?: return null
         return WebSyncLocal.CurrentEpisode(item, PlaybackStatePrefs.loadPlayedAt(appContext, id))
+    }
+
+    override suspend fun lastPlayedAtMs(): Long = PlaybackStatePrefs.loadLastPlayedAt(appContext)
+
+    override suspend fun isBusy(): Boolean =
+        !PlaybackStatePrefs.isUpNextActive(appContext) || WebSyncPlayer.current?.isBusy() == true
+
+    override suspend fun find(item: SyncQueueItem): Boolean = findOrFetchEpisode(JSONObject(item.json)) != null
+
+    override suspend fun showPaused(item: SyncQueueItem): Boolean {
+        val next = findEpisode(JSONObject(item.json)) ?: return false
+        val id = next.episode.id
+        // It's downloaded and filtered when it's played here, not because it was played somewhere else. Saved
+        // before it's in the player, where Play can be pressed at once. The same goes for the one it replaces,
+        // which stays in Up Next.
+        val isNew = PlaybackStatePrefs.addPickedUpEpisodeId(appContext, id, upNext = queueIds() + listOfNotNull(loadedEpisodeId()))
+        if (!moveOnTo(next)) {
+            if (isNew) PlaybackStatePrefs.takePickedUpEpisodeId(appContext, id)
+            return false
+        }
+        WebSyncPlayer.pickedUp.tryEmit(Unit)
+        return true
+    }
+
+    override suspend fun dropFinished(atMs: Long): Boolean {
+        val loaded = loadedEpisodeId() ?: return true
+        if (db.podcastEpisodePlayStates().getNullable(loaded)?.played != true) return true
+        val next = queueIds().firstNotNullOfOrNull { id -> id.takeIf { it != loaded }?.let { db.podcastEpisodes().getSyncNullable(it) } }
+        if (!moveOnTo(next)) return false
+        // It left Up Next, so the other devices need to see it as the current one instead.
+        if (next != null) PlaybackStatePrefs.savePlayedAt(appContext, next.episode.id, atMs)
+        return true
+    }
+
+    private suspend fun loadedEpisodeId(): String? =
+        (WebSyncPlayer.current?.currentEpisodeId() ?: PlaybackStatePrefs.loadLastPlayingEpisodeId(appContext))?.takeIf { it.isNotBlank() }
+
+    /** Shows [next] in place of the paused episode, which goes on top of Up Next unless it's finished. */
+    private suspend fun moveOnTo(next: PodcastEpisodeBundle?): Boolean {
+        val player = WebSyncPlayer.current
+        val inPlayer = player?.currentEpisodeId()
+        val before = loadedEpisodeId()?.takeIf { it != next?.episode?.id }
+        val keep = before?.let { db.podcastEpisodes().getSyncNullable(it) }?.takeUnless(::isFinished)
+        val source = ActivePlaybackSource.UpNext.raw
+
+        if (player != null && inPlayer != null) {
+            val position = next?.playState?.takeUnless { it.played }?.state ?: 0
+            val leftAtMs = player.swapPaused(
+                expected = inPlayer,
+                next = next?.createMediaItem(appContext, source),
+                positionMs = position * 1000L,
+                keep = keep?.let { { ms -> it.episode.createMediaItem(appContext, it.playState.at(it.episode.id, ms), source) } },
+            ) ?: return false
+            // Pausing saved its position already, but not where it was moved to since then.
+            if (keep != null && keep.playState.at(keep.episode.id, leftAtMs) != keep.playState) {
+                db.podcastEpisodePlayStates().initStateIgnore(keep.episode.id)
+                db.podcastEpisodePlayStates().saveState(keep.episode.id, (leftAtMs / 1000).toInt())
+            }
+        } else {
+            db.withTransaction {
+                val queued = db.playbackQueue().getQueueSync().map { it.episodeId }
+                db.playbackQueue().replaceQueue((listOfNotNull(keep?.episode?.id) + queued).distinct().filter { it != next?.episode?.id })
+            }
+            PlaybackStatePrefs.replaceLastPlayingEpisodeId(appContext, next?.episode?.id)
+            if (player != null && next != null) {
+                val saved = PlaybackOrchestrator.buildPlaylistForSource(appContext, db, settings, ActivePlaybackSource.UpNext) ?: return false
+                if (!player.loadIfEmpty(saved.mediaItems, saved.startPositionMs)) return false
+            }
+        }
+        return true
+    }
+
+    /** This state with the player's position, unless that's only a rounding apart or the player had none. */
+    private fun PodcastEpisodePlayStateModel?.at(episodeId: String, positionMs: Long): PodcastEpisodePlayStateModel? {
+        val seconds = (positionMs / 1000).toInt()
+        if (seconds < 1 || (this != null && abs(seconds - state) <= 2)) return this
+        return this?.copy(state = seconds) ?: PodcastEpisodePlayStateModel(episodeId, state = seconds)
+    }
+
+    /** The same rule as when another episode is played on the phone. */
+    private fun isFinished(bundle: PodcastEpisodeBundle): Boolean {
+        val state = bundle.playState ?: return false
+        val duration = bundle.episode.duration
+        return state.played || (state.state > 0 && duration > 0 && duration - state.state < FINISHED_MARGIN_SEC)
     }
 
     override suspend fun queue(): List<SyncQueueItem> {
@@ -588,6 +673,7 @@ class RoomWebSyncLocal(
         const val MAX_FOLDER_NAME = 60
         const val SHA256_LENGTH = 64
         const val SQL_LIST_LIMIT = 500
+        const val FINISHED_MARGIN_SEC = 90
         const val MAX_POSITION_MS = 48 * 3_600_000L
     }
 }

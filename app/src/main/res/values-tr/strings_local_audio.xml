@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_or">veya</string>
+    <string name="local_add_folder_button">Telefonunuzdan klasör ekleyin</string>
+    <string name="local_add_folder_hint">Elinizdeki sesli kitaplar ve diğer ses dosyaları için.</string>
+    <string name="local_add_title_one">Klasör ekle</string>
+    <string name="local_add_title_many">Klasörleri ekle</string>
+    <string name="local_add_reading">Klasöre bakılıyor…</string>
+    <string name="local_add_empty_title">Bu klasörde ses dosyası yok</string>
+    <string name="local_add_empty_text">MP3 veya M4B gibi ses dosyaları olan bir klasör seçin.</string>
+    <string name="local_add_unreadable_title">HushPod bu klasörü açamıyor</string>
+    <string name="local_add_unreadable_text">Yeniden deneyin veya başka bir klasör seçin.</string>
+    <string name="local_add_choose_other">Başka klasör seç</string>
+    <string name="local_add_each_folder">Her klasör kitaplığınızda ayrı görünür.</string>
+    <string name="local_add_already">Zaten eklendi</string>
+    <string name="local_add_note_title_one">Eklemeden önce</string>
+    <string name="local_add_note_title_many">Eklemeden önce</string>
+    <string name="local_add_note_web_one">Bu telefonda kalır, yani HushPod Web’de bulamazsınız.</string>
+    <string name="local_add_note_web_many">Bu telefonda kalırlar, yani HushPod Web’de bulamazsınız.</string>
+    <string name="local_add_show">Ekle</string>
+    <plurals name="local_add_shows">
+        <item quantity="one">%1$d klasör ekle</item>
+        <item quantity="other">%1$d klasör ekle</item>
+    </plurals>
+    <plurals name="local_added_shows">
+        <item quantity="one">%1$d klasör eklendi</item>
+        <item quantity="other">%1$d klasör eklendi</item>
+    </plurals>
+    <string name="local_added_already">Bu zaten sizde var</string>
+    <string name="local_add_failed">HushPod bu klasörü ekleyemedi. Yeniden deneyin.</string>
+    <plurals name="local_files">
+        <item quantity="one">%1$d dosya</item>
+        <item quantity="other">%1$d dosya</item>
+    </plurals>
+    <string name="local_kind_audiobook">Sesli kitap</string>
+    <string name="local_kind_audio">Diğer sesler</string>
+    <string name="local_from_phone">Telefonunuzdan</string>
+    <string name="local_start">Başla</string>
+    <string name="local_continue">Devam et</string>
+    <string name="local_pause">Duraklat</string>
+    <string name="local_play_again">Yeniden dinle</string>
+    <string name="local_tab_parts">Kısımlar</string>
+    <string name="local_tab_files">Dosyalar</string>
+    <string name="local_part">%1$d. kısım</string>
+    <string name="local_part_of">%1$d. kısım, toplam %2$d</string>
+    <string name="local_file_of">%1$d / %2$d</string>
+    <plurals name="local_chapters">
+        <item quantity="one">%1$d bölüm</item>
+        <item quantity="other">%1$d bölüm</item>
+    </plurals>
+    <string name="local_no_match">Bu filtrelere uyan bir şey yok.</string>
+    <string name="local_mark_all_text">%1$s içindeki her şey dinlendi olarak işaretlenecek.</string>
+    <string name="local_marked_all">Dinlendi olarak işaretlendi</string>
+    <string name="local_check_files">Yeni dosyalara bak</string>
+    <plurals name="local_new_files">
+        <item quantity="one">%1$d yeni dosya eklendi</item>
+        <item quantity="other">%1$d yeni dosya eklendi</item>
+    </plurals>
+    <string name="local_no_new_files">Yeni dosya yok</string>
+    <string name="local_missing_title">HushPod bu klasörü bulamıyor</string>
+    <string name="local_missing_text">Taşınmış, adı değiştirilmiş veya silinmiş olabilir. HushPod nerede kaldığınızı hâlâ hatırlıyor.</string>
+    <string name="local_choose_folder">Klasör seç</string>
+    <string name="local_folder_found">Klasör bulundu</string>
+    <string name="local_other_files">Bunlar %1$s dosyaları değil</string>
+    <string name="local_remove">HushPod’dan kaldır</string>
+    <string name="local_remove_title">%1$s kaldırılsın mı?</string>
+    <string name="local_remove_text">Dosyalar telefonunuzda kalır. HushPod nerede kaldığınızı unutur.</string>
+    <string name="local_remove_confirm">Kaldır</string>
+    <string name="local_removed">%1$s kaldırıldı</string>
+    <string name="local_info_folder">Klasör</string>
+    <string name="local_info_file">Dosya</string>
+    <string name="local_info_show">Başlık</string>
+    <string name="local_info_length">Süre</string>
+    <string name="local_info_size">Boyut</string>
+    <string name="local_info_not_working">Çalışmayanlar</string>
+    <string name="local_info_web">HushPod Web</string>
+    <string name="local_info_web_text">Orada yok, çünkü dosyalar bu telefonda kalır.</string>
+    <string name="local_settings_name">Ad</string>
+    <string name="local_settings_kind">Gösterim</string>
+    <string name="local_settings_order">Çalma sırası</string>
+    <string name="local_order_track">Parça numarası</string>
+    <string name="local_order_track_hint">Dosyalarda kayıtlı numaraları kullanır</string>
+    <string name="local_order_name">Dosya adı</string>
+    <string name="local_order_name_hint">A’dan Z’ye</string>
+    <string name="local_error_file">HushPod bu dosyayı açamıyor. Taşınmış veya silinmiş olabilir.</string>
+    <string name="local_list_next_part">Liste her seferinde dinlenmemiş sıradaki kısmı çalar.</string>
+    <string name="local_list_next_file">Liste her seferinde dinlenmemiş sıradaki dosyayı çalar.</string>
+    <string name="local_next">Sıradaki: %1$s</string>
+    <string name="local_finished">Bitti</string>
+    <string name="local_station_today_done">Bugünün kısmı bitti</string>
+    <string name="local_station_skipped">Bip sesi kapalı olduğu için atlanıyor</string>
+    <string name="local_station_one_a_day">Günde bir kısım</string>
+    <string name="local_queue_empty">Sıra boş</string>
+    <string name="local_queue_then">Ardından %1$s devam eder: “%2$s”.</string>
+    <string name="local_queue_next">Sırada %1$s var: “%2$s”.</string>
+</resources>

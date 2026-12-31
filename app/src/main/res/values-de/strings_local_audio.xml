@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_or">oder</string>
+    <string name="local_add_folder_button">Ordner vom Smartphone hinzufügen</string>
+    <string name="local_add_folder_hint">Für Hörbücher und andere Audiodateien, die du schon hast.</string>
+    <string name="local_add_title_one">Ordner hinzufügen</string>
+    <string name="local_add_title_many">Ordner hinzufügen</string>
+    <string name="local_add_reading">Ordner wird durchsucht…</string>
+    <string name="local_add_empty_title">Keine Audiodateien in diesem Ordner</string>
+    <string name="local_add_empty_text">Wähle einen Ordner mit Audiodateien, zum Beispiel MP3 oder M4B.</string>
+    <string name="local_add_unreadable_title">HushPod kann diesen Ordner nicht öffnen</string>
+    <string name="local_add_unreadable_text">Versuch es noch einmal oder wähle einen anderen.</string>
+    <string name="local_add_choose_other">Anderen Ordner wählen</string>
+    <string name="local_add_each_folder">Jeder Ordner erscheint einzeln in deiner Mediathek.</string>
+    <string name="local_add_already">Schon hinzugefügt</string>
+    <string name="local_add_note_title_one">Bevor du ihn hinzufügst</string>
+    <string name="local_add_note_title_many">Bevor du sie hinzufügst</string>
+    <string name="local_add_note_web_one">Er bleibt auf diesem Smartphone, du findest ihn also nicht in HushPod Web.</string>
+    <string name="local_add_note_web_many">Sie bleiben auf diesem Smartphone, du findest sie also nicht in HushPod Web.</string>
+    <string name="local_add_show">Hinzufügen</string>
+    <plurals name="local_add_shows">
+        <item quantity="one">%1$d Ordner hinzufügen</item>
+        <item quantity="other">%1$d Ordner hinzufügen</item>
+    </plurals>
+    <plurals name="local_added_shows">
+        <item quantity="one">%1$d Ordner hinzugefügt</item>
+        <item quantity="other">%1$d Ordner hinzugefügt</item>
+    </plurals>
+    <string name="local_added_already">Den hast du schon</string>
+    <string name="local_add_failed">HushPod konnte diesen Ordner nicht hinzufügen. Versuch es noch einmal.</string>
+    <plurals name="local_files">
+        <item quantity="one">%1$d Datei</item>
+        <item quantity="other">%1$d Dateien</item>
+    </plurals>
+    <string name="local_kind_audiobook">Hörbuch</string>
+    <string name="local_kind_audio">Andere Audiodateien</string>
+    <string name="local_from_phone">Vom Smartphone</string>
+    <string name="local_start">Starten</string>
+    <string name="local_continue">Weiter</string>
+    <string name="local_pause">Pause</string>
+    <string name="local_play_again">Noch einmal hören</string>
+    <string name="local_tab_parts">Teile</string>
+    <string name="local_tab_files">Dateien</string>
+    <string name="local_part">Teil %1$d</string>
+    <string name="local_part_of">Teil %1$d von %2$d</string>
+    <string name="local_file_of">%1$d von %2$d</string>
+    <plurals name="local_chapters">
+        <item quantity="one">%1$d Kapitel</item>
+        <item quantity="other">%1$d Kapitel</item>
+    </plurals>
+    <string name="local_no_match">Nichts passt zu diesen Filtern.</string>
+    <string name="local_mark_all_text">Alles in %1$s wird als gehört markiert.</string>
+    <string name="local_marked_all">Als gehört markiert</string>
+    <string name="local_check_files">Nach neuen Dateien suchen</string>
+    <plurals name="local_new_files">
+        <item quantity="one">%1$d neue Datei hinzugefügt</item>
+        <item quantity="other">%1$d neue Dateien hinzugefügt</item>
+    </plurals>
+    <string name="local_no_new_files">Keine neuen Dateien</string>
+    <string name="local_missing_title">HushPod findet diesen Ordner nicht</string>
+    <string name="local_missing_text">Vielleicht wurde er verschoben, umbenannt oder gelöscht. HushPod weiß noch, wo du aufgehört hast.</string>
+    <string name="local_choose_folder">Ordner wählen</string>
+    <string name="local_folder_found">Ordner gefunden</string>
+    <string name="local_other_files">Das sind nicht die Dateien von %1$s</string>
+    <string name="local_remove">Aus HushPod entfernen</string>
+    <string name="local_remove_title">%1$s entfernen?</string>
+    <string name="local_remove_text">Die Dateien bleiben auf deinem Smartphone. HushPod merkt sich nicht, wo du aufgehört hast.</string>
+    <string name="local_remove_confirm">Entfernen</string>
+    <string name="local_removed">%1$s entfernt</string>
+    <string name="local_info_folder">Ordner</string>
+    <string name="local_info_file">Datei</string>
+    <string name="local_info_show">Titel</string>
+    <string name="local_info_length">Länge</string>
+    <string name="local_info_size">Größe</string>
+    <string name="local_info_not_working">Was nicht funktioniert</string>
+    <string name="local_info_web">HushPod Web</string>
+    <string name="local_info_web_text">Dort nicht verfügbar, weil die Dateien auf diesem Smartphone bleiben.</string>
+    <string name="local_settings_name">Name</string>
+    <string name="local_settings_kind">Anzeigen als</string>
+    <string name="local_settings_order">In dieser Reihenfolge abspielen</string>
+    <string name="local_order_track">Titelnummer</string>
+    <string name="local_order_track_hint">Nutzt die Nummern, die in den Dateien stehen</string>
+    <string name="local_order_name">Dateiname</string>
+    <string name="local_order_name_hint">Von A bis Z</string>
+    <string name="local_error_file">HushPod kann diese Datei nicht öffnen. Vielleicht wurde sie verschoben oder gelöscht.</string>
+    <string name="local_list_next_part">Die Playlist spielt jedes Mal den nächsten ungehörten Teil.</string>
+    <string name="local_list_next_file">Die Playlist spielt jedes Mal die nächste ungehörte Datei.</string>
+    <string name="local_next">Als Nächstes: %1$s</string>
+    <string name="local_finished">Fertig gehört</string>
+    <string name="local_station_today_done">Der Teil für heute ist gehört</string>
+    <string name="local_station_skipped">Wird übersprungen, weil der Piepton aus ist</string>
+    <string name="local_station_one_a_day">Ein Teil pro Tag</string>
+    <string name="local_queue_empty">Die Warteschlange ist leer</string>
+    <string name="local_queue_then">Danach geht es mit %1$s weiter: „%2$s“.</string>
+    <string name="local_queue_next">Als Nächstes geht es mit %1$s weiter: „%2$s“.</string>
+</resources>

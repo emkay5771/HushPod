@@ -65,7 +65,9 @@ data class DesktopJobResponse(
     val retryable: Boolean = false,
     val queuePosition: Int = 0,
     val etaSec: Int? = null,
-    val rev: Long = 0L
+    val rev: Long = 0L,
+    /** The cloud time a finished job used. Only HushPod Cloud sends it. */
+    val billedSeconds: Int? = null
 )
 
 @Serializable

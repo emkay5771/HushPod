@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="billing_cloud_title">HushPod Cloud</string>
-    <string name="billing_cloud_subtitle">Ascolta sul computer, filtra gli episodi in fretta senza usare la batteria del telefono e scegli l\'icona, il tema o il suono che vuoi.</string>
+    <string name="billing_cloud_subtitle">Ascolta sul computer, filtra gli episodi dei podcast in fretta senza usare la batteria del telefono e scegli l\'icona, il tema o il suono che vuoi.</string>
     <string name="billing_selected">Selezionato</string>
     <string name="billing_current_badge">Attuale</string>
     <string name="billing_grace_suffix"> (Tolleranza)</string>
@@ -28,7 +28,7 @@
     <string name="billing_auto_renew_disclosure">Gli abbonamenti si rinnovano automaticamente ogni mese salvo annullamento almeno 24 ore prima del rinnovo in Google Play. Le ore ricaricate non scadono finché l\'account è attivo.</string>
     <string name="billing_no_activity">Impossibile aprire l\'acquisto. Riprova.</string>
     <string name="billing_active">HushPod Cloud è attivo!</string>
-    <string name="billing_pending_external">Completa il pagamento nel browser, poi tocca Ripristina acquisti.</string>
+    <string name="billing_pending_external">Completa nel browser, poi torna qui.</string>
     <string name="billing_cancelled">Acquisto annullato.</string>
     <string name="billing_restored">%1$s ripristinato (%2$s rimanenti).</string>
     <string name="billing_no_active_sub">Nessun abbonamento cloud attivo trovato.</string>
@@ -46,7 +46,7 @@
     <string name="hushcast_reprocess_cloud_title">Filtrare di nuovo in HushPod Cloud?</string>
     <string name="hushcast_reprocess_cloud_body">L\'episodio viene filtrato di nuovo e consuma ore cloud.</string>
     <string name="hushcast_reprocess_cloud_confirm">Filtra di nuovo</string>
-    <string name="billing_auto_renew_disclosure_web">Gli abbonamenti si rinnovano automaticamente ogni mese salvo disdetta prima della data di rinnovo nel portale di fatturazione. Le ore aggiuntive non scadono finché il tuo account è attivo.</string>
+    <string name="billing_auto_renew_disclosure_web">Gli abbonamenti si rinnovano ogni mese finché non li annulli. Puoi annullare in qualsiasi momento con Gestisci abbonamento. Le ore aggiuntive non scadono finché il tuo account è attivo.</string>
     <string name="billing_section_monthly">Piani mensili</string>
     <string name="billing_section_topup">Ore extra</string>
     <string name="billing_section_free">Oppure eseguilo in locale</string>
@@ -72,7 +72,10 @@
     <string name="billing_compare_web_sync_plus">Incluso</string>
     <string name="billing_compare_battery">Batteria e spazio</string>
     <string name="billing_compare_battery_free">Download di 520 MB</string>
-    <string name="billing_compare_battery_plus">Niente da scaricare</string>
+    <string name="billing_compare_battery_plus">Nessun download per i podcast</string>
+    <string name="billing_compare_books">Audiolibri</string>
+    <string name="billing_compare_books_free">Ascoltare</string>
+    <string name="billing_compare_books_plus">Ascoltare e leggere</string>
     <string name="billing_compare_icons">Icone dell\'app</string>
     <string name="billing_compare_icons_free">Base</string>
     <string name="billing_compare_icons_plus">Tutte le icone</string>
@@ -120,4 +123,11 @@
     <string name="billing_compare_hours">Ore cloud</string>
     <string name="billing_compare_hours_free">Nessuna</string>
     <string name="billing_compare_hours_plus">Da 12 a 100 al mese</string>
+    <string name="billing_trial_hours">I primi %1$d giorni sono gratuiti e includono fino a %2$d ore nel cloud. Le ore mensili complete iniziano con il primo pagamento.</string>
+    <string name="billing_change_plan">Cambia piano</string>
+    <string name="billing_downgrade_booked">Passerai a %1$s il %2$s. Fino ad allora non cambia nulla.</string>
+    <string name="billing_downgrade_booked_no_date">Passerai a %1$s alla fine di questo mese. Fino ad allora non cambia nulla.</string>
+    <string name="billing_checking">Controllo dell\'acquisto…</string>
+    <string name="billing_not_seen_yet">Non è ancora arrivato nulla. Se hai appena pagato, aspetta un minuto e tocca Ripristina acquisti.</string>
+    <string name="billing_manage_failed">Impossibile aprire la pagina di fatturazione. Riprova.</string>
 </resources>

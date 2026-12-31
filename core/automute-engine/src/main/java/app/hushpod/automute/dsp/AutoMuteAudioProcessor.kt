@@ -68,6 +68,19 @@ class AutoMuteAudioProcessor : BaseAudioProcessor() {
     private var bytesPerFrame: Int = 4
     private var isFloatPcm: Boolean = false
 
+    /** Silence the encoder put in front of the file, in frames. Set by [MuteTimingAudioSink] before a new format. */
+    internal var nextEncoderDelayFrames = 0
+
+    /** Where the buffer being handled starts in the file, that silence included. Unset without [MuteTimingAudioSink]. */
+    internal var bufferPositionUs = C.TIME_UNSET
+
+    private var configured = false
+    private var configuredDelayFrames = 0
+    private var encoderDelayFrames = 0
+
+    /** What Media3 still cuts off before the first frame gets here. It does that once per file, wherever it starts. */
+    private var framesToTrim = 0
+
     private val pendingWindows = java.util.concurrent.atomic.AtomicReference<List<MuteWindow>?>(null)
 
     fun setCustomSoundPcm(samples: FloatArray?, sampleRateHz: Int = 44100) {
@@ -120,12 +133,23 @@ class AutoMuteAudioProcessor : BaseAudioProcessor() {
         channelCount = inputAudioFormat.channelCount
         isFloatPcm = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
         bytesPerFrame = if (isFloatPcm) channelCount * 4 else channelCount * 2
+        configured = true
+        configuredDelayFrames = nextEncoderDelayFrames
         return inputAudioFormat
     }
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
+        if (configured) {
+            configured = false
+            encoderDelayFrames = configuredDelayFrames
+            framesToTrim = configuredDelayFrames
+        }
         val offsetUs = streamMetadata.positionOffsetUs
-        currentInputFrameIndex = if (offsetUs != C.TIME_UNSET && offsetUs >= 0L) {
+        val bufferUs = bufferPositionUs
+        currentInputFrameIndex = if (bufferUs != C.TIME_UNSET) {
+            // Word times count from the first real sound. Below zero is the silence in front of it.
+            (bufferUs * sampleRateHz) / 1_000_000L - encoderDelayFrames + framesToTrim
+        } else if (offsetUs != C.TIME_UNSET && offsetUs >= 0L) {
             (offsetUs * sampleRateHz) / 1_000_000L
         } else {
             0L
@@ -167,6 +191,7 @@ class AutoMuteAudioProcessor : BaseAudioProcessor() {
 
         val frameCount = remaining / bytesPerFrame
         if (frameCount == 0) return
+        framesToTrim = 0
 
         val activeWindows = windows
         if (!isEnabled || activeWindows.isEmpty()) {

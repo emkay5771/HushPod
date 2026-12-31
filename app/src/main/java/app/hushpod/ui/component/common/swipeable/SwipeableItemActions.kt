@@ -54,6 +54,7 @@ import app.hushpod.api.db.AppDatabase
 import app.hushpod.api.db.model.PodcastEpisodeDownloadState
 import app.hushpod.background.ActivePlaybackSource
 import app.hushpod.background.PlaybackStatePrefs
+import app.hushpod.local.isLocal
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -874,7 +875,7 @@ fun buildEpisodeSwipeAction(
                 )
             }
         )
-        app.hushpod.EpisodeSwipeAction.DOWNLOAD -> SwipeableItemActions.DownloadAction(
+        app.hushpod.EpisodeSwipeAction.DOWNLOAD -> if (bundle.episode.isLocal) null else SwipeableItemActions.DownloadAction(
             bundle = bundle,
             playerVm = playerVm
         )

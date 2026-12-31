@@ -64,8 +64,7 @@
     <string name="station_editor_import_subtitle">Emisora Scanner compartida · %1$s</string>
     <string name="station_editor_import_will_subscribe">Se suscribirá y se añadirá</string>
     <string name="station_editor_imported_station_name">Emisora importada</string>
-    <string name="station_editor_keep_ready_next_count">Próximos %1$d</string>
-    <string name="station_editor_keep_ready_offline_description">Descarga y revisa los próximos episodios por Wi-Fi</string>
+    <string name="station_editor_keep_ready_offline_description">Descarga y filtra lo que viene a continuación</string>
     <string name="station_editor_keep_ready_offline_wifi">Tener listo sin conexión por Wi-Fi</string>
     <string name="station_editor_length_20_to_45">20–45 minutos</string>
     <string name="station_editor_length_any">Cualquier duración</string>

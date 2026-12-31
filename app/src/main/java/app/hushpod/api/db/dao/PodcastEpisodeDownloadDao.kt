@@ -47,8 +47,25 @@ interface PodcastEpisodeDownloadDao {
     @Query("SELECT SUM(size) FROM podcastEpisodeDownload WHERE state = :downloadedStateValue")
     fun totalSize(downloadedStateValue: Int = PodcastEpisodeDownloadState.DOWNLOADED.value): Flow<Long>
 
-    @Query("INSERT INTO podcastEpisodeDownload (episodeId,state,progress,size,timestamp) VALUES (:episodeId,0,0,0,0)")
-    suspend fun add(episodeId: String)
+    @Query("INSERT INTO podcastEpisodeDownload (episodeId,state,progress,size,timestamp,startedBy,wantedAt) VALUES (:episodeId,0,0,0,0,:startedBy,:wantedAt)")
+    suspend fun add(episodeId: String, startedBy: String = "", wantedAt: Long = 0L)
+
+    @Query("UPDATE podcastEpisodeDownload SET startedBy=:startedBy WHERE episodeId=:episodeId")
+    suspend fun setStartedBy(episodeId: String, startedBy: String)
+
+    @Query("UPDATE podcastEpisodeDownload SET wantedAt=:now WHERE episodeId IN (:episodeIds)")
+    suspend fun setWanted(episodeIds: List<String>, now: Long)
+
+    @Transaction
+    @Query("SELECT * FROM podcastEpisodeDownload WHERE startedBy LIKE 'station:%'")
+    suspend fun byStationsSync(): List<PodcastEpisodeDownloadBundle>
+
+    @Query("SELECT * FROM podcastEpisodeDownload WHERE startedBy LIKE 'station:%' AND state = :downloadedStateValue")
+    fun savedByStations(downloadedStateValue: Int = PodcastEpisodeDownloadState.DOWNLOADED.value): Flow<List<PodcastEpisodeDownloadModel>>
+
+    /** Every episode in Up Next or a playlist. */
+    @Query("SELECT episodeId FROM playbackQueue UNION SELECT contentId FROM listItem")
+    suspend fun queuedOrListedIds(): List<String>
 
     @Query("UPDATE podcastEpisodeDownload SET state=:stateValue WHERE episodeId=:episodeId")
     suspend fun setState(episodeId: String, stateValue: Int)

@@ -244,13 +244,13 @@ class ScannerDomainAndPortabilityTest {
 
         // 1. Station resume anchor ("s-1") comes first, followed by detour ("s-detour").
         //    "n-latest" was dismissed today (and NEWS only plays latest), and the on-air "s-1" is the serial's
-        //    one chapter for today, so "s-2" waits in the backlog instead of playing right after it.
+        //    one chapter for today, so "s-2" waits for tomorrow, though the station keeps playing.
         assertEquals(LineupEntryKind.RESUME, lineup.primaryItems[0].kind)
         assertEquals("s-1", lineup.primaryItems[0].bundle.episode.id)
         assertEquals(LineupEntryKind.DETOUR, lineup.primaryItems[1].kind)
         assertEquals("s-detour", lineup.primaryItems[1].bundle.episode.id)
         assertEquals(2, lineup.primaryItems.size)
-        assertEquals("s-2", lineup.continuationItems.first().bundle.episode.id)
+        assertTrue(lineup.continuationItems.none { it.bundle.episode.id == "s-2" })
         assertEquals(1, lineup.dismissedToday.size)
         assertEquals("n-latest", lineup.dismissedToday.first().bundle.episode.id)
 

@@ -143,11 +143,12 @@
     <string name="privacy_cloud_delete">Delete cloud account</string>
     <string name="privacy_cloud_delete_body">Ask HushPod Cloud to erase your anonymous account and usage</string>
     <string name="privacy_cloud_delete_title">Delete your cloud account?</string>
-    <string name="privacy_cloud_delete_text">This asks HushPod Cloud to delete your anonymous account and its usage history. Your podcasts, downloads and settings on this phone stay. If you subscribed, cancel the subscription separately in Google Play or your billing portal.</string>
+    <string name="privacy_cloud_delete_text">This asks HushPod Cloud to delete your anonymous account and its usage history. Your podcasts, downloads and settings on this phone stay. If you subscribed in Google Play, cancel the subscription there too. Any other plan ends right away.</string>
     <string name="privacy_cloud_delete_confirm">Delete</string>
     <string name="privacy_cloud_deleting">Deleting…</string>
     <string name="privacy_cloud_deleted">Cloud account deleted.</string>
     <string name="privacy_cloud_delete_failed">Couldn\'t delete the cloud account. Try again.</string>
+    <string name="privacy_cloud_delete_plan_failed">Your plan couldn\'t be canceled, so nothing was deleted. Try again in a few minutes.</string>
     <string name="oobe_quality_title">Filtering quality</string>
     <string name="oobe_quality_body">To filter privately on your phone, HushPod downloads AI files once. We picked the best match for this phone — you can change it anytime in Settings.</string>
     <string name="oobe_quality_recommended">Recommended</string>

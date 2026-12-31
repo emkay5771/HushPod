@@ -393,6 +393,7 @@
     <string name="web_sync_error_connection">No se pudo conectar con HushPod Cloud. Inténtalo de nuevo.</string>
     <string name="web_sync_error_plan">Para usar dispositivos vinculados necesitas un plan activo o una prueba.</string>
     <string name="web_sync_error_key_unreadable">Este teléfono no puede leer la clave guardada de la cuenta. Usa tu clave de recuperación para volver a entrar.</string>
+    <string name="web_sync_picked_up">Continúa donde lo dejaste</string>
     <string name="web_sync_error_code">Ese no es un código de navegador de HushPod.</string>
     <string name="web_sync_error_code_expired">Ese código ha caducado. Actualiza la página en el navegador y vuelve a escanear.</string>
     <string name="web_sync_error_scanner">El escáner no está disponible en este teléfono. Pega el código.</string>

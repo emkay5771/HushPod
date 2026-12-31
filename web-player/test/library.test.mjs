@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { comingUp, folderColor, folderOf, inProgress, libraryCards, moveShow, newFolder, nextInStation, safeColor, showsIn, stationEpisodes } from "../src/library.js";
+import { comingUp, folderColor, folderOf, inProgress, libraryCards, moveShow, findEpisodes, newFolder, nextInQueue, nextInStation, playedElsewhere, safeColor, showsIn, stationEpisodes, withNext } from "../src/library.js";
 import { SyncLoop } from "../src/syncLoop.js";
 
 const subscriptions = ["The Zebra", "Apple", "Mango"].map((title) => ({ title, author: `By ${title}`, feedUrl: title }));
@@ -84,4 +84,43 @@ test("the list beside the player shows what comes next, never what's playing", (
   const list = ["a", "b", "c"];
   const next = (playing) => comingUp(list, (x) => x === playing);
   assert.deepEqual([next("a"), next("b"), next("c"), next("z")], [["b", "c"], ["c"], ["a", "b"], list]);
+});
+
+test("Up Next goes on after an episode that's in the list, and with the first one after any other", () => {
+  const [a, b, c] = ["a", "b", "c"].map((guid) => ({ guid, feedUrl: "f" }));
+  assert.deepEqual([nextInQueue([a, b, c], b), nextInQueue([a, b, c], c), nextInQueue([], a)], [c, null, null]);
+  assert.equal(nextInQueue([b, c], a), b, "the phone takes what's playing out of the list");
+  assert.equal(nextInQueue([{ guid: "a", feedUrl: "other" }, b], a).feedUrl, "other", "the same number in another show");
+});
+
+test("a paused page follows another device only for a different episode that was played later", () => {
+  const a = { guid: "a", feedUrl: "f" };
+  const b = { guid: "b", feedUrl: "f" };
+  assert.equal(playedElsewhere(a, 1000, { currentEpisode: b, currentAt: 2000 }), true);
+  assert.equal(playedElsewhere(a, 3000, { currentEpisode: b, currentAt: 2000 }), false, "used here since");
+  assert.equal(playedElsewhere(a, 1000, { currentEpisode: { ...a }, currentAt: 2000 }), false, "the same one");
+  assert.equal(playedElsewhere(a, 1000, { currentEpisode: null, currentAt: 2000 }), false, "finished elsewhere");
+  assert.equal(playedElsewhere(a, 0, { currentEpisode: b, currentAt: 0 }), false, "an older app that doesn't say when");
+});
+
+test("Play next goes after the playing episode, or first when that isn't in the list", () => {
+  const [a, b, c, d] = ["a", "b", "c", "d"].map((guid) => ({ guid, feedUrl: "f", episodeId: guid.charCodeAt(0) }));
+  const names = (list) => list.map((e) => e.guid).join("");
+  assert.equal(names(withNext([a, b, c], d, a)), "adbc");
+  assert.equal(names(withNext([b, c], d, a)), "dbc", "the phone takes what's playing out of the list");
+  assert.equal(names(withNext([b, c], d, null)), "dbc", "nothing is open");
+  assert.equal(names(withNext([a, b, c], c, a)), "acb", "moved, not added twice");
+  assert.equal(names(withNext([b, a, c], b, a)), "abc", "from before the playing one");
+  assert.equal(names(withNext([a, b], a, a)), "ab", "the playing one can't be next");
+  assert.equal(withNext([a, b, c], { ...c, episodeId: 0 }, a)[1].episodeId, c.episodeId, "keeps what the phone saved with it");
+});
+
+test("a show's episodes are found by the words in their titles, in either order", () => {
+  const all = ["The Café, Part 2", "Rockets", "The café, part 1"].map((title, i) => ({ title, guid: String(i) }));
+  const found = (options) => findEpisodes(all, options).map((e) => e.guid).join("");
+  assert.deepEqual([found(), found({ oldestFirst: true })], ["012", "210"]);
+  assert.equal(found({ typed: " part CAFE " }), "02", "any order, without accents or capitals");
+  assert.equal(found({ typed: "cafe", oldestFirst: true }), "20");
+  assert.equal(found({ typed: "moon" }), "");
+  assert.equal(all[0].guid, "0", "the feed itself stays in order");
 });

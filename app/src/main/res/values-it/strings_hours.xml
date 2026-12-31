@@ -33,4 +33,55 @@
     <string name="filter_step_hours_charging">Ore cloud insufficienti. Questo telefono lo filtrerà durante la ricarica</string>
     <string name="filter_step_hours_files">Ore cloud insufficienti. Questo telefono lo filtrerà quando avrà i file per il filtro</string>
     <string name="filter_step_hours_saved">Ore cloud insufficienti. Non ancora filtrato</string>
+    <string name="hours_cloud_title">Ore cloud</string>
+    <string name="hours_left_of">%1$s rimanenti su %2$s</string>
+    <string name="hours_left_until">%1$s rimanenti su %2$s fino al %3$s</string>
+    <string name="hours_use_title">Usate questo mese</string>
+    <string name="hours_use_none">Ancora niente</string>
+    <string name="hours_use_station">Stazione</string>
+    <string name="hours_use_show">Download automatici</string>
+    <string name="hours_use_you">Scelti da te</string>
+    <string name="hours_use_you_desc">I tuoi download, «In coda» e ciò che riproduci</string>
+    <string name="hours_use_again">Filtrati di nuovo</string>
+    <string name="hours_use_again_desc">Episodi meno recenti, dopo un miglioramento del filtro</string>
+    <string name="hours_use_other">Tutto il resto</string>
+    <string name="hours_use_other_desc">Il sito web, gli altri tuoi dispositivi o prima di questo aggiornamento</string>
+    <plurals name="hours_kept_later">
+        <item quantity="one">Quando resta %1$d ora, viene tenuta per gli episodi che scegli tu.</item>
+        <item quantity="many">Quando restano %1$d ore, vengono tenute per gli episodi che scegli tu.</item>
+        <item quantity="other">Quando restano %1$d ore, vengono tenute per gli episodi che scegli tu.</item>
+    </plurals>
+    <plurals name="hours_kept_now">
+        <item quantity="one">La tua ultima ora è tenuta per gli episodi che scegli tu.</item>
+        <item quantity="many">Le tue ultime %1$d ore sono tenute per gli episodi che scegli tu.</item>
+        <item quantity="other">Le tue ultime %1$d ore sono tenute per gli episodi che scegli tu.</item>
+    </plurals>
+    <string name="hours_close">Chiudi</string>
+    <plurals name="hours_kept_notice_title">
+        <item quantity="one">%1$d ora cloud rimanente</item>
+        <item quantity="many">%1$d ore cloud rimanenti</item>
+        <item quantity="other">%1$d ore cloud rimanenti</item>
+    </plurals>
+    <string name="hours_kept_notice_phone">Ora sono tenute per gli episodi che scegli tu. Questo telefono filtra il resto finché le ore non si rinnovano il %1$s.</string>
+    <string name="hours_kept_notice_play">Ora sono tenute per gli episodi che scegli tu. Gli altri vengono filtrati quando li riproduci, finché le ore non si rinnovano il %1$s.</string>
+    <string name="hours_kept_notice_phone_no_date">Ora sono tenute per gli episodi che scegli tu. Questo telefono filtra il resto.</string>
+    <string name="hours_kept_notice_play_no_date">Ora sono tenute per gli episodi che scegli tu. Gli altri vengono filtrati quando li riproduci.</string>
+    <string name="hours_kept_note_phone">Filtro su questo telefono. Le ultime ore cloud restano per ciò che scegli tu.</string>
+    <string name="filter_step_hours_kept">Le ultime ore cloud sono tenute da parte. Filtrato quando lo riproduci</string>
+    <plurals name="filter_new_auto_phone">
+        <item quantity="one">Nel cloud finché resta %1$d ora, poi su questo telefono. Il resto è tenuto per ciò che scegli tu.</item>
+        <item quantity="many">Nel cloud finché restano %1$d ore, poi su questo telefono. Il resto è tenuto per ciò che scegli tu.</item>
+        <item quantity="other">Nel cloud finché restano %1$d ore, poi su questo telefono. Il resto è tenuto per ciò che scegli tu.</item>
+    </plurals>
+    <plurals name="filter_new_auto_play">
+        <item quantity="one">Nel cloud finché resta %1$d ora, poi solo quando li riproduci. Il resto è tenuto per ciò che scegli tu.</item>
+        <item quantity="many">Nel cloud finché restano %1$d ore, poi solo quando li riproduci. Il resto è tenuto per ciò che scegli tu.</item>
+        <item quantity="other">Nel cloud finché restano %1$d ore, poi solo quando li riproduci. Il resto è tenuto per ciò che scegli tu.</item>
+    </plurals>
+    <string name="filter_new_kept_phone">Su questo telefono finché le ore non si rinnovano il %1$s. Le ultime ore cloud restano per ciò che scegli tu.</string>
+    <string name="filter_new_kept_play">Solo quando li riproduci, finché le ore non si rinnovano il %1$s. Le ultime ore cloud restano per ciò che scegli tu.</string>
+    <string name="filter_new_kept_phone_no_date">Per ora su questo telefono. Le ultime ore cloud restano per ciò che scegli tu.</string>
+    <string name="filter_new_kept_play_no_date">Per ora solo quando li riproduci. Le ultime ore cloud restano per ciò che scegli tu.</string>
+    <string name="filter_new_phone_desc">Sempre su questo telefono. Le ore cloud si usano solo per ciò che scegli tu.</string>
+    <string name="filter_new_skip_desc">Vengono scaricati così come sono. Puoi sempre filtrarne uno tu.</string>
 </resources>

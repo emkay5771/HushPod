@@ -54,15 +54,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.hushpod.R
 import app.hushpod.ui.component.common.SheetOverscroll
 import app.hushpod.ui.component.common.SwitchableDynamicMaterialExpressiveTheme
 import app.hushpod.ui.component.media.MediaItemListItem
 import app.hushpod.ui.dialog.ShimmerAsyncImage
 import app.hushpod.ui.helper.LocalSettingsRepository
+import app.hushpod.ui.local.rememberBookContinues
 import app.hushpod.ui.theme.Typography
 import app.hushpod.ui.vm.MediaPlayerViewModel
 import app.hushpod.utils.getEpisodeId
@@ -154,6 +157,7 @@ internal fun UpNextQueueList(
         }
     }
 
+    val continues = rememberBookContinues(vm)
     val lazyListState = rememberLazyListState()
     val reorderableLazyListState = rememberReorderableLazyListState(
         lazyListState = lazyListState
@@ -330,12 +334,13 @@ internal fun UpNextQueueList(
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = "Nothing up next",
+                                text = if (continues != null) stringResource(R.string.local_queue_empty) else "Nothing up next",
                                 style = Typography.titleMediumEmphasized
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "Add episodes from any podcast or listing to build your queue.",
+                                text = continues?.let { stringResource(R.string.local_queue_next, it.book, it.part) }
+                                    ?: "Add episodes from any podcast or listing to build your queue.",
                                 style = Typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -488,6 +493,15 @@ internal fun UpNextQueueList(
                             )
                         }
                     }
+                }
+                if (continues != null) item(key = "BOOK_CONTINUES") {
+                    Text(
+                        text = stringResource(R.string.local_queue_then, continues.book, continues.part),
+                        style = Typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+                    )
                 }
             }
         }

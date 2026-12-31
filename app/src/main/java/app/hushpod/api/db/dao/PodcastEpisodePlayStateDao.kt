@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import app.hushpod.api.db.model.PodcastEpisodePlayStateBundle
 import app.hushpod.api.db.model.PodcastEpisodePlayStateModel
 import app.hushpod.api.db.model.PodcastPlayStateBundle
+import app.hushpod.api.db.model.ShowHeardAt
 
 @Dao
 interface PodcastEpisodePlayStateDao {
@@ -69,12 +70,13 @@ interface PodcastEpisodePlayStateDao {
         _updatePlayedForOrigin(origin, lastUpdate)
     }
 
-    @Query("INSERT OR IGNORE INTO podcastEpisodePlayState (episodeId, state, played, lastUpdate) SELECT e.id, 0, 1, :lastUpdate FROM podcastEpisode e INNER JOIN podcastSubscription s ON e.origin = s.origin")
+    @Query("INSERT OR IGNORE INTO podcastEpisodePlayState (episodeId, state, played, lastUpdate) SELECT e.id, 0, 1, :lastUpdate FROM podcastEpisode e INNER JOIN podcastSubscription s ON e.origin = s.origin WHERE e.origin NOT LIKE 'local-folder:%'")
     suspend fun _insertMissingPlayedForSubscribed(lastUpdate: Long)
 
-    @Query("UPDATE podcastEpisodePlayState SET played = 1, lastUpdate = :lastUpdate WHERE episodeId IN (SELECT e.id FROM podcastEpisode e INNER JOIN podcastSubscription s ON e.origin = s.origin)")
+    @Query("UPDATE podcastEpisodePlayState SET played = 1, lastUpdate = :lastUpdate WHERE episodeId IN (SELECT e.id FROM podcastEpisode e INNER JOIN podcastSubscription s ON e.origin = s.origin WHERE e.origin NOT LIKE 'local-folder:%')")
     suspend fun _updatePlayedForSubscribed(lastUpdate: Long)
 
+    /** For "Mark all as played" on New episodes, which doesn't list folder shows: their progress stays. */
     @Transaction
     suspend fun markAllSubscribedPlayed(
         lastUpdate: Long = System.currentTimeMillis() / 1000L
@@ -108,5 +110,16 @@ interface PodcastEpisodePlayStateDao {
 
     @Query("SELECT * FROM podcastEpisodePlayState WHERE episodeId=:episodeId")
     suspend fun get(episodeId: String): PodcastEpisodePlayStateModel
+
+    /** When each show last had an episode finished, for those since [sinceSec]. Only marking one as played doesn't count. */
+    @Query(
+        """
+        SELECT e.origin AS origin, MAX(ps.lastUpdate) AS heardAtSec FROM podcastEpisodePlayState ps
+        INNER JOIN podcastEpisode e ON e.id = ps.episodeId
+        WHERE ps.played = 1 AND ps.state > 0 AND ps.lastUpdate >= :sinceSec
+        GROUP BY e.origin
+        """
+    )
+    suspend fun showsHeardSince(sinceSec: Long): List<ShowHeardAt>
 
 }

@@ -32,4 +32,50 @@
     <string name="filter_step_hours_charging">Bulut saatleri yetmiyor. Bu telefon şarj olurken filtreleyecek</string>
     <string name="filter_step_hours_files">Bulut saatleri yetmiyor. Filtre dosyaları hazır olunca bu telefon filtreleyecek</string>
     <string name="filter_step_hours_saved">Bulut saatleri yetmiyor. Henüz filtrelenmedi</string>
+    <string name="hours_cloud_title">Bulut saatleri</string>
+    <string name="hours_left_of">%2$s içinden %1$s kaldı</string>
+    <string name="hours_left_until">%3$s tarihine kadar %2$s içinden %1$s kaldı</string>
+    <string name="hours_use_title">Bu ay kullanılan</string>
+    <string name="hours_use_none">Henüz yok</string>
+    <string name="hours_use_station">İstasyon</string>
+    <string name="hours_use_show">Otomatik indirmeler</string>
+    <string name="hours_use_you">Sizin seçtikleriniz</string>
+    <string name="hours_use_you_desc">İndirdikleriniz, “Sıradaki” listesi ve oynattıklarınız</string>
+    <string name="hours_use_again">Yeniden filtrelenenler</string>
+    <string name="hours_use_again_desc">Filtreleme iyileştikten sonra eski bölümler</string>
+    <string name="hours_use_other">Diğer her şey</string>
+    <string name="hours_use_other_desc">Web sitesi, diğer cihazlarınız veya bu güncellemeden önce</string>
+    <plurals name="hours_kept_later">
+        <item quantity="one">%1$d saat kaldığında, seçtiğiniz bölümler için saklanır.</item>
+        <item quantity="other">%1$d saat kaldığında, seçtiğiniz bölümler için saklanır.</item>
+    </plurals>
+    <plurals name="hours_kept_now">
+        <item quantity="one">Son saatiniz, seçtiğiniz bölümler için saklanıyor.</item>
+        <item quantity="other">Son %1$d saatiniz, seçtiğiniz bölümler için saklanıyor.</item>
+    </plurals>
+    <string name="hours_close">Kapat</string>
+    <plurals name="hours_kept_notice_title">
+        <item quantity="one">%1$d bulut saati kaldı</item>
+        <item quantity="other">%1$d bulut saati kaldı</item>
+    </plurals>
+    <string name="hours_kept_notice_phone">Artık seçtiğiniz bölümler için saklanıyor. Saatleriniz %1$s tarihinde yenilenene kadar gerisini bu telefon filtreler.</string>
+    <string name="hours_kept_notice_play">Artık seçtiğiniz bölümler için saklanıyor. Saatleriniz %1$s tarihinde yenilenene kadar diğerleri oynattığınızda filtrelenir.</string>
+    <string name="hours_kept_notice_phone_no_date">Artık seçtiğiniz bölümler için saklanıyor. Gerisini bu telefon filtreler.</string>
+    <string name="hours_kept_notice_play_no_date">Artık seçtiğiniz bölümler için saklanıyor. Diğerleri oynattığınızda filtrelenir.</string>
+    <string name="hours_kept_note_phone">Bu telefonda filtreleniyor. Son bulut saatleriniz sizin seçtikleriniz için saklanıyor.</string>
+    <string name="filter_step_hours_kept">Son bulut saatleriniz saklanıyor. Oynattığınızda filtrelenir</string>
+    <plurals name="filter_new_auto_phone">
+        <item quantity="one">%1$d saat kalana kadar bulutta, sonra bu telefonda. Kalanı sizin seçtikleriniz için saklanır.</item>
+        <item quantity="other">%1$d saat kalana kadar bulutta, sonra bu telefonda. Kalanı sizin seçtikleriniz için saklanır.</item>
+    </plurals>
+    <plurals name="filter_new_auto_play">
+        <item quantity="one">%1$d saat kalana kadar bulutta, sonra yalnızca oynattığınızda. Kalanı sizin seçtikleriniz için saklanır.</item>
+        <item quantity="other">%1$d saat kalana kadar bulutta, sonra yalnızca oynattığınızda. Kalanı sizin seçtikleriniz için saklanır.</item>
+    </plurals>
+    <string name="filter_new_kept_phone">Saatleriniz %1$s tarihinde yenilenene kadar bu telefonda. Son bulut saatleriniz sizin seçtikleriniz için saklanıyor.</string>
+    <string name="filter_new_kept_play">Saatleriniz %1$s tarihinde yenilenene kadar yalnızca oynattığınızda. Son bulut saatleriniz sizin seçtikleriniz için saklanıyor.</string>
+    <string name="filter_new_kept_phone_no_date">Şimdilik bu telefonda. Son bulut saatleriniz sizin seçtikleriniz için saklanıyor.</string>
+    <string name="filter_new_kept_play_no_date">Şimdilik yalnızca oynattığınızda. Son bulut saatleriniz sizin seçtikleriniz için saklanıyor.</string>
+    <string name="filter_new_phone_desc">Her zaman bu telefonda. Bulut saatleriniz yalnızca sizin seçtikleriniz için kullanılır.</string>
+    <string name="filter_new_skip_desc">Oldukları gibi indirilir. İstediğinizi yine de kendiniz filtreleyebilirsiniz.</string>
 </resources>

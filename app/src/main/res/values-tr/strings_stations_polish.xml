@@ -6,8 +6,6 @@
     <string name="lineup_action_wait_for_new">Yenisini bekle</string>
     <string name="station_editor_advanced_rules">Gelişmiş kurallar</string>
     <string name="station_editor_downloaded_only_short">İndirilenler</string>
-    <string name="station_editor_offline_off">Ön indirme kapalı</string>
-    <string name="station_editor_offline_next_n">Sonraki %1$d çevrimdışı</string>
     <string name="settings_car_skip_button_header">Oynatma kontrolleri</string>
     <string name="settings_car_skip_button_label">Atla düğmesi</string>
     <string name="settings_car_skip_button_description">Araçtaki atla düğmesinin ne yapacağını seçin. Bölüm yoksa sonraki bölüme geçer.</string>

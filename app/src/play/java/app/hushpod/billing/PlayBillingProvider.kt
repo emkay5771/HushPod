@@ -191,6 +191,7 @@ class PlayBillingProvider(
             .setObfuscatedAccountId(userId)
 
         // Handle Lite <-> Plus <-> Pro switches via SubscriptionUpdateParams.
+        var startsLater = false
         if (plan.kind == BillingKind.SUBSCRIPTION) {
             val existingSubs = defaultRestoreGateway.queryPurchases(BillingClient.ProductType.SUBS)
             if (existingSubs.responseCode == BillingClient.BillingResponseCode.OK) {
@@ -201,12 +202,12 @@ class PlayBillingProvider(
                 if (activeOther != null) {
                     val oldPlanId = activeOther.products
                         .firstNotNullOfOrNull { HushCastPlans.planIdForPlayProduct(it) }
+                    val mode = replacementModeForSwitch(oldPlanId, plan.id)
+                    startsLater = mode == BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.DEFERRED
                     flowBuilder.setSubscriptionUpdateParams(
                         BillingFlowParams.SubscriptionUpdateParams.newBuilder()
                             .setOldPurchaseToken(activeOther.purchaseToken)
-                            .setSubscriptionReplacementMode(
-                                replacementModeForSwitch(oldPlanId, plan.id)
-                            )
+                            .setSubscriptionReplacementMode(mode)
                             .build()
                     )
                 }
@@ -220,10 +221,11 @@ class PlayBillingProvider(
         }
         if (launchResult.responseCode != BillingClient.BillingResponseCode.OK) {
             pendingPurchase = null
-            return if (launchResult.responseCode == BillingClient.BillingResponseCode.USER_CANCELED) {
-                PurchaseResult.Cancelled
-            } else {
-                PurchaseResult.Failure("Play Billing error (${launchResult.responseCode}): ${launchResult.debugMessage}")
+            return when (launchResult.responseCode) {
+                BillingClient.BillingResponseCode.USER_CANCELED -> PurchaseResult.Cancelled
+                BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED ->
+                    finishAlreadyOwned(entitlementRepository, defaultRestoreGateway)
+                else -> PurchaseResult.Failure("Play Billing error (${launchResult.responseCode}): ${launchResult.debugMessage}")
             }
         }
 
@@ -235,11 +237,15 @@ class PlayBillingProvider(
 
         return when (result.responseCode) {
             BillingClient.BillingResponseCode.OK -> {
+                // Until the new plan starts, Google may still name the old one here, or nothing at all.
+                if (startsLater) return finishBookedChange(plan.id, entitlementRepository, defaultRestoreGateway)
                 val purchase = purchases?.firstOrNull { productId in it.products }
                     ?: return PurchaseResult.Failure("Purchase completed without matching product")
                 handleVerifiedPurchase(purchase, productId, isConsumable = plan.kind == BillingKind.TOPUP)
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> PurchaseResult.Cancelled
+            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED ->
+                finishAlreadyOwned(entitlementRepository, defaultRestoreGateway)
             else -> PurchaseResult.Failure("Play Billing error (${result.responseCode}): ${result.debugMessage}")
         }
     }
@@ -368,6 +374,35 @@ class PlayBillingProvider(
                 "M" -> amount * 30
                 "Y" -> amount * 365
                 else -> null
+            }
+        }
+
+        /** The server confirms the new purchase with Google; otherwise Google takes it back after a few days. */
+        internal suspend fun finishBookedChange(
+            planId: String,
+            entitlementRepository: CloudEntitlementRepository,
+            gateway: RestoreGateway
+        ): PurchaseResult {
+            // If this fails now, it runs again the next time the app starts.
+            runCatchingCancellable { reconcileUnverifiedPurchases(entitlementRepository, gateway) }
+            return PurchaseResult.Booked(planId, entitlementRepository.entitlementState.value.periodEndEpochSec)
+        }
+
+        /** This Google account already has the plan, such as after installing the app again. Bring it back. */
+        internal suspend fun finishAlreadyOwned(
+            entitlementRepository: CloudEntitlementRepository,
+            gateway: RestoreGateway
+        ): PurchaseResult = restoreVerifiedPurchases(entitlementRepository, gateway).fold(
+            onSuccess = { PurchaseResult.Success(it) },
+            onFailure = { PurchaseResult.Failure(it.message ?: "Google Play purchase failed", it) }
+        )
+
+        private inline fun runCatchingCancellable(block: () -> Unit) {
+            try {
+                block()
+            } catch (c: CancellationException) {
+                throw c
+            } catch (_: Throwable) {
             }
         }
 

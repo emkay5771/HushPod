@@ -715,10 +715,11 @@ class MediaLibrarySessionCallback(
             Snapshot(
                 currentId = p.currentMediaItem?.getEpisodeId(),
                 positionMs = pos,
-                finished = p.playbackState == Player.STATE_ENDED || (dur > 1000L && dur - pos < 90_000L),
+                finished = p.playbackState == Player.STATE_ENDED || (dur > 1000L && dur - pos < app.hushpod.local.LocalAudio.nearEndMs(p.currentMediaItem?.getEpisodeId())),
                 upNext = upNext
             )
         }
+        PlaybackStatePrefs.saveBookPlace(service, bundle.episode.id.takeIf(app.hushpod.local.LocalAudio::isLocal))
         val outgoingSource = PlaybackStatePrefs.loadParsedActiveSource(service)
         val wasNonUpNext = outgoingSource !is ActivePlaybackSource.UpNext
         if (wasNonUpNext) {

@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bleeping and reading along in shows from the phone. -->
+    <string name="local_filter_filtering">Filtering…</string>
+    <string name="local_filter_getting_words">Getting the words…</string>
+    <string name="local_filter_bleep_words">Bleep words</string>
+    <string name="local_filter_bleep_hint">Uses your word list. English only.</string>
+    <string name="local_filter_bleep_hint_plus">Uses your word list. English only. Doesn’t use your cloud hours.</string>
+    <string name="local_filter_bleep_hint_off">Your word list is off, so this bleeps common swear words. English only.</string>
+    <string name="local_filter_bleep_hint_off_plus">Your word list is off, so this bleeps common swear words. English only. Doesn’t use your cloud hours.</string>
+
+    <!-- Asked before a book is filtered. -->
+    <string name="local_filter_start_title_book">Filter this book while charging?</string>
+    <string name="local_filter_start_title_many">Filter these while charging?</string>
+    <string name="local_filter_start_title_files">Filter these files while charging?</string>
+    <string name="local_filter_words_title_book">Get the words of this book while charging?</string>
+    <string name="local_filter_words_title_files">Get the words of these files while charging?</string>
+    <string name="local_filter_start_text_book">Filtering a whole book can use a lot of battery. Leave your phone charging, and it’ll be ready when you want to listen.</string>
+    <string name="local_filter_start_text_many">Filtering whole books can use a lot of battery. Leave your phone charging, and they’ll be ready when you want to listen.</string>
+    <string name="local_filter_start_text_files">Filtering long files can use a lot of battery. Leave your phone charging, and they’ll be ready when you want to listen.</string>
+    <string name="local_filter_words_text_book">Going through a whole book can use a lot of battery. Leave your phone charging, and it’ll be ready when you want to listen.</string>
+    <string name="local_filter_words_text_files">Going through long files can use a lot of battery. Leave your phone charging, and they’ll be ready when you want to listen.</string>
+    <string name="local_filter_start_files">First, HushPod downloads its filter files. That’s about %1$d MB over Wi-Fi, just once.</string>
+    <string name="local_filter_start_only_book">Only for this book. You can change this in its settings.</string>
+    <string name="local_filter_start_only_many">Only for these. You can change this in each one’s settings.</string>
+    <string name="local_filter_start_only_files">Only for these files. You can change this in the show’s settings.</string>
+    <string name="local_filter_start_until_then">Until then, it plays as it was recorded.</string>
+    <string name="local_filter_start_wait">Wait for the charger</string>
+    <string name="local_filter_start_now">Start now</string>
+    <string name="local_filter_files_title">Download the filter files?</string>
+    <string name="local_filter_files_text">HushPod needs its filter files to find words on this phone. They’re about %1$d MB, downloaded once over Wi-Fi.</string>
+    <string name="local_filter_files_download">Download</string>
+    <string name="local_filter_toast_waiting">Starts when your phone is charging</string>
+    <string name="local_filter_toast_all">Filtering all of it</string>
+    <string name="local_filter_toast_words">Getting the words</string>
+
+    <!-- Settings. -->
+    <string name="local_filter_charging_filter">Filter words only while charging</string>
+    <string name="local_filter_charging_words">Get words only while charging</string>
+    <string name="local_filter_charging_book">Only for this book</string>
+    <string name="local_filter_charging_show">Only for this show</string>
+    <string name="local_filter_charging_everywhere">Already on for everything, in HushPod’s settings</string>
+    <string name="local_filter_app_charging_hint">Saves battery and keeps your phone cool. Covers podcasts and audiobooks.</string>
+    <string name="local_filter_app_charging_one">To do this for just one audiobook, use that book’s settings.</string>
+    <string name="local_filter_app_charging_all">Every audiobook waits for the charger too.</string>
+    <string name="local_filter_files_words">Words</string>
+    <string name="local_filter_files_ads">Ads</string>
+    <string name="local_filter_files_ready">Ready</string>
+    <string name="local_filter_files_words_missing">Not downloaded. About %1$d MB.</string>
+    <string name="local_filter_files_ads_missing">Not downloaded. About %1$d MB, only needed for podcasts.</string>
+
+    <!-- A show’s page. -->
+    <string name="local_filter_now">Filter now</string>
+    <string name="local_filter_all_parts">Filter all parts now</string>
+    <string name="local_filter_all_files">Filter all files now</string>
+    <string name="local_filter_all_parts_words">Get words for all parts now</string>
+    <string name="local_filter_all_files_words">Get words for all files now</string>
+    <string name="local_filter_on">Bleeping is on</string>
+    <string name="local_filter_off">Bleeping is off</string>
+    <string name="local_filter_reading">Reading along</string>
+    <string name="local_filter_stop">Stop</string>
+    <string name="local_filter_try_again">Try again</string>
+    <string name="local_filter_state_downloading">Downloading… %1$d of %2$d MB</string>
+    <string name="local_filter_state_wifi">Waiting for Wi-Fi</string>
+    <string name="local_filter_state_files">Needs the filter files first</string>
+    <string name="local_filter_state_part">Filtering part %1$d of %2$d… %3$d%%</string>
+    <string name="local_filter_state_file">Filtering file %1$d of %2$d… %3$d%%</string>
+    <string name="local_filter_state_one">Filtering… %1$d%%</string>
+    <string name="local_filter_state_words_part">Getting the words for part %1$d… %2$d%%</string>
+    <string name="local_filter_state_words_file">Getting the words for file %1$d… %2$d%%</string>
+    <string name="local_filter_state_words_one">Getting the words… %1$d%%</string>
+    <string name="local_filter_state_next_part">This part and the next are ready</string>
+    <string name="local_filter_state_next_file">This file and the next are ready</string>
+    <string name="local_filter_state_all">Everything is ready</string>
+    <string name="local_filter_state_failed_part">Part %1$d couldn’t be filtered</string>
+    <string name="local_filter_state_failed_file">File %1$d couldn’t be filtered</string>
+    <string name="local_filter_state_stopped">Stopped</string>
+    <string name="local_filter_state_other">Waiting for another show to finish</string>
+    <string name="local_filter_row_filtered">Filtered</string>
+    <string name="local_filter_row_words">Getting words… %1$d%%</string>
+    <string name="local_filter_row_failed">Couldn’t be filtered</string>
+
+    <!-- In the player, where the words aren’t ready. -->
+    <string name="local_filter_held_part">This part isn’t filtered yet</string>
+    <string name="local_filter_held_book">This book isn’t filtered yet</string>
+    <string name="local_filter_held_file">This file isn’t filtered yet</string>
+    <string name="local_filter_held_skipped">You’ve skipped ahead</string>
+    <string name="local_filter_held_failed_part">This part couldn’t be filtered</string>
+    <string name="local_filter_held_failed_book">This book couldn’t be filtered</string>
+    <string name="local_filter_held_failed_file">This file couldn’t be filtered</string>
+    <string name="local_filter_why_downloading">The filter files are still downloading.</string>
+    <string name="local_filter_why_book_waits">This book is only filtered while your phone is charging.</string>
+    <string name="local_filter_why_files_wait">These files are only filtered while your phone is charging.</string>
+    <string name="local_filter_why_app_waits">“Filter only while charging” is on in HushPod’s settings.</string>
+    <string name="local_filter_why_stopped">Filtering was stopped.</string>
+    <string name="local_filter_why_failed">Something went wrong with this file. You can try again, or hear it as it was recorded.</string>
+    <string name="local_filter_why_not_yet">HushPod hasn’t got this far yet.</string>
+    <string name="local_filter_wait">Wait</string>
+    <string name="local_filter_play_without">Play without bleeps</string>
+    <string name="local_filter_up_to">Filtered up to %1$s</string>
+    <string name="local_filter_playing_without">Playing without bleeps</string>
+
+    <!-- The shield in the player. -->
+    <string name="local_filter_sheet_book">Words are bleeped in this book.</string>
+    <string name="local_filter_sheet_files">Words are bleeped in these files.</string>
+    <string name="local_filter_sheet_working">HushPod is still filtering this. You only hear what’s ready.</string>
+    <string name="local_filter_sheet_waiting">This isn’t filtered yet. You only hear what’s ready.</string>
+    <string name="local_filter_sheet_original">You’re hearing this exactly as it was recorded.</string>
+    <string name="local_filter_original_part">Original audio for this part</string>
+    <string name="local_filter_original_file">Original audio for this file</string>
+    <string name="local_filter_original_now">Original audio for now</string>
+    <string name="local_filter_original_part_hint">The rest of the book stays bleeped</string>
+    <string name="local_filter_original_file_hint">The other files stay bleeped</string>
+    <string name="local_filter_original_now_hint">Turn this off to hear bleeps again</string>
+
+    <!-- Reading along. -->
+    <string name="local_filter_read_title">Read along</string>
+    <string name="local_filter_read_text_book">HushPod listens to the book once to get the words. It won’t bleep anything unless you turn that on.</string>
+    <string name="local_filter_read_text_files">HushPod listens to the files once to get the words. It won’t bleep anything unless you turn that on.</string>
+    <string name="local_filter_read_get">Get the words</string>
+    <string name="local_filter_read_not_yet">Not ready yet</string>
+    <string name="local_filter_read_none_part">No words for this part</string>
+    <string name="local_filter_read_none_book">No words for this book</string>
+    <string name="local_filter_read_none_file">No words for this file</string>
+    <string name="local_filter_read_failed">Something went wrong with this file.</string>
+    <string name="local_filter_read_empty">HushPod didn’t hear any words here.</string>
+    <string name="local_filter_read_more">The rest shows up as HushPod gets to it.</string>
+    <string name="local_filter_transcript_plus">Transcript, comes with Plus</string>
+
+    <!-- Info and the notes when a folder is added. -->
+    <string name="local_filter_info_bleeping">Bleeping</string>
+    <string name="local_filter_info_on">On. This phone does the filtering.</string>
+    <string name="local_filter_info_off">Off. You can turn it on in the show’s settings.</string>
+    <string name="local_filter_info_reading_plus">Tap the transcript button in the player.</string>
+    <string name="local_filter_info_reading_free">Comes with Plus.</string>
+    <string name="local_filter_info_no_ads">Ad skipping.</string>
+    <string name="local_filter_note_ads_book">Ad skipping doesn’t work on this book.</string>
+    <string name="local_filter_note_ads_files">Ad skipping doesn’t work on these files.</string>
+    <string name="local_filter_note_reading">Reading along with the words comes with Plus.</string>
+    <string name="local_filter_station_turn_on">Turn on bleeping</string>
+    <plurals name="local_filter_why_minutes">
+        <item quantity="one">HushPod gets here in about a minute.</item>
+        <item quantity="other">HushPod gets here in about %1$d minutes.</item>
+    </plurals>
+</resources>

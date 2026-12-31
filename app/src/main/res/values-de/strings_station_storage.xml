@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_keep_none">Es wird nichts im Voraus geladen.</string>
+    <string name="station_keep_none_short">Lädt nichts im Voraus</string>
+    <string name="station_keep_none_streams">Es wird nichts im Voraus geladen. Folgen werden beim Abspielen gestreamt.</string>
+    <plurals name="station_keep_hours">
+        <item quantity="one">%1$d Stunde</item>
+        <item quantity="other">%1$d Stunden</item>
+    </plurals>
+    <plurals name="station_keep_summary">
+        <item quantity="one">%1$d Stunde offline</item>
+        <item quantity="other">%1$d Stunden offline</item>
+    </plurals>
+    <plurals name="station_keep_next">
+        <item quantity="one">Deine nächste Folge: %2$s, etwa %3$s.</item>
+        <item quantity="other">Deine nächsten %1$d Folgen: %2$s, etwa %3$s.</item>
+    </plurals>
+    <string name="station_keep_nothing_coming">Auf diesem Sender steht gerade nichts an.</string>
+    <string name="station_keep_full">Mehr passt gerade nicht. Alle Sender teilen sich %1$s.</string>
+    <string name="station_keep_full_change">Limit ändern</string>
+    <string name="station_keep_phone_full">Dieses Handy ist fast voll. Deshalb wird vorerst nichts mehr geladen.</string>
+    <string name="station_keep_cloud">Braucht jetzt bis zu %1$s deiner Cloud-Stunden. Danach nur noch für neue Folgen.</string>
+    <string name="station_keep_cloud_kept_phone">Diese filtert dein Handy, denn die letzten Cloud-Stunden bleiben für Folgen, die du selbst auswählst.</string>
+    <string name="station_keep_cloud_kept_play">Diese werden erst beim Abspielen gefiltert, denn die letzten Cloud-Stunden bleiben für Folgen, die du selbst auswählst.</string>
+    <string name="station_storage_title">Speicher für Sender</string>
+    <string name="station_storage_used">%1$s von %2$s belegt</string>
+    <string name="station_storage_up_to">Bis zu %1$s</string>
+    <string name="station_storage_used_no_limit">%1$s belegt, kein Limit</string>
+    <string name="station_storage_full">Voll bei %1$s. Sobald du Folgen fertig hörst, wird mehr geladen.</string>
+    <string name="station_storage_phone_full">Dieses Handy ist fast voll, deshalb laden Sender nichts mehr herunter</string>
+    <string name="station_storage_about">Für alles, was Sender von selbst herunterladen. Deine eigenen Downloads und „Nächste Titel“ zählen nicht mit und werden von Sendern nie entfernt.</string>
+    <string name="station_storage_no_limit">Kein Limit</string>
+    <string name="station_storage_hours">Etwa %1$d Stunden</string>
+    <string name="station_storage_now">Jetzt belegt</string>
+    <string name="station_storage_nothing">Noch nichts</string>
+    <string name="station_storage_deleted">Gelöschte Sender</string>
+    <string name="station_storage_removed">Fertig gehörte Folgen werden nach einem Tag entfernt.</string>
+</resources>

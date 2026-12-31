@@ -131,6 +131,7 @@ class AppActivity : ComponentActivity() {
         }
 
         val deepLink = intent.extractDeepLink()
+        if (savedInstanceState == null && deepLink?.showCloudHours == true) app.hushpod.billing.CloudHours.open.value = true
 
         enableEdgeToEdge()
         setContent {

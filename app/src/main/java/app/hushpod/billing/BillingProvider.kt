@@ -1,6 +1,7 @@
 package app.hushpod.billing
 
 import android.app.Activity
+import android.content.Context
 import app.hushpod.automute.desktop.CloudEntitlementState
 import app.hushpod.automute.desktop.ServerPlanDto
 import kotlinx.coroutines.flow.StateFlow
@@ -30,12 +31,15 @@ data class SubscriptionPlan(
     val badge: String? = null,
     val trialLabel: String? = null,
     val trialDays: Int? = null,
+    val trialHours: Int? = null,
     val isPriceLoaded: Boolean = false
 )
 
 sealed interface PurchaseResult {
     data class Success(val entitlement: CloudEntitlementState) : PurchaseResult
     data class Pending(val message: String? = null) : PurchaseResult
+    /** A move to a smaller plan is booked. It starts when the month that is already paid ends. */
+    data class Booked(val planId: String, val startsEpochSec: Long?) : PurchaseResult
     data class PendingExternalCheckout(val checkoutUrl: String) : PurchaseResult
     data object Cancelled : PurchaseResult
     data class Failure(val message: String, val cause: Throwable? = null) : PurchaseResult
@@ -52,6 +56,15 @@ interface BillingProvider {
 
     /** Verifies any unacknowledged or unconsumed Play purchases on startup. */
     suspend fun reconcilePendingPurchases() {}
+
+    /** Whether there is a page where this plan can be changed or canceled. */
+    fun canManage(entitlement: CloudEntitlementState): Boolean = entitlement.provider == "PLAY"
+
+    suspend fun openManagePage(context: Context, entitlement: CloudEntitlementState): Result<Unit> =
+        openManageSubscription(context)
+
+    /** True when a running plan is switched on the manage page, not by buying the other plan. */
+    fun switchesOnManagePage(entitlement: CloudEntitlementState): Boolean = false
 }
 
 object HushCastPlans {
@@ -85,7 +98,8 @@ object HushCastPlans {
             kind = BillingKind.SUBSCRIPTION,
             playProductId = PLAY_PRODUCT_PLUS,
             isRecommended = true,
-            badge = "Most popular"
+            badge = "Most popular",
+            trialHours = 5
         ),
         SubscriptionPlan(
             id = PLAN_PRO,
@@ -133,6 +147,7 @@ object HushCastPlans {
                 isRecommended = dto.recommended,
                 badge = dto.badge ?: fallback?.badge,
                 trialDays = dto.trialDays.takeIf { it > 0 },
+                trialHours = (dto.trialSeconds / 3600).takeIf { it > 0 } ?: fallback?.trialHours,
                 isPriceLoaded = kind == BillingKind.FREE_LOCAL
             )
         }

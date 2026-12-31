@@ -84,6 +84,11 @@ import app.hushpod.ui.component.settings.formatSettingsPlaybackSpeed
 import app.hushpod.ui.component.settings.settingsGroup
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
+import app.hushpod.local.isLocal
+import app.hushpod.ui.local.localShowSettings
+import app.hushpod.ui.local.rememberBookFilter
+import app.hushpod.ui.local.rememberLocalShow
+import app.hushpod.ui.local.rememberLocalSize
 import app.hushpod.ui.vm.PodcastSettingsViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -116,6 +121,11 @@ fun PodcastSettingsView(
     val subscriptionHeader = stringResource(R.string.view_podcast_settings_subscription)
     val playbackHeader = stringResource(R.string.view_podcast_settings_playback)
 
+    val isLocal = podcast.isLocal
+    val localShow = rememberLocalShow(podcast.origin)
+    val bookFilter = rememberBookFilter(podcast.origin)
+    val localFiles = if (isLocal) rememberLocalSize(podcast.origin)?.files ?: 0 else 0
+
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
@@ -147,7 +157,9 @@ fun PodcastSettingsView(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
         ) {
             val subscribed = subscription.value
-            if (subscribed != null) {
+            if (isLocal) {
+                localShow?.let { localShowSettings(podcast, it, localFiles, detailsHeader, bookFilter) }
+            } else if (subscribed != null) {
                 settingsGroup(header = detailsHeader, key = "details", spaceAbove = 0.dp) {
                     row { pos ->
                         val overrideTitle = remember { mutableStateOf("") }
@@ -365,7 +377,7 @@ fun PodcastSettingsView(
                 }
             }
 
-            settingsGroup(header = "HushPod", key = "hushcast") {
+            if (!isLocal) settingsGroup(header = "HushPod", key = "hushcast") {
                 row { pos ->
                     val podcastWordMuting by remember(podcast.origin) {
                         settingsRepository.hushCast.podcastWordMuting(podcast.origin)
@@ -462,7 +474,7 @@ fun PodcastSettingsView(
                 }
             }
 
-            settingsGroup(header = "Scanner stations", key = "scanner") {
+            if (!isLocal) settingsGroup(header = "Scanner stations", key = "scanner") {
                 row { pos ->
                     val currentOverride = podcast.showTypeOverrideEnum()
                     SettingsControlRow(

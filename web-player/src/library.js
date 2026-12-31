@@ -95,6 +95,40 @@ export function inProgress({ playback, queue, stations, subscriptions }) {
     });
 }
 
+/**
+ * The Up Next episode to play after `finished`. The phone takes an episode out of the list while it's in Now
+ * Playing, so one that isn't there is followed by the first in the list.
+ */
+export function nextInQueue(queue, finished) {
+  return queue[queue.findIndex((e) => e.guid === finished.guid && e.feedUrl === finished.feedUrl) + 1] ?? null;
+}
+
+/** Up Next with `item` right after the one that's playing, or first when that one isn't in the list. */
+export function withNext(queue, item, playing) {
+  const same = (a, b) => a.guid === b?.guid && a.feedUrl === b?.feedUrl;
+  if (same(item, playing)) return queue;
+  const rest = queue.filter((e) => !same(e, item));
+  const at = rest.findIndex((e) => same(e, playing)) + 1;
+  return [...rest.slice(0, at), queue.find((e) => same(e, item)) ?? item, ...rest.slice(at)];
+}
+
+const plain = (text) => String(text || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** A show's episodes with every typed word in the title, in any order. They come in newest first. */
+export function findEpisodes(episodes, { typed = "", oldestFirst = false } = {}) {
+  const words = plain(typed).split(/\s+/).filter(Boolean);
+  const found = words.length ? episodes.filter((e) => words.every((word) => plain(e.title).includes(word))) : [...episodes];
+  return oldestFirst ? found.reverse() : found;
+}
+
+/**
+ * Whether another device has played a different episode since `open` was last used here. `usedAt` is when that was.
+ */
+export function playedElsewhere(open, usedAt, { currentEpisode, currentAt }) {
+  if (!currentEpisode || (currentEpisode.guid === open.guid && currentEpisode.feedUrl === open.feedUrl)) return false;
+  return currentAt > usedAt;
+}
+
 /** What's next in a list: the episodes after the one that's playing, or the rest of the list if it's the last. */
 export function comingUp(list, isPlaying) {
   const at = list.findIndex(isPlaying);

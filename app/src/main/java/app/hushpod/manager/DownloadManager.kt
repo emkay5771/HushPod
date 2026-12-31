@@ -3,6 +3,7 @@ package app.hushpod.manager
 import android.content.Context
 import app.hushpod.SettingsRepository
 import app.hushpod.api.db.AppDatabase
+import app.hushpod.api.db.model.DownloadStarter
 import app.hushpod.api.db.model.PodcastEpisodeModel
 import app.hushpod.background.worker.PodcastEpisodeDownloadWorker
 import kotlinx.coroutines.launch
@@ -19,7 +20,9 @@ class DownloadManager {
                 PodcastEpisodeDownloadWorker.enqueueDownload(
                     context = context,
                     episodeId = download.episodeId,
-                    settingsRepository = settingsRepository
+                    settingsRepository = settingsRepository,
+                    auto = download.startedBy != DownloadStarter.YOU,
+                    startedBy = download.startedBy
                 )
             }
         }
@@ -32,11 +35,19 @@ class DownloadManager {
             downloadMethod: app.hushpod.automute.engine.DownloadAnalysisMethod? = null,
             forceReprocess: Boolean = false,
             forceCloudReprocess: Boolean = false,
-            reprocessStage: String? = null
+            reprocessStage: String? = null,
+            /** One of [DownloadStarter]. */
+            startedBy: String = if (auto) DownloadStarter.QUEUE else DownloadStarter.YOU
         ) {
+            // Already on the phone, and never filtered.
+            if (app.hushpod.local.LocalAudio.isLocal(episodeId)) return
             val existing = db.podcastEpisodeDownloads().getSync(episodeId)
             if (existing == null) {
-                db.podcastEpisodeDownloads().add(episodeId)
+                db.podcastEpisodeDownloads().add(episodeId, startedBy, wantedAt = System.currentTimeMillis())
+            } else if (!forceReprocess) {
+                // Filtering an episode again doesn't change whose download it is.
+                val owner = DownloadStarter.owner(existing.startedBy, startedBy)
+                if (owner != existing.startedBy) db.podcastEpisodeDownloads().setStartedBy(episodeId, owner)
             }
             db.podcastEpisodeDownloads().setState(
                 episodeId,
@@ -74,7 +85,8 @@ class DownloadManager {
                 downloadMethod = downloadMethod,
                 forceReprocess = forceReprocess,
                 forceCloudReprocess = forceCloudReprocess,
-                reprocessStage = reprocessStage
+                reprocessStage = reprocessStage,
+                startedBy = startedBy
             )
         }
 

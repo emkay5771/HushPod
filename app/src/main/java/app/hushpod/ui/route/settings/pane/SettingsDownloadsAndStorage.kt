@@ -23,6 +23,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +39,7 @@ import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
 import app.hushpod.ui.route.settings.RoamingWarningDialog
 import app.hushpod.ui.route.settings.SettingsPaneKey
+import app.hushpod.ui.scanner.StationStorageSetting
 import app.hushpod.ui.vm.DeleteDownloadsAfterValues
 import app.hushpod.ui.vm.RoamingWarningDialogState
 import app.hushpod.ui.vm.SettingsViewModel
@@ -72,6 +74,7 @@ fun SettingsDownloadsAndStoragePane(
             )
         }
     ) {
+        val stationsOn by settingsRepository.scanner.scannerEnabled.collectAsState(true)
         val downloadMetered = vm.repository.behavior.downloadMetered.collectAsState(false)
 
         LazyColumn(
@@ -192,6 +195,11 @@ fun SettingsDownloadsAndStoragePane(
                 }
             }
 
+            if (stationsOn) {
+                settingsGroup(key = "stations") {
+                    row { pos -> StationStorageSetting(db, settingsRepository, pos.index, pos.count) }
+                }
+            }
 
             settingsGroup(key = "cleanup") {
                 row { pos ->

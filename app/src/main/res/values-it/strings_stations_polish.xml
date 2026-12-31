@@ -6,8 +6,6 @@
     <string name="lineup_action_wait_for_new">Attendi nuovo</string>
     <string name="station_editor_advanced_rules">Regole avanzate</string>
     <string name="station_editor_downloaded_only_short">Scaricati</string>
-    <string name="station_editor_offline_off">Precaricamento disattivato</string>
-    <string name="station_editor_offline_next_n">Prossimi %1$d offline</string>
     <string name="settings_car_skip_button_header">Controlli di riproduzione</string>
     <string name="settings_car_skip_button_label">Pulsante Salta</string>
     <string name="settings_car_skip_button_description">Scegli l’azione del pulsante Salta in auto. Senza capitoli, salta l’episodio.</string>

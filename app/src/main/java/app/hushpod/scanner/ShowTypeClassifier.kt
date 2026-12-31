@@ -20,6 +20,10 @@ import java.util.Locale
 val PodcastEpisodeModel.pubDateMs: Long
     get() = normalizePubDateMs(pubDate)
 
+/** When it came out, or 0 for a file from a folder on the phone, whose stored date is only its place in the order. */
+val PodcastEpisodeModel.releasedAtMs: Long
+    get() = if (app.hushpod.local.LocalAudio.isLocal(origin)) 0L else pubDateMs
+
 fun normalizePubDateMs(raw: Long): Long = if (raw in 1L until 100_000_000_000L) raw * 1000L else raw
 
 enum class ResolvedShowType {
@@ -81,6 +85,10 @@ object ShowTypeClassifier {
         nowMs: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): ClassifiedShow {
+        // A folder on the phone has an order and no release dates.
+        if (app.hushpod.local.LocalAudio.isLocal(podcast.origin)) {
+            return ClassifiedShow(ResolvedShowType.SERIAL, isAutoClassified = false, distinctReleaseDays14d = 0)
+        }
         val cutoff14d = nowMs - FOURTEEN_DAYS_MS
         val recentNonTrailers = episodes.filter { ep ->
             ep.pubDateMs in cutoff14d..(nowMs + 86_400_000L) && !isTrailerOrPromo(ep)
@@ -121,6 +129,8 @@ object ShowTypeClassifier {
      * `episodeType == "bonus"` is allowed unless its title matches a promo/feed-drop pattern.
      */
     fun isTrailerOrPromo(episode: PodcastEpisodeModel): Boolean {
+        // "Preview: …" is a promo in a feed and a chapter in a book.
+        if (app.hushpod.local.LocalAudio.isLocal(episode.origin)) return false
         if (episode.episodeType.trim().equals("trailer", ignoreCase = true)) return true
         return isPromoTitle(episode.title)
     }

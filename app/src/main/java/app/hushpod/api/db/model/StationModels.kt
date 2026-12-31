@@ -143,6 +143,7 @@ data class StationModel(
     val dayStartHour: Int = 0,
     @ColumnInfo(name = "downloaded_only", defaultValue = "0")
     val downloadedOnly: Boolean = false,
+    /** Hours to keep ready offline. It used to be a number of episodes, hence the name. */
     @ColumnInfo(name = "keep_offline_count")
     val keepOfflineCount: Int? = 5,
     @ColumnInfo(name = "fallback")

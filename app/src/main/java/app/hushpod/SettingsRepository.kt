@@ -334,6 +334,9 @@ object SettingsKeys {
     val BEHAVIOR_AUTO_DOWNLOAD_QUEUE =
         booleanPreferencesKey("behavior_auto_download_queue")
     val BEHAVIOR_DELETE_PLAYED_DOWNLOADS = booleanPreferencesKey("behavior_delete_played_downloads")
+    val BEHAVIOR_STATION_STORAGE_GB =
+        intPreferencesKey("behavior_station_storage_gb")
+
     val BEHAVIOR_DELETE_DOWNLOADS_AFTER_SECONDS =
         intPreferencesKey("behavior_delete_downloads_after_seconds")
 
@@ -856,6 +859,18 @@ class SettingsRepository(val context: Context) {
         suspend fun setAutoDownloadQueue(enable: Boolean) =
             dataStore.edit { preferences ->
                 preferences[SettingsKeys.BEHAVIOR_AUTO_DOWNLOAD_QUEUE] = enable
+            }
+
+        /** What stations may use together, in GB. [app.hushpod.scanner.StationDownloads.NO_LIMIT] is no limit. */
+        val stationStorageGb: Flow<Int> = dataStore.data
+            .map { preferences ->
+                preferences[SettingsKeys.BEHAVIOR_STATION_STORAGE_GB]
+                    ?: app.hushpod.scanner.StationDownloads.DEFAULT_LIMIT_GB
+            }
+
+        suspend fun setStationStorageGb(gb: Int) =
+            dataStore.edit { preferences ->
+                preferences[SettingsKeys.BEHAVIOR_STATION_STORAGE_GB] = gb
             }
 
         val deletePlayedDownloads: Flow<Boolean> = dataStore.data

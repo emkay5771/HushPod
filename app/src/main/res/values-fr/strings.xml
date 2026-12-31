@@ -381,6 +381,7 @@
     <string name="web_sync_error_connection">Impossible de joindre HushPod Cloud. Réessayez.</string>
     <string name="web_sync_error_plan">Pour utiliser des appareils associés, il faut un forfait actif ou un essai.</string>
     <string name="web_sync_error_key_unreadable">Ce téléphone ne peut pas lire la clé de compte enregistrée. Utilisez votre clé de récupération.</string>
+    <string name="web_sync_picked_up">Reprise là où vous en étiez</string>
     <string name="web_sync_error_code">Ce n’est pas un code de navigateur HushPod.</string>
     <string name="web_sync_error_code_expired">Ce code a expiré. Actualisez la page dans votre navigateur et scannez à nouveau.</string>
     <string name="web_sync_error_scanner">Le scanner n’est pas disponible sur ce téléphone. Collez plutôt le code.</string>

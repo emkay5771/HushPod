@@ -57,8 +57,11 @@ import java.util.UUID
         StationModel::class,
         StationShowModel::class,
         StationDismissalModel::class,
-        StationDetourModel::class
-    ], version = 24, exportSchema = true
+        StationDetourModel::class,
+
+        app.hushpod.api.db.model.LocalShowModel::class,
+        app.hushpod.api.db.model.LocalFileModel::class
+    ], version = 27, exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun podcasts(): PodcastDao
@@ -79,6 +82,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun episodeChapters(): app.hushpod.api.db.dao.EpisodeChapterDao
 
     abstract fun stations(): StationDao
+
+    abstract fun localAudio(): app.hushpod.api.db.dao.LocalAudioDao
 }
 
 val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -561,6 +566,61 @@ val MIGRATION_23_24 = object : Migration(23, 24) {
     }
 }
 
+/** Folders on the phone listed as shows: two new tables, nothing in the existing ones changes. */
+val MIGRATION_24_25 = object : Migration(24, 25) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `localShow` (
+                `origin` TEXT NOT NULL,
+                `kind` TEXT NOT NULL,
+                `sortOrder` TEXT NOT NULL,
+                `treeUri` TEXT NOT NULL,
+                `documentId` TEXT NOT NULL,
+                `folderPath` TEXT NOT NULL,
+                `missing` INTEGER NOT NULL,
+                `addedAt` INTEGER NOT NULL,
+                PRIMARY KEY(`origin`),
+                FOREIGN KEY(`origin`) REFERENCES `podcast`(`origin`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `localFile` (
+                `episodeId` TEXT NOT NULL,
+                `origin` TEXT NOT NULL,
+                `path` TEXT NOT NULL,
+                `size` INTEGER NOT NULL,
+                `modified` INTEGER NOT NULL,
+                `track` INTEGER,
+                `disc` INTEGER,
+                PRIMARY KEY(`episodeId`),
+                FOREIGN KEY(`episodeId`) REFERENCES `podcastEpisode`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_localFile_origin` ON `localFile` (`origin`)")
+    }
+}
+
+/** Bleeping and reading along for folder shows. Off for every show already there. */
+val MIGRATION_25_26 = object : Migration(25, 26) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        for (column in listOf("bleep", "readAlong", "chargingOnly", "allParts", "startedNow")) {
+            db.execSQL("ALTER TABLE `localShow` ADD COLUMN `$column` INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+}
+
+/** What asked for each download. Those already there count as the user's own. */
+val MIGRATION_26_27 = object : Migration(26, 27) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `podcastEpisodeDownload` ADD COLUMN `startedBy` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `podcastEpisodeDownload` ADD COLUMN `wantedAt` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 val ALL_MIGRATIONS = arrayOf(
     MIGRATION_1_2,
     MIGRATION_2_3,
@@ -584,5 +644,8 @@ val ALL_MIGRATIONS = arrayOf(
     MIGRATION_20_21,
     MIGRATION_21_22,
     MIGRATION_22_23,
-    MIGRATION_23_24
+    MIGRATION_23_24,
+    MIGRATION_24_25,
+    MIGRATION_25_26,
+    MIGRATION_26_27
 )

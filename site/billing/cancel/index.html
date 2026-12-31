@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>Checkout closed — HushPod</title>
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --surface: light-dark(#f7faf7, #0e1415);
+      --card: light-dark(#ffffff, #152022);
+      --text: light-dark(#183524, #e8f4f1);
+      --muted: light-dark(#486152, #9db3b5);
+      --line: light-dark(#d2e2d6, #253639);
+      --primary: light-dark(#2e6f4e, #5eead4);
+      --on-primary: light-dark(#ffffff, #08201e);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 1.25rem;
+      background: var(--surface);
+      color: var(--text);
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      line-height: 1.6;
+    }
+    main {
+      width: min(100%, 26rem);
+      padding: 2rem 1.5rem;
+      text-align: center;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 1.75rem;
+    }
+    img { width: 64px; height: 64px; border-radius: 18px; }
+    h1 { margin: 1rem 0 0.5rem; font-size: 1.6rem; line-height: 1.25; letter-spacing: -0.02em; text-wrap: balance; }
+    p { margin: 0 0 1.5rem; color: var(--muted); text-wrap: pretty; }
+    .button {
+      display: block;
+      padding: 0.85rem 1.4rem;
+      border-radius: 999px;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .small { margin: 1rem 0 0; font-size: 0.875rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="../../icon.svg" alt="">
+    <h1>Nothing was charged</h1>
+    <p>You closed the checkout before paying. You can start again in HushPod whenever you like.</p>
+    <a class="button" href="hushpod://billing">Back to HushPod</a>
+    <p class="small">If the button does nothing, close this page and open HushPod on your phone.</p>
+  </main>
+</body>
+</html>

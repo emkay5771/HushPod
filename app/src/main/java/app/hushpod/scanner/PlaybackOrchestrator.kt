@@ -10,6 +10,7 @@ import androidx.room.withTransaction
 import app.hushpod.SettingsKeys
 import app.hushpod.SettingsRepository
 import app.hushpod.api.db.AppDatabase
+import app.hushpod.api.db.model.DownloadStarter
 import app.hushpod.api.db.model.ListModel
 import app.hushpod.api.db.model.MediaMetadataExtra
 import app.hushpod.api.db.model.PodcastEpisodeBundle
@@ -128,6 +129,19 @@ object PlaybackOrchestrator {
                 episodesByOrigin.getOrPut(bundle.episode.origin) { ArrayList() }.add(bundle)
             }
         }
+        // Folder shows count as downloaded, and the parts heard lately tell "One part a day" that today's is done.
+        val local = cleanOrigins.filter(app.hushpod.local.LocalAudio::isLocal)
+        if (local.isNotEmpty()) {
+            if (downloadedOnly) {
+                for (bundle in db.podcastEpisodes().getUnplayedByOriginsLight(local)) {
+                    episodesByOrigin.getOrPut(bundle.episode.origin) { ArrayList() }.add(bundle)
+                }
+            }
+            val sinceSec = System.currentTimeMillis() / 1000L - 2 * 86_400L
+            for (bundle in db.localAudio().partsFinishedSince(local, sinceSec)) {
+                episodesByOrigin.getOrPut(bundle.episode.origin) { ArrayList() }.add(bundle)
+            }
+        }
         val cleanIds = extraEpisodeIds.filter { it.isNotBlank() }.distinct()
         if (cleanIds.isNotEmpty()) {
             val existingIds = episodesByOrigin.values.flatten().mapTo(HashSet()) { it.episode.id }
@@ -139,6 +153,13 @@ object PlaybackOrchestrator {
             }
         }
         return episodesByOrigin
+    }
+
+    /** When each show last had an episode finished, for [StationSelectionEngine.buildLineup]'s `heardAtSecByOrigin`. */
+    internal suspend fun loadHeardAtByOrigin(db: AppDatabase): Map<String, Long> {
+        // A station's day started at most 25 hours ago, on the day the clocks change.
+        val sinceSec = System.currentTimeMillis() / 1000L - 2 * 86_400L
+        return db.podcastEpisodePlayStates().showsHeardSince(sinceSec).associate { it.origin to it.heardAtSec }
     }
 
     /**
@@ -212,6 +233,8 @@ object PlaybackOrchestrator {
             if (epId in readinessMap) continue
             val st = statusesById[epId]
             val badge = st?.badge?.let { runCatching { ReadinessBadge.valueOf(it) }.getOrNull() }
+                // The words are all there is to a book, so there's no waiting for its ads.
+                ?.let { if (it == ReadinessBadge.WORD_MUTE_READY && app.hushpod.local.LocalAudio.isLocal(epId)) ReadinessBadge.READY else it }
                 ?: ReadinessBadge.NOT_PROCESSED
             val playedMs = ((bundle.playState?.state ?: 0) * 1000L).coerceAtLeast(0L)
             val savedMs = if (includeSponsorSavings) {
@@ -222,7 +245,9 @@ object PlaybackOrchestrator {
             } else {
                 0L
             }
-            val downloadedOnDisk = if (checkDiskFiles &&
+            val downloadedOnDisk = if (app.hushpod.local.LocalAudio.isLocal(bundle.episode.origin)) {
+                true
+            } else if (checkDiskFiles &&
                 bundle.download?.state == PodcastEpisodeDownloadState.DOWNLOADED.value
             ) {
                 val f = bundle.episode.craftDownloadFile(appCtx, createDir = false)
@@ -463,6 +488,7 @@ object PlaybackOrchestrator {
         }
         val episodesByOrigin = loadEpisodesByOriginBatched(db, neededOrigins, extraIds)
         val historyByOrigin = loadRecentHistoryByOrigin(db, neededOrigins)
+        val heardAtByOrigin = loadHeardAtByOrigin(db)
         val globalSpeed = prefs[SettingsKeys.BEHAVIOR_PLAYER_PLAYBACK_SPEED] ?: 1f
         val podcastSpeeds = HashMap<String, Float>(podcasts.size)
         for (pod in podcasts) {
@@ -471,6 +497,7 @@ object PlaybackOrchestrator {
             if (ps > 0f) podcastSpeeds[pod.origin] = ps
         }
 
+        val bleepedOrigins = db.localAudio().bleepedOrigins().toSet()
         val out = ArrayList<DialChannelDescriptor>(1 + stations.size + playlists.size)
 
         // Slot 0: Up Next
@@ -485,6 +512,8 @@ object PlaybackOrchestrator {
                 subscribedPodcasts = podcasts,
                 episodesByOrigin = episodesByOrigin,
                 historyByOrigin = historyByOrigin,
+                heardAtSecByOrigin = heardAtByOrigin,
+                bleepedOrigins = bleepedOrigins,
                 effectiveSpeedForPodcast = { pod ->
                     details.station.speed?.takeIf { it > 0f }
                         ?: podcastSpeeds[pod.origin]?.takeIf { it > 0f }
@@ -557,7 +586,7 @@ object PlaybackOrchestrator {
     ) = withContext(Dispatchers.IO) {
         if (currentEpisodeId.isNullOrBlank()) return@withContext
         val isFinished = playbackState == Player.STATE_ENDED ||
-            (durationMs > 1000L && (durationMs - currentPositionMs) < 90_000L)
+            (durationMs > 1000L && (durationMs - currentPositionMs) < app.hushpod.local.LocalAudio.nearEndMs(currentEpisodeId))
 
         if (!isFinished && currentPositionMs > 0L) {
             val sec = (currentPositionMs / 1000L).toInt().coerceAtLeast(1)
@@ -681,6 +710,7 @@ object PlaybackOrchestrator {
                     downloadedOnly = details.station.downloadedOnly
                 )
                 val historyByOrigin = loadRecentHistoryByOrigin(db, neededOrigins)
+                val heardAtByOrigin = loadHeardAtByOrigin(db)
 
                 val prefs = settingsRepository.dataStore.data.first()
                 val globalWordMuting = prefs[SettingsKeys.HUSHCAST_WORD_MUTING_ENABLED] ?: true
@@ -720,6 +750,8 @@ object PlaybackOrchestrator {
                     subscribedPodcasts = podcasts,
                     episodesByOrigin = episodesByOrigin,
                     historyByOrigin = historyByOrigin,
+                    heardAtSecByOrigin = heardAtByOrigin,
+                    bleepedOrigins = db.localAudio().bleepedOrigins().toSet(),
                     readinessByEpisodeId = preLineupReadinessMap,
                     effectiveSpeedForPodcast = { pod ->
                         details.station.speed?.takeIf { it > 0f }
@@ -892,6 +924,10 @@ object PlaybackOrchestrator {
         bundle: PodcastEpisodeBundle,
         actionMode: app.hushpod.automute.dsp.MuteActionMode
     ) {
+        if (app.hushpod.local.LocalAudio.isLocal(bundle.episode.origin)) {
+            app.hushpod.local.LocalFilter.sync(context)
+            return
+        }
         val localFile = bundle.episode.craftDownloadFile(context, createDir = false)
         val isDownloaded = bundle.download?.state == PodcastEpisodeDownloadState.DOWNLOADED.value &&
             localFile.exists() && localFile.length() > 0L
@@ -903,7 +939,8 @@ object PlaybackOrchestrator {
                     context = context,
                     db = db,
                     episodeId = bundle.episode.id,
-                    auto = false
+                    auto = false,
+                    startedBy = DownloadStarter.QUEUE
                 )
             }
             return
@@ -913,6 +950,12 @@ object PlaybackOrchestrator {
         if (status?.badge == ReadinessBadge.READY.name || status?.badge == ReadinessBadge.ANALYZING.name) return
         // The user cancelled this episode's analysis recently (F1): tuning to it doesn't restart it.
         if (EpisodeAnalysisWorker.isHeldByUserCancel(status)) return
+        if (app.hushpod.manager.PlaybackAutoPrepare.needsCloud(context)) {
+            runCatching {
+                DownloadManager.downloadEpisode(context, db, bundle.episode.id, startedBy = DownloadStarter.QUEUE)
+            }
+            return
+        }
         runCatching {
             val feedTranscript = FeedTranscriptFetcher.fetchBestForAnalysis(bundle.episode)
             EpisodeAnalysisWorker.enqueueAnalyzeNow(

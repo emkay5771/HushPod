@@ -32,4 +32,50 @@
     <string name="filter_step_hours_charging">Not enough cloud hours. This phone will filter it while charging</string>
     <string name="filter_step_hours_files">Not enough cloud hours. This phone will filter it when its filter files are ready</string>
     <string name="filter_step_hours_saved">Not enough cloud hours. Not filtered yet</string>
+    <string name="hours_cloud_title">Cloud hours</string>
+    <string name="hours_left_of">%1$s of %2$s left</string>
+    <string name="hours_left_until">%1$s of %2$s left until %3$s</string>
+    <string name="hours_use_title">Used this month</string>
+    <string name="hours_use_none">Nothing yet</string>
+    <string name="hours_use_station">Station</string>
+    <string name="hours_use_show">Automatic downloads</string>
+    <string name="hours_use_you">Picked by you</string>
+    <string name="hours_use_you_desc">Your downloads, Up Next and what you play</string>
+    <string name="hours_use_again">Filtered again</string>
+    <string name="hours_use_again_desc">Older episodes, after the filtering improved</string>
+    <string name="hours_use_other">Everything else</string>
+    <string name="hours_use_other_desc">The website, your other devices, or before this update</string>
+    <plurals name="hours_kept_later">
+        <item quantity="one">When %1$d hour is left, it\'s kept for episodes you pick.</item>
+        <item quantity="other">When %1$d hours are left, they\'re kept for episodes you pick.</item>
+    </plurals>
+    <plurals name="hours_kept_now">
+        <item quantity="one">Your last hour is kept for episodes you pick.</item>
+        <item quantity="other">Your last %1$d hours are kept for episodes you pick.</item>
+    </plurals>
+    <string name="hours_close">Close</string>
+    <plurals name="hours_kept_notice_title">
+        <item quantity="one">%1$d cloud hour left</item>
+        <item quantity="other">%1$d cloud hours left</item>
+    </plurals>
+    <string name="hours_kept_notice_phone">They\'re now kept for episodes you pick. This phone filters the rest until your hours renew on %1$s.</string>
+    <string name="hours_kept_notice_play">They\'re now kept for episodes you pick. The rest are filtered when you play them, until your hours renew on %1$s.</string>
+    <string name="hours_kept_notice_phone_no_date">They\'re now kept for episodes you pick. This phone filters the rest.</string>
+    <string name="hours_kept_notice_play_no_date">They\'re now kept for episodes you pick. The rest are filtered when you play them.</string>
+    <string name="hours_kept_note_phone">Filtering on this phone. Your last cloud hours are kept for what you pick.</string>
+    <string name="filter_step_hours_kept">Your last cloud hours are kept. Filtered when you play it</string>
+    <plurals name="filter_new_auto_phone">
+        <item quantity="one">In the cloud until %1$d hour is left, then on this phone. The rest is kept for what you pick.</item>
+        <item quantity="other">In the cloud until %1$d hours are left, then on this phone. The rest is kept for what you pick.</item>
+    </plurals>
+    <plurals name="filter_new_auto_play">
+        <item quantity="one">In the cloud until %1$d hour is left, then only when you play them. The rest is kept for what you pick.</item>
+        <item quantity="other">In the cloud until %1$d hours are left, then only when you play them. The rest is kept for what you pick.</item>
+    </plurals>
+    <string name="filter_new_kept_phone">On this phone until your hours renew on %1$s. Your last cloud hours are kept for what you pick.</string>
+    <string name="filter_new_kept_play">Only when you play them, until your hours renew on %1$s. Your last cloud hours are kept for what you pick.</string>
+    <string name="filter_new_kept_phone_no_date">On this phone for now. Your last cloud hours are kept for what you pick.</string>
+    <string name="filter_new_kept_play_no_date">Only when you play them for now. Your last cloud hours are kept for what you pick.</string>
+    <string name="filter_new_phone_desc">Always on this phone. Your cloud hours are only used for what you pick.</string>
+    <string name="filter_new_skip_desc">They download as they are. You can still filter one yourself.</string>
 </resources>

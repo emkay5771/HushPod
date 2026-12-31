@@ -179,8 +179,10 @@ fun TranscriptOverlay(
     muteWindows: List<MuteWindow>,
     onClose: () -> Unit,
     onSeekToMs: (Long) -> Unit,
-    onMuteWord: (Word) -> Unit,
-    onShareTxt: (List<TranscriptLineUi>) -> Unit,
+    /** Null leaves out muting: nothing is bleeped in this file. */
+    onMuteWord: ((Word) -> Unit)?,
+    /** Null for a book, whose words aren't for passing on: no sharing and no copying. */
+    onShareTxt: ((List<TranscriptLineUi>) -> Unit)?,
     onRetry: () -> Unit,
     onProcessNow: (() -> Unit)? = null,
     onDownloadNow: (() -> Unit)? = null,
@@ -193,6 +195,8 @@ fun TranscriptOverlay(
     onPlayAnyway: ((AdWindow) -> Unit)? = null,
     /** When embedded in a two-pane companion tab, omit the redundant close button & title. */
     embeddedInPane: Boolean = false,
+    /** What to show while a file from the phone has no words. */
+    noWords: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
@@ -419,7 +423,7 @@ fun TranscriptOverlay(
                     Icon(Icons.Rounded.Search, contentDescription = "Search transcript")
                 }
 
-                IconButton(
+                if (onShareTxt != null) IconButton(
                     onClick = { onShareTxt(lines) },
                     modifier = Modifier.size(48.dp)
                 ) {
@@ -489,7 +493,9 @@ fun TranscriptOverlay(
                 .onSizeChanged { viewportHeightPx = it.height }
                 .nestedScroll(KeepOverscrollInside)
         ) {
-            when (state) {
+            if (noWords != null && readyState == null && state !is TranscriptLoadState.Loading) {
+                noWords()
+            } else when (state) {
                 TranscriptLoadState.Loading -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         LoadingIndicator()
@@ -642,13 +648,13 @@ fun TranscriptOverlay(
                                     }
                                 }
                                 customActions = buildList {
-                                    add(
+                                    if (onShareTxt != null) add(
                                         CustomAccessibilityAction("Copy text") {
                                             copyText(line.text)
                                             true
                                         }
                                     )
-                                    if (firstMutableWord != null) {
+                                    if (firstMutableWord != null && onMuteWord != null) {
                                         add(
                                             CustomAccessibilityAction(
                                                 if (firstWordMuted) "Unmute word" else "Mute word"
@@ -824,7 +830,7 @@ fun TranscriptOverlay(
                                                 }
                                             )
                                         }
-                                        DropdownMenuItem(
+                                        if (onShareTxt != null) DropdownMenuItem(
                                             leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
                                             text = { Text("Copy text") },
                                             onClick = {
@@ -833,7 +839,7 @@ fun TranscriptOverlay(
                                             }
                                         )
                                         val word = menuWord
-                                        if (word != null && cleanMuteWord(word.text).isNotEmpty()) {
+                                        if (word != null && onMuteWord != null && cleanMuteWord(word.text).isNotEmpty()) {
                                             val muted = isWordMuted(word)
                                             DropdownMenuItem(
                                                 leadingIcon = {
@@ -861,6 +867,15 @@ fun TranscriptOverlay(
                                 }
                             }
                             }
+                        }
+                        if (state.isPartial) item(key = "more") {
+                            Text(
+                                stringResource(R.string.local_filter_read_more),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
+                            )
                         }
                     }
 

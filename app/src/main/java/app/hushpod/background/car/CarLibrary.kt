@@ -428,7 +428,12 @@ class CarLibrary(
                     CarRowState(
                         inUpNext = id in queued,
                         isCurrent = id == current,
-                        downloadState = b.download?.state,
+                        // Already on the phone: no download button.
+                        downloadState = if (app.hushpod.local.LocalAudio.isLocal(b.episode.origin)) {
+                            PodcastEpisodeDownloadState.DOWNLOADED.value
+                        } else {
+                            b.download?.state
+                        },
                         played = b.playState?.played == true
                     )
                 ),

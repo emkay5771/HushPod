@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "roborazzi": {
+      "commit": "27775c914a32c1ba676eb68648d04b7d385c451b",
+      "computedHash": "69096b4473e762d5af754a73bcd69d73bfa8d3c966aae2efbb3e807e122ddb05",
+      "skillPath": "skills/roborazzi/SKILL.md",
+      "source": "takahirom/roborazzi",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

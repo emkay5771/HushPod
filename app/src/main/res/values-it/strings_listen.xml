@@ -10,7 +10,8 @@
     <string name="web_sync_paste_message">Copia il codice da %1$s e incollalo qui.</string>
     <string name="plus_launch_message">Il filtraggio sul telefono sarà sempre gratis. Plus aggiunge qualche extra:</string>
     <string name="plus_launch_listen">Ascolta sul computer e riprendi da dove eri rimasto</string>
-    <string name="plus_launch_cloud">Episodi filtrati in fretta, senza usare la batteria del telefono</string>
+    <string name="plus_launch_read">Leggi i tuoi audiolibri mentre li ascolti</string>
+    <string name="plus_launch_cloud">Episodi dei podcast filtrati in fretta, senza usare la batteria del telefono</string>
     <string name="plus_launch_looks">Tutte le icone e i temi, anche quelli creati da te</string>
     <string name="plus_launch_sounds">Più suoni per le parole silenziate e le pubblicità saltate</string>
     <string name="listen_offer_message">È incluso nel tuo piano. Apri %1$s sul computer e scansiona il codice mostrato. I tuoi podcast e i progressi ti seguono.</string>

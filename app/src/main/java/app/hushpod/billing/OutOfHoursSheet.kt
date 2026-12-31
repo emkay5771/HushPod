@@ -1,5 +1,6 @@
 package app.hushpod.billing
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -219,6 +220,10 @@ private fun HoursOption(icon: ImageVector, title: String, description: String, o
 @Composable
 internal fun hoursRenewText(plan: CloudEntitlementState): String? {
     val context = LocalContext.current
-    val end = plan.periodEndEpochSec?.takeIf { it > System.currentTimeMillis() / 1000L && plan.autoRenewing } ?: return null
-    return stringResource(R.string.hours_renew, formatEpochDate(context, end))
+    return renewalDate(context, plan)?.let { stringResource(R.string.hours_renew, it) }
 }
+
+internal fun renewalDate(context: Context, plan: CloudEntitlementState): String? =
+    plan.periodEndEpochSec
+        ?.takeIf { it > System.currentTimeMillis() / 1000L && plan.autoRenewing }
+        ?.let { formatEpochDate(context, it) }

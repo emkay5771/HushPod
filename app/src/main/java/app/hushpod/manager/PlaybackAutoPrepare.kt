@@ -9,8 +9,11 @@ import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.automute.dsp.ReadinessBadge
 import app.hushpod.automute.engine.DownloadAnalysisMethod
 import app.hushpod.automute.engine.HushCastPrefs
+import app.hushpod.automute.engine.ModelManager
+import app.hushpod.automute.engine.WorkerMode
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.worker.EpisodeAnalysisWorker
+import app.hushpod.billing.HushCastBillingGraph
 import kotlinx.coroutines.flow.first
 
 /**
@@ -28,12 +31,23 @@ import kotlinx.coroutines.flow.first
  */
 object PlaybackAutoPrepare {
 
+    /**
+     * A saved episode that only the cloud can filter, because this phone doesn't have the filter files. Stations and
+     * shows save them like that once only the last cloud hours are left.
+     */
+    fun needsCloud(context: Context): Boolean =
+        HushCastPrefs.getWorkerMode(context) == WorkerMode.HUSHCAST_CLOUD &&
+            HushCastPrefs.getAutoDownloadMethod(context) == DownloadAnalysisMethod.AUTO &&
+            HushCastBillingGraph.entitlementRepository(context).entitlementState.value.hasActiveCloudAccess &&
+            !ModelManager(context).areWordMuteModelsReady()
+
     suspend fun prepare(
         context: Context,
         db: AppDatabase,
         bundle: PodcastEpisodeBundle,
         protectionActive: Boolean
     ) {
+        if (app.hushpod.local.LocalAudio.isLocal(bundle.episode.origin)) return
         val appCtx = context.applicationContext
         val repo = SettingsRepository(appCtx)
         val downloadState = bundle.download?.state
@@ -65,7 +79,9 @@ object PlaybackAutoPrepare {
         }
 
         val localPath = if (isDownloaded) localFile.absolutePath else null
-        if (localPath != null) {
+        if (localPath != null && needsCloud(appCtx)) {
+            DownloadManager.downloadEpisode(context = appCtx, db = db, episodeId = bundle.episode.id, auto = true)
+        } else if (localPath != null) {
             val feedTranscript = FeedTranscriptFetcher.fetchBestForAnalysis(bundle.episode)
             EpisodeAnalysisWorker.enqueueAnalyzeNow(
                 context = appCtx,

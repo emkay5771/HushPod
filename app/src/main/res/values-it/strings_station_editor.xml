@@ -64,8 +64,7 @@
     <string name="station_editor_import_subtitle">Stazione Scanner condivisa · %1$s</string>
     <string name="station_editor_import_will_subscribe">Verrà sottoscritto e aggiunto</string>
     <string name="station_editor_imported_station_name">Stazione importata</string>
-    <string name="station_editor_keep_ready_next_count">Prossimi %1$d</string>
-    <string name="station_editor_keep_ready_offline_description">Scarica e verifica i prossimi episodi con il Wi-Fi</string>
+    <string name="station_editor_keep_ready_offline_description">Scarica e filtra ciò che arriva dopo</string>
     <string name="station_editor_keep_ready_offline_wifi">Tieni pronto offline con il Wi-Fi</string>
     <string name="station_editor_length_20_to_45">20–45 minuti</string>
     <string name="station_editor_length_any">Qualsiasi durata</string>

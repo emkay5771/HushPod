@@ -170,36 +170,95 @@ class ScannerPhase1RegressionTest {
         assertEquals("1", lineup.countBadgeText)
     }
 
-    @Test
-    fun serialOnePerCycle_skipsShowWhenEpisodePlayedAfterDayStartCutoff() {
-        val now = 1_700_050_000_000L
-        val pods = listOf(pod("serial1", "Story", itunesType = "serial"))
-        val epMap = mapOf(
-            "serial1" to listOf(
-                ep("s_e1", "serial1", "Ep 1", now - 200_000_000L, season = 1, epNum = 1, played = true, lastUpdate = now - 1_000L),
-                ep("s_e2", "serial1", "Ep 2", now - 100_000_000L, season = 1, epNum = 2, played = false)
-            )
-        )
+    /** A serial show with episodes 2 and 3 left, as the app loads it: finished episodes aren't in the list. */
+    private fun serialLineup(
+        heardAtMs: Long?,
+        now: Long = 1_700_050_000_000L,
+        mode: StationMode = StationMode.MY_ORDER,
+        pacing: SerializedPacing = SerializedPacing.ONE_PER_CYCLE,
+        fallback: StationFallback = StationFallback.STOP,
+        includeLaterDays: Boolean = false
+    ): StationLineupResult {
+        val day = 86_400_000L
         val st = StationModel(
             id = "st_serial",
             name = "Serial",
             scope = StationScope.SELECTED_SHOWS.dbValue,
-            mode = StationMode.MY_ORDER.dbValue,
-            dayStartHour = 0
+            mode = mode.dbValue,
+            fallback = fallback.dbValue,
+            dayStartHour = 4
         )
-        val show = StationShowModel(
-            stationId = "st_serial",
-            origin = "serial1",
-            priorityRank = 0,
-            serializedPacing = SerializedPacing.ONE_PER_CYCLE.dbValue
+        return StationSelectionEngine.buildLineup(
+            details = StationWithDetails(
+                station = st,
+                shows = listOf(
+                    StationShowModel(stationId = st.id, origin = "serial1", priorityRank = 0, serializedPacing = pacing.dbValue)
+                )
+            ),
+            subscribedPodcasts = listOf(pod("serial1", "Story", itunesType = "serial")),
+            episodesByOrigin = mapOf(
+                "serial1" to listOf(
+                    ep("s_e2", "serial1", "Ep 2", (now - 20 * day) / 1_000L, season = 1, epNum = 2),
+                    ep("s_e3", "serial1", "Ep 3", (now - 10 * day) / 1_000L, season = 1, epNum = 3)
+                )
+            ),
+            heardAtSecByOrigin = heardAtMs?.let { mapOf("serial1" to it / 1_000L) }.orEmpty(),
+            includeLaterDays = includeLaterDays,
+            nowMs = now,
+            zoneId = java.time.ZoneId.of("UTC")
         )
-        val lineup = StationSelectionEngine.buildLineup(
-            details = StationWithDetails(station = st, shows = listOf(show)),
-            subscribedPodcasts = pods,
-            episodesByOrigin = epMap,
-            nowMs = now
-        )
-        assertTrue(lineup.primaryItems.isEmpty())
+    }
+
+    private fun StationLineupResult.primaryIds() = primaryItems.map { it.bundle.episode.id }
+    private fun StationLineupResult.allIds() = allPlayableItems.map { it.bundle.episode.id }
+
+    @Test
+    fun oneEpisodeADay_stopsOnceTodaysWasHeard() {
+        val now = 1_700_050_000_000L // 12:06 UTC; the station's day began at 04:00
+        val hour = 3_600_000L
+
+        val fresh = serialLineup(heardAtMs = null)
+        assertEquals(listOf("s_e2"), fresh.primaryIds())
+        assertTrue(fresh.moreTomorrowOrigins.isEmpty())
+
+        val heardToday = serialLineup(heardAtMs = now - hour)
+        assertTrue(heardToday.allPlayableItems.isEmpty())
+        assertEquals(setOf("serial1"), heardToday.moreTomorrowOrigins)
+
+        // 03:06 the same date is still yesterday for a station whose day starts at 4.
+        assertEquals(listOf("s_e2"), serialLineup(heardAtMs = now - 9 * hour).primaryIds())
+        // The next day, the next one.
+        assertEquals(listOf("s_e2"), serialLineup(heardAtMs = now - hour, now = now + 24 * hour).primaryIds())
+    }
+
+    @Test
+    fun oneEpisodeADay_stopsForTheDayAlsoWhenTheStationKeepsPlaying() {
+        val keep = StationFallback.KEEP_PLAYING
+        // Before today's is heard, the later ones must not be queued up behind it.
+        assertEquals(listOf("s_e2"), serialLineup(heardAtMs = null, fallback = keep).allIds())
+
+        val heardToday = serialLineup(heardAtMs = 1_700_050_000_000L - 1_000L, fallback = keep)
+        assertTrue(heardToday.allPlayableItems.isEmpty())
+        assertFalse(heardToday.hasInfiniteContinuation)
+        assertEquals(setOf("serial1"), heardToday.moreTomorrowOrigins)
+
+        val all = serialLineup(heardAtMs = null, fallback = keep, pacing = SerializedPacing.CONTINUOUS)
+        assertEquals(listOf("s_e2", "s_e3"), all.allIds())
+    }
+
+    @Test
+    fun oneEpisodeADay_laterDaysAreStillPreparedAhead() {
+        val ahead = serialLineup(heardAtMs = null, fallback = StationFallback.KEEP_PLAYING, includeLaterDays = true)
+        assertEquals(listOf("s_e2", "s_e3"), ahead.allIds())
+    }
+
+    @Test
+    fun allInOrderAndCatchUp_goOnAfterAnEpisodeWasHeardToday() {
+        val heard = 1_700_050_000_000L - 1_000L
+        val all = serialLineup(heardAtMs = heard, pacing = SerializedPacing.CONTINUOUS)
+        assertEquals(listOf("s_e2", "s_e3"), all.primaryIds())
+        assertTrue(all.moreTomorrowOrigins.isEmpty())
+        assertEquals(listOf("s_e2", "s_e3"), serialLineup(heardAtMs = heard, mode = StationMode.CATCH_UP).primaryIds())
     }
 
     @Test

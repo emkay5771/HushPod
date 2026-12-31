@@ -108,6 +108,7 @@ test("the device that played last decides what's current", async () => {
   const loop = loopWith(api);
   await loop.pullQueue();
   assert.equal(loop.currentEpisode.guid, "a");
+  assert.equal(loop.snapshot().currentAt, 1000);
 
   // Played here just now, while the phone changed the list but played nothing.
   api.payload = await seal({ items: [B], current: A, currentAt: 1000 });

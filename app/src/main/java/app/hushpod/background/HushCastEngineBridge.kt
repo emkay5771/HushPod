@@ -56,7 +56,8 @@ object HushCastEngineBridge {
     var wordMutingEnabled: Boolean
         get() = autoMuteProcessor.isEnabled
         set(value) {
-            autoMuteProcessor.isEnabled = value
+            // A book has a switch of its own, which the player's policy follows.
+            if (!app.hushpod.local.LocalAudio.isLocal(currentEpisodeId)) autoMuteProcessor.isEnabled = value
         }
 
     var volumeBoostEnabled: Boolean

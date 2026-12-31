@@ -163,6 +163,15 @@
     .page-head .sub { margin-top: 4px; }
     .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
     .tools .input { width: 240px; }
+    .list > .more { align-self: center; justify-self: center; margin-top: 8px; }
+    .episode-tools { display: flex; align-items: center; gap: 10px; }
+    .episode-tools[hidden] { display: none; }
+    .episode-tools .input { flex: 0 1 300px; min-width: 0; }
+    .order { position: relative; flex-shrink: 0; }
+    .order select { appearance: none; padding: 10px 38px 10px 18px; border-radius: 999px; background: var(--card); font-size: 14px; font-weight: 500; cursor: pointer; }
+    .order select option { background: var(--low); }
+    .order::after { content: ""; position: absolute; right: 18px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none; }
+    .episode-tools .sub { margin-left: auto; white-space: nowrap; }
 
     /* Artwork, with the show's first letter until a picture loads */
     .art { position: relative; display: grid; place-items: center; width: 48px; aspect-ratio: 1; flex-shrink: 0; overflow: hidden; border-radius: 11px; background: var(--mid); color: var(--muted); font-size: 18px; font-weight: 700; }
@@ -195,6 +204,7 @@
     .icon-btn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; color: var(--muted); transition: background 0.15s, color 0.15s; }
     .icon-btn:hover:not(:disabled) { background: var(--high); color: var(--fg); }
     .icon-btn svg { width: 19px; height: 19px; }
+    .icon-btn.on:disabled { opacity: 1; color: var(--accent); }
     .grip { cursor: grab; touch-action: none; }
     .dragging .grip { cursor: grabbing; }
     .empty { padding: 36px 20px; border: 1px dashed var(--border); border-radius: 16px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.5; }
@@ -507,6 +517,8 @@
       .nav .count { display: none; }
       .stage { padding: 20px 16px 28px; }
       .tools, .tools .input { width: 100%; }
+      .episode-tools .input { flex: 1; }
+      .episode-tools .sub { display: none; }
       .hero .tools { width: auto; }
       .big { width: 92px; font-size: 32px; border-radius: 16px; }
       .hero { gap: 16px; align-items: flex-start; }
@@ -793,6 +805,14 @@
         <div class="stack" id="showPage" hidden>
           <button class="link" id="showBackBtn" type="button">← Library</button>
           <div class="hero" id="showHead"></div>
+          <div class="episode-tools" id="episodeTools" hidden>
+            <input class="input" id="episodeSearch" type="search" placeholder="Search episodes" aria-label="Search this show's episodes" />
+            <span class="order"><select id="episodeOrder" aria-label="Order">
+              <option value="newest" selected>Newest first</option>
+              <option value="oldest">Oldest first</option>
+            </select></span>
+            <span class="sub" id="episodeCount" role="status"></span>
+          </div>
           <div class="list" id="episodeList"></div>
         </div>
       </div>

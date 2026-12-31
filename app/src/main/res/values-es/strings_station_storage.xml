@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_keep_none">No se descarga nada por adelantado.</string>
+    <string name="station_keep_none_short">No descarga nada por adelantado</string>
+    <string name="station_keep_none_streams">No se descarga nada por adelantado. Los episodios se escuchan por internet al reproducirlos.</string>
+    <plurals name="station_keep_hours">
+        <item quantity="one">%1$d hora</item>
+        <item quantity="many">%1$d horas</item>
+        <item quantity="other">%1$d horas</item>
+    </plurals>
+    <plurals name="station_keep_summary">
+        <item quantity="one">%1$d hora sin conexión</item>
+        <item quantity="many">%1$d horas sin conexión</item>
+        <item quantity="other">%1$d horas sin conexión</item>
+    </plurals>
+    <plurals name="station_keep_next">
+        <item quantity="one">Tu próximo episodio: %2$s, unos %3$s.</item>
+        <item quantity="many">Tus próximos %1$d episodios: %2$s, unos %3$s.</item>
+        <item quantity="other">Tus próximos %1$d episodios: %2$s, unos %3$s.</item>
+    </plurals>
+    <string name="station_keep_nothing_coming">Ahora mismo no hay nada pendiente en esta emisora.</string>
+    <string name="station_keep_full">Ahora no caben más. Las emisoras comparten %1$s.</string>
+    <string name="station_keep_full_change">Cambiar el límite</string>
+    <string name="station_keep_phone_full">Este teléfono está casi lleno, así que por ahora no se descargará nada más.</string>
+    <string name="station_keep_cloud">Ahora usa hasta %1$s de tus horas en la nube. Después, solo las usan los episodios nuevos.</string>
+    <string name="station_keep_cloud_kept_phone">Estos los filtra este teléfono, porque tus últimas horas en la nube se guardan para lo que elijas tú.</string>
+    <string name="station_keep_cloud_kept_play">Estos se filtran cuando los reproduces, porque tus últimas horas en la nube se guardan para lo que elijas tú.</string>
+    <string name="station_storage_title">Almacenamiento para emisoras</string>
+    <string name="station_storage_used">%1$s de %2$s en uso</string>
+    <string name="station_storage_up_to">Hasta %1$s</string>
+    <string name="station_storage_used_no_limit">%1$s en uso, sin límite</string>
+    <string name="station_storage_full">Lleno con %1$s. Se descargará más a medida que termines episodios.</string>
+    <string name="station_storage_phone_full">Este teléfono está casi lleno, así que las emisoras han dejado de descargar</string>
+    <string name="station_storage_about">Para lo que las emisoras descargan solas. Tus propias descargas y «A continuación» no cuentan, y las emisoras nunca las borran.</string>
+    <string name="station_storage_no_limit">Sin límite</string>
+    <string name="station_storage_hours">Unas %1$d horas</string>
+    <string name="station_storage_now">En uso ahora</string>
+    <string name="station_storage_nothing">Nada todavía</string>
+    <string name="station_storage_deleted">Emisoras eliminadas</string>
+    <string name="station_storage_removed">Los episodios terminados se borran al cabo de un día.</string>
+</resources>

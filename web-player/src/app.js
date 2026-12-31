@@ -15,7 +15,7 @@ import { loadEpisode, secureUrl } from "./episodeLoader.js";
 import { parseFeed } from "./feed.js";
 import { clearSyncKeys, loadSyncKeys, saveSyncKeys } from "./keyStore.js";
 import { escapeHtml, filterBadge, filterOffer, formatDay, formatLength, formatTime, linkProblem, hoursLeft, planInfo, segmentKind, segmentLine, segmentName, skippedLine, skippedText, wordActionName } from "./labels.js";
-import { FOLDER_COLORS, comingUp, folderColor, folderOf, inProgress, libraryCards, moveShow, newFolder, nextInStation, safeColor, showsIn, sortedShows, stationEpisodes } from "./library.js";
+import { FOLDER_COLORS, comingUp, findEpisodes, folderColor, folderOf, inProgress, libraryCards, moveShow, newFolder, nextInQueue, nextInStation, playedElsewhere, safeColor, showsIn, sortedShows, stationEpisodes, withNext } from "./library.js";
 import { PlayerController } from "./playerController.js";
 import { Popout } from "./popout.js";
 import { renderQrSvg } from "./qr.js";
@@ -27,9 +27,9 @@ import { soundName } from "./muteSounds.js";
 import { formatCueText, HIDDEN_WORD, loadTranscript, speakerName, transcriptLines } from "./transcript.js";
 import { $, ICON, artHtml, calm, flyArt, LINKED_ICON, makeSortable, mosaicHtml, redrawSliding, setArt, setHtml, spinArrow, waveHtml } from "./ui.js";
 
-const MAX_EPISODES_SHOWN = 100;
+const EPISODES_AT_ONCE = 100;
 const FEED_KEPT_MS = 15 * 60 * 1000;
-const EMPTY = { subscriptions: [], queue: [], currentEpisode: null, playback: [], folders: [], stations: [], filterProfile: null };
+const EMPTY = { subscriptions: [], queue: [], currentEpisode: null, currentAt: 0, playback: [], folders: [], stations: [], filterProfile: null };
 /** The same names the phone uses. It can also cut a word out, which this page has no button for. */
 const MODE_NAMES = { bleep: "Bleep", mute: "Mute", volume_duck: "Lower volume", micro_skip: "Cut" };
 const FILTERS_READY = "The filters for this episode are ready.";
@@ -72,8 +72,12 @@ let queueChanges = 0;
 let tab = "queue";
 let openShow = null; // The show whose episodes are on screen.
 let openEpisodes = [];
+let listedEpisodes = []; // The ones on screen: found by the search, in the chosen order.
+let episodesShown = EPISODES_AT_ONCE;
+const oldestFirst = new Set(); // Shows whose episodes were put in that order.
 let openFolderId = null;
 let openStationId = null;
+let usedAt = 0; // When the open episode was chosen, played or paused here.
 let playingStationId = null; // The station the open episode was started from, or null for anything else.
 let cards = { folders: [], shows: [] }; // What the library has on screen.
 let started = []; // In Progress, as on screen.
@@ -511,8 +515,11 @@ function renderSnapshot(next) {
   }
   if (player.episode) {
     renderStationChip();
+    if (canFollow() && playedElsewhere(player.episode, usedAt, next)) {
+      openEpisode(next.currentEpisode, { autoplay: false, stay: true, followed: true });
+    }
     // If paused on an episode and another device moved ahead, follow it live.
-    if (audioEl.paused && engine.filterState !== "preparing") {
+    else if (audioEl.paused && engine.filterState !== "preparing") {
       const moved = player.syncRemotePosition(syncLoop?.findPlayback(player.episode));
       if (moved) {
         renderTime();
@@ -528,6 +535,14 @@ function renderSnapshot(next) {
     openEpisode(player.episode, { autoplay: false, stay: true });
   }
   if (player.episode) renderFilterState(engine.filterState); // It may be playing without them, and can switch now.
+}
+
+/**
+ * Whether the open episode may make way for what another device played. Not in a tab nobody is looking at:
+ * getting an episode ready can mean downloading it, and the phone may go through several.
+ */
+function canFollow() {
+  return audioEl.paused && !document.hidden && !playingStationId && engine.filterState !== "preparing" && !scans.find(player.episode);
 }
 
 async function manualSync() {
@@ -627,6 +642,19 @@ function renderRail() {
 
 // ---- In Progress ----
 
+/** The episode Up Next goes on from. A station goes on with its own episodes, so then it's the top of the list. */
+const playingFromQueue = () => (stationById(playingStationId) ? null : player.episode);
+
+/** Play next and Add to Up Next, for lists of episodes that may already be in Up Next. */
+function queueButtons(episode, index) {
+  const added = inQueue(episode);
+  const isNext = added && sameEpisode(nextInQueue(snapshot.queue, playingFromQueue() ?? {}), episode);
+  const next = !isNext ? "Play next" : stationById(playingStationId) ? "At the top of Up Next" : "Plays next";
+  const last = added ? "In Up Next" : "Add to Up Next";
+  return `<button class="icon-btn" data-next="${index}" ${isNext || isCurrent(episode) ? "disabled" : ""} aria-label="${next}" title="${next}">${ICON.playNext}</button>
+    <button class="icon-btn${added ? " on" : ""}" data-add="${index}" ${added ? "disabled" : ""} aria-label="${last}" title="${last}">${added ? ICON.queued : ICON.add}</button>`;
+}
+
 function renderProgress({ animate = false } = {}) {
   started = inProgress(snapshot);
   $("progressCount").textContent = started.length || "";
@@ -639,7 +667,7 @@ function renderProgress({ animate = false } = {}) {
         art: true,
         always: true,
         details: [item.showTitle, lengthText(item), formatDay(item.listenedAt)],
-        after: `<button class="icon-btn" data-played="${index}" aria-label="Mark as played" title="Mark as played">${ICON.added}</button>`,
+        after: `${queueButtons(item, index)}<button class="icon-btn" data-played="${index}" aria-label="Mark as played" title="Mark as played">${ICON.added}</button>`,
       })
     )
     .join("");
@@ -926,22 +954,24 @@ function removeFromQueue(index) {
   });
 }
 
-function addToQueue(episode) {
-  if (inQueue(episode)) return;
+/** Adds an episode to the end of Up Next. With `next`, it plays after this one instead, also if it's in the list already. */
+function addToQueue(episode, { next = false } = {}) {
+  if (inQueue(episode) && !next) return;
   const { guid, feedUrl, title, showTitle, audioUrl, imageUrl, durationMs } = episode;
   const scan = syncLoop?.findSegments(episode);
   const item = { episodeId: 0, guid, feedUrl, title, showTitle, audioUrl, imageUrl: imageUrl || "", durationMs: durationMs || 0, fileSha256: null, scanned: Boolean(scan) };
-  changeQueue((items) => (items.some((x) => sameEpisode(x, item)) ? items : [...items, item]));
-  showToast("Added to Up Next");
+  const playing = playingFromQueue();
+  changeQueue((items) => (next ? withNext(items, item, playing) : items.some((x) => sameEpisode(x, item)) ? items : [...items, item]));
+  showToast(!next ? "Added to Up Next" : stationById(playingStationId) ? "Added to the top of Up Next" : "Plays next");
   if (openShow) renderEpisodes();
+  renderProgress();
   renderFilterState(engine.filterState);
 }
 
 function playNext(finished) {
   const station = stationById(playingStationId);
-  const at = snapshot.queue.findIndex((item) => sameEpisode(item, finished));
-  const next = station ? nextInStation(station, finished, isPlayed) : at < 0 ? null : snapshot.queue[at + 1];
-  if (at >= 0) changeQueue((items) => items.filter((item) => !sameEpisode(item, finished)));
+  const next = station ? nextInStation(station, finished, isPlayed) : nextInQueue(snapshot.queue, finished);
+  if (inQueue(finished)) changeQueue((items) => items.filter((item) => !sameEpisode(item, finished)));
   syncLoop?.setCurrentEpisode(null).catch(() => {}); // Or the other devices would offer it again.
   if (next) openEpisode(next, { stay: true });
 }
@@ -1034,6 +1064,9 @@ function loadFeed(url, feedUrl) {
 async function openShowPage(show, from = null, { remember = true } = {}) {
   openShow = { ...show };
   openEpisodes = [];
+  episodesShown = EPISODES_AT_ONCE;
+  $("episodeSearch").value = "";
+  $("episodeOrder").value = oldestFirst.has(show.feedUrl) ? "oldest" : "newest";
   const opened = openShow;
   await flyArt(from, () => $("showHead").querySelector(".art"), () => {
     if (openShow !== opened) return;
@@ -1042,6 +1075,7 @@ async function openShowPage(show, from = null, { remember = true } = {}) {
     const folder = snapshot.folders.find((f) => f.id === openFolderId);
     $("showBackBtn").textContent = `← ${folder?.name ?? "Library"}`;
     renderShowHead();
+    $("episodeTools").hidden = true;
     setHtml($("episodeList"), `<div class="skeleton"></div>`.repeat(6));
     goTo("library", { remember });
   });
@@ -1072,17 +1106,21 @@ function renderShowHead() {
 
 function renderEpisodes({ animate = false } = {}) {
   if (!openEpisodes.length && !animate) return;
-  const rows = openEpisodes.slice(0, MAX_EPISODES_SHOWN).map((episode, index) => {
-    const added = inQueue(episode);
-    return episodeRow(episode, {
+  const typed = $("episodeSearch").value.trim();
+  listedEpisodes = findEpisodes(openEpisodes, { typed, oldestFirst: $("episodeOrder").value === "oldest" });
+  $("episodeTools").hidden = openEpisodes.length < 2;
+  $("episodeCount").textContent = typed ? `${listedEpisodes.length} found` : `${openEpisodes.length} episodes`;
+  const rows = listedEpisodes.slice(0, episodesShown).map((episode, index) =>
+    episodeRow(episode, {
       attribute: "data-episode",
       index,
       details: [formatDay(episode.publishedAt), lengthText(episode)],
-      after: `<button class="icon-btn" data-add="${index}" ${added ? "disabled" : ""} aria-label="${added ? "In Up Next" : "Add to Up Next"}" title="${added ? "In Up Next" : "Add to Up Next"}">${added ? ICON.added : ICON.add}</button>`,
-    });
-  });
-  const more = openEpisodes.length > MAX_EPISODES_SHOWN ? `<p class="sub">These are the newest ${MAX_EPISODES_SHOWN} episodes. Older ones are on your phone.</p>` : "";
-  setHtml($("episodeList"), rows.join("") + more || `<p class="empty">This show has no episodes yet.</p>`, { animate });
+      after: queueButtons(episode, index),
+    })
+  );
+  const more = listedEpisodes.length > episodesShown ? `<button class="btn more" data-more>Show more</button>` : "";
+  const nothing = typed ? `No episode titles match “${escapeHtml(typed)}”.` : "This show has no episodes yet.";
+  setHtml($("episodeList"), rows.join("") + more || `<p class="empty">${nothing}</p>`, { animate });
 }
 
 async function toggleSubscription() {
@@ -1141,7 +1179,8 @@ function renderResults({ animate = false } = {}) {
 
 // ---- Playing ----
 
-async function openEpisode(episode, { autoplay = true, stay = false, from = null } = {}) {
+async function openEpisode(episode, { autoplay = true, stay = false, from = null, followed = false } = {}) {
+  if (autoplay) usedAt = Date.now();
   engine.unlock();
   const sameFilters = filtersOf(player.episode) === filtersOf(episode);
   playingStationId = episode.stationId ?? null;
@@ -1176,7 +1215,9 @@ async function openEpisode(episode, { autoplay = true, stay = false, from = null
     syncLoop?.setCurrentEpisode(episode).catch(() => {});
   }
   const at = engine.lastTimeSec;
-  if (ready && isCurrent(episode) && at > 60 && !$("skipToast").classList.contains("show")) {
+  if (followed && isCurrent(episode)) {
+    showToast(["Picked up where you left off", at > 0 ? formatTime(at) : ""].filter(Boolean).join(" · "));
+  } else if (ready && isCurrent(episode) && at > 60 && !$("skipToast").classList.contains("show")) {
     showToast(`Picking up at ${formatTime(at)}`, "Start over", () => {
       audioEl.currentTime = 0;
     });
@@ -1832,6 +1873,8 @@ function connectPage() {
   pick("sideList", "data-play", (i, btn) => sideItems[i] && openEpisode(sideItems[i], { from: btn.querySelector(".art") }));
   pick("progressList", "data-play", (i, btn) => started[i] && openEpisode(started[i], { from: btn.querySelector(".art") }));
   pick("progressList", "data-played", (i) => markPlayed(started[i]));
+  pick("progressList", "data-add", (i) => addToQueue(started[i]));
+  pick("progressList", "data-next", (i) => addToQueue(started[i], { next: true }));
   pick("queueList", "data-remove", removeFromQueue);
   pick("queueList", "data-go", () => goTo("library"));
   makeSortable($("queueList"), moveInQueue);
@@ -1908,8 +1951,25 @@ function connectPage() {
     if (e.target.closest("#subscribeBtn")) toggleSubscription();
     else if (e.target.closest("[data-move-show]")) openMoveDialog(openShow);
   });
-  pick("episodeList", "data-episode", (i, btn) => openEpisode({ ...openEpisodes[i], showTitle: openEpisodes[i].showTitle || openShow.title }, { from: btn.querySelector(".art") ?? $("showHead").querySelector(".art") }));
-  pick("episodeList", "data-add", (i) => addToQueue(openEpisodes[i]));
+  pick("episodeList", "data-episode", (i, btn) => openEpisode({ ...listedEpisodes[i], showTitle: listedEpisodes[i].showTitle || openShow.title }, { from: btn.querySelector(".art") ?? $("showHead").querySelector(".art") }));
+  pick("episodeList", "data-add", (i) => addToQueue(listedEpisodes[i]));
+  pick("episodeList", "data-next", (i) => addToQueue(listedEpisodes[i], { next: true }));
+  pick("episodeList", "data-more", () => {
+    const at = episodesShown;
+    episodesShown += EPISODES_AT_ONCE;
+    renderEpisodes();
+    $("episodeList").children[at]?.querySelector(".row-btn").focus({ preventScroll: true }); // The button that was pressed has moved down.
+  });
+  const listAgain = () => {
+    episodesShown = EPISODES_AT_ONCE;
+    renderEpisodes();
+  };
+  on("episodeSearch", "input", listAgain);
+  on("episodeOrder", "change", (e) => {
+    if (e.target.value === "oldest") oldestFirst.add(openShow.feedUrl);
+    else oldestFirst.delete(openShow.feedUrl);
+    listAgain();
+  });
   pick("episodeList", "data-retry", () => openShowPage(openShow));
 
   document.querySelectorAll(".play-btn").forEach((btn) => {
@@ -2001,6 +2061,7 @@ function connectPage() {
     });
   }
   for (const event of ["play", "pause", "emptied", "ended"]) audioEl.addEventListener(event, renderPlaying);
+  for (const event of ["play", "pause"]) audioEl.addEventListener(event, () => (usedAt = Date.now()));
 
   const stepSpeed = (dir) => {
     const next = Math.max(0, Math.min(speed.options.length - 1, speed.selectedIndex + dir));

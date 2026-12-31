@@ -56,10 +56,13 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.QueuePlayNext
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -122,6 +125,30 @@ import app.hushpod.api.db.dao.PodcastEpisodesFilter
 import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.api.db.model.PodcastEpisodeModel
 import app.hushpod.api.db.model.PodcastModel
+import app.hushpod.api.db.model.LocalKind
+import app.hushpod.local.LocalRefresh
+import app.hushpod.local.LocalRelink
+import app.hushpod.local.BookFilter
+import app.hushpod.local.LocalFilter
+import app.hushpod.local.isLocal
+import app.hushpod.ui.helper.AppMessages
+import app.hushpod.ui.local.LocalKindPill
+import app.hushpod.ui.local.LocalMarkAllDialog
+import app.hushpod.ui.local.BookFilterCard
+import app.hushpod.ui.local.LocalMissingCard
+import app.hushpod.ui.local.LocalPlayShowButton
+import app.hushpod.ui.local.LocalRemoveDialog
+import app.hushpod.ui.local.LocalRowChapters
+import app.hushpod.ui.local.PartFilterFailed
+import app.hushpod.ui.local.PartFilterLabel
+import app.hushpod.ui.local.allPartsLabel
+import app.hushpod.ui.local.rememberBookFilter
+import app.hushpod.ui.local.showsCard
+import app.hushpod.ui.local.LocalShowInfo
+import app.hushpod.ui.local.localRowOverline
+import app.hushpod.ui.local.rememberFolderPicker
+import app.hushpod.ui.local.rememberLocalShow
+import app.hushpod.ui.local.rememberLocalSize
 import app.hushpod.ui.vm.MediaPlayerViewModel
 import app.hushpod.ui.component.DetailsList
 import app.hushpod.ui.component.DetailsListItemModel
@@ -237,6 +264,24 @@ fun PodcastDetailView(
     }
 
     val isSubscribed = subscription.value != null
+    val isLocal = podcast.isLocal
+    val localShow = rememberLocalShow(podcast.origin)
+    val bookFilter = rememberBookFilter(podcast.origin)
+    val localSize = if (isLocal) rememberLocalSize(podcast.origin) else null
+    val resources = androidx.compose.ui.platform.LocalResources.current
+    val chooseFolder = rememberFolderPicker { uri ->
+        vm.relink(context, uri) { result ->
+            scope.launch {
+                vm.snackbarHostState.showSnackbar(
+                    when (result) {
+                        LocalRelink.Found -> resources.getString(R.string.local_folder_found)
+                        LocalRelink.OtherFiles -> resources.getString(R.string.local_other_files, podcast.fetchTitle())
+                        LocalRelink.Unreadable -> resources.getString(R.string.local_add_unreadable_title)
+                    }
+                )
+            }
+        }
+    }
     var showOverflowMenu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showMarkAllPlayedDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
@@ -246,7 +291,19 @@ fun PodcastDetailView(
         vm.refreshError = null
     }
 
-    if (showMarkAllPlayedDialog) {
+    if (showMarkAllPlayedDialog && isLocal) {
+        LocalMarkAllDialog(
+            name = podcast.fetchTitle(),
+            onDismiss = { showMarkAllPlayedDialog = false },
+            onConfirm = {
+                showMarkAllPlayedDialog = false
+                scope.launch {
+                    db.podcastEpisodePlayStates().markAllPlayedForOrigin(podcast.origin)
+                    vm.snackbarHostState.showSnackbar(resources.getString(R.string.local_marked_all))
+                }
+            }
+        )
+    } else if (showMarkAllPlayedDialog) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showMarkAllPlayedDialog = false },
             title = { Text("Mark all as played?") },
@@ -413,7 +470,40 @@ fun PodcastDetailView(
                                                     showMarkAllPlayedDialog = true
                                                 }
                                             )
-                                            if (isSubscribed) {
+                                        if (isLocal) {
+                                            bookFilter?.allPartsLabel()?.let { label ->
+                                                androidx.compose.material3.DropdownMenuItem(
+                                                    text = { Text(label) },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            if (bookFilter.readingOnly) Icons.Rounded.Subtitles else Icons.Rounded.Shield,
+                                                            contentDescription = null
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        showOverflowMenu = false
+                                                        LocalFilter.filterAll(context, podcast.origin)
+                                                    }
+                                                )
+                                            }
+                                            androidx.compose.material3.DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.local_check_files)) },
+                                                leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+                                                onClick = {
+                                                    showOverflowMenu = false
+                                                    vm.checkFiles(context) { result ->
+                                                        // A folder that's gone gets its own card on the page.
+                                                        val added = (result as? LocalRefresh.Done)?.added ?: return@checkFiles
+                                                        scope.launch {
+                                                            vm.snackbarHostState.showSnackbar(
+                                                                if (added == 0) resources.getString(R.string.local_no_new_files)
+                                                                else resources.getQuantityString(R.plurals.local_new_files, added, added)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            )
+                                        } else if (isSubscribed) {
                                             androidx.compose.material3.DropdownMenuItem(
                                                 text = { Text(stringResource(R.string.common_action_unsubscribe)) },
                                                 leadingIcon = {
@@ -426,7 +516,9 @@ fun PodcastDetailView(
                                             )
                                         }
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.common_action_delete)) },
+                                            text = {
+                                                Text(stringResource(if (isLocal) R.string.local_remove else R.string.common_action_delete))
+                                            },
                                             leadingIcon = {
                                                 Icon(Icons.Rounded.Delete, contentDescription = null)
                                             },
@@ -498,7 +590,7 @@ fun PodcastDetailView(
                                     }
                                 }
                                 val actionScope = rememberCoroutineScope()
-                                androidx.compose.material3.TextButton(
+                                if (!isLocal) androidx.compose.material3.TextButton(
                                     onClick = {
                                         val toDownload = selectedBundles.toList()
                                         selectedEpisodeIds.clear()
@@ -715,6 +807,16 @@ fun PodcastDetailView(
                                         }
                                     }
 
+                                    localShow?.let { show ->
+                                        LocalKindPill(show.kindEnum, Modifier.padding(start = 16.dp, top = 12.dp))
+                                        if (show.missing) {
+                                            LocalMissingCard(
+                                                onChooseFolder = chooseFolder,
+                                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                                            )
+                                        }
+                                    }
+
                                     Spacer(Modifier.height(16.dp))
                                 }
                             }
@@ -733,7 +835,9 @@ fun PodcastDetailView(
                                 ) {
                                     Spacer(Modifier.width(16.dp))
 
-                                    ToggleButton(
+                                    if (isLocal) {
+                                        localShow?.let { LocalPlayShowButton(it, playerVm) }
+                                    } else ToggleButton(
                                         checked = isSubscribed,
                                         onCheckedChange = {
                                             if(!isSubscribed) {
@@ -810,7 +914,13 @@ fun PodcastDetailView(
                                         onClick = { vm.selectedDestination = it },
                                         text = {
                                             Text(
-                                                text = stringResource(it.label),
+                                                text = stringResource(
+                                                    when {
+                                                        !isLocal || it != Destinations.EPISODES -> it.label
+                                                        localShow?.kindEnum == LocalKind.AUDIOBOOK -> R.string.local_tab_parts
+                                                        else -> R.string.local_tab_files
+                                                    }
+                                                ),
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -818,7 +928,7 @@ fun PodcastDetailView(
                                         icon = {
                                             Icon(
                                                 imageVector = it.icon,
-                                                contentDescription = stringResource(it.label)
+                                                contentDescription = null
                                             )
                                         }
                                     )
@@ -826,11 +936,16 @@ fun PodcastDetailView(
                             }
                         }
 
-                        if(vm.selectedDestination == Destinations.INFO) {
+                        if (vm.selectedDestination == Destinations.INFO && isLocal) {
+                            item(key = "INFO") { localShow?.let { LocalShowInfo(it, localSize) } }
+                        } else if(vm.selectedDestination == Destinations.INFO) {
                             podcastDetailViewInfoDestination(
                                 podcast = podcast
                             )
                         } else if(vm.selectedDestination == Destinations.EPISODES) {
+                            if (bookFilter?.showsCard() == true) item(key = "BOOK_FILTER") {
+                                BookFilterCard(bookFilter, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
+                            }
                             podcastDetailViewEpisodesDestination(
                                 vm = vm,
                                 scope = scope,
@@ -839,6 +954,9 @@ fun PodcastDetailView(
                                 selectedEpisodeIds = selectedEpisodeIds,
                                 playerVm = playerVm,
                                 queueEpisodeIds = queueEpisodeIds,
+                                localKind = localShow?.kindEnum,
+                                localFiles = localSize?.files ?: 0,
+                                bookFilter = bookFilter,
                                 itemSwipeRightAction = itemSwipeRightAction,
                                 secondaryRightType = secondaryRightType,
                                 itemSwipeLeftAction = itemSwipeLeftAction,
@@ -864,7 +982,17 @@ fun PodcastDetailView(
         podcast = podcast
     )
 
-    if(vm.showDeleteDialog.value) DeleteConfirmationDialog(
+    if (vm.showDeleteDialog.value && isLocal) LocalRemoveDialog(
+        name = podcast.fetchTitle(),
+        onDismiss = { vm.showDeleteDialog.value = false },
+        onConfirm = {
+            val name = podcast.fetchTitle()
+            vm.showDeleteDialog.value = false
+            playerVm.removeLocalShow(podcast.origin)
+            vm.removeLocalShow(context) { AppMessages.show(resources.getString(R.string.local_removed, name)) }
+            onBack()
+        }
+    ) else if(vm.showDeleteDialog.value) DeleteConfirmationDialog(
         onDismiss = {
             vm.showDeleteDialog.value = false
         },
@@ -918,6 +1046,10 @@ fun LazyListScope.podcastDetailViewEpisodesDestination(
     selectedEpisodeIds: MutableList<String>,
     playerVm: MediaPlayerViewModel,
     queueEpisodeIds: Set<String>,
+    /** Set for a folder show, together with how many files it has. */
+    localKind: LocalKind? = null,
+    localFiles: Int = 0,
+    bookFilter: BookFilter?,
     itemSwipeRightAction: app.hushpod.EpisodeSwipeAction,
     secondaryRightType: app.hushpod.EpisodeSwipeAction,
     itemSwipeLeftAction: app.hushpod.EpisodeSwipeAction,
@@ -938,7 +1070,9 @@ fun LazyListScope.podcastDetailViewEpisodesDestination(
         }
     }
 
-    item(
+    val isLocal = vm.podcast.isLocal
+    // One file needs no filters.
+    if (!isLocal || localFiles > 1) item(
         key = "BAR"
     ) {
         Column(
@@ -951,7 +1085,7 @@ fun LazyListScope.podcastDetailViewEpisodesDestination(
     fadeOutSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
 )
         ) {
-            PodcastSearchFilterOrderBar(
+            if (!isLocal) PodcastSearchFilterOrderBar(
                 Modifier
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .fillMaxWidth(),
@@ -1004,7 +1138,7 @@ fun LazyListScope.podcastDetailViewEpisodesDestination(
                 )
 
                 val onlyDownloaded = PodcastEpisodesFilter.DOWNLOADED in vm.searchFilterOrderBarState.filter
-                FilterChip(
+                if (!isLocal) FilterChip(
                     selected = onlyDownloaded,
                     onClick = {
                         if(onlyDownloaded) {
@@ -1037,7 +1171,14 @@ fun LazyListScope.podcastDetailViewEpisodesDestination(
     item {
         val isSearchFilterOrderBarStateDefault by vm.searchFilterOrderBarState.isDefault()
 
-        if(episodePager.itemCount == 0 && episodePager.loadState.isIdle) InfoLayout(
+        if (isLocal) {
+            if (episodePager.itemCount == 0 && episodePager.loadState.isIdle) Text(
+                text = stringResource(R.string.local_no_match),
+                modifier = Modifier.fillMaxWidth().padding(32.dp),
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else if(episodePager.itemCount == 0 && episodePager.loadState.isIdle) InfoLayout(
             modifier = Modifier
                 .heightIn(min = 200.dp)
                 .animateItem(
@@ -1203,6 +1344,24 @@ fun LazyListScope.podcastDetailViewEpisodesDestination(
                         content = {
                             PodcastEpisodeListItem(
                                 bundle = episodeBundle,
+                                overlineText = if (isLocal) {
+                                    localRowOverline(episodeBundle, localKind, localFiles)
+                                } else {
+                                    app.hushpod.ui.formatPubDate(
+                                        androidx.compose.ui.platform.LocalContext.current, episodeBundle.episode.pubDate
+                                    )
+                                },
+                                trailingContent = {
+                                    if (isLocal) {
+                                        LocalRowChapters(episodeBundle.episode.id)
+                                        PartFilterLabel(bookFilter, episodeBundle.episode.id, episodeBundle.playState?.played == true)
+                                    }
+                                },
+                                supportingContent = {
+                                    if (isLocal) {
+                                        PartFilterFailed(bookFilter, episodeBundle.episode.id, episodeBundle.playState?.played == true)
+                                    }
+                                },
                                 index = rowIndex,
                                 count = rowCount,
                                 isSelected = isSelected,

@@ -6,6 +6,7 @@ import app.hushpod.SettingsRepository
 import app.hushpod.api.chapters.ChapterFetchPolicy
 import app.hushpod.api.chapters.EpisodeChapterHelper
 import app.hushpod.api.db.AppDatabase
+import app.hushpod.api.db.model.DownloadStarter
 import app.hushpod.api.db.model.FEED_EXTRAS_VERSION
 import app.hushpod.api.rss.FetchPodcastClient
 import app.hushpod.api.rss.FetchPodcastClientResult
@@ -78,6 +79,13 @@ class PodcastUpdateWork(
                     semaphore.withPermit {
                         val origin = subscription.podcast.origin
                         try {
+                            if (app.hushpod.local.LocalAudio.isLocal(origin)) {
+                                // A folder on the phone: look for new files instead of fetching a feed. One that
+                                // can't be read says so on its own page, so it isn't a failed refresh.
+                                app.hushpod.local.LocalAudioManager(context, db).refresh(origin)
+                                db.podcastSubscriptions().logUpdate(origin = origin)
+                                return@withPermit
+                            }
                             // Feeds that keep answering 304 never hand over their extras.  Once per
                             // podcast (per extras version) skip the conditional headers.
                             val fullFetch = subscription.subscription.extrasVersion < FEED_EXTRAS_VERSION
@@ -158,7 +166,8 @@ class PodcastUpdateWork(
                                                     context = context,
                                                     db = db,
                                                     episodeId = episode.id,
-                                                    auto = true
+                                                    auto = true,
+                                                    startedBy = DownloadStarter.SHOW
                                                 )
                                             } catch (c: CancellationException) {
                                                 throw c
@@ -218,7 +227,7 @@ class PodcastUpdateWork(
         }
 
         val summary = RefreshSummary(
-            totalFeeds = subscriptions.size,
+            totalFeeds = subscriptions.count { !app.hushpod.local.LocalAudio.isLocal(it.podcast.origin) },
             updatedFeeds = updatedPodcasts.get(),
             unchangedFeeds = cachedPodcasts.get(),
             failedFeeds = failedPodcasts.get(),
@@ -279,6 +288,8 @@ class PodcastUpdateWork(
             )
         )
         if (staleStatuses.isEmpty()) return
+        // They're already filtered, so they can wait for new hours.
+        if (workerActive && app.hushpod.billing.CloudHours.keepsLastHours(context)) return
 
         // 3 per refresh; up to 10 while charging on unmetered Wi-Fi (a version bump catches up faster).
         val cap = RerunPlanner.capFor(isCharging = isCharging, isUnmeteredWifi = isUnmeteredWifi)
@@ -305,7 +316,8 @@ class PodcastUpdateWork(
                     episodeId = status.episodeId,
                     auto = true,
                     downloadMethod = app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP,
-                    forceReprocess = true
+                    forceReprocess = true,
+                    startedBy = DownloadStarter.AGAIN
                 )
             } else {
                 // The publisher's transcript (with fall-through), so the re-run doesn't need a

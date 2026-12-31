@@ -316,4 +316,29 @@ class CloudEntitlementRepositoryTest {
         assertTrue(signIn(store, server).isFailure)
         assertEquals(listOf("secret"), server.asked)
     }
+
+    private fun answering(code: Int, body: String) = CloudEntitlementRepository(
+        store = SecretAuthStore(pending = false),
+        transport = object : CloudHttpTransport {
+            override suspend fun request(method: String, url: String, bearerToken: String?, jsonBody: String?) =
+                if (url.contains("/auth/")) CloudHttpTransport.HttpResponse(200, """{"accessToken":"t","userId":"u","expiresAtEpochSec":2000000000}""")
+                else CloudHttpTransport.HttpResponse(code, body)
+        },
+        clockEpochSec = { 1_700_000_000L }
+    )
+
+    @Test
+    fun `billing errors show the server's sentence, never raw data`() = runBlocking {
+        assertEquals("https://billing.stripe.com/p/x", answering(200, """{"portalUrl":"https://billing.stripe.com/p/x"}""").createStripePortalUrl().getOrThrow())
+        val refused = answering(409, """{"error":"ALREADY_SUBSCRIBED","message":"You already have a plan"}""")
+        assertEquals("You already have a plan", refused.createStripeCheckoutUrl("pro").exceptionOrNull()?.message)
+        val broken = answering(502, "<html>Bad gateway</html>").verifyPlayPurchase("tok", "p").exceptionOrNull()?.message
+        assertEquals("Play purchase verification failed (HTTP 502)", broken)
+    }
+
+    @Test
+    fun `an account whose plan couldn't be canceled is not deleted`() = runBlocking {
+        val error = answering(503, """{"error":"PLAN_NOT_CANCELED","message":"x"}""").deleteCloudAccount().exceptionOrNull()
+        assertTrue(error is PlanNotCanceledException)
+    }
 }

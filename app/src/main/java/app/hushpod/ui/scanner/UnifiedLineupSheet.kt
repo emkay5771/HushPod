@@ -122,6 +122,7 @@ import app.hushpod.scanner.PlaybackOrchestrator
 import app.hushpod.scanner.ResolvedShowType
 import app.hushpod.scanner.ScannerPalette
 import app.hushpod.scanner.pubDateMs
+import app.hushpod.scanner.releasedAtMs
 import app.hushpod.scanner.StationLineupItem
 import app.hushpod.scanner.StationLineupResult
 import app.hushpod.scanner.StationSelectionEngine
@@ -1867,6 +1868,7 @@ private suspend fun loadStationLineup(
         downloadedOnly = st.station.downloadedOnly
     )
     val historyByOrigin = PlaybackOrchestrator.loadRecentHistoryByOrigin(db, neededOrigins)
+    val heardAtByOrigin = PlaybackOrchestrator.loadHeardAtByOrigin(db)
 
     val globalSpeed = prefs[SettingsKeys.BEHAVIOR_PLAYER_PLAYBACK_SPEED] ?: 1f
     val podcastSpeeds = HashMap<String, Float>(episodesByOrigin.size)
@@ -1895,11 +1897,14 @@ private suspend fun loadStationLineup(
     } else {
         emptyMap()
     }
+    val bleepedOrigins = db.localAudio().bleepedOrigins().toSet()
     fun build(readiness: Map<String, app.hushpod.scanner.EpisodeCleanReadiness>) = StationSelectionEngine.buildLineup(
         details = st,
         subscribedPodcasts = podcasts,
         episodesByOrigin = episodesByOrigin,
         historyByOrigin = historyByOrigin,
+        heardAtSecByOrigin = heardAtByOrigin,
+        bleepedOrigins = bleepedOrigins,
         readinessByEpisodeId = readiness,
         effectiveSpeedForPodcast = speedFor,
         continuationLimit = 8
@@ -1941,7 +1946,7 @@ internal fun lineupRowMeta(
     prefix: String?,
     withReleaseAge: Boolean = true
 ): String? {
-    val released = if (withReleaseAge) releaseAgeLabel(bundle.episode.pubDateMs).takeIf { it.isNotBlank() } else null
+    val released = if (withReleaseAge) releaseAgeLabel(bundle.episode.releasedAtMs).takeIf { it.isNotBlank() } else null
     val duration = bundle.episode.duration
     val length = if (duration > 0) {
         val started = (bundle.playState?.state ?: 0) > 0

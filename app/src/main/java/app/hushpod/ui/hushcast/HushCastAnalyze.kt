@@ -46,6 +46,8 @@ object HushCastAnalyze {
         note: String? = null
     ): Outcome = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
+        // Nothing offers this for a file from a folder on the phone; if something asks anyway, leave it alone.
+        if (app.hushpod.local.LocalAudio.isLocal(episodeId)) return@withContext Outcome.NEEDS_DOWNLOAD
         // The worker is used only when it's switched on and has an address (same rule everywhere).
         if (!onThisPhone && HushCastPrefs.isWorkerActive(appContext)) {
             val dao = AutoMuteDatabase.getInstance(appContext).dao()

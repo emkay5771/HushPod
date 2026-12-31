@@ -18,6 +18,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.mp3.Mp3Extractor
 import app.hushpod.automute.dsp.AutoMuteAudioProcessor
 import app.hushpod.automute.dsp.HushCastAudioProcessorChain
+import app.hushpod.automute.dsp.MuteTimingAudioSink
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.storage.loadResolvedMuteWindowsByEpisode
 import app.hushpod.SettingsRepository
@@ -191,11 +192,14 @@ object PreviewPlayer {
                     context: Context,
                     enableFloatOutput: Boolean,
                     enableAudioTrackPlaybackParams: Boolean
-                ): AudioSink = DefaultAudioSink.Builder(context)
-                    .setEnableFloatOutput(enableFloatOutput)
-                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .setAudioProcessorChain(HushCastAudioProcessorChain(processor))
-                    .build()
+                ): AudioSink = MuteTimingAudioSink(
+                    DefaultAudioSink.Builder(context)
+                        .setEnableFloatOutput(enableFloatOutput)
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                        .setAudioProcessorChain(HushCastAudioProcessorChain(processor))
+                        .build(),
+                    processor
+                )
             }
         }
         // Index seeking like the main player: a soundbite must start (and its mute windows line

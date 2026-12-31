@@ -50,6 +50,7 @@ import app.hushpod.R
 import app.hushpod.automute.dsp.ReadinessBadge
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.background.HushCastEngineBridge
+import app.hushpod.local.LocalAudio
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.scanner.audioCheckMessageRes
 import app.hushpod.ui.theme.Typography
@@ -170,7 +171,7 @@ fun MediaItemListItem(
                     }
                 }
 
-                val badgeLabel = when (readinessBadge) {
+                val badgeLabel = if (app.hushpod.local.LocalAudio.isLocal(episodeId)) null else when (readinessBadge) {
                     ReadinessBadge.READY -> stringResource(R.string.lineup_item_badge_hushed)
                     ReadinessBadge.WORD_MUTE_READY -> stringResource(R.string.lineup_item_badge_word_mute)
                     ReadinessBadge.ANALYZING -> when {
@@ -238,7 +239,7 @@ fun MediaItemListItem(
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                when (readinessBadge) {
+                if (!LocalAudio.isLocal(episodeId)) when (readinessBadge) {
                     ReadinessBadge.ANALYZING -> {
                         if (isQueuedForWorker) {
                             Icon(

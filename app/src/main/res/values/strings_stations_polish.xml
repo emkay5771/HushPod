@@ -6,8 +6,6 @@
     <string name="lineup_action_wait_for_new">Wait for new</string>
     <string name="station_editor_advanced_rules">Advanced rules</string>
     <string name="station_editor_downloaded_only_short">Downloaded</string>
-    <string name="station_editor_offline_off">Pre-warm off</string>
-    <string name="station_editor_offline_next_n">Next %1$d offline</string>
     <string name="settings_car_skip_button_header">Playback controls</string>
     <string name="settings_car_skip_button_label">Skip button</string>
     <string name="settings_car_skip_button_description">Choose what the car’s skip button does. Falls back to Skip episode when there are no chapters.</string>

@@ -397,6 +397,7 @@
     <string name="web_sync_error_connection">Couldn\'t reach HushPod Cloud. Try again.</string>
     <string name="web_sync_error_plan">Linked devices need an active plan or trial.</string>
     <string name="web_sync_error_key_unreadable">This phone can\'t read its saved account key. Use your recovery key to get back in.</string>
+    <string name="web_sync_picked_up">Picked up where you left off</string>
     <string name="web_sync_error_code">That isn\'t a HushPod browser code.</string>
     <string name="web_sync_error_code_expired">That code has expired. Refresh the page in your browser and scan again.</string>
     <string name="web_sync_error_scanner">The scanner isn\'t available on this phone. Paste the code instead.</string>

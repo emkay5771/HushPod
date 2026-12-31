@@ -1,5 +1,8 @@
 package app.hushpod.ui.view.model
 
+import app.hushpod.local.isLocal
+import app.hushpod.ui.local.LocalFileDetails
+import app.hushpod.ui.local.localOverline
 import app.hushpod.ui.theme.expressiveMenuShape
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -110,6 +113,7 @@ fun PodcastEpisodeDetailView(
     val resources = LocalResources.current
     val uriHandler = LocalUriHandler.current
     val episode = bundle.episode
+    val isLocal = episode.isLocal
 
     Scaffold(
         topBar = {
@@ -212,9 +216,10 @@ fun PodcastEpisodeDetailView(
                             Spacer(Modifier.width(8.dp))
                         }
 
+                        val localLabel = if (isLocal) localOverline(episode) else null
                         Text(
                             text = buildString {
-                                append(formatPubDate(context, episode.pubDate))
+                                append(localLabel ?: formatPubDate(context, episode.pubDate))
                                 if(episode.duration > 0) {
                                     append(" • ")
                                     append(formatEpisodePlayTime(context, episode.duration))
@@ -284,7 +289,7 @@ fun PodcastEpisodeDetailView(
 
                     Spacer(Modifier.weight(1f))
 
-                    PodcastEpisodeDownloadButton(
+                    if (!isLocal) PodcastEpisodeDownloadButton(
                         icon = true,
                         bundle = bundle
                     )
@@ -358,7 +363,7 @@ fun PodcastEpisodeDetailView(
                                     showSaveToList = true
                                 }
                             )
-                            DropdownMenuItem(
+                            if (!isLocal) DropdownMenuItem(
                                 text = { Text("Share") },
                                 onClick = {
                                     showMoreMenu = false
@@ -379,7 +384,7 @@ fun PodcastEpisodeDetailView(
                                 }
                             )
                             // I13: one entry, routed like every other "Filter" button.
-                            DropdownMenuItem(
+                            if (!isLocal) DropdownMenuItem(
                                 text = { Text(stringResource(R.string.filter_episode)) },
                                 onClick = {
                                     showMoreMenu = false
@@ -403,7 +408,7 @@ fun PodcastEpisodeDetailView(
                                 }
                             )
                             // Stage-specific variants, for testing only.
-                            if (devMode) {
+                            if (devMode && !isLocal) {
                                 androidx.compose.material3.HorizontalDivider()
                                 if (detailChapters.isEmpty()) {
                                     DropdownMenuItem(
@@ -648,7 +653,7 @@ fun PodcastEpisodeDetailView(
                     Spacer(Modifier.height(12.dp))
                 }
 
-                Surface(
+                if (!isLocal) Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -669,7 +674,7 @@ fun PodcastEpisodeDetailView(
 
                 // Then the ways around the episode (the player has both too): the transcript, and
                 // the chapters, shortened when there are many so they don't bury the details.
-                if (detailTranscriptState is app.hushpod.ui.dialog.bottomsheet.media.TranscriptLoadState.Ready) {
+                if (!isLocal && detailTranscriptState is app.hushpod.ui.dialog.bottomsheet.media.TranscriptLoadState.Ready) {
                     Spacer(Modifier.height(12.dp))
                     androidx.compose.material3.FilledTonalButton(
                         onClick = { showDetailTranscriptSheet = true },
@@ -744,7 +749,7 @@ fun PodcastEpisodeDetailView(
 
                             Spacer(Modifier.height(16.dp))
 
-                            DetailsList(
+                            if (isLocal) LocalFileDetails(episode, withShow = false) else DetailsList(
                                 items = listOfNotNull(
                                     DetailsListItemModel(
                                         icon = Icons.Rounded.Person,

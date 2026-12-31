@@ -1,6 +1,8 @@
 package app.hushpod.billing
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import app.hushpod.automute.desktop.CloudEntitlementRepository
@@ -45,12 +47,7 @@ class StripeWebBillingProvider(
         return try {
             when (planId) {
                 HushCastPlans.PLAN_FREE -> PurchaseResult.Success(entitlementRepository.entitlementState.value)
-                else -> executeExternalCheckout(planId) { validUrl ->
-                    CustomTabsIntent.Builder()
-                        .setShowTitle(true)
-                        .build()
-                        .launchUrl(activity, validUrl.toUri())
-                }
+                else -> executeExternalCheckout(planId) { validUrl -> openInBrowser(activity, validUrl) }
             }
         } catch (c: CancellationException) {
             throw c
@@ -83,6 +80,28 @@ class StripeWebBillingProvider(
             return Result.failure(IllegalArgumentException("Checkout URL must have a valid https host"))
         }
         return Result.success(trimmed)
+    }
+
+    private fun openInBrowser(context: Context, url: String) {
+        val tab = CustomTabsIntent.Builder().setShowTitle(true).build()
+        if (context !is Activity) tab.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        tab.launchUrl(context, url.toUri())
+    }
+
+    override fun canManage(entitlement: CloudEntitlementState): Boolean = when (entitlement.provider) {
+        "STRIPE" -> entitlement.status != "EXPIRED"
+        else -> super.canManage(entitlement)
+    }
+
+    override fun switchesOnManagePage(entitlement: CloudEntitlementState): Boolean =
+        entitlement.provider != "NONE" &&
+            (entitlement.hasSubscription || entitlement.status == "ON_HOLD" || entitlement.status == "PAUSED")
+
+    override suspend fun openManagePage(context: Context, entitlement: CloudEntitlementState): Result<Unit> {
+        if (entitlement.provider != "STRIPE") return super.openManagePage(context, entitlement)
+        return entitlementRepository.createStripePortalUrl()
+            .mapCatching { validateCheckoutUrl(it).getOrThrow() }
+            .mapCatching { openInBrowser(context, it) }
     }
 
     override suspend fun restorePurchases(): Result<CloudEntitlementState> =

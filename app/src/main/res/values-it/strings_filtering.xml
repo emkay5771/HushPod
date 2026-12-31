@@ -137,11 +137,8 @@
     <string name="filter_new_auto">Automatico</string>
     <string name="filter_new_skip">Non filtrare</string>
     <string name="filter_files_header">File per il filtro</string>
-    <string name="filter_files_label">File per il filtro (circa 520 MB)</string>
-    <string name="filter_files_ready_short">Pronti (%1$d MB)</string>
     <string name="filter_files_optional_computer">Servono solo per filtrare senza il computer.</string>
     <string name="filter_files_optional_cloud">Servono solo per filtrare senza il cloud.</string>
-    <string name="filter_files_missing">Non scaricati</string>
     <string name="filter_files_ready">Pronto. Funziona su questo telefono e occupa %1$d MB.</string>
     <string name="filter_files_faster">Pronto, ed è uscita una versione più veloce. Può filtrare fino a 10 volte più in fretta.</string>
     <string name="filter_files_offer">Scarica circa %1$s una sola volta, tramite Wi-Fi, per filtrare su questo telefono.</string>

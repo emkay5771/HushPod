@@ -22,6 +22,8 @@ interface SyncActionDao {
         state: Int,
         played: Boolean
     ) {
+        // Folders on the phone mean nothing on another device.
+        if (app.hushpod.local.LocalAudio.isLocal(origin)) return
         delete("play:$episodeId")
         _insert(
             SyncActionModel(
@@ -40,6 +42,7 @@ interface SyncActionDao {
     suspend fun addSubscribe(
         origin: String
     ) {
+        if (app.hushpod.local.LocalAudio.isLocal(origin)) return
         delete(origin)
         _insert(
             SyncActionModel(
@@ -55,6 +58,7 @@ interface SyncActionDao {
     suspend fun addUnsubscribe(
         origin: String
     ) {
+        if (app.hushpod.local.LocalAudio.isLocal(origin)) return
         delete(origin)
         _insert(
             SyncActionModel(

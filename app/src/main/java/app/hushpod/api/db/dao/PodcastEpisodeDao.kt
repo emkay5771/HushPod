@@ -81,7 +81,7 @@ interface PodcastEpisodeDao {
             INNER JOIN podcastSubscription AS s ON e.origin = s.origin
             LEFT JOIN podcastEpisodePlayState AS ps ON e.id = ps.episodeId
             LEFT JOIN podcastEpisodeDownload AS d ON e.id = d.episodeId
-            WHERE 1=1
+            WHERE e.origin NOT LIKE 'local-folder:%'
             """.trimIndent()
         )
         if (excludePlayed) {
@@ -398,7 +398,7 @@ interface PodcastEpisodeDao {
         SELECT e.* FROM podcastEpisode e
         INNER JOIN podcastSubscription s ON e.origin = s.origin
         LEFT JOIN podcastEpisodePlayState ps ON e.id = ps.episodeId
-        WHERE COALESCE(ps.played, 0) = 0
+        WHERE COALESCE(ps.played, 0) = 0 AND e.origin NOT LIKE 'local-folder:%'
         ORDER BY e.pubDate DESC
         """
     )
@@ -410,7 +410,7 @@ interface PodcastEpisodeDao {
         SELECT e.* FROM podcastEpisode e
         INNER JOIN podcastSubscription s ON e.origin = s.origin
         LEFT JOIN podcastEpisodePlayState ps ON e.id = ps.episodeId
-        WHERE COALESCE(ps.played, 0) = 0
+        WHERE COALESCE(ps.played, 0) = 0 AND e.origin NOT LIKE 'local-folder:%'
         ORDER BY e.pubDate DESC
         LIMIT :limit OFFSET :offset
         """
@@ -470,7 +470,7 @@ interface PodcastEpisodeDao {
         SELECT e.* FROM podcastEpisode AS e
         INNER JOIN podcastSubscription AS s ON e.origin = s.origin
         LEFT JOIN podcastEpisodePlayState AS ps ON e.id = ps.episodeId
-        WHERE COALESCE(ps.played, 0) = 0
+        WHERE COALESCE(ps.played, 0) = 0 AND e.origin NOT LIKE 'local-folder:%'
         ORDER BY e.pubDate DESC
         LIMIT :limit
         """

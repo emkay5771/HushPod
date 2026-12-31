@@ -143,11 +143,12 @@
     <string name="privacy_cloud_delete">Eliminar la cuenta en la nube</string>
     <string name="privacy_cloud_delete_body">Pedir a HushPod Cloud que borre tu cuenta anónima y su uso</string>
     <string name="privacy_cloud_delete_title">¿Eliminar tu cuenta en la nube?</string>
-    <string name="privacy_cloud_delete_text">Esto pide a HushPod Cloud que elimine tu cuenta anónima y su historial de uso. Tus podcasts, descargas y ajustes en este teléfono se mantienen. Si te suscribiste, cancela la suscripción por separado en Google Play o en tu portal de facturación.</string>
+    <string name="privacy_cloud_delete_text">Esto pide a HushPod Cloud que elimine tu cuenta anónima y su historial de uso. Tus podcasts, descargas y ajustes en este teléfono se mantienen. Si te suscribiste en Google Play, cancela la suscripción también allí. Cualquier otro plan termina de inmediato.</string>
     <string name="privacy_cloud_delete_confirm">Eliminar</string>
     <string name="privacy_cloud_deleting">Eliminando…</string>
     <string name="privacy_cloud_deleted">Cuenta en la nube eliminada.</string>
     <string name="privacy_cloud_delete_failed">No se pudo eliminar la cuenta en la nube. Vuelve a intentarlo.</string>
+    <string name="privacy_cloud_delete_plan_failed">No se pudo cancelar tu plan, así que no se eliminó nada. Vuelve a intentarlo en unos minutos.</string>
     <string name="oobe_quality_title">Calidad de filtrado</string>
     <string name="oobe_quality_body">Para filtrar de forma privada en tu teléfono, HushPod descarga los archivos de IA una sola vez. Elegimos la mejor opción para este teléfono — puedes cambiarla en cualquier momento en Ajustes.</string>
     <string name="oobe_quality_recommended">Recomendado</string>

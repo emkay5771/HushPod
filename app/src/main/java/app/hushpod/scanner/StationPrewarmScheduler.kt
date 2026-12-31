@@ -17,6 +17,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.hushpod.SettingsRepository
 import app.hushpod.api.db.AppDatabase
+import app.hushpod.api.db.model.DownloadStarter
 import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.api.db.model.PodcastEpisodeDownloadState
 import app.hushpod.api.db.model.StationScope
@@ -29,51 +30,44 @@ import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.engine.WorkerMode
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.worker.EpisodeAnalysisWorker
+import app.hushpod.billing.CloudHours
 import app.hushpod.manager.DownloadManager
+import app.hushpod.manager.PlaybackAutoPrepare
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
- * Background pre-warming for Scanner stations:
- * - On unmetered Wi-Fi (or when metered auto-downloads are explicitly allowed) after feed refresh or station save,
- *   auto-downloads & queues Clean Audio analysis for the top `N` (`keepOfflineCount` = 3, 5, 10; `null` = off)
- *   lineup episodes of each active station.
- * - Pauses completely when `scannerEnabled == false`.
+ * Gets what's coming up on stations ready before you play it, over Wi-Fi unless mobile data is allowed for automatic
+ * downloads. How much is in [StationDownloads]. Every pass looks at all stations, because they share one limit, and
+ * also removes what stations no longer need. With Stations switched off, only the removing is left.
  */
 object StationPrewarmScheduler {
 
     private const val TAG = "StationPrewarm"
-    private const val UNIQUE_WORK_PREFIX = "scanner_station_prewarm"
-    internal const val KEY_STATION_ID = "station_id"
+    private const val UNIQUE_WORK = "scanner_station_prewarm"
     internal const val KEY_ORIGIN = "podcast_origin"
+    private val onePass = Mutex()
 
-    fun enqueueAsync(
-        context: Context,
-        onlyStationId: String? = null,
-        onlyForOrigin: String? = null
-    ) {
-        val appCtx = context.applicationContext
+    /**
+     * @param onlyForOrigin skip the pass unless a station plays this show.
+     * @param now don't wait for Wi-Fi: the pass can still make room, and checks the network before it downloads.
+     */
+    fun enqueueAsync(context: Context, onlyForOrigin: String? = null, now: Boolean = false) {
         val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.UNMETERED)
+            .setRequiredNetworkType(if (now) NetworkType.NOT_REQUIRED else NetworkType.UNMETERED)
             .build()
-        val data = workDataOf(
-            KEY_STATION_ID to onlyStationId,
-            KEY_ORIGIN to onlyForOrigin
-        )
         val req = OneTimeWorkRequestBuilder<StationPrewarmWorker>()
             .setConstraints(constraints)
-            .setInputData(data)
+            .setInputData(workDataOf(KEY_ORIGIN to onlyForOrigin))
             .build()
         val workName = when {
-            !onlyStationId.isNullOrBlank() -> "${UNIQUE_WORK_PREFIX}_st_$onlyStationId"
-            !onlyForOrigin.isNullOrBlank() -> "${UNIQUE_WORK_PREFIX}_or_${onlyForOrigin.hashCode()}"
-            else -> UNIQUE_WORK_PREFIX
+            now -> "${UNIQUE_WORK}_now"
+            !onlyForOrigin.isNullOrBlank() -> "${UNIQUE_WORK}_or_${onlyForOrigin.hashCode()}"
+            else -> UNIQUE_WORK
         }
         runCatching {
-            WorkManager.getInstance(appCtx).enqueueUniqueWork(
-                workName,
-                ExistingWorkPolicy.REPLACE,
-                req
-            )
+            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(workName, ExistingWorkPolicy.REPLACE, req)
         }.onFailure { Log.w(TAG, "Failed to enqueue pre-warm worker", it) }
     }
 
@@ -81,58 +75,172 @@ object StationPrewarmScheduler {
         context: Context,
         db: AppDatabase,
         settingsRepository: SettingsRepository = SettingsRepository(context),
-        onlyStationId: String? = null,
         onlyForOrigin: String? = null
-    ): Int {
+    ): Int = onePass.withLock {
         val appCtx = context.applicationContext
-        if (!settingsRepository.scanner.scannerEnabled.first()) return 0
+        val stationsOn = settingsRepository.scanner.scannerEnabled.first()
+        val stations = if (stationsOn) db.stations().getActiveStationsSync() else emptyList()
+        if (!onlyForOrigin.isNullOrBlank() && stations.none { it.keepsReady && it.plays(onlyForOrigin) }) return 0
 
-        val allowMetered = settingsRepository.behavior.downloadMetered.first()
-        if (!isNetworkEligible(appCtx, allowMetered)) return 0
+        val limit = StationDownloads.limitBytes(settingsRepository.behavior.stationStorageGb.first())
+        val plan = plan(appCtx, db, settingsRepository, stations, limit)
+        val online = isNetworkEligible(appCtx, settingsRepository.behavior.downloadMetered.first())
+        cleanUp(appCtx, db, plan, limit, makeRoom = online)
+        if (!online || plan.shares.isEmpty()) return 0
+        getReady(appCtx, db, settingsRepository, plan)
+    }
 
-        val stations: List<StationWithDetails> = if (!onlyStationId.isNullOrBlank()) {
-            listOfNotNull(db.stations().getStationSync(onlyStationId))
-        } else {
-            db.stations().getActiveStationsSync()
-        }
-        val activeTargets = stations.filter { st ->
-            (st.station.keepOfflineCount ?: 0) > 0 &&
-                (onlyForOrigin.isNullOrBlank() ||
-                    st.station.scopeEnum == StationScope.ALL_SHOWS ||
-                    st.shows.any { it.origin == onlyForOrigin })
-        }
-        if (activeTargets.isEmpty()) return 0
+    private val StationWithDetails.keepsReady: Boolean get() = (station.keepOfflineCount ?: 0) > 0
+
+    private fun StationWithDetails.plays(origin: String): Boolean =
+        station.scopeEnum == StationScope.ALL_SHOWS || shows.any { it.origin == origin }
+
+    /** @param shares by station ID. Stations that don't download ahead aren't in it. */
+    class Plan(
+        val stations: List<StationWithDetails>,
+        val items: Map<String, PodcastEpisodeBundle>,
+        val shares: Map<String, StationShare>
+    ) {
+        val wantedIds: Set<String> get() = shares.values.flatMapTo(HashSet()) { share -> share.episodes.map { it.id } }
+    }
+
+    /** What each of [stations] has on the phone, or would download now. Changes nothing. */
+    suspend fun plan(
+        context: Context,
+        db: AppDatabase,
+        settingsRepository: SettingsRepository,
+        stations: List<StationWithDetails>,
+        limitBytes: Long?
+    ): Plan {
+        val targets = stations.filter { it.keepsReady }
+        val nothing = Plan(targets, emptyMap(), emptyMap())
+        if (targets.isEmpty()) return nothing
 
         val subscribedOriginSet = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
         val subscribedPodcasts = db.podcasts().allSync().filter { it.origin in subscribedOriginSet }
-        if (subscribedPodcasts.isEmpty()) return 0
-
-        val neededOrigins = if (activeTargets.any { it.station.scopeEnum == StationScope.ALL_SHOWS }) {
+        val neededOrigins = if (targets.any { it.station.scopeEnum == StationScope.ALL_SHOWS }) {
             subscribedPodcasts.mapTo(HashSet()) { it.origin }
         } else {
-            activeTargets.flatMapTo(HashSet()) { st -> st.shows.map { it.origin } }
+            targets.flatMapTo(HashSet()) { st -> st.shows.map { it.origin } }
                 .filterTo(HashSet()) { it in subscribedOriginSet }
         }
-        if (neededOrigins.isEmpty()) return 0
+        if (neededOrigins.isEmpty()) return nothing
 
-        val episodesByOrigin = HashMap<String, List<PodcastEpisodeBundle>>(neededOrigins.size)
+        val episodesByOrigin = HashMap<String, MutableList<PodcastEpisodeBundle>>(neededOrigins.size)
         for (chunk in neededOrigins.chunked(250)) {
             for (bundle in db.podcastEpisodes().getUnplayedByOriginsLight(chunk)) {
-                episodesByOrigin.getOrPut(bundle.episode.origin) { ArrayList() }.let { list ->
-                    (list as MutableList).add(bundle)
-                }
+                episodesByOrigin.getOrPut(bundle.episode.origin) { ArrayList() }.add(bundle)
             }
         }
-
-        // Same schedule judgement as the Scanner's own lineup, so prewarm picks the episodes that will play.
+        // Same schedule judgement as the Scanner's own lineup, so this picks the episodes that will play.
         val historyByOrigin = PlaybackOrchestrator.loadRecentHistoryByOrigin(db, neededOrigins)
+        val bleepedOrigins = db.localAudio().bleepedOrigins().toSet()
 
-        val autoMuteDao = AutoMuteDatabase.getInstance(appCtx).dao()
-        // F4: only the candidate episodes' rows, not the whole status table.
-        val statusesById = HashMap<String, app.hushpod.automute.storage.EpisodeAnalysisStatusEntity>()
-        for (chunk in episodesByOrigin.values.flatten().map { it.episode.id }.distinct().chunked(500)) {
-            autoMuteDao.getStatusesForEpisodes(chunk).associateByTo(statusesById) { it.episodeId }
+        val items = HashMap<String, PodcastEpisodeBundle>()
+        val wishes = targets.map { details ->
+            // With "Downloaded episodes only" the lineup holds only what's already saved, so pick what to
+            // fetch as if it were off: that is how such a station refills itself.
+            val pickFrom = if (details.station.downloadedOnly) {
+                details.copy(station = details.station.copy(downloadedOnly = false))
+            } else {
+                details
+            }
+            // "One episode a day" is left out here (no `heardAtSecByOrigin`, and later days included): the episodes to
+            // get ready are also those for tomorrow and after.
+            val lineup = StationSelectionEngine.buildLineup(
+                details = pickFrom,
+                subscribedPodcasts = subscribedPodcasts,
+                episodesByOrigin = episodesByOrigin,
+                historyByOrigin = historyByOrigin,
+                includeLaterDays = true,
+                bleepedOrigins = bleepedOrigins,
+                continuationLimit = StationDownloads.MAX_EPISODES
+            )
+            val next = lineup.allPlayableItems.asSequence()
+                .map { it.bundle }
+                .filterNot { app.hushpod.local.LocalAudio.isLocal(it.episode.id) }
+                .take(StationDownloads.MAX_EPISODES)
+                .onEach { items[it.episode.id] = it }
+                .map { comingUp(context, it) }
+                .toList()
+            StationWish(details.station.id, details.station.keepOfflineCount ?: 0, next)
         }
+        val inUse = savedByStations(db, targets).filter { it.inUse }.associate { it.id to it.bytes }
+        val shares = StationDownloads.share(wishes, limitBytes, freeBytes(context), inUse)
+        return Plan(targets, items, shares)
+    }
+
+    private fun comingUp(context: Context, bundle: PodcastEpisodeBundle): ComingUp {
+        val saved = isSaved(context, bundle)
+        val download = bundle.download
+        return ComingUp(
+            id = bundle.episode.id,
+            seconds = StationDownloads.lengthOrGuess(bundle.episode.duration),
+            bytes = download?.size?.takeIf { saved && it > 0L } ?: StationDownloads.guessBytes(bundle.episode.duration),
+            saved = saved,
+            notOurs = download != null && DownloadStarter.stationId(download.startedBy) == null
+        )
+    }
+
+    private fun isSaved(context: Context, bundle: PodcastEpisodeBundle): Boolean {
+        if (bundle.download?.state != PodcastEpisodeDownloadState.DOWNLOADED.value) return false
+        val file = bundle.episode.craftDownloadFile(context, createDir = false)
+        return file.exists() && file.length() > 0L
+    }
+
+    fun freeBytes(context: Context): Long =
+        runCatching { android.os.StatFs(context.noBackupFilesDir.path).availableBytes }.getOrDefault(Long.MAX_VALUE)
+
+    private suspend fun savedByStations(db: AppDatabase, stations: List<StationWithDetails>): List<StationSaved> {
+        val mine = db.podcastEpisodeDownloads().byStationsSync()
+        if (mine.isEmpty()) return emptyList()
+        val kept = db.podcastEpisodeDownloads().queuedOrListedIds().toHashSet()
+        app.hushpod.background.HushCastEngineBridge.currentEpisodeId?.let { kept += it }
+        val now = System.currentTimeMillis()
+        val stationIds = stations.mapTo(HashSet()) { it.station.id }
+        return mine.map { bundle ->
+            val play = bundle.playState
+            val lastPlayedMs = (play?.lastUpdate ?: 0L) * 1000L
+            val halfHeard = play != null && !play.played && play.state > 0 && StationDownloads.isRecent(lastPlayedMs, now)
+            StationSaved(
+                id = bundle.download.episodeId,
+                bytes = bundle.download.size,
+                playedAtMs = lastPlayedMs.takeIf { play?.played == true },
+                wantedAtMs = bundle.download.wantedAt,
+                inUse = halfHeard || bundle.download.episodeId in kept,
+                pointless = bundle.download.state == PodcastEpisodeDownloadState.DOWNLOADING.value &&
+                    DownloadStarter.stationId(bundle.download.startedBy) !in stationIds
+            )
+        }
+    }
+
+    /** @param makeRoom also remove leftovers that are in the way of what's about to download. */
+    private suspend fun cleanUp(context: Context, db: AppDatabase, plan: Plan, limitBytes: Long?, makeRoom: Boolean) {
+        val downloads = db.podcastEpisodeDownloads()
+        val now = System.currentTimeMillis()
+        val wanted = plan.wantedIds
+        wanted.chunked(500).forEach { downloads.setWanted(it, now) }
+
+        val newBytes = plan.shares.values.flatMap { it.episodes }.distinctBy { it.id }
+            .filter { !it.saved && !it.notOurs }
+            .sumOf { it.bytes }
+        val remove = StationDownloads.toRemove(
+            savedByStations(db, plan.stations), wanted, limitBytes, now, newBytes = if (makeRoom) newBytes else 0L
+        )
+        for (id in remove) {
+            val episode = db.podcastEpisodes().getSyncNullable(id)?.episode
+            if (episode == null) downloads.delete(id) else DownloadManager.deleteEpisodeDownload(context, db, episode)
+        }
+        if (remove.isNotEmpty()) Log.i(TAG, "Removed ${remove.size} station download(s)")
+    }
+
+    private suspend fun getReady(
+        appCtx: Context,
+        db: AppDatabase,
+        settingsRepository: SettingsRepository,
+        plan: Plan
+    ): Int {
+        val autoMuteDao = AutoMuteDatabase.getInstance(appCtx).dao()
         val podcastAdPolicies = autoMuteDao.getAllPodcastAdPolicies().associateBy { it.podcastOrigin }
         val globalWordMuting = settingsRepository.hushCast.wordMutingEnabled.first()
         val globalFilters = HushCastPrefs.getFilterSettings(appCtx)
@@ -142,108 +250,97 @@ object StationPrewarmScheduler {
         val muteActionMode = settingsRepository.hushCast.muteActionMode.first()
         val autoMethod = HushCastPrefs.getAutoDownloadMethod(appCtx)
         val workerActive = HushCastPrefs.getWorkerMode(appCtx) != WorkerMode.OFF
-        val chargingOnly = HushCastPrefs.isAnalyzeOnlyWhileCharging(appCtx)
-        val chargingNow = !chargingOnly || isDeviceCharging(appCtx)
+        // Saved without filtering while only the last cloud hours were left. With new hours they can be made ready.
+        val cloudAgain = PlaybackAutoPrepare.needsCloud(appCtx) && !CloudHours.keepsLastHours(appCtx)
+        val chargingNow = !HushCastPrefs.isAnalyzeOnlyWhileCharging(appCtx) || isDeviceCharging(appCtx)
 
         var scheduledCount = 0
         val processedEpisodeIds = HashSet<String>()
-
-        for (details in activeTargets) {
-            val targetCount = (details.station.keepOfflineCount ?: 0).coerceIn(1, 20)
-            // With "Downloaded episodes only" the lineup holds only what's already saved, so pick what to
-            // fetch as if it were off: that is how such a station refills itself.
-            val pickFrom = if (details.station.downloadedOnly) {
-                details.copy(station = details.station.copy(downloadedOnly = false))
-            } else {
-                details
-            }
-            val lineup = StationSelectionEngine.buildLineup(
-                details = pickFrom,
-                subscribedPodcasts = subscribedPodcasts,
-                episodesByOrigin = episodesByOrigin,
-                historyByOrigin = historyByOrigin,
-                continuationLimit = targetCount
-            )
-            val topCandidates = lineup.allPlayableItems.take(targetCount)
-            val stationProfile = StationAudioProfile.fromStation(details.station)
-
-            for (item in topCandidates) {
-                val epId = item.bundle.episode.id
-                if (!processedEpisodeIds.add(epId)) continue
-
-                val dlState = item.bundle.download?.state
-                if (dlState == PodcastEpisodeDownloadState.DOWNLOADING.value) {
-                    continue
-                }
-
-                val localFile = item.bundle.episode.craftDownloadFile(appCtx, createDir = false)
-                val isDownloaded = dlState == PodcastEpisodeDownloadState.DOWNLOADED.value &&
-                    localFile.exists() && localFile.length() > 0L
-
-                if (!isDownloaded) {
-                    runCatching {
-                        DownloadManager.downloadEpisode(
-                            context = appCtx,
-                            db = db,
-                            episodeId = epId,
-                            auto = true
-                        )
-                        scheduledCount++
-                    }.onFailure { Log.w(TAG, "Pre-warm download enqueue failed for $epId", it) }
-                    continue
-                }
-
-                val origin = item.bundle.episode.origin
-                val podWord = settingsRepository.hushCast.podcastWordMuting(origin).first()
-                val podLevel = HushCastPrefs.getPodcastProfanityLevel(appCtx, origin)
-                val podAd = podcastAdPolicies[origin]?.policyMode?.let {
-                    runCatching { AdPolicyMode.valueOf(it) }.getOrNull()
-                }
-                val resolvedPolicy = AudioPolicyResolver.resolve(
-                    episodeId = epId,
-                    episodeOverride = null,
-                    activeStation = stationProfile,
-                    podcastWordMuting = podWord,
-                    podcastProfanityLevel = podLevel,
-                    podcastAdPolicy = podAd,
-                    podcastSpeed = null,
-                    globalWordMuting = globalWordMuting,
-                    globalFilters = globalFilters,
-                    globalAdPolicy = globalAdPolicy,
-                    globalSpeed = globalSpeed,
-                    globalWaitForFiltering = globalWait
-                )
-
-                val needsProtection = resolvedPolicy.isAnyProtectionActive || details.station.holdUntilClean
-                if (!needsProtection || autoMethod == DownloadAnalysisMethod.SKIP_ANALYSIS) continue
-                if (workerActive || !chargingNow) continue
-
-                // A lineup item from outside the prefetched origins (a continuation) is looked up singly.
-                val status = if (statusesById.containsKey(epId)) statusesById[epId] else autoMuteDao.getStatus(epId)
-                if (status?.badge == ReadinessBadge.READY.name ||
-                    status?.badge == ReadinessBadge.ANALYZING.name ||
-                    !status?.errorMessage.isNullOrBlank() ||
-                    EpisodeAnalysisWorker.isHeldByUserCancel(status)
-                ) {
-                    continue
-                }
-
-                runCatching {
-                    val feedTranscript = FeedTranscriptFetcher.fetchBestForAnalysis(item.bundle.episode)
-                    EpisodeAnalysisWorker.enqueueAnalyzeNow(
-                        context = appCtx,
-                        episodeId = epId,
-                        audioPath = localFile.absolutePath,
-                        actionMode = muteActionMode,
-                        episodeTitle = item.bundle.episode.title,
-                        feedTranscriptRaw = feedTranscript?.raw,
-                        feedTranscriptMime = feedTranscript?.mime ?: item.bundle.episode.transcriptType
-                    )
-                    scheduledCount++
-                }.onFailure { Log.w(TAG, "Pre-warm analysis enqueue failed for $epId", it) }
+        // Every station's next episode first, then every second one.
+        val inTurn = (0 until StationDownloads.MAX_EPISODES).flatMap { turn ->
+            plan.stations.mapNotNull { details ->
+                plan.shares[details.station.id]?.episodes?.getOrNull(turn)?.let { details to it }
             }
         }
+        for ((details, episode) in inTurn) {
+            val epId = episode.id
+            if (!processedEpisodeIds.add(epId)) continue
+            val bundle = plan.items[epId] ?: continue
+            if (bundle.download?.state == PodcastEpisodeDownloadState.DOWNLOADING.value) continue
 
+            if (!episode.saved) {
+                runCatching {
+                    DownloadManager.downloadEpisode(
+                        context = appCtx,
+                        db = db,
+                        episodeId = epId,
+                        auto = true,
+                        startedBy = DownloadStarter.station(details.station.id)
+                    )
+                    scheduledCount++
+                }.onFailure { Log.w(TAG, "Pre-warm download enqueue failed for $epId", it) }
+                continue
+            }
+
+            val origin = bundle.episode.origin
+            val resolvedPolicy = AudioPolicyResolver.resolve(
+                episodeId = epId,
+                episodeOverride = null,
+                activeStation = StationAudioProfile.fromStation(details.station),
+                podcastWordMuting = settingsRepository.hushCast.podcastWordMuting(origin).first(),
+                podcastProfanityLevel = HushCastPrefs.getPodcastProfanityLevel(appCtx, origin),
+                podcastAdPolicy = podcastAdPolicies[origin]?.policyMode?.let {
+                    runCatching { AdPolicyMode.valueOf(it) }.getOrNull()
+                },
+                podcastSpeed = null,
+                globalWordMuting = globalWordMuting,
+                globalFilters = globalFilters,
+                globalAdPolicy = globalAdPolicy,
+                globalSpeed = globalSpeed,
+                globalWaitForFiltering = globalWait
+            )
+            val needsProtection = resolvedPolicy.isAnyProtectionActive || details.station.holdUntilClean
+            if (!needsProtection || autoMethod == DownloadAnalysisMethod.SKIP_ANALYSIS) continue
+            val canFilterNow = if (workerActive) cloudAgain else chargingNow
+            if (!canFilterNow) continue
+
+            val status = autoMuteDao.getStatus(epId)
+            if (status?.badge == ReadinessBadge.READY.name ||
+                status?.badge == ReadinessBadge.ANALYZING.name ||
+                !status?.errorMessage.isNullOrBlank() ||
+                EpisodeAnalysisWorker.isHeldByUserCancel(status)
+            ) {
+                continue
+            }
+
+            if (cloudAgain) {
+                runCatching {
+                    DownloadManager.downloadEpisode(
+                        context = appCtx,
+                        db = db,
+                        episodeId = epId,
+                        auto = true,
+                        startedBy = DownloadStarter.station(details.station.id)
+                    )
+                    scheduledCount++
+                }.onFailure { Log.w(TAG, "Filtering a saved episode failed for $epId", it) }
+                continue
+            }
+
+            runCatching {
+                val feedTranscript = FeedTranscriptFetcher.fetchBestForAnalysis(bundle.episode)
+                EpisodeAnalysisWorker.enqueueAnalyzeNow(
+                    context = appCtx,
+                    episodeId = epId,
+                    audioPath = bundle.episode.craftDownloadFile(appCtx, createDir = false).absolutePath,
+                    actionMode = muteActionMode,
+                    episodeTitle = bundle.episode.title,
+                    feedTranscriptRaw = feedTranscript?.raw,
+                    feedTranscriptMime = feedTranscript?.mime ?: bundle.episode.transcriptType
+                )
+                scheduledCount++
+            }.onFailure { Log.w(TAG, "Pre-warm analysis enqueue failed for $epId", it) }
+        }
         return scheduledCount
     }
 
@@ -276,12 +373,10 @@ class StationPrewarmWorker(
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val db = app.hushpod.manager.DatabaseManager.build(applicationContext)
-        val stationId = inputData.getString(StationPrewarmScheduler.KEY_STATION_ID)
         val origin = inputData.getString(StationPrewarmScheduler.KEY_ORIGIN)
         StationPrewarmScheduler.prewarmAllStationsIfEligible(
             context = applicationContext,
             db = db,
-            onlyStationId = stationId,
             onlyForOrigin = origin
         )
         return Result.success()

@@ -85,6 +85,7 @@ class ModelDownloadWorker(
                     }
                 }
             }
+            runCatching { onFilesReady?.invoke(applicationContext) }
             Result.success()
         } catch (c: CancellationException) {
             throw c
@@ -130,6 +131,10 @@ class ModelDownloadWorker(
     }
 
     companion object {
+        /** Runs inside the worker once the files are there. */
+        @Volatile
+        var onFilesReady: (suspend (Context) -> Unit)? = null
+
         const val UNIQUE_NAME = "hushcast_model_download"
         const val CHANNEL_ID = "hushcast_model_downloads"
         const val NOTIFICATION_ID = 41010

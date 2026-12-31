@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="billing_cloud_title">HushPod Plus</string>
-    <string name="billing_cloud_subtitle">Listen on your computer, get episodes filtered fast without using your phone\'s battery, and pick any icon, theme or sound.</string>
+    <string name="billing_cloud_subtitle">Listen on your computer, get podcast episodes filtered fast without using your phone\'s battery, and pick any icon, theme or sound.</string>
     <string name="billing_plus_badge">Plus</string>
     <string name="billing_keep_free">Keep using the free version</string>
     <string name="appearance_app_icon_summary">%1$s</string>
@@ -21,7 +21,10 @@
     <string name="billing_compare_web_sync_plus">Included</string>
     <string name="billing_compare_battery">Battery &amp; storage</string>
     <string name="billing_compare_battery_free">520 MB download</string>
-    <string name="billing_compare_battery_plus">Nothing to download</string>
+    <string name="billing_compare_battery_plus">No download for podcasts</string>
+    <string name="billing_compare_books">Audiobooks</string>
+    <string name="billing_compare_books_free">Listen</string>
+    <string name="billing_compare_books_plus">Listen and read along</string>
     <string name="billing_compare_icons">App icons</string>
     <string name="billing_compare_icons_free">Basic</string>
     <string name="billing_compare_icons_plus">Every icon</string>
@@ -54,7 +57,7 @@
     <string name="billing_privacy_policy">Privacy Policy</string>
     <string name="billing_terms_of_service">Terms of Service</string>
     <string name="billing_auto_renew_disclosure">Subscriptions renew automatically each month unless cancelled at least 24 hours before the renewal date in Google Play Subscriptions. Top-up hours do not expire while your account is active.</string>
-    <string name="billing_auto_renew_disclosure_web">Subscriptions renew automatically each month unless cancelled before the renewal date in your billing portal. Top-up hours do not expire while your account is active.</string>
+    <string name="billing_auto_renew_disclosure_web">Subscriptions renew every month until you cancel. You can cancel at any time with Manage subscription. Top-up hours don\'t expire while your account is active.</string>
     <string name="billing_section_monthly">Monthly plans</string>
     <string name="billing_section_topup">Extra hours</string>
     <string name="billing_section_free">Or run it yourself</string>
@@ -69,7 +72,7 @@
     <string name="hushcast_reprocess_cloud_title">Filter again in HushPod Cloud?</string>
     <string name="hushcast_reprocess_cloud_body">This filters the episode again and uses cloud hours.</string>
     <string name="hushcast_reprocess_cloud_confirm">Filter again</string>
-    <string name="billing_pending_external">Complete checkout in your browser, then tap Restore purchases.</string>
+    <string name="billing_pending_external">Finish in your browser, then come back here.</string>
     <string name="billing_cancelled">Purchase cancelled.</string>
     <string name="billing_restored">Restored %1$s (%2$s left).</string>
     <string name="billing_no_active_sub">No active cloud subscription found.</string>
@@ -120,4 +123,11 @@
     <string name="billing_compare_hours">Cloud hours</string>
     <string name="billing_compare_hours_free">None</string>
     <string name="billing_compare_hours_plus">12 to 100 a month</string>
+    <string name="billing_trial_hours">The first %1$d days are free and include up to %2$d cloud hours. Your full monthly hours start with the first payment.</string>
+    <string name="billing_change_plan">Change plan</string>
+    <string name="billing_downgrade_booked">You\'ll move to %1$s on %2$s. Until then, nothing changes.</string>
+    <string name="billing_downgrade_booked_no_date">You\'ll move to %1$s when this month ends. Until then, nothing changes.</string>
+    <string name="billing_checking">Checking your purchase…</string>
+    <string name="billing_not_seen_yet">Nothing has come through yet. If you just paid, wait a minute, then tap Restore purchases.</string>
+    <string name="billing_manage_failed">Couldn\'t open the billing page. Try again.</string>
 </resources>

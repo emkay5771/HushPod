@@ -47,9 +47,10 @@ data class HushStationSharePayload(
     @SerialName("day_start_hour")
     val dayStartHour: Int = 0,
     // Added after v1 shipped (still format v1): older links omit them and import with these defaults,
-    // which match what an import created before (no downloads-only, keep the next 5 ready offline).
+    // which match what an import created before (no downloads-only, keep 5 hours ready offline).
     @SerialName("downloaded_only")
     val downloadedOnly: Boolean = false,
+    /** Hours. Older versions read it as a number of episodes. */
     @SerialName("keep_offline_count")
     val keepOfflineCount: Int? = DEFAULT_KEEP_OFFLINE_COUNT,
     val fallback: String = StationFallback.KEEP_PLAYING.dbValue,
@@ -61,7 +62,7 @@ data class HushStationSharePayload(
         const val FORMAT_HUSHSTATION = "hushstation"
         const val CURRENT_VERSION = 1
         const val DEFAULT_KEEP_OFFLINE_COUNT = 5
-        /** Largest "keep ready offline" count an import accepts (the editor offers 3, 5 and 10). */
+        /** Most "keep ready offline" hours an import accepts (the editor offers 3, 5 and 10). */
         const val MAX_KEEP_OFFLINE_COUNT = 10
     }
 }
@@ -159,7 +160,7 @@ object StationPortabilityManager {
      * Note: `<podcast:locked>` and `<itunes:block>` are standard public-feed tags and are NEVER treated as private.
      */
     fun isPrivatePodcast(podcast: PodcastModel): Boolean {
-        if (podcast.isPrivateFeed) return true
+        if (podcast.isPrivateFeed || app.hushpod.local.LocalAudio.isLocal(podcast.origin)) return true
         return isPrivateFeedUrl(podcast.fetchFeedUrl()) || isPrivateFeedUrl(podcast.origin)
     }
 
@@ -491,7 +492,8 @@ object StationPortabilityManager {
         stations: List<StationWithDetails>,
         excludePrivateFeeds: Boolean = true
     ): List<OpmlOutline> {
-        val eligiblePodcasts = if (excludePrivateFeeds) podcasts.filterNot { isPrivatePodcast(it) } else podcasts
+        val withFeeds = podcasts.filterNot { app.hushpod.local.LocalAudio.isLocal(it.origin) }
+        val eligiblePodcasts = if (excludePrivateFeeds) withFeeds.filterNot { isPrivatePodcast(it) } else withFeeds
         val eligibleByOrigin = eligiblePodcasts.associateBy { it.origin }
         val groupedOrigins = HashSet<String>()
         val stationOutlines = ArrayList<OpmlOutline>()

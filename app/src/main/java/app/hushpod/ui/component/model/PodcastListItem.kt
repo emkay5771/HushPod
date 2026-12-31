@@ -1,5 +1,6 @@
 package app.hushpod.ui.component.model
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -11,6 +12,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -21,6 +23,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.hushpod.R
 import app.hushpod.api.db.model.PodcastModel
+import app.hushpod.local.isLocal
+import app.hushpod.ui.local.LocalCoverMark
+import app.hushpod.ui.local.localShowNextLine
 import app.hushpod.ui.theme.Typography
 import coil3.compose.AsyncImage
 
@@ -48,15 +53,20 @@ fun PodcastListItem(
         colors = colors,
 
         leadingContent = {
-            app.hushpod.ui.dialog.ShimmerAsyncImage(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-                model = podcast.imageUrl,
-                contentScale = ContentScale.Crop,
-                contentDescription = stringResource(R.string.common_cover_image),
-                targetSizePx = 128
-            )
+            Box {
+                app.hushpod.ui.dialog.ShimmerAsyncImage(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(16.dp)),
+                    model = podcast.imageUrl,
+                    contentScale = ContentScale.Crop,
+                    contentDescription = stringResource(R.string.common_cover_image),
+                    targetSizePx = 128
+                )
+                if (podcast.isLocal) {
+                    LocalCoverMark(podcast.origin, Modifier.align(Alignment.BottomStart))
+                }
+            }
         },
         supportingContent = {
             val parsedDesc = androidx.compose.runtime.remember(podcast.origin, podcast.description) {
@@ -64,7 +74,11 @@ fun PodcastListItem(
                     htmlString = podcast.description.replace("\n", "<br>")
                 )
             }
-            Text(
+            if (podcast.isLocal) Text(
+                text = localShowNextLine(podcast.origin),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            ) else Text(
                 text = parsedDesc,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -9,7 +9,8 @@
     <string name="web_sync_paste_message">Kopiere den Code unter %1$s und füge ihn hier ein.</string>
     <string name="plus_launch_message">Das Filtern auf deinem Handy bleibt immer kostenlos. Mit Plus kommt noch mehr dazu:</string>
     <string name="plus_launch_listen">Am Computer weiterhören, wo du aufgehört hast</string>
-    <string name="plus_launch_cloud">Folgen werden schnell gefiltert, ohne den Akku deines Handys zu belasten</string>
+    <string name="plus_launch_read">Lies bei deinen Hörbüchern mit</string>
+    <string name="plus_launch_cloud">Podcast-Folgen werden schnell gefiltert, ohne den Akku deines Handys zu belasten</string>
     <string name="plus_launch_looks">Jedes Symbol und Design, auch selbst erstellte Designs</string>
     <string name="plus_launch_sounds">Mehr Töne für stummgeschaltete Wörter und übersprungene Werbung</string>
     <string name="listen_offer_message">Das gehört zu deinem Tarif. Öffne %1$s auf deinem Computer und scanne den angezeigten Code. Deine Podcasts und dein Fortschritt sind gleich dabei.</string>

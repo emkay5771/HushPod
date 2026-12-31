@@ -28,6 +28,7 @@ import androidx.media3.session.SessionCommand
 import androidx.room.withTransaction
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.HushCastAudioProcessorChain
+import app.hushpod.automute.dsp.MuteTimingAudioSink
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.storage.loadResolvedMuteWindows
 import app.hushpod.automute.storage.loadResolvedMuteWindowsByEpisode
@@ -230,13 +231,14 @@ class PlaybackService : MediaLibraryService() {
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean
             ): AudioSink {
-                return DefaultAudioSink.Builder(context)
+                val sink = DefaultAudioSink.Builder(context)
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .setAudioProcessorChain(
                         HushCastAudioProcessorChain(HushCastEngineBridge.autoMuteProcessor)
                     )
                     .build()
+                return MuteTimingAudioSink(sink, HushCastEngineBridge.autoMuteProcessor)
             }
         }
 
@@ -352,6 +354,12 @@ class PlaybackService : MediaLibraryService() {
                 } else {
                     flowOf(null)
                 }
+                val folderShowFlow = if (app.hushpod.local.LocalAudio.isLocal(origin)) db.localAudio().observeShow(origin!!) else flowOf(null)
+                val ownWordsFlow = if (app.hushpod.local.LocalAudio.isLocal(origin)) {
+                    autoMuteDb.dao().observeRules().map { rules -> rules.any { it.enabled } }.distinctUntilChanged()
+                } else {
+                    flowOf(false)
+                }
                 val prefsGroup = combine(
                     settingsRepository.behavior.playerPlaybackSpeed,
                     settingsRepository.hushCast.wordMutingEnabled,
@@ -369,7 +377,7 @@ class PlaybackService : MediaLibraryService() {
                 ) { pSpeed, pWord, pLevel, pAdEntity ->
                     listOf<Any?>(pSpeed, pWord, pLevel, pAdEntity)
                 }
-                combine(stationFlow, podGroup, prefsGroup) { stationDetails, podVals, prefVals ->
+                combine(stationFlow, podGroup, prefsGroup, folderShowFlow, ownWordsFlow) { stationDetails, podVals, prefVals, folderShow, ownWords ->
                     val podSpeed = podVals[0] as Float
                     val podWord = podVals[1] as Boolean?
                     val podLevel = podVals[2] as app.hushpod.automute.matcher.ProfanityLevel?
@@ -382,10 +390,11 @@ class PlaybackService : MediaLibraryService() {
                     val globalAd = prefVals[2] as AdPolicyMode
                     val globalFilters = prefVals[3] as app.hushpod.automute.matcher.FilterSettings
                     val globalWait = prefVals[4] as Boolean
+                    val stationProfile = stationDetails?.station?.let { app.hushpod.scanner.StationAudioProfile.fromStation(it) }
                     app.hushpod.scanner.AudioPolicyResolver.resolve(
                         episodeId = epId,
                         episodeOverride = epOverride,
-                        activeStation = stationDetails?.station?.let { app.hushpod.scanner.StationAudioProfile.fromStation(it) },
+                        activeStation = stationProfile,
                         podcastWordMuting = podWord,
                         podcastProfanityLevel = podLevel,
                         podcastAdPolicy = podAd,
@@ -395,7 +404,19 @@ class PlaybackService : MediaLibraryService() {
                         globalAdPolicy = globalAd,
                         globalSpeed = globalSpeed,
                         globalWaitForFiltering = globalWait
-                    )
+                    ).let {
+                        if (!app.hushpod.local.LocalAudio.isLocal(origin)) {
+                            it
+                        } else {
+                            it.forFolderFile(
+                                bleeps = folderShow?.bleep == true,
+                                original = epOverride?.episodeId == epId && epOverride?.wordMutingEnabled == false,
+                                stationIsOriginal = stationProfile?.isOriginalAudioPreset == true,
+                                globalFilters = globalFilters,
+                                hasOwnWords = ownWords
+                            )
+                        }
+                    }
                 }
             }.collect { policy ->
                 HushCastEngineBridge.publishResolvedAudioPolicy(policy)
@@ -674,6 +695,8 @@ class PlaybackService : MediaLibraryService() {
     private var loadHushCastJob: Job? = null
     @Volatile
     private var swappingToLocalEpisodeId: String? = null
+    /** Web Sync is changing the paused episode. Nobody listened to it just now, so it isn't saved as if they had. */
+    private var swappingForWebSync = false
     private val activeEpisodeIdFlow = MutableStateFlow<String?>(null)
 
     /** The playing item, for the speed observer (I7).  A new episode re-applies its speed. */
@@ -738,7 +761,7 @@ class PlaybackService : MediaLibraryService() {
         val globalSpeed = settingsRepository.behavior.playerPlaybackSpeed.firstOrNull() ?: 1f
         val globalWait = app.hushpod.automute.engine.HushCastPrefs.isWaitForFilteringBeforePlay(this)
 
-        return app.hushpod.scanner.AudioPolicyResolver.resolve(
+        val resolved = app.hushpod.scanner.AudioPolicyResolver.resolve(
             episodeId = episodeId,
             episodeOverride = HushCastEngineBridge.episodeAudioOverrideFlow.value,
             activeStation = stationProfile,
@@ -752,6 +775,39 @@ class PlaybackService : MediaLibraryService() {
             globalSpeed = globalSpeed,
             globalWaitForFiltering = globalWait
         )
+        if (!app.hushpod.local.LocalAudio.isLocal(origin)) return resolved
+        val override = HushCastEngineBridge.episodeAudioOverrideFlow.value
+        return resolved.forFolderFile(
+            bleeps = db.localAudio().getShow(origin)?.bleep == true,
+            original = override?.episodeId == episodeId && override.wordMutingEnabled == false,
+            stationIsOriginal = stationProfile?.isOriginalAudioPreset == true,
+            globalFilters = globalFilters,
+            hasOwnWords = autoMuteDb.dao().getEnabledRules().isNotEmpty()
+        )
+    }
+
+    /**
+     * Up Next ran out while an audiobook (or other folder show) was being listened to: goes on with its next part.
+     * @return false when there's no such book, or nothing left in it.
+     */
+    private suspend fun playNextPartOfBook(endedEpisodeId: String?, play: Boolean): Boolean {
+        val next = withContext(Dispatchers.IO) {
+            app.hushpod.local.BookPlace.next(
+                db = db,
+                placeEpisodeId = PlaybackStatePrefs.loadBookPlace(this@PlaybackService),
+                playingId = endedEpisodeId,
+                queuedIds = emptyList()
+            )
+        } ?: return false
+        val p = mediaSession?.player ?: return false
+        // Something was started or queued while that ran.
+        if (p.mediaItemCount > 1 || p.currentMediaItem?.getEpisodeId() != endedEpisodeId) return false
+        PlaybackStatePrefs.saveBookPlace(this, next.episode.id)
+        val startMs = (next.playState?.takeIf { !it.played }?.state ?: 0) * 1000L
+        p.setMediaItem(next.episode.createMediaItem(this, next.playState), startMs)
+        p.prepare()
+        p.playWhenReady = play
+        return true
     }
 
     private var prepareChannelJob: Job? = null
@@ -784,6 +840,28 @@ class PlaybackService : MediaLibraryService() {
                     val protectionActive = policy.wordMutingEnabled || policy.adPolicy != AdPolicyMode.OFF
                     app.hushpod.manager.PlaybackAutoPrepare.prepare(this@PlaybackService, db, bundle, protectionActive)
                 }.onFailure { android.util.Log.w("HushCastTune", "Couldn't prepare $id for the channel", it) }
+            }
+        }
+    }
+
+    /**
+     * An episode Web Sync put in the player is downloaded and filtered like any other, but only once it's
+     * played here or comes next while something plays: showing up after listening in a browser shouldn't use
+     * cloud hours or mobile data.
+     */
+    private fun preparePickedUpEpisodes() {
+        val player = mediaSession?.player ?: return
+        val next = player.nextMediaItemIndex.takeIf { it != androidx.media3.common.C.INDEX_UNSET }?.let(player::getMediaItemAt)
+        val ids = listOfNotNull(player.currentMediaItem, next).mapNotNull { it.getEpisodeId() }
+            .filter { PlaybackStatePrefs.takePickedUpEpisodeId(this, it) }
+        if (ids.isEmpty()) return
+        scope.launch(Dispatchers.IO) {
+            for (id in ids) {
+                runCatching {
+                    val bundle = db.podcastEpisodes().getSyncNullable(id) ?: return@runCatching
+                    val policy = resolveCurrentAudioPolicy(id, bundle.episode.origin)
+                    app.hushpod.manager.PlaybackAutoPrepare.prepare(this@PlaybackService, db, bundle, policy.isAnyProtectionActive)
+                }.onFailure { android.util.Log.w("WebSync", "Couldn't prepare $id", it) }
             }
         }
     }
@@ -1186,7 +1264,7 @@ class PlaybackService : MediaLibraryService() {
 
         val state = (currentPosition / 1000).toInt()
         val remainingSeconds = (duration / 1000) - (currentPosition / 1000)
-        val isPlayed = remainingSeconds < 90
+        val isPlayed = remainingSeconds * 1000L < app.hushpod.local.LocalAudio.nearEndMs(origin)
 
         scope.launch(Dispatchers.IO) {
             db.withTransaction {
@@ -1285,6 +1363,69 @@ class PlaybackService : MediaLibraryService() {
             if (p.currentMediaItem?.getEpisodeId() != episodeId) return@withContext true
             if (p.playWhenReady) return@withContext false
             p.seekTo(positionMs)
+            true
+        }
+
+        // An episode that has ended still has playWhenReady on.
+        private fun Player.isInUse(): Boolean =
+            (playWhenReady && (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING)) ||
+                HushCastEngineBridge.waitingForFilteringEpisodeId.value != null || swappingToLocalEpisodeId != null
+
+        override suspend fun isBusy(): Boolean = withContext(Dispatchers.Main) { mediaSession?.player?.isInUse() == true }
+
+        override suspend fun swapPaused(
+            expected: String,
+            next: MediaItem?,
+            positionMs: Long,
+            keep: ((positionMs: Long) -> MediaItem)?
+        ): Long? = withContext(Dispatchers.Main) {
+            val (p, _) = upNext() ?: return@withContext null
+            if (p.currentMediaItem?.getEpisodeId() != expected || p.isInUse()) return@withContext null
+            val leftAtMs = p.currentPosition
+            swappingForWebSync = true
+            try {
+                swap(p, next, positionMs, keep?.invoke(leftAtMs))
+            } finally {
+                swappingForWebSync = false
+            }
+            leftAtMs
+        }
+
+        private fun swap(p: Player, next: MediaItem?, positionMs: Long, keep: MediaItem?) {
+            p.pause() // or an episode that has ended would make the next one start by itself
+            val nextId = next?.getEpisodeId()
+            for (i in p.mediaItemCount - 1 downTo 0) {
+                if (nextId != null && i != p.currentMediaItemIndex && p.getMediaItemAt(i).getEpisodeId() == nextId) p.removeMediaItem(i)
+            }
+            val at = p.currentMediaItemIndex
+            when {
+                next == null && at + 1 < p.mediaItemCount -> {
+                    p.seekToNextMediaItem()
+                    p.removeMediaItem(at)
+                }
+                next == null -> {
+                    p.stop()
+                    p.clearMediaItems()
+                }
+                keep != null -> {
+                    p.addMediaItem(at, next)
+                    p.seekTo(at, positionMs)
+                    p.replaceMediaItem(at + 1, keep) // this one knows where it was left
+                }
+                else -> {
+                    p.replaceMediaItem(at, next)
+                    p.seekTo(at, positionMs)
+                }
+            }
+            if (p.mediaItemCount > 0 && p.playbackState == Player.STATE_IDLE) p.prepare()
+        }
+
+        override suspend fun loadIfEmpty(items: List<MediaItem>, positionMs: Long): Boolean = withContext(Dispatchers.Main) {
+            val p = mediaSession?.player ?: return@withContext false
+            if (p.mediaItemCount > 0 || !PlaybackStatePrefs.isUpNextActive(this@PlaybackService)) return@withContext false
+            p.pause()
+            p.setMediaItems(items, 0, positionMs)
+            p.prepare()
             true
         }
     }
@@ -1655,6 +1796,7 @@ class PlaybackService : MediaLibraryService() {
                 }
                 parsed is ActivePlaybackSource.Station || parsed is ActivePlaybackSource.Playlist ->
                     tuneToSource(parsed.raw, autoPlay = token.wasPlaying, skipSaveOutgoing = true)
+                playNextPartOfBook(epId, play = token.wasPlaying) -> Unit
                 else -> {
                     p.stop()
                     p.clearMediaItems()
@@ -1855,6 +1997,12 @@ class PlaybackService : MediaLibraryService() {
 
         PlaybackStatePrefs.saveLastPlayingEpisodeId(this, episodeId)
         val parsedSource = PlaybackStatePrefs.loadParsedActiveSource(this)
+        // A part that came up in Up Next starts the book's place when there is none, and never moves it.
+        if (parsedSource is ActivePlaybackSource.UpNext && app.hushpod.local.LocalAudio.isLocal(episodeId) &&
+            PlaybackStatePrefs.loadBookPlace(this) == null
+        ) {
+            PlaybackStatePrefs.saveBookPlace(this, episodeId)
+        }
         if (parsedSource is ActivePlaybackSource.Station) {
             scope.launch(Dispatchers.IO) {
                 db.stations().setResumeEpisodeId(parsedSource.stationId, episodeId)
@@ -1924,6 +2072,7 @@ class PlaybackService : MediaLibraryService() {
         HushCastEngineBridge.waitingForFilteringErrorFlow.value = null
         HushCastEngineBridge.waitingForWifiFlow.value = false
         HushCastEngineBridge.checkedAudioCeilingMs = -1L
+        app.hushpod.local.LocalFilter.dismissHeld()
     }
 
     /**
@@ -1935,29 +2084,41 @@ class PlaybackService : MediaLibraryService() {
      *    when 0 candidates are ready.
      * 4. Errors: under strict station `hold_until_clean`, errors NEVER play unchecked audio.
      */
-    private fun maybeHoldPlaybackForFiltering(episodeId: String?, positionMs: Long) {
+    private fun maybeHoldPlaybackForFiltering(
+        episodeId: String?,
+        positionMs: Long,
+        /** Stopped a moment ago to get here, so it goes on by itself as soon as it can. */
+        alreadyPaused: Boolean = false,
+        skippedAhead: Boolean = false
+    ) {
         if (episodeId.isNullOrBlank()) return
         val player = mediaSession?.player ?: return
-        if (!player.playWhenReady) return
+        if (!player.playWhenReady && !alreadyPaused) return
+        fun goOn() {
+            if (alreadyPaused && currentPlayerEpisodeId == episodeId) player.play()
+        }
 
         filteringWaitJob?.cancel()
         filteringWaitJob = scope.launch {
             val origin = player.currentMediaItem?.getOrigin().orEmpty()
             val policy = withContext(Dispatchers.IO) { resolveCurrentAudioPolicy(episodeId, origin) }
             val parsedSource = PlaybackStatePrefs.loadParsedActiveSource(this@PlaybackService)
-            val isStrictStationHold = parsedSource is ActivePlaybackSource.Station && policy.holdUntilClean
+            val isFolderFile = app.hushpod.local.LocalAudio.isLocal(episodeId)
+            // A book that's bleeped always waits for its words, but only a station set to wait moves on to another show.
+            val isStrictStationHold = parsedSource is ActivePlaybackSource.Station && policy.holdUntilClean &&
+                (!isFolderFile || withContext(Dispatchers.IO) {
+                    db.stations().getStationSync(parsedSource.stationId)?.station?.holdUntilClean == true
+                })
 
-            if (!policy.holdUntilClean) {
+            if (!policy.holdUntilClean || !policy.isAnyProtectionActive) {
                 HushCastEngineBridge.checkedAudioCeilingMs = -1L
                 HushCastEngineBridge.waitingForFilteringEpisodeId.value = null
                 HushCastEngineBridge.waitingForFilteringErrorFlow.value = null
+                goOn()
                 return@launch
             }
-            if (!policy.isAnyProtectionActive) {
-                HushCastEngineBridge.checkedAudioCeilingMs = -1L
-                HushCastEngineBridge.waitingForFilteringEpisodeId.value = null
-                HushCastEngineBridge.waitingForFilteringErrorFlow.value = null
-                return@launch
+            if (isFolderFile) withContext(Dispatchers.IO) {
+                app.hushpod.local.LocalFilter.restoreProgress(this@PlaybackService, episodeId)
             }
 
             val wordProt = policy.wordMutingEnabled
@@ -1973,6 +2134,7 @@ class PlaybackService : MediaLibraryService() {
                 HushCastEngineBridge.checkedAudioCeilingMs = -1L
                 HushCastEngineBridge.waitingForFilteringEpisodeId.value = null
                 HushCastEngineBridge.waitingForFilteringErrorFlow.value = null
+                goOn()
                 return@launch
             }
 
@@ -1990,6 +2152,7 @@ class PlaybackService : MediaLibraryService() {
                 } else {
                     HushCastEngineBridge.checkedAudioCeilingMs = -1L
                 }
+                goOn()
                 return@launch
             }
 
@@ -2014,7 +2177,7 @@ class PlaybackService : MediaLibraryService() {
                         if (!st?.errorMessage.isNullOrBlank()) return@firstOrNull false
                         val badge = st?.badge?.let { runCatching { app.hushpod.automute.dsp.ReadinessBadge.valueOf(it) }.getOrNull() }
                             ?: app.hushpod.automute.dsp.ReadinessBadge.NOT_PROCESSED
-                        if (sponsorProt) {
+                        if (sponsorProt && !app.hushpod.local.LocalAudio.isLocal(nextId)) {
                             badge == app.hushpod.automute.dsp.ReadinessBadge.READY
                         } else {
                             badge == app.hushpod.automute.dsp.ReadinessBadge.READY ||
@@ -2048,13 +2211,22 @@ class PlaybackService : MediaLibraryService() {
                     )
                 }
             }
-            pausingForFiltering = true
+            val heldSinceMs = android.os.SystemClock.elapsedRealtime()
             HushCastEngineBridge.checkedAudioCeilingMs = processedNow.coerceAtLeast(0L)
-            player.pause()
+            if (player.playWhenReady) {
+                pausingForFiltering = true
+                player.pause()
+            }
             HushCastEngineBridge.waitingForFilteringEpisodeId.value = episodeId
-            HushCastEngineBridge.waitingForFilteringErrorFlow.value = app.hushpod.ui.hushcast.filterErrorText(this@PlaybackService, status)
-            // Say so when the check can't start because the download waits for Wi-Fi.
-            HushCastEngineBridge.waitingForWifiFlow.value = withContext(Dispatchers.IO) { isDownloadWaitingForWifi(episodeId) }
+            if (isFolderFile) {
+                // A book says what's wrong in a question of its own, and has nothing to download.
+                app.hushpod.local.LocalFilter.onHeld(this@PlaybackService, episodeId, positionMs, skippedAhead)
+                    ?.let { carCommands?.showHeld(app.hushpod.local.HeldNotice.title(this@PlaybackService, it)) }
+            } else {
+                HushCastEngineBridge.waitingForFilteringErrorFlow.value = app.hushpod.ui.hushcast.filterErrorText(this@PlaybackService, status)
+                // Say so when the check can't start because the download waits for Wi-Fi.
+                HushCastEngineBridge.waitingForWifiFlow.value = withContext(Dispatchers.IO) { isDownloadWaitingForWifi(episodeId) }
+            }
 
             // Part 4: Under hold_until_clean, an error NEVER unlocks unchecked playback (stays paused).
             // On a station, a LATER episode that becomes ready while we wait plays instead ("plays the next
@@ -2067,7 +2239,7 @@ class PlaybackService : MediaLibraryService() {
             ) { st, processedMap, allStatuses ->
                 val badge = st?.badge
                 val errMsg = app.hushpod.ui.hushcast.filterErrorText(this@PlaybackService, st)
-                HushCastEngineBridge.waitingForFilteringErrorFlow.value = errMsg
+                if (!isFolderFile) HushCastEngineBridge.waitingForFilteringErrorFlow.value = errMsg
                 val err = errMsg != null
                 val procMs = processedMap[episodeId] ?: 0L
                 val fullyCleared = badge == app.hushpod.automute.dsp.ReadinessBadge.READY.name ||
@@ -2086,7 +2258,7 @@ class PlaybackService : MediaLibraryService() {
                         val ns = allStatuses[nextId]
                         if (!ns?.errorMessage.isNullOrBlank()) return@firstOrNull false
                         val nb = ns?.badge
-                        if (sponsorProt) {
+                        if (sponsorProt && !app.hushpod.local.LocalAudio.isLocal(nextId)) {
                             nb == app.hushpod.automute.dsp.ReadinessBadge.READY.name
                         } else {
                             nb == app.hushpod.automute.dsp.ReadinessBadge.READY.name ||
@@ -2101,9 +2273,13 @@ class PlaybackService : MediaLibraryService() {
             HushCastEngineBridge.waitingForFilteringEpisodeId.value = null
             HushCastEngineBridge.waitingForFilteringErrorFlow.value = null
             HushCastEngineBridge.waitingForWifiFlow.value = false
+            app.hushpod.local.LocalFilter.dismissHeld()
             if (currentPlayerEpisodeId == episodeId) {
                 val jump = jumpToIdx
-                if (jump != null && jump < player.mediaItemCount) {
+                val waitedMs = android.os.SystemClock.elapsedRealtime() - heldSinceMs
+                if (!playsOnAfterWaiting(waitedMs, isFolderFile = isFolderFile, wasPlaying = alreadyPaused)) {
+                    // Ready now, for whenever the listener presses play.
+                } else if (jump != null && jump < player.mediaItemCount) {
                     val curIdx = player.currentMediaItemIndex.coerceAtLeast(0)
                     player.moveMediaItem(jump, curIdx)
                     player.seekToDefaultPosition(curIdx)
@@ -2112,6 +2288,24 @@ class PlaybackService : MediaLibraryService() {
                 } else {
                     startCheckedBoundaryMonitor(episodeId)
                     player.play()
+                }
+            }
+        }
+    }
+
+    /** Bleeping turned on while a part plays: it goes on as recorded, and bleeps start once they're a minute ahead. */
+    private fun watchPartUntilFiltered() {
+        scope.launch {
+            combine(
+                app.hushpod.local.LocalFilter.originalUntilReady.flatMapLatest { id ->
+                    if (id == null) flowOf(null) else autoMuteDb.dao().observeStatus(id).map { id to it?.badge }
+                },
+                app.hushpod.automute.pipeline.AutoMuteAnalyzer.processedUpToMsByEpisode
+            ) { part, filtered -> part to filtered }.collect { (part, filtered) ->
+                val (id, badge) = part ?: return@collect
+                val position = mediaSession?.player?.takeIf { currentPlayerEpisodeId == id }?.currentPosition ?: return@collect
+                if (badge == app.hushpod.automute.dsp.ReadinessBadge.WORD_MUTE_READY.name || (filtered[id] ?: 0L) > position + 60_000L) {
+                    app.hushpod.local.LocalFilter.wordsCaughtUp(id)
                 }
             }
         }
@@ -2152,7 +2346,7 @@ class PlaybackService : MediaLibraryService() {
                     pausingForFiltering = true
                     p.pause()
                     HushCastEngineBridge.waitingForFilteringEpisodeId.value = episodeId
-                    maybeHoldPlaybackForFiltering(episodeId, p.currentPosition)
+                    maybeHoldPlaybackForFiltering(episodeId, p.currentPosition, alreadyPaused = true)
                     break
                 }
                 kotlinx.coroutines.delay(500L)
@@ -2160,12 +2354,30 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** A book can be skipped to anywhere, also past what's filtered, where it stops and asks. */
+    private fun onSeekInBook(position: Player.PositionInfo) {
+        val player = mediaSession?.player ?: return
+        val episodeId = position.mediaItem?.getEpisodeId() ?: return
+        if (!app.hushpod.local.LocalAudio.isLocal(episodeId) || episodeId != currentPlayerEpisodeId) return
+        val ceiling = HushCastEngineBridge.checkedAudioCeilingMs
+        val waiting = HushCastEngineBridge.waitingForFilteringEpisodeId.value == episodeId
+        val past = ceiling >= 0L && position.positionMs + 5_000L > ceiling
+        if (!waiting && !(past && player.playWhenReady)) return
+        if (player.playWhenReady) {
+            pausingForFiltering = true
+            player.pause()
+        }
+        maybeHoldPlaybackForFiltering(episodeId, position.positionMs, alreadyPaused = true, skippedAhead = past)
+    }
+
     private fun registerPlayStateListener() {
+        watchPartUntilFiltered()
         mediaSession?.player?.addListener(object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (playWhenReady) {
                     pausingForFiltering = false
                     val p = mediaSession?.player
+                    preparePickedUpEpisodes()
                     maybeHoldPlaybackForFiltering(p?.currentMediaItem?.getEpisodeId(), p?.currentPosition ?: 0L)
                 } else if (pausingForFiltering) {
                     pausingForFiltering = false
@@ -2187,12 +2399,14 @@ class PlaybackService : MediaLibraryService() {
                 if (!isLocalSwap) {
                     HushCastEngineBridge.clearPendingUndo()
                     speedItemKey.value = SpeedItemKey(mediaItem?.getOrigin(), epId)
+                    app.hushpod.local.LocalFilter.onPlaying(this@PlaybackService, epId, mediaSession?.player?.isPlaying == true)
                     onEpisodeStarted(mediaItem)
                     if (mediaSession?.player?.isPlaying == true) rememberPlayedNow()
                 }
                 mediaSession?.let { session ->
                     onUpdateNotification(session, session.player.playWhenReady)
                     if (session.player.playWhenReady) {
+                        preparePickedUpEpisodes()
                         maybeHoldPlaybackForFiltering(epId, session.player.currentPosition)
                     }
                 }
@@ -2214,7 +2428,7 @@ class PlaybackService : MediaLibraryService() {
                 val isLocalSwap = swappingToLocalEpisodeId != null &&
                     prevItem?.getEpisodeId() == swappingToLocalEpisodeId &&
                     newPosition.mediaItem?.getEpisodeId() == swappingToLocalEpisodeId
-                if (!isLocalSwap && prevItem != null && prevItem != newPosition.mediaItem) {
+                if (!isLocalSwap && !swappingForWebSync && prevItem != null && prevItem != newPosition.mediaItem) {
                     val prevOrigin = prevItem.getOrigin()
                     val prevEpisodeId = prevItem.getEpisodeId()
                     val prevAudioUrl = prevItem.getAudioUrl()
@@ -2250,6 +2464,7 @@ class PlaybackService : MediaLibraryService() {
                 ) {
                     checkActiveSkipsNow()
                 }
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) onSeekInBook(newPosition)
                 super.onPositionDiscontinuity(oldPosition, newPosition, reason)
             }
 
@@ -2317,6 +2532,8 @@ class PlaybackService : MediaLibraryService() {
                                     p.clearMediaItems()
                                 }
                             }
+                        } else if (!sleepTimerEndOfEpisode && activeParsed is ActivePlaybackSource.UpNext) {
+                            playNextPartOfBook(endedEpisodeId, play = true)
                         }
                     }
                     syncIfEnabled()
@@ -2327,6 +2544,7 @@ class PlaybackService : MediaLibraryService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 // S11: on-device analysis runs on half the threads while audio plays.
                 app.hushpod.automute.engine.AnalysisThrottle.playbackActive = isPlaying
+                app.hushpod.local.LocalFilter.onPlaying(this@PlaybackService, currentPlayerEpisodeId, isPlaying)
                 rememberPlayedNow()
                 if (isPlaying) {
                     val mediaId = exoPlayer.currentMediaItem?.mediaId
@@ -2380,8 +2598,14 @@ class PlaybackService : MediaLibraryService() {
             override fun onPlayerError(error: PlaybackException) {
                 android.util.Log.e("PlaybackService", "Player error: ${error.errorCodeName} (${error.message})", error)
                 updatePlayStateHandler.removeCallbacks(updatePlayStateRunnable)
-                val isLocalFile = mediaSession?.player?.currentMediaItem?.localConfiguration?.uri?.scheme == "file"
+                val isLocalFile = mediaSession?.player?.currentMediaItem?.localConfiguration?.uri?.scheme in setOf("file", "content")
                 carCommands?.onPlayerError(error, isLocalFile)
+                // Its folder may be gone: looking marks the show, and its page then offers to choose the folder again.
+                getEpisodeId()?.takeIf { app.hushpod.local.LocalAudio.isLocal(it) }?.let { id ->
+                    scope.launch(Dispatchers.IO) {
+                        app.hushpod.local.LocalAudioManager(this@PlaybackService, db).refresh(id.substringBeforeLast(':'))
+                    }
+                }
                 super.onPlayerError(error)
             }
 

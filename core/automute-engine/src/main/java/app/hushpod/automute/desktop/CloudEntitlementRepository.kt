@@ -128,14 +128,25 @@ data class StripeCheckoutResponse(
 )
 
 @Serializable
+data class StripePortalResponse(
+    val portalUrl: String
+)
+
+@Serializable
+private data class CloudErrorBody(val message: String? = null)
+
+@Serializable
 data class DeleteAccountResponse(
     val deleted: Boolean = false
 )
 
-class CloudApiException(
+open class CloudApiException(
     val statusCode: Int,
     message: String
 ) : IllegalStateException(message)
+
+/** The account wasn't deleted, because its plan would have kept charging. */
+class PlanNotCanceledException(statusCode: Int) : CloudApiException(statusCode, "The plan couldn't be canceled")
 
 interface CloudAuthStore {
     fun getBaseUrl(): String
@@ -394,7 +405,7 @@ class CloudEntitlementRepository(
         val body = json.encodeToString(PlayVerifyRequest(purchaseToken = purchaseToken, productId = productId))
         val resp = executeAuthenticated("POST", "/v1/billing/play/verify", jsonBody = body)
         if (resp.code !in 200..299) {
-            throw CloudApiException(resp.code, "Play purchase verification failed (HTTP ${resp.code}): ${resp.body}")
+            throw billingError(resp, "Play purchase verification failed")
         }
         val dto = json.decodeFromString<EntitlementResponseDto>(resp.body)
         val fresh = dto.toState(clockEpochSec())
@@ -406,15 +417,29 @@ class CloudEntitlementRepository(
         val body = json.encodeToString(StripeCheckoutRequest(planId = planId))
         val resp = executeAuthenticated("POST", "/v1/billing/stripe/checkout", jsonBody = body)
         if (resp.code !in 200..299) {
-            throw CloudApiException(resp.code, "Stripe checkout failed (HTTP ${resp.code}): ${resp.body}")
+            throw billingError(resp, "Stripe checkout failed")
         }
         val parsed = json.decodeFromString<StripeCheckoutResponse>(resp.body)
         parsed.checkoutUrl
     }
 
+    /** Stripe's page for changing or canceling the plan. The link only works for a short time. */
+    suspend fun createStripePortalUrl(): Result<String> = runCatchingCancellable {
+        val resp = executeAuthenticated("POST", "/v1/billing/stripe/portal", jsonBody = "{}")
+        if (resp.code !in 200..299) throw billingError(resp, "Billing page failed")
+        json.decodeFromString<StripePortalResponse>(resp.body).portalUrl
+    }
+
+    /** Shows the server's own sentence, which is written for people, when it sent one. */
+    private fun billingError(resp: CloudHttpTransport.HttpResponse, what: String): CloudApiException {
+        val message = runCatching { json.decodeFromString<CloudErrorBody>(resp.body).message }.getOrNull()
+        return CloudApiException(resp.code, message?.takeIf { it.isNotBlank() } ?: "$what (HTTP ${resp.code})")
+    }
+
     suspend fun deleteCloudAccount(): Result<Unit> = runCatchingCancellable {
         val resp = executeAuthenticated("DELETE", "/v1/me")
         if (resp.code !in 200..299) {
+            if (resp.body.contains("PLAN_NOT_CANCELED")) throw PlanNotCanceledException(resp.code)
             throw CloudApiException(resp.code, "Account deletion failed (HTTP ${resp.code}): ${resp.body}")
         }
         store.clearAuth()

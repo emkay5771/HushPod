@@ -380,6 +380,7 @@
     <string name="web_sync_error_connection">HushPod Cloud\'a ulaşılamadı. Yeniden deneyin.</string>
     <string name="web_sync_error_plan">Bağlı cihazlar için etkin bir plan veya deneme gerekir.</string>
     <string name="web_sync_error_key_unreadable">Bu telefon kayıtlı hesap anahtarını okuyamıyor. Yeniden girmek için kurtarma anahtarınızı kullanın.</string>
+    <string name="web_sync_picked_up">Kaldığınız yerden devam</string>
     <string name="web_sync_error_code">Bu bir HushPod tarayıcı kodu değil.</string>
     <string name="web_sync_error_code_expired">Bu kodun süresi doldu. Tarayıcınızda sayfayı yenileyip yeniden tarayın.</string>
     <string name="web_sync_error_scanner">Tarayıcı bu telefonda kullanılamıyor. Bunun yerine kodu yapıştırın.</string>

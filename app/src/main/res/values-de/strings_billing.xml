@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="billing_cloud_title">HushPod Cloud</string>
-    <string name="billing_cloud_subtitle">Höre am Computer, lass Folgen schnell filtern, ohne den Handyakku zu belasten, und wähle jedes Symbol, jedes Design und jeden Ton.</string>
+    <string name="billing_cloud_subtitle">Höre am Computer, lass Podcast-Folgen schnell filtern, ohne den Handyakku zu belasten, und wähle jedes Symbol, jedes Design und jeden Ton.</string>
     <string name="billing_selected">Ausgewählt</string>
     <string name="billing_current_badge">Aktuell</string>
     <string name="billing_grace_suffix"> (Kulanzfrist)</string>
@@ -28,7 +28,7 @@
     <string name="billing_auto_renew_disclosure">Abos verlängern sich monatlich automatisch, sofern sie nicht mindestens 24 Stunden vor dem Verlängerungsdatum in Google Play gekündigt werden. Zusatzstunden verfallen nicht, solange dein Konto aktiv ist.</string>
     <string name="billing_no_activity">Der Kauf ließ sich nicht öffnen. Versuche es noch einmal.</string>
     <string name="billing_active">HushPod Cloud ist aktiv!</string>
-    <string name="billing_pending_external">Schließe den Kauf im Browser ab und tippe dann auf Käufe wiederherstellen.</string>
+    <string name="billing_pending_external">Schließe den Kauf im Browser ab und komm dann hierher zurück.</string>
     <string name="billing_cancelled">Kauf abgebrochen.</string>
     <string name="billing_restored">%1$s wiederhergestellt (noch %2$s).</string>
     <string name="billing_no_active_sub">Kein aktives Cloud-Abo gefunden.</string>
@@ -46,7 +46,7 @@
     <string name="hushcast_reprocess_cloud_title">In HushPod Cloud erneut filtern?</string>
     <string name="hushcast_reprocess_cloud_body">Die Folge wird noch einmal gefiltert. Das verbraucht Cloud-Stunden.</string>
     <string name="hushcast_reprocess_cloud_confirm">Erneut filtern</string>
-    <string name="billing_auto_renew_disclosure_web">Abonnements verlängern sich monatlich automatisch, sofern sie nicht vor dem Verlängerungsdatum in deinem Abrechnungsportal gekündigt werden. Zusatzstunden verfallen nicht, solange dein Konto aktiv ist.</string>
+    <string name="billing_auto_renew_disclosure_web">Abos verlängern sich jeden Monat, bis du kündigst. Das geht jederzeit über „Abo verwalten“. Zusatzstunden verfallen nicht, solange dein Konto aktiv ist.</string>
     <string name="billing_section_monthly">Monatliche Tarife</string>
     <string name="billing_section_topup">Zusätzliche Stunden</string>
     <string name="billing_section_free">Oder selbst betreiben</string>
@@ -72,7 +72,10 @@
     <string name="billing_compare_web_sync_plus">Enthalten</string>
     <string name="billing_compare_battery">Akku &amp; Speicher</string>
     <string name="billing_compare_battery_free">520 MB Download</string>
-    <string name="billing_compare_battery_plus">Kein Download nötig</string>
+    <string name="billing_compare_battery_plus">Kein Download für Podcasts</string>
+    <string name="billing_compare_books">Hörbücher</string>
+    <string name="billing_compare_books_free">Anhören</string>
+    <string name="billing_compare_books_plus">Anhören und mitlesen</string>
     <string name="billing_compare_icons">App-Symbole</string>
     <string name="billing_compare_icons_free">Grundauswahl</string>
     <string name="billing_compare_icons_plus">Jedes Symbol</string>
@@ -120,4 +123,11 @@
     <string name="billing_compare_hours">Cloud-Stunden</string>
     <string name="billing_compare_hours_free">Keine</string>
     <string name="billing_compare_hours_plus">12 bis 100 im Monat</string>
+    <string name="billing_trial_hours">Die ersten %1$d Tage sind kostenlos und enthalten bis zu %2$d Cloud-Stunden. Deine vollen Monatsstunden bekommst du mit der ersten Zahlung.</string>
+    <string name="billing_change_plan">Tarif ändern</string>
+    <string name="billing_downgrade_booked">Du wechselst am %2$s zu %1$s. Bis dahin ändert sich nichts.</string>
+    <string name="billing_downgrade_booked_no_date">Du wechselst zu %1$s, sobald dieser Monat endet. Bis dahin ändert sich nichts.</string>
+    <string name="billing_checking">Dein Kauf wird geprüft…</string>
+    <string name="billing_not_seen_yet">Bisher ist nichts angekommen. Falls du gerade bezahlt hast, warte eine Minute und tippe dann auf „Käufe wiederherstellen“.</string>
+    <string name="billing_manage_failed">Die Abrechnungsseite konnte nicht geöffnet werden. Versuche es erneut.</string>
 </resources>

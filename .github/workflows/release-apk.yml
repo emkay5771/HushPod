@@ -27,6 +27,11 @@ on:
       - 'settings.gradle.kts'
       - '.github/workflows/release-apk.yml'
   workflow_dispatch:
+    inputs:
+      cloud_enabled:
+        description: 'Turn on HushPod Cloud and paid plans (Stripe)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,6 +43,10 @@ concurrency:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    env:
+      # Off unless the box is ticked, or the repository variable GITHUB_CLOUD_ENABLED is "true".
+      # Tagged releases can only use the variable, so set it once paid plans are live.
+      CLOUD_ENABLED: ${{ inputs.cloud_enabled || vars.GITHUB_CLOUD_ENABLED == 'true' }}
 
     steps:
       - name: Checkout repository
@@ -86,16 +95,17 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           echo "PODCAST_INDEX_API_KEY=${{ secrets.PODCAST_INDEX_API_KEY }}" >> local.properties
           echo "PODCAST_INDEX_API_SECRET=${{ secrets.PODCAST_INDEX_API_SECRET }}" >> local.properties
+          echo "HUSHCAST_CLOUD_URL=${{ vars.HUSHCAST_CLOUD_URL || 'https://api.hushpod.app' }}" >> local.properties
 
       - name: Run unit tests and lint
-        run: ./gradlew :core:automute-engine:testDebugUnitTest :app:testPlayDebugUnitTest :app:testFossDebugUnitTest :app:lintPlayDebug :app:lintFossDebug
+        run: ./gradlew -PhushcastCloudEnabled=${{ env.CLOUD_ENABLED }} :core:automute-engine:testDebugUnitTest :app:testPlayDebugUnitTest :app:testFossDebugUnitTest :app:lintPlayDebug :app:lintFossDebug
 
       # GitHub releases are always the "publish" build: app.hushpod.debug,
       # signed with the CI key, so GitHub installs keep updating in place.  The Play upload
       # key (SIGNING_* secrets) is only used by release-play-aab.yml; setting it must never
       # switch this workflow to a different package or signature.
       - name: Build Publish APK
-        run: ./gradlew :app:assembleFossPublish
+        run: ./gradlew -PhushcastCloudEnabled=${{ env.CLOUD_ENABLED }} :app:assembleFossPublish
 
       - name: Verify Publish APK packaging & R8 rules
         run: |

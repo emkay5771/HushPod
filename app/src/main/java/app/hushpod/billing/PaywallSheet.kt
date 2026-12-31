@@ -84,7 +84,10 @@ fun PaywallSheet(
     val billingProvider = remember(context) { HushCastBillingGraph.billingProvider(context) }
 
     val entitlement by entitlementRepo.entitlementState.collectAsStateWithLifecycle()
-    val plans by billingProvider.availablePlans.collectAsStateWithLifecycle()
+    val storePlans by billingProvider.availablePlans.collectAsStateWithLifecycle()
+    val plans = remember(storePlans, entitlement.provider) {
+        storePlans.withoutUsedTrial(entitlement, playDecides = HushCastBillingGraph.managesSubscriptionsInPlay)
+    }
     val catalogState by billingProvider.catalogState.collectAsStateWithLifecycle()
 
     var selectedPlanId by remember(entitlement.planId, entitlement.isQuotaExhausted) {
@@ -96,7 +99,8 @@ fun PaywallSheet(
         )
     }
     var busy by remember { mutableStateOf(false) }
-    var awaitingExternalCheckout by remember { mutableStateOf(false) }
+    var awaitingCheckout by remember { mutableStateOf<AwaitedPurchase?>(null) }
+    val manageSubscription = rememberManageSubscription(entitlement)
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -106,29 +110,23 @@ fun PaywallSheet(
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (awaitingExternalCheckout) {
-            awaitingExternalCheckout = false
-            busy = true
-            errorMessage = null
-            scope.launch {
-                billingProvider.restorePurchases().fold(
-                    onSuccess = { restored ->
-                        if (restored.hasActiveCloudAccess) {
-                            useCloudAfterPurchase(context)
-                            settings.offerListening()
-                            statusMessage = resources.getString(R.string.billing_active)
-                            onPlanActivated(restored)
-                            onDismiss()
-                        } else {
-                            statusMessage = resources.getString(R.string.billing_pending_external)
-                        }
-                    },
-                    onFailure = {
-                        statusMessage = resources.getString(R.string.billing_pending_external)
-                    }
-                )
-                busy = false
+        val awaited = awaitingCheckout ?: return@LifecycleEventEffect
+        awaitingCheckout = null
+        busy = true
+        errorMessage = null
+        statusMessage = resources.getString(R.string.billing_checking)
+        scope.launch {
+            val restored = waitForPurchase(awaited.before, awaited.topUp) { billingProvider.restorePurchases() }
+            if (restored != null) {
+                useCloudAfterPurchase(context)
+                if (!awaited.topUp) settings.offerListening()
+                statusMessage = resources.getString(R.string.billing_active)
+                onPlanActivated(restored)
+                onDismiss()
+            } else {
+                statusMessage = resources.getString(R.string.billing_not_seen_yet)
             }
+            busy = false
         }
     }
 
@@ -236,6 +234,17 @@ fun PaywallSheet(
             val canPurchaseSelected = selectedPlan != null &&
                 (selectedPlan.kind == BillingKind.FREE_LOCAL ||
                     (catalogState == CatalogLoadState.READY && selectedPlan.isPriceLoaded))
+            // With a plan from the website, changing it happens on the page where it's managed.
+            val switchPlan = manageSubscription?.takeIf {
+                selectedPlan?.kind == BillingKind.SUBSCRIPTION && billingProvider.switchesOnManagePage(entitlement)
+            }
+
+            if (selectedPlan?.trialDays != null && selectedPlan.trialHours != null) {
+                Text(
+                    text = stringResource(R.string.billing_trial_hours, selectedPlan.trialDays, selectedPlan.trialHours),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
 
             Button(
                 enabled = !busy && canPurchaseSelected,
@@ -246,6 +255,10 @@ fun PaywallSheet(
                     if (plan.kind == BillingKind.FREE_LOCAL) {
                         onSelectLocalFree()
                         onDismiss()
+                        return@Button
+                    }
+                    if (switchPlan != null) {
+                        switchPlan()
                         return@Button
                     }
                     val hostActivity = activity
@@ -268,9 +281,17 @@ fun PaywallSheet(
                                 statusMessage = result.message ?: resources.getString(R.string.billing_purchase_pending)
                             }
                             is PurchaseResult.PendingExternalCheckout -> {
-                                awaitingExternalCheckout = true
+                                awaitingCheckout = AwaitedPurchase(entitlement, topUp = plan.kind == BillingKind.TOPUP)
                                 if (plan.kind != BillingKind.TOPUP && !entitlement.hasPlan) settings.waitForPlan()
                                 statusMessage = resources.getString(R.string.billing_pending_external)
+                            }
+                            is PurchaseResult.Booked -> {
+                                val start = result.startsEpochSec
+                                statusMessage = if (start == null) {
+                                    resources.getString(R.string.billing_downgrade_booked_no_date, plan.title)
+                                } else {
+                                    resources.getString(R.string.billing_downgrade_booked, plan.title, formatEpochDate(context, start))
+                                }
                             }
                             PurchaseResult.Cancelled -> {
                                 statusMessage = resources.getString(R.string.billing_cancelled)
@@ -296,6 +317,7 @@ fun PaywallSheet(
                             R.string.billing_cta_topup,
                             selectedPlan.priceLabel
                         )
+                        switchPlan != null -> stringResource(R.string.billing_change_plan)
                         selectedPlan.trialDays != null -> stringResource(
                             R.string.billing_cta_trial,
                             stringResource(R.string.billing_trial_days, selectedPlan.trialDays),
@@ -341,10 +363,9 @@ fun PaywallSheet(
                 )
             }
 
-            val showManageSub = HushCastBillingGraph.managesSubscriptionsInPlay && entitlement.provider == "PLAY"
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = if (showManageSub) Arrangement.SpaceBetween else Arrangement.Center,
+                horizontalArrangement = if (manageSubscription != null) Arrangement.SpaceBetween else Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(
@@ -379,10 +400,10 @@ fun PaywallSheet(
                     Text(stringResource(R.string.billing_restore))
                 }
 
-                if (showManageSub) {
+                if (manageSubscription != null) {
                     TextButton(
                         enabled = !busy,
-                        onClick = { openManageSubscription(context) }
+                        onClick = manageSubscription
                     ) {
                         Text(stringResource(R.string.billing_manage_subscription))
                     }
@@ -414,6 +435,9 @@ fun PaywallSheet(
         }
     }
 }
+
+/** What the account had before the browser opened, to tell a new purchase from an old plan. */
+private data class AwaitedPurchase(val before: CloudEntitlementState, val topUp: Boolean)
 
 @Composable
 private fun PlusComparisonCard() {
@@ -480,6 +504,12 @@ private fun PlusComparisonCard() {
                 feature = stringResource(R.string.billing_compare_chapters),
                 freeValue = stringResource(R.string.billing_compare_chapters_free),
                 plusValue = stringResource(R.string.billing_compare_chapters_plus)
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            ComparisonRow(
+                feature = stringResource(R.string.billing_compare_books),
+                freeValue = stringResource(R.string.billing_compare_books_free),
+                plusValue = stringResource(R.string.billing_compare_books_plus)
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             ComparisonRow(
@@ -811,12 +841,12 @@ private fun planDisplayName(planId: String): String = when (planId) {
     else -> planId.replaceFirstChar { it.uppercaseChar() }
 }
 
-fun openManageSubscription(context: Context) {
+fun openManageSubscription(context: Context): Result<Unit> {
     val url = "https://play.google.com/store/account/subscriptions?package=${context.packageName}"
     val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    runCatching { context.startActivity(intent) }
+    return runCatching { context.startActivity(intent) }
 }
 
 internal fun useCloudAfterPurchase(context: Context) {

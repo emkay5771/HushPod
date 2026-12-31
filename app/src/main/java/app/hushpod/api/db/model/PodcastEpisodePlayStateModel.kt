@@ -29,3 +29,9 @@ data class PodcastEpisodePlayStateModel(
     @ColumnInfo("lastUpdate")
     val lastUpdate: Long = 0L
 )
+
+/** When a show last had an episode finished, in seconds. */
+data class ShowHeardAt(
+    val origin: String,
+    val heardAtSec: Long
+)

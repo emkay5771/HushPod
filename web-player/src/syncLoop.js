@@ -406,6 +406,7 @@ export class SyncLoop {
       subscriptions: Array.from(this.subscriptions.values()),
       queue: this.queue,
       currentEpisode: this.currentEpisode,
+      currentAt: this.currentAt,
       playback: Array.from(this.playback.values()),
       folders: inOrder(this.folders),
       stations: inOrder(this.stations),
