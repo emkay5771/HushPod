@@ -38,3 +38,8 @@ __pycache__/
 
 # Private release checklists / business docs
 /docs/
+
+# Local AI agent setup
+/AGENTS.md
+/.agents/
+/skills-lock.json
