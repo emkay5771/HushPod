@@ -186,7 +186,7 @@ internal fun CustomizeThemePane(navigationIcon: @Composable () -> Unit) {
         val next = change(inUse)
         if (plus.isLocked(next, inUse)) {
             trial = next
-            messages.showPlus(resources.getString(R.string.plus_preview, name))
+            messages.showPlus(resources.getString(R.string.plus_preview, name), preview = true)
             return
         }
         scope.launch {

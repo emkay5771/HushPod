@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plus_on_play_preview">Questa è un’anteprima. Disponibile con Plus su Google Play.</string>
+    <string name="plus_on_play_locked">Disponibile con Plus su Google Play.</string>
+    <string name="plus_on_play_more">Maggiori informazioni</string>
+    <string name="plus_on_play_message">Filtrare sul telefono sarà sempre gratis. Plus aggiunge qualche extra. Per ora è disponibile solo nella versione di Google Play:</string>
+    <string name="plus_on_play_move">Google Play installa HushPod come seconda app. Per portare con te i tuoi podcast, crea un backup in questa app in Impostazioni &gt; %1$s, poi ripristinalo nell’altra.</string>
+    <string name="plus_on_play_open">Apri Google Play</string>
+    <string name="plus_on_play_note_reading">Leggere mentre ascolti è disponibile con Plus su Google Play.</string>
+</resources>

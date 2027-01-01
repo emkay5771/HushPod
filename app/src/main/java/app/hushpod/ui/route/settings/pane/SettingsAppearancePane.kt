@@ -165,7 +165,7 @@ private fun AppearanceHub(
         endTrial()
         if (plus.isLocked(look, inUse)) {
             trial = look
-            messages.showPlus(resources.getString(R.string.plus_preview, name))
+            messages.showPlus(resources.getString(R.string.plus_preview, name), preview = true)
             scope.launch { listState.animateScrollToItem(0) }
         } else if (look != inUse) {
             scope.launch { appearance.changeLook { it.pick(look) } }

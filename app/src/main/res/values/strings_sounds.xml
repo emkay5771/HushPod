@@ -33,7 +33,6 @@
     <string name="sound_locked">This sound comes with Plus</string>
     <string name="sound_add">Add custom sound</string>
     <string name="sound_add_locked">Adding your own sounds comes with Plus</string>
-    <string name="sound_see_plans">See plans</string>
     <string name="sound_play">Play %1$s</string>
     <string name="sound_more">More options for %1$s</string>
     <string name="sound_rename">Rename</string>

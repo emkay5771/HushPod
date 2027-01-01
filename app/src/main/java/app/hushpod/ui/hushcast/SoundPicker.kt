@@ -79,6 +79,8 @@ import app.hushpod.billing.PaywallSheet
 import app.hushpod.isPlusSound
 import app.hushpod.ui.component.common.SheetOverscroll
 import app.hushpod.ui.component.plus.PlusDivider
+import app.hushpod.ui.component.plus.plusActionRes
+import app.hushpod.ui.component.plus.plusMessage
 import app.hushpod.ui.component.settings.SettingsGroupPosition
 import app.hushpod.ui.component.settings.SettingsListItem
 import app.hushpod.ui.helper.LocalSettingsRepository
@@ -152,9 +154,9 @@ private fun SoundPickerSheet(
     val settings = LocalSettingsRepository.current.hushCast
     val scope = rememberCoroutineScope()
 
-    val plusOffered = HushCastCloudFeature.enabled
+    val plusOffered = HushCastCloudFeature.locksExtras
     val entitlements = remember(context) {
-        if (plusOffered) HushCastBillingGraph.entitlementRepository(context) else null
+        if (HushCastCloudFeature.enabled) HushCastBillingGraph.entitlementRepository(context) else null
     }
     val hasPlus = entitlements?.entitlementState?.collectAsStateWithLifecycle()?.value?.hasPlan == true
     val addNeedsPlus = plusOffered && !hasPlus
@@ -171,8 +173,8 @@ private fun SoundPickerSheet(
         offer?.cancel()
         offer = scope.launch {
             val result = snackbar.showSnackbar(
-                message = resources.getString(message),
-                actionLabel = resources.getString(R.string.sound_see_plans),
+                message = plusMessage(resources, resources.getString(message)),
+                actionLabel = resources.getString(plusActionRes),
                 duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) showPlans = true

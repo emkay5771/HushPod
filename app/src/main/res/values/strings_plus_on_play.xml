@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- For the version that doesn't sell Plus itself yet. -->
+    <string name="plus_on_play_preview">This is a preview. Available with Plus on Google Play.</string>
+    <string name="plus_on_play_locked">Available with Plus on Google Play.</string>
+    <string name="plus_on_play_more">More info</string>
+    <string name="plus_on_play_message">Filtering on your phone will always be free. Plus adds a few extras. For now, it’s only in the Google Play version:</string>
+    <string name="plus_on_play_move">Google Play installs HushPod as a second app. To take your shows along, make a backup in this app under Settings &gt; %1$s, then restore it in the other one.</string>
+    <string name="plus_on_play_open">Open Google Play</string>
+    <string name="plus_on_play_note_reading">Reading along with the words is available with Plus on Google Play.</string>
+</resources>

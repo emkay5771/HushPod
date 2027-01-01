@@ -1,5 +1,6 @@
 package app.hushpod.ui.route.settings.pane
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -69,6 +71,8 @@ import app.hushpod.billing.HushCastBillingGraph
 import app.hushpod.billing.HushCastCloudFeature
 import app.hushpod.ui.component.PodiumSnackbarHost
 import app.hushpod.ui.component.plus.PlusCornerBadge
+import app.hushpod.ui.component.plus.plusActionRes
+import app.hushpod.ui.component.plus.plusMessage
 import app.hushpod.ui.theme.AppLook
 import app.hushpod.ui.theme.LookColor
 import app.hushpod.ui.theme.needsPlus
@@ -79,7 +83,7 @@ import kotlinx.coroutines.launch
 
 /* Shared by Appearance and its Customize page. */
 
-/** Whether this build sells Plus, and whether the user has it. */
+/** Whether this build has things that only come with Plus, and whether the user has it. */
 internal data class PlusAccess(val offered: Boolean, val hasPlus: Boolean) {
     val locked: Boolean get() = offered && !hasPlus
 
@@ -89,19 +93,19 @@ internal data class PlusAccess(val offered: Boolean, val hasPlus: Boolean) {
 @Composable
 internal fun rememberPlusAccess(): PlusAccess {
     val context = LocalContext.current
-    val offered = HushCastCloudFeature.enabled
-    val repository = remember(context, offered) {
-        if (offered) HushCastBillingGraph.entitlementRepository(context) else null
+    val sold = HushCastCloudFeature.enabled
+    val repository = remember(context, sold) {
+        if (sold) HushCastBillingGraph.entitlementRepository(context) else null
     }
     val entitlement = repository?.entitlementState?.collectAsStateWithLifecycle()?.value
-    return PlusAccess(offered, hasPlus = entitlement?.hasPlan == true)
+    return PlusAccess(offered = HushCastCloudFeature.locksExtras, hasPlus = entitlement?.hasPlan == true)
 }
 
 /** The page's snackbar: a new message replaces the one on screen instead of waiting for it. */
 internal class PageMessages(
     val host: SnackbarHostState,
     private val scope: CoroutineScope,
-    private val seePlansLabel: String,
+    private val resources: Resources,
     private val onSeePlans: () -> Unit
 ) {
     private var job: Job? = null
@@ -118,16 +122,17 @@ internal class PageMessages(
         }
     }
 
-    /** Says that something comes with Plus, with a button to the plans. */
-    fun showPlus(text: String) = show(text, seePlansLabel) { onSeePlans() }
+    /** Says that something comes with Plus, with a button to the plans. [preview]: the page shows it, unsaved. */
+    fun showPlus(text: String, preview: Boolean = false) =
+        show(plusMessage(resources, text, preview), resources.getString(plusActionRes)) { onSeePlans() }
 }
 
 @Composable
 internal fun rememberPageMessages(onSeePlans: () -> Unit): PageMessages {
     val scope = rememberCoroutineScope()
-    val seePlans = stringResource(R.string.appearance_app_icon_see_plans)
+    val resources = LocalResources.current
     val currentOnSeePlans by rememberUpdatedState(onSeePlans)
-    return remember(scope, seePlans) { PageMessages(SnackbarHostState(), scope, seePlans) { currentOnSeePlans() } }
+    return remember(scope, resources) { PageMessages(SnackbarHostState(), scope, resources) { currentOnSeePlans() } }
 }
 
 @Composable

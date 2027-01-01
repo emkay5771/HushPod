@@ -66,6 +66,7 @@ import app.hushpod.api.db.model.LocalShowModel
 import app.hushpod.api.db.model.LocalShowSize
 import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.api.db.model.PodcastModel
+import app.hushpod.billing.HushCastCloudFeature
 import app.hushpod.local.BookFilter
 import app.hushpod.local.BookPlace
 import app.hushpod.local.LocalAudioManager
@@ -199,8 +200,11 @@ internal fun LocalShowInfo(show: LocalShowModel, size: LocalShowSize?, plus: Plu
                         Icons.Rounded.Subtitles,
                         R.string.local_filter_reading,
                         stringResource(
-                            if (plus.locked) R.string.local_filter_info_reading_free
-                            else R.string.local_filter_info_reading_plus
+                            when {
+                                !plus.locked -> R.string.local_filter_info_reading_plus
+                                HushCastCloudFeature.plusOnlyOnPlay -> R.string.plus_on_play_locked
+                                else -> R.string.local_filter_info_reading_free
+                            }
                         )
                     ),
                     DetailsListItemModel(

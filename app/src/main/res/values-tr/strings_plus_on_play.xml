@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plus_on_play_preview">Bu bir önizleme. Google Play’de Plus ile kullanılabilir.</string>
+    <string name="plus_on_play_locked">Google Play’de Plus ile kullanılabilir.</string>
+    <string name="plus_on_play_more">Daha fazla bilgi</string>
+    <string name="plus_on_play_message">Telefonunuzda filtreleme her zaman ücretsiz olacak. Plus birkaç ekstra sunar. Şimdilik yalnızca Google Play sürümünde var:</string>
+    <string name="plus_on_play_move">Google Play, HushPod’u ikinci bir uygulama olarak yükler. Podcast’lerinizi taşımak için bu uygulamada Ayarlar &gt; %1$s bölümünde yedek alın, sonra diğerinde geri yükleyin.</string>
+    <string name="plus_on_play_open">Google Play’i aç</string>
+    <string name="plus_on_play_note_reading">Metni takip etme, Google Play’de Plus ile kullanılabilir.</string>
+</resources>

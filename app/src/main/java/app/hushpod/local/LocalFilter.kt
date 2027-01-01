@@ -154,12 +154,13 @@ object LocalFilter {
         scope.launch { held.collect { if (it == null) HeldNotice.cancel(app) } }
     }
 
-    /** Reading along comes with Plus. A build without Plus has nothing to lock. */
-    fun canReadAlong(context: Context): Boolean = !HushCastCloudFeature.enabled ||
-        HushCastBillingGraph.entitlementRepository(context).entitlementState.value.hasPlan
+    /** Reading along comes with Plus. */
+    fun canReadAlong(context: Context): Boolean =
+        if (!HushCastCloudFeature.enabled) !HushCastCloudFeature.locksExtras
+        else HushCastBillingGraph.entitlementRepository(context).entitlementState.value.hasPlan
 
     fun canReadAlongFlow(context: Context): Flow<Boolean> =
-        if (!HushCastCloudFeature.enabled) MutableStateFlow(true)
+        if (!HushCastCloudFeature.enabled) MutableStateFlow(!HushCastCloudFeature.locksExtras)
         else HushCastBillingGraph.entitlementRepository(context).entitlementState.map { it.hasPlan }.distinctUntilChanged()
 
     fun sync(context: Context) {

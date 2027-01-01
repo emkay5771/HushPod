@@ -65,6 +65,7 @@ import app.hushpod.automute.desktop.CloudEntitlementState
 import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.engine.WorkerMode
 import app.hushpod.ui.helper.LocalSettingsRepository
+import app.hushpod.ui.websync.PlusOnPlaySheet
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -78,6 +79,10 @@ fun PaywallSheet(
     onSelectLocalFree: () -> Unit = {}
 ) {
     if (!visible) return
+    if (HushCastCloudFeature.plusOnlyOnPlay) {
+        PlusOnPlaySheet(onDismiss)
+        return
+    }
 
     val context = LocalContext.current
     val resources = LocalResources.current

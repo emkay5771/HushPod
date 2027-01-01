@@ -71,4 +71,13 @@ internal typealias FindPlanContent = @Composable (onFound: (CloudEntitlementStat
  */
 object HushCastCloudFeature {
     val enabled: Boolean get() = BuildConfig.HUSHCAST_CLOUD_ENABLED
+
+    /**
+     * Whether themes, icons, sounds and reading along that come with Plus are locked without a plan. The
+     * GitHub version locks them even while it doesn't sell Plus, and then says that it's on Google Play.
+     */
+    val locksExtras: Boolean get() = enabled || !BuildConfig.IS_PLAY_STORE
+
+    /** Whether Plus can only be had in the Google Play version, so this one has no plans to show. */
+    val plusOnlyOnPlay: Boolean get() = locksExtras && !enabled
 }

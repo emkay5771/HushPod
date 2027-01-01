@@ -33,7 +33,6 @@
     <string name="sound_locked">Bu ses Plus ile gelir</string>
     <string name="sound_add">Özel ses ekle</string>
     <string name="sound_add_locked">Kendi seslerinizi eklemek Plus ile gelir</string>
-    <string name="sound_see_plans">Planları gör</string>
     <string name="sound_play">%1$s çal</string>
     <string name="sound_more">%1$s için diğer seçenekler</string>
     <string name="sound_rename">Yeniden adlandır</string>

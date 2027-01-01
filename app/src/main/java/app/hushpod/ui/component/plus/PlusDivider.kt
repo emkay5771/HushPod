@@ -1,5 +1,7 @@
 package app.hushpod.ui.component.plus
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +26,23 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.hushpod.R
+import app.hushpod.billing.HushCastCloudFeature
 import app.hushpod.billing.HushPodPlusMark
+
+/**
+ * What to say when someone taps something that comes with Plus. [text] is for a version that sells Plus.
+ * Elsewhere it says where to get it. [preview]: the tap shows what it looks like, without saving it.
+ */
+fun plusMessage(resources: Resources, text: String, preview: Boolean = false): String = when {
+    !HushCastCloudFeature.plusOnlyOnPlay -> text
+    preview -> resources.getString(R.string.plus_on_play_preview)
+    else -> resources.getString(R.string.plus_on_play_locked)
+}
+
+/** The button next to [plusMessage]. */
+@get:StringRes
+val plusActionRes: Int
+    get() = if (HushCastCloudFeature.plusOnlyOnPlay) R.string.plus_on_play_more else R.string.appearance_app_icon_see_plans
 
 @Composable
 private fun plusDividerLabel(unlocked: Boolean): String =

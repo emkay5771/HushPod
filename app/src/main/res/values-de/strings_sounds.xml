@@ -33,7 +33,6 @@
     <string name="sound_locked">Dieser Ton ist in Plus enthalten</string>
     <string name="sound_add">Eigenen Ton hinzufügen</string>
     <string name="sound_add_locked">Eigene Töne sind in Plus enthalten</string>
-    <string name="sound_see_plans">Tarife ansehen</string>
     <string name="sound_play">%1$s abspielen</string>
     <string name="sound_more">Weitere Optionen für %1$s</string>
     <string name="sound_rename">Umbenennen</string>

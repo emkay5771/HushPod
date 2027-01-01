@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,7 @@ import app.hushpod.LISTEN_ADDRESS
 import app.hushpod.R
 import app.hushpod.api.sync.websync.WebSyncKeyStore
 import app.hushpod.billing.HushCastBillingGraph
+import app.hushpod.billing.HushCastCloudFeature
 import app.hushpod.billing.PaywallSheet
 import app.hushpod.billing.useCloudAfterPurchase
 import app.hushpod.ui.helper.LocalSettingsRepository
@@ -128,18 +130,49 @@ fun PlusLaunchBannerSheet(
         onAction = onSeePlans,
         onDismiss = onDismiss,
     ) {
-        AnnouncementPoint(Icons.Rounded.Subtitles, stringResource(R.string.plus_launch_read))
-        AnnouncementPoint(Icons.Rounded.Computer, stringResource(R.string.plus_launch_listen))
-        AnnouncementPoint(Icons.Rounded.Bolt, stringResource(R.string.plus_launch_cloud))
-        AnnouncementPoint(Icons.Rounded.Palette, stringResource(R.string.plus_launch_looks))
-        AnnouncementPoint(Icons.Rounded.MusicNote, stringResource(R.string.plus_launch_sounds))
+        PlusPoints()
     }
 }
+
+@Composable
+private fun PlusPoints() {
+    AnnouncementPoint(Icons.Rounded.Subtitles, stringResource(R.string.plus_launch_read))
+    AnnouncementPoint(Icons.Rounded.Computer, stringResource(R.string.plus_launch_listen))
+    AnnouncementPoint(Icons.Rounded.Bolt, stringResource(R.string.plus_launch_cloud))
+    AnnouncementPoint(Icons.Rounded.Palette, stringResource(R.string.plus_launch_looks))
+    AnnouncementPoint(Icons.Rounded.MusicNote, stringResource(R.string.plus_launch_sounds))
+}
+
+/** For a version without plans of its own: what Plus adds, and that it's in the Google Play version. */
+@Composable
+fun PlusOnPlaySheet(onDismiss: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    AnnouncementSheet(
+        title = "HushPod Plus",
+        message = stringResource(R.string.plus_on_play_message),
+        action = stringResource(R.string.plus_on_play_open),
+        onAction = {
+            // A phone without a browser or the Play Store has nothing to open it with.
+            runCatching { uriHandler.openUri(PLAY_LISTING) }
+            onDismiss()
+        },
+        onDismiss = onDismiss,
+    ) {
+        PlusPoints()
+        Text(
+            stringResource(R.string.plus_on_play_move, stringResource(R.string.route_settings_database_and_backup)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private const val PLAY_LISTING = "https://play.google.com/store/apps/details?id=app.hushpod"
 
 /** What Plus adds, and then the plans. For someone who tapped something that comes with Plus. */
 @Composable
 fun PlusOfferSheet(onDismiss: () -> Unit) {
-    var showPlans by remember { mutableStateOf(false) }
+    var showPlans by remember { mutableStateOf(HushCastCloudFeature.plusOnlyOnPlay) }
     if (showPlans) {
         PaywallSheet(visible = true, onDismiss = onDismiss)
     } else {

@@ -33,7 +33,6 @@
     <string name="sound_locked">Ce son est inclus dans Plus</string>
     <string name="sound_add">Ajouter un son personnalisé</string>
     <string name="sound_add_locked">L’ajout de vos propres sons est inclus dans Plus</string>
-    <string name="sound_see_plans">Voir les forfaits</string>
     <string name="sound_play">Écouter %1$s</string>
     <string name="sound_more">Plus d’options pour %1$s</string>
     <string name="sound_rename">Renommer</string>

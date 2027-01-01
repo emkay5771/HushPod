@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.hushpod.R
 import app.hushpod.api.db.model.LocalKind
+import app.hushpod.billing.HushCastCloudFeature
 import app.hushpod.billing.HushPodPlusMark
 import app.hushpod.local.LocalDraft
 import app.hushpod.ui.component.common.BackButton
@@ -450,7 +451,10 @@ internal fun LimitsNote(several: Boolean, book: Boolean, plus: PlusAccess, modif
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         HushPodPlusMark(modifier = Modifier.padding(top = 4.dp), size = 12.dp)
                         Text(
-                            stringResource(R.string.local_filter_note_reading),
+                            stringResource(
+                                if (HushCastCloudFeature.plusOnlyOnPlay) R.string.plus_on_play_note_reading
+                                else R.string.local_filter_note_reading
+                            ),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }

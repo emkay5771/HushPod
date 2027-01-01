@@ -33,7 +33,6 @@
     <string name="sound_locked">Este sonido viene con Plus</string>
     <string name="sound_add">Añadir un sonido propio</string>
     <string name="sound_add_locked">Añadir tus propios sonidos viene con Plus</string>
-    <string name="sound_see_plans">Ver planes</string>
     <string name="sound_play">Reproducir %1$s</string>
     <string name="sound_more">Más opciones para %1$s</string>
     <string name="sound_rename">Cambiar nombre</string>
