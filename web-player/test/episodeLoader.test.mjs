@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { computeFingerprint } from "../src/audioMatch.js";
 import { deriveHmacKey, encryptBlob, hmacKeyHash, importSyncAesKey, sha256Hex } from "../src/crypto.js";
-import { loadEpisode, readSegments, secureUrl } from "../src/episodeLoader.js";
+import { loadEpisode, plainUrl, readSegments, secureUrl } from "../src/episodeLoader.js";
 
 const keyBytes = new Uint8Array(32).fill(7);
 const keys = { aesKey: await importSyncAesKey(keyBytes), hmacKey: await deriveHmacKey(keyBytes) };
@@ -146,4 +146,26 @@ test("http links are upgraded, and other kinds of links are refused", () => {
   assert.equal(secureUrl("http://localhost:9000/a.mp3"), "http://localhost:9000/a.mp3");
   assert.equal(secureUrl("http://localhost.evil.example/a.mp3"), "https://localhost.evil.example/a.mp3");
   assert.equal(secureUrl("javascript:alert(1)"), "");
+});
+
+test("the file's own address is found behind download counters", () => {
+  assert.equal(
+    plainUrl("https://www.podtrac.com/pts/redirect.mp3/pdst.fm/e/pfx.vpixl.com/2jSe3/mgln.ai/e/121/traffic.megaphone.fm/ABC1.mp3?updated=5"),
+    "https://traffic.megaphone.fm/ABC1.mp3?updated=5"
+  );
+  assert.equal(plainUrl("https://traffic.megaphone.fm/ABC1.mp3"), "");
+  assert.equal(plainUrl("https://files.example/shows/part.one.mp3/ep.mp3"), "");
+  assert.equal(plainUrl(""), "");
+});
+
+test("when a download counter blocks browsers, the file's own address is used for the phone's filters", async () => {
+  const asked = [];
+  const fetchImpl = async (url) => {
+    asked.push(url);
+    if (!url.startsWith("https://files.example/")) throw new TypeError("Failed to fetch");
+    return new Response(audio, { headers: { "content-type": "audio/mpeg" } });
+  };
+  const result = await loadEpisode({ ...episode, audioUrl: "https://count.example/e/files.example/a.mp3" }, record(sha), options({ fetchImpl }));
+  assert.equal(result.state, "matched");
+  assert.deepEqual(asked, ["https://count.example/e/files.example/a.mp3", "https://files.example/a.mp3"]);
 });

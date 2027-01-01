@@ -191,7 +191,7 @@ export class PlayerController {
   }
 
   async play({ userChoseUnfiltered = this.playsUnfiltered } = {}) {
-    const episode = this.episode;
+    const { episode, loaded } = this;
     if (this.loaded?.kind === "signed" && this._signedAt > 0 && this.now() - this._signedAt >= SIGNED_URL_REFRESH_MS) {
       await this._renewSignedUrl(this.engine.audio.currentTime || this.engine.lastTimeSec);
       if (episode !== this.episode) return false;
@@ -208,7 +208,7 @@ export class PlayerController {
       }
       return false;
     } catch (err) {
-      if (episode !== this.episode || err?.name === "AbortError") return false;
+      if (episode !== this.episode || loaded !== this.loaded || err?.name === "AbortError") return false;
       this.onStatus(err?.name === "NotAllowedError" ? "Ready. Press play to start." : "Playback failed. Choose the episode again to retry.");
       return false;
     }
@@ -234,8 +234,27 @@ export class PlayerController {
     return true;
   }
 
+  /** Tries the file's own address when the show's link doesn't work in a browser. Carries on if it was playing. */
+  async _tryPlainUrl() {
+    const { episode, loaded } = this;
+    const wasPlaying = this.engine.allowUnfiltered;
+    const atSec = this.engine.lastTimeSec;
+    this.loaded = { ...loaded, src: loaded.plainSrc, plainSrc: "" };
+    this.engine.setEpisode({
+      src: loaded.plainSrc,
+      state: "unscanned",
+      title: episode.title || "Episode",
+      artist: episode.showTitle || "",
+      artwork: episode.imageUrl || "",
+    });
+    this.engine.startAt(atSec);
+    if (wasPlaying) await this.play({ userChoseUnfiltered: true });
+    return true;
+  }
+
   /** The cloud's link lasts 15 minutes. Gets a new one and carries on, once per link. */
   async handleAudioError() {
+    if (this.loaded?.kind === "direct" && this.loaded.plainSrc && this.episode) return this._tryPlainUrl();
     if (this.loaded?.kind !== "signed" || this._renewed || !this.episode) return false;
     this._renewed = true;
     const renewed = await this._renewSignedUrl(this.engine.lastTimeSec);

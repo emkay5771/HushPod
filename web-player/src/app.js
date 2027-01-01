@@ -110,7 +110,7 @@ const engine = new HushAudioEngine(audioEl, {
   onSkip: showSkip,
   onStateChange: renderFilterState,
   onError: async (message) => {
-    if (!(await player.handleAudioError())) setMessage(message);
+    if (!(await player.handleAudioError())) setMessage(player.loaded?.failMessage ?? message);
   },
 });
 const scans = new CloudScans({ api, getSync: () => syncLoop, onChange: onScanChange, onDone: onScanDone });
@@ -538,8 +538,8 @@ function renderSnapshot(next) {
 }
 
 function switchToNewFilters() {
-  // The episode that's open has just been filtered, so it can start properly now.
-  if (player.hasNewFilters && engine.filterState === "unscanned") {
+  // The episode that's open has just been filtered, so it can start properly now, even if it couldn't before.
+  if (player.hasNewFilters && ["unscanned", "error"].includes(engine.filterState)) {
     openEpisode(player.episode, { autoplay: false, stay: true });
   }
   if (player.episode) renderFilterState(engine.filterState); // It may be playing without them, and can switch now.

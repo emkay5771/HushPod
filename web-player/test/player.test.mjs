@@ -434,3 +434,31 @@ test("opening another episode stops waiting for the last one", async () => {
   assert.equal(seen.downloads.at(-1), null);
   assert.equal(controller.hasNewFilters, false);
 });
+
+test("a link that doesn't work in a browser is swapped for the file's own address, once", async () => {
+  const blocked = { ...unscanned("https://count.example/files.example/a.mp3"), plainSrc: "https://files.example/a.mp3" };
+  const { audio, controller, engine, seen } = setup({ a: blocked }, { playback: { positionMs: 60_000, listenedAt: 1 } });
+  await controller.open(A);
+  audio.fail();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(audio.src, "https://files.example/a.mp3");
+  assert.equal(engine.filterState, "unscanned", "it still asks before playing without filters");
+  assert.equal(audio.paused, true);
+  assert.equal(engine.lastTimeSec, 60, "it stays where the phone left off");
+  audio.fail();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(engine.filterState, "error");
+  assert.equal(seen.status, "Audio could not be loaded");
+});
+
+test("an episode playing without filters carries on from the file's own address", async () => {
+  const blocked = { ...unscanned("https://count.example/files.example/a.mp3"), plainSrc: "https://files.example/a.mp3" };
+  const { audio, controller, engine } = setup({ a: blocked });
+  await controller.open(A);
+  await controller.play({ userChoseUnfiltered: true });
+  audio.fail();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(audio.src, "https://files.example/a.mp3");
+  assert.equal(engine.filterState, "unfiltered");
+  assert.equal(audio.paused, false);
+});

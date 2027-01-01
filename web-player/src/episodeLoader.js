@@ -31,6 +31,26 @@ export function secureUrl(url) {
   return raw.replace(/^http:/i, "https:");
 }
 
+/**
+ * The file's own address, without the download counters many shows put in front of it, or "" if there are none.
+ * They send a browser from one to the next, and if one of them doesn't allow web pages, the browser refuses the file.
+ */
+export function plainUrl(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return "";
+  }
+  const parts = parsed.pathname.split("/");
+  for (let i = parts.length - 2; i > 0; i--) {
+    if (/^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(parts[i]) && !/\.(mp[34]|m4[ab]|aac|og[ga]|opus|wav|flac|php|html?)$/i.test(parts[i])) {
+      return `https://${parts.slice(i).join("/")}${parsed.search}`;
+    }
+  }
+  return "";
+}
+
 /** The phone's segments, or null if the record can't be trusted. */
 export function readSegments(record) {
   if (!record || !Array.isArray(record.segments) || !/^[0-9a-f]{64}$/.test(record.file_sha256 || "")) return null;
@@ -189,6 +209,8 @@ export async function loadEpisode(
   const unscanned = (message) => ({
     state: "unscanned",
     src: directUrl,
+    plainSrc: plainUrl(directUrl),
+    failMessage: `This episode couldn't be played here. ${elsewhere}`,
     segments: [],
     alignment: null,
     kind: "direct",
@@ -218,7 +240,8 @@ export async function loadEpisode(
     return { state: "matched", src: signedUrl, segments: mapSegments(segments, alignment), alignment, kind: "signed", message: "", release() {} };
   }
 
-  const urls = [...new Set([secureUrl(record.final_audio_url), directUrl])].filter(Boolean);
+  const listed = [secureUrl(record.final_audio_url), directUrl];
+  const urls = [...new Set([...listed, ...listed.map(plainUrl)])].filter(Boolean);
   if (urls.length === 0) return unscanned("This episode has no audio link. Open it on your phone once to sync it again.");
   let file = earlier;
   let failure = null;
@@ -233,7 +256,7 @@ export async function loadEpisode(
       break;
     } catch (err) {
       signal?.throwIfAborted();
-      failure = err;
+      if (!failure || listed.includes(url)) failure = err;
     }
   }
   if (!file) return unscanned(failure.message);
