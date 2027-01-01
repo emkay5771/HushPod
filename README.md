@@ -129,7 +129,7 @@ Requires **JDK 17+** and **Android SDK 37** (`platforms;android-37.0`, `build-to
 
 ### Releases
 Pushing a `vX.Y.Z` tag builds the APK and publishes a GitHub release with the notes from the top section of [`RELEASE_NOTES.md`](RELEASE_NOTES.md); `versionName` in `app/build.gradle.kts` must match the tag. `hushpod.releaseChannel` in `gradle.properties` decides what kind of release it is:
-- `production`: a normal GitHub release, plus a **draft** on Google Play (alpha track) for review in the Play Console.
+- `production`: a normal GitHub release, plus a **draft** in production on Google Play, which is released by hand in the Play Console. The release stops if the repository variables for HushPod Plus aren't set ([`scripts/check-release.sh`](scripts/check-release.sh)).
 - `prerelease`: a GitHub **Pre-release** only; nothing is sent to Google Play.
 
 A tag with a suffix (`v1.3.0-beta.1`) is always a prerelease. The Play Store build can also be run by hand from the Actions tab with a chosen track.

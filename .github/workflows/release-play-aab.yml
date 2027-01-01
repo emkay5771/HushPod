@@ -15,6 +15,13 @@ on:
           - internal
           - beta
           - production
+      server:
+        description: 'Server the app connects to (test = api-staging.hushpod.app)'
+        type: choice
+        default: 'live'
+        options:
+          - live
+          - test
       status:
         description: 'Release status'
         type: choice
@@ -39,6 +46,10 @@ jobs:
   # gradle.properties and no suffix on the tag); prereleases are on GitHub only. A manual run always builds.
   release-channel:
     runs-on: ubuntu-latest
+    env:
+      PLAY_CLOUD_ENABLED: ${{ vars.PLAY_CLOUD_ENABLED }}
+      GITHUB_CLOUD_ENABLED: ${{ vars.GITHUB_CLOUD_ENABLED }}
+      HUSHCAST_CLOUD_URL: ${{ vars.HUSHCAST_CLOUD_URL }}
     outputs:
       channel: ${{ steps.channel.outputs.channel }}
     steps:
@@ -52,11 +63,18 @@ jobs:
             CHANNEL=manual
           else
             CHANNEL="$(./scripts/release-channel.sh "${GITHUB_REF_NAME}")"
+            ./scripts/check-release.sh "${GITHUB_REF_NAME}"
           fi
           echo "channel=${CHANNEL}" >> "$GITHUB_OUTPUT"
           if [ "$CHANNEL" = "prerelease" ]; then
             echo "::notice::${GITHUB_REF_NAME} is a prerelease: no Play Store build or draft. Set hushpod.releaseChannel=production in gradle.properties for a store release."
           fi
+
+      - name: Keep the test server out of production
+        if: inputs.server == 'test' && inputs.track == 'production'
+        run: |
+          echo "::error::A build that uses the test server can't go to the production track. Pick another track, or the live server."
+          exit 1
 
   build-play-aab:
     needs: release-channel
@@ -64,8 +82,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Off unless the box is ticked, or the repository variable PLAY_CLOUD_ENABLED is "true".
-      # Tagged releases can only use the variable, so set it once paid plans are live.
+      # Tagged releases can only use the variable, and a production tag stops without it (scripts/check-release.sh).
       CLOUD_ENABLED: ${{ inputs.hushcast_cloud_enabled || vars.PLAY_CLOUD_ENABLED == 'true' }}
+      CLOUD_URL: ${{ inputs.server == 'test' && 'https://api-staging.hushpod.app' || vars.HUSHCAST_CLOUD_URL || 'https://api.hushpod.app' }}
 
     steps:
       - name: Checkout repository
@@ -108,7 +127,7 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           echo "PODCAST_INDEX_API_KEY=${{ secrets.PODCAST_INDEX_API_KEY }}" >> local.properties
           echo "PODCAST_INDEX_API_SECRET=${{ secrets.PODCAST_INDEX_API_SECRET }}" >> local.properties
-          echo "HUSHCAST_CLOUD_URL=${{ vars.HUSHCAST_CLOUD_URL || 'https://api.hushpod.app' }}" >> local.properties
+          echo "HUSHCAST_CLOUD_URL=${CLOUD_URL}" >> local.properties
 
       - name: Decode release keystore
         env:
@@ -212,6 +231,7 @@ jobs:
           releaseFiles: dist-play/*.aab
           mappingFile: dist-play/mapping.txt
           debugSymbols: ${{ steps.collect.outputs.debug_symbols }}
-          track: ${{ inputs.track || 'alpha' }}
+          # A tag makes a draft in production. Nobody gets it until it's released by hand in Play Console.
+          track: ${{ inputs.track || 'production' }}
           status: ${{ inputs.status || 'draft' }}
           whatsNewDirectory: whatsnew

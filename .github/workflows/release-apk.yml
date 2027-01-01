@@ -1,18 +1,20 @@
 name: Build & Release HushPod APK
 
 on:
+  # Every branch is tested. Only a v* tag publishes anything.
   push:
     branches:
-      - main
+      - '**'
     paths:
       - 'app/**'
       - 'core/**'
+      - 'shared/**'
       - 'gradle/**'
       - 'gradle.properties'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - '.github/workflows/release-apk.yml'
-      - 'scripts/release-channel.sh'
+      - 'scripts/**'
     tags:
       - 'v*'
   pull_request:
@@ -21,6 +23,7 @@ on:
     paths:
       - 'app/**'
       - 'core/**'
+      - 'shared/**'
       - 'gradle/**'
       - 'gradle.properties'
       - 'build.gradle.kts'
@@ -45,12 +48,21 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Off unless the box is ticked, or the repository variable GITHUB_CLOUD_ENABLED is "true".
-      # Tagged releases can only use the variable, so set it once paid plans are live.
+      # Tagged releases can only use the variable. A production tag stops until it is "true" or "false"
+      # (scripts/check-release.sh).
       CLOUD_ENABLED: ${{ inputs.cloud_enabled || vars.GITHUB_CLOUD_ENABLED == 'true' }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Check the release settings
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          PLAY_CLOUD_ENABLED: ${{ vars.PLAY_CLOUD_ENABLED }}
+          GITHUB_CLOUD_ENABLED: ${{ vars.GITHUB_CLOUD_ENABLED }}
+          HUSHCAST_CLOUD_URL: ${{ vars.HUSHCAST_CLOUD_URL }}
+        run: ./scripts/check-release.sh "${GITHUB_REF_NAME}"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
