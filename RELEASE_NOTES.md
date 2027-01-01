@@ -28,8 +28,8 @@ Turn your shows into stations, play your own audiobooks, and find new shows more
 - **HushPod in your browser**: your shows, stations, Up Next and place in each episode, on your phone and your computer.
 - **Fast filtering in the cloud** for podcasts, with nothing to set up.
 - **Read along** with the words of your audiobooks.
-- **More themes, app icons and sounds**, your own colors, and your own sounds.
-- **What changes for you**: most colors and backgrounds, and adding your own sounds, now come with Plus. The ones you already use keep working.
+- **More themes, app icons and sounds** to choose from.
+- **Custom colors and your own sounds** now come with Plus. The ones you already use keep working.
 
 ## Also fixed
 - A crash when an episode was added to your history, and episodes that were listed there twice.
