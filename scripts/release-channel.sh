@@ -2,7 +2,7 @@
 # Prints "production" or "prerelease" for a release tag.
 #   usage: scripts/release-channel.sh <tag>
 # A tag with a suffix (v1.3.0-beta.1) is always a prerelease. Otherwise gradle.properties decides:
-#   hushpod.releaseChannel=production   GitHub release + Play Store draft, after scripts/check-release.sh
+#   hushpod.releaseChannel=production   GitHub draft + Play Store draft, after scripts/check-release.sh
 #   hushpod.releaseChannel=prerelease   GitHub prerelease only, nothing sent to Google Play
 # Anything else, or no setting, counts as prerelease, so a forgotten setting never reaches the Play Store.
 set -euo pipefail

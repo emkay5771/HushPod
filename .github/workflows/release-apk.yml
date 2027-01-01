@@ -183,8 +183,12 @@ jobs:
           echo "Release channel for ${GITHUB_REF_NAME}: ${CHANNEL}"
           if [ "$CHANNEL" = "production" ]; then
             PRERELEASE_FLAG="--prerelease=false"
+            # A draft, so it can be published once Google Play has the app too:
+            #   gh release edit <tag> --draft=false --latest
+            DRAFT_FLAG="--draft"
           else
             PRERELEASE_FLAG="--prerelease"
+            DRAFT_FLAG=""
           fi
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" dist/*.apk --clobber
@@ -196,5 +200,5 @@ jobs:
             gh release create "${GITHUB_REF_NAME}" dist/*.apk \
               --title "HushPod ${GITHUB_REF_NAME}" \
               --notes-file /tmp/release_notes.md \
-              ${PRERELEASE_FLAG}
+              ${DRAFT_FLAG} ${PRERELEASE_FLAG}
           fi

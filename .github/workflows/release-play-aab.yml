@@ -204,7 +204,9 @@ jobs:
         run: |
           mkdir -p whatsnew
           VERSION="${GITHUB_REF_NAME#v}"
-          if [ -f RELEASE_NOTES.md ]; then
+          # PLAY_WHATS_NEW.md, if it has this version. Otherwise the start of this version's release notes.
+          for NOTES in PLAY_WHATS_NEW.md RELEASE_NOTES.md; do
+            if [ -s whatsnew/whatsnew-en-US ] || [ ! -f "$NOTES" ]; then continue; fi
             awk -v ver="$VERSION" '
               $0 ~ "^# .*v" ver "([^0-9]|$)" || $0 ~ "^## \\[?" ver "\\]?" { found=1; next }
               found && (/^---/ || /^# /) { exit }
@@ -213,8 +215,8 @@ jobs:
                 gsub(/^## /, "")
                 print
               }
-            ' RELEASE_NOTES.md | LC_ALL=C awk '{ n += length($0) + 1; if (n > 490) exit; print }' > whatsnew/whatsnew-en-US || true
-          fi
+            ' "$NOTES" | LC_ALL=C awk '{ n += length($0) + 1; if (n > 490) exit; print }' > whatsnew/whatsnew-en-US || true
+          done
           if [ ! -s whatsnew/whatsnew-en-US ]; then
             echo "Bug fixes and improvements." > whatsnew/whatsnew-en-US
           fi

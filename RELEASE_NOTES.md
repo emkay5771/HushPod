@@ -1,32 +1,41 @@
-# HushPod v1.2.9
+# HushPod v1.5.0
 
-Play your own audiobooks and mute words in them, keep stations ready without filling up your phone, and try HushPod Plus: listening in your browser and fast filtering in the cloud. Filtering on your phone or your own computer stays free.
+Turn your shows into stations, play your own audiobooks, and find new shows more easily. Filtering on your phone or your own computer will always be free.
+
+## Stations
+- **Your shows as radio stations**: pick the shows and how they take turns, then switch stations by turning a dial.
+- **Made for how each show works**: news plays the latest episode, and stories play in order.
+- **Ready to play**: choose how many hours each station downloads ahead, and how much space stations can use together. Your own downloads are never removed.
+- **In the car**: stations have their own tab in Android Auto.
+- **Share a station** with a link or a picture.
 
 ## Audiobooks and your own audio
 - **Add a folder from your phone**: each folder becomes a show, with its parts in order, chapters from M4B files, and your place remembered.
-- **Mute words in books**: turn on **Bleep words** for a book. It's free, uses your word list and works in English. HushPod can wait until your phone is charging.
+- **Mute words in books**: turn on **Bleep words** for a book. It's free and works in English. HushPod can wait until your phone is charging.
 - **Your files stay on your phone**: they aren't uploaded, synced or shared.
-- Books also work in Up Next, playlists and stations.
 
-## HushPod Plus (optional)
-- **HushPod in your browser**: link your computer with a code, and your shows, stations, Up Next and place in each episode are on both. Start on one and carry on with the other.
-- **Fast filtering in the cloud**: nothing to set up or download for podcasts. See where your hours went, and keep the last ones for what you choose to play.
-- **Chapters with clear names**, and **Read along** with the words of your audiobooks.
-- **Themes, app icons and sounds**: choose from more of them, mix your own colors, or add your own sound.
+## Finding and playing
+- **Look before you subscribe**: open a show in Discover to see its episodes, then play, save or queue one.
+- **One search** for your library and for new shows.
+- **Share cards**: share an episode, a station, or the time you've saved, as a picture.
 
-## Stations
-- **Ready to play**: choose how many hours each station gets ready ahead of time.
-- **Storage for stations**: one limit for what stations download by themselves. Finished episodes are cleaned up, and your own downloads are never touched.
-- **One episode a day** now really stops after one for story podcasts. To keep going, set the show to **All in order**.
-
-## Playback and filtering
+## Better filtering
 - **Better bleep timing**, especially in M4A files. M4A episodes you've already filtered on your phone need to be filtered again to get it.
-- When playback catches up with filtering and stops, it now goes on by itself once the next part is ready.
-- **Share cards**: share a station, or the time you've saved, as a picture.
+- When playback catches up with filtering and stops, it goes on by itself if the next part is ready within a few minutes.
+- **A smaller app**: the download is more than a third smaller than 1.1.1.
 
-## Settings and languages
-- Filtering settings are in one place, with plainer names.
-- Everything new is in English, German, Spanish, French, Italian and Turkish.
+## HushPod Plus (optional, only in the Google Play version for now)
+- **HushPod in your browser**: your shows, stations, Up Next and place in each episode, on your phone and your computer.
+- **Fast filtering in the cloud** for podcasts, with nothing to set up.
+- **Read along** with the words of your audiobooks.
+- **More themes, app icons and sounds**, your own colors, and your own sounds.
+- **What changes for you**: most colors and backgrounds, and adding your own sounds, now come with Plus. The ones you already use keep working.
+
+## Also fixed
+- A crash when an episode was added to your history, and episodes that were listed there twice.
+- Refreshing one show now follows your automatic download and Wi-Fi settings.
+
+**Full list of changes**: https://github.com/emkay5771/HushPod/compare/v1.1.1...v1.5.0
 
 ---
 

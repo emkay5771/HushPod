@@ -231,7 +231,7 @@ internal object LookSettings {
     fun readLook(preferences: Preferences): AppLook = AppLook(
         color = when {
             preferences[SettingsKeys.APPEARANCE_ICON_COLORS] == true -> LookColor.Icon
-            // Until 1.2.9 this was the default, and it still is for anyone who never picked a color.
+            // Until 1.5.0 this was the default, and it still is for anyone who never picked a color.
             preferences[SettingsKeys.APPEARANCE_ENABLE_DYNAMIC_COLORS] ?: true -> LookColor.Wallpaper
             else -> when (val palette = enumOr(preferences[SettingsKeys.APPEARANCE_COLOR_PALETTE], AppColorPalette.DEFAULT)) {
                 AppColorPalette.CUSTOM -> LookColor.Custom(readCustomSeed(preferences))
