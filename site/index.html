@@ -1112,6 +1112,7 @@
     }
 
     .faq-body p { margin: 0; }
+    .faq-body p + p { margin-block-start: 0.75rem; }
 
     /* CTA Card */
     .cta-card {
@@ -1295,7 +1296,7 @@
         <div class="section-head">
           <div class="section-kicker">What’s in the app</div>
           <h2 id="features-heading">Smart filtering meets a <span style="white-space: nowrap">full-featured</span> podcast player</h2>
-          <p class="section-lede">You don’t have to give up the podcast app features you’re used to. HushPod has a queue, chapters, transcripts, a sleep timer and Android Auto, too.</p>
+          <p class="section-lede">You don’t have to give up the podcast app features you’re used to. HushPod has a queue, chapters, transcripts, a sleep timer and Android Auto. It plays your audiobooks, too.</p>
         </div>
 
         <div class="story ">
@@ -1327,6 +1328,15 @@
                 <div>
                   <h3>Skip the whole ad</h3>
                   <p>HushPod finds where each ad starts and ends, whether the host reads it or it’s added later. If it skips something you wanted to hear, tap Undo.</p>
+                </div>
+              </article>
+              <article class="m3-item">
+                <div class="m3-icon" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </div>
+                <div>
+                  <h3>Wait for the filters, or start right away</h3>
+                  <p>If an episode isn’t filtered yet, HushPod can wait until it is, or play it anyway. It’s up to you.</p>
                 </div>
               </article>
             </div>
@@ -1392,6 +1402,54 @@
             <figcaption>See what’s filtered on the progress bar, and jump to any chapter</figcaption>
           </figure>
         </div>
+
+        <div class="story" id="audiobooks">
+          <div class="story-text">
+            <h3 class="m3-group-title">Audiobooks and your own audio</h3>
+            <div class="m3-stack">
+              <article class="m3-item">
+                <div class="m3-icon" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.500 13.500h5"/></svg>
+                </div>
+                <div>
+                  <h3>Add a folder from your phone</h3>
+                  <p>Play the audiobooks, talks and recordings you already have. HushPod plays the parts in order and remembers where you stopped.</p>
+                </div>
+              </article>
+              <article class="m3-item">
+                <div class="m3-icon" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>
+                </div>
+                <div>
+                  <h3>Mute words in books, too</h3>
+                  <p>It uses the same word list as your podcasts. This is free, and works for books in English.</p>
+                </div>
+              </article>
+              <article class="m3-item">
+                <div class="m3-icon" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/></svg>
+                </div>
+                <div>
+                  <h3>Filter a book overnight</h3>
+                  <p>A whole book takes a while. Plug in your phone, and it’ll be ready when you want to listen.</p>
+                </div>
+              </article>
+              <article class="m3-item">
+                <div class="m3-icon" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.500" width="12" height="19" rx="2.500"/><path d="M10 18.500h4"/></svg>
+                </div>
+                <div>
+                  <h3>Your files stay on your phone</h3>
+                  <p>HushPod never uploads them.</p>
+                </div>
+              </article>
+            </div>
+          </div>
+          <figure class="story-media reveal">
+            <div class="phones"><div class="shot-frame "><img src="screenshots/audiobook.webp" width="458" height="1018" alt="An audiobook in HushPod, The Adventures of Sherlock Holmes, with its parts and a Continue button" loading="lazy"></div></div>
+            <figcaption>A book from a folder on your phone</figcaption>
+          </figure>
+        </div>
       </div>
     </section>
 
@@ -1437,6 +1495,7 @@
           <ul class="scanner-notes">
             <li><strong>Each station has its own settings.</strong> Choose the shows, the order they play in, the filters and the speed.</li>
             <li><strong>It remembers your place.</strong> Come back to a station and it picks up where you left off.</li>
+            <li><strong>It’s ready before you leave.</strong> HushPod can download and filter episodes ahead of time. You choose how much space they use.</li>
             <li><strong>It’s in Android Auto.</strong> Your stations have their own tab on the car’s screen.</li>
             <li><strong>You can share it.</strong> Send a friend a link, and they can add the station to their own app.</li>
           </ul>
@@ -1525,7 +1584,7 @@
           <ul class="plus-list">
             <li>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
-              <div><h3>Listen on your computer</h3><p>Open HushPod in your browser and pick up where you left off. Your shows and Up Next are already there.</p></div>
+              <div><h3>Listen on your computer</h3><p>Start an episode on your phone and finish it in your browser, or the other way around. Your shows, stations and Up Next are there, too.</p></div>
             </li>
             <li>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
@@ -1536,12 +1595,12 @@
               <div><h3>Chapters with clear names</h3><p>See what each part of an episode is about before you jump to it.</p></div>
             </li>
             <li>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 8h8M12 13h9M12 18h6"/></svg>
-              <div><h3>Themes, including your own</h3><p>Pick one of ours, or mix your own colors and save it.</p></div>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.500C10 5 7 4.500 3 4.500v14c4 0 7 .5 9 2 2-1.500 5-2 9-2v-14c-4 0-7 .5-9 2z"/><path d="M12 6.500v14"/></svg>
+              <div><h3>Read along with audiobooks</h3><p>Follow the words of a book on your phone while you listen. Works for books in English.</p></div>
             </li>
             <li>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="3.500" width="7" height="7" rx="2"/><rect x="13.500" y="3.500" width="7" height="7" rx="2"/><rect x="3.500" y="13.500" width="7" height="7" rx="2"/><rect x="13.500" y="13.500" width="7" height="7" rx="2"/></svg>
-              <div><h3>More app icons</h3><p>Pick one that suits your home screen.</p></div>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 8h8M12 13h9M12 18h6"/></svg>
+              <div><h3>More themes and app icons</h3><p>Pick the ones you like, or mix your own colors and save them.</p></div>
             </li>
             <li>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
@@ -1611,12 +1670,19 @@
             <summary>Does my audio ever leave my phone?</summary>
             <div class="faq-body">
               <p>Not if you filter on your phone. HushPod gets each episode straight from the podcast’s publisher and does everything else on the phone. If you connect your own computer or cloud, the filtering happens there instead.</p>
+              <p>With HushPod Plus, you’ll be able to filter on our servers, which delete the audio after about a week. If you link your computer’s browser, your shows, stations and progress are encrypted on your phone first, so we can’t read them.</p>
             </div>
           </details>
           <details>
             <summary>How accurate is the word muting and ad skipping?</summary>
             <div class="faq-body">
               <p>It gets most of them, but not all. HushPod works out what’s being said and when, then mutes the words on your lists, including plurals and other forms. Now and then it will miss a word, or skip a little too much or too little of an ad.</p>
+            </div>
+          </details>
+          <details>
+            <summary>Which languages does it work in?</summary>
+            <div class="faq-body">
+              <p>On your phone, word muting works for podcasts and books in English. If you connect your own computer or cloud, it works in 25 languages for podcasts. The app itself is in English, German, Spanish, French, Italian and Turkish.</p>
             </div>
           </details>
           <details>
