@@ -64,8 +64,6 @@
     <string name="station_editor_import_subtitle">Emisora Scanner compartida · %1$s</string>
     <string name="station_editor_import_will_subscribe">Se suscribirá y se añadirá</string>
     <string name="station_editor_imported_station_name">Emisora importada</string>
-    <string name="station_editor_keep_ready_offline_description">Descarga y filtra lo que viene a continuación</string>
-    <string name="station_editor_keep_ready_offline_wifi">Tener listo sin conexión por Wi-Fi</string>
     <string name="station_editor_length_20_to_45">20–45 minutos</string>
     <string name="station_editor_length_any">Cualquier duración</string>
     <string name="station_editor_length_over_45">Más de 45 minutos</string>
@@ -104,7 +102,7 @@
     <string name="station_editor_preset_default">Usar predeterminado</string>
     <string name="station_editor_preset_default_summary">Sigue tus ajustes de HushPod y los de cada podcast</string>
     <string name="station_editor_preset_family">Apto para familias</string>
-    <string name="station_editor_preset_family_summary">Silencio estricto de palabras, omite contenido explícito y religioso, omite anuncios y espera a que los episodios estén revisados</string>
+    <string name="station_editor_preset_family_summary">Silencio estricto de palabras, omite contenido explícito y religioso, omite anuncios y espera a que los episodios estén filtrados</string>
     <string name="station_editor_preset_original">Audio original</string>
     <string name="station_editor_preset_original_summary">Sin silencios ni saltos de patrocinadores en esta emisora</string>
     <string name="station_editor_preview_count_and_duration">%1$s · %2$s</string>
@@ -150,8 +148,7 @@
     <string name="station_editor_template_quick_listens">Escuchas rápidas</string>
     <string name="station_editor_template_quick_listens_tile">Escuchas rápidas (menos de 20 minutos)</string>
     <string name="station_editor_unlink">Desvincular</string>
-    <string name="station_editor_wait_until_checked">Esperar a que esté revisado</string>
-    <string name="station_editor_wait_until_checked_description">Nunca reproduce audio sin revisar en esta emisora. Salta a los episodios que están listos.</string>
+    <string name="station_editor_wait_until_checked">Espera al filtrado</string>
     <string name="station_editor_when_fresh_episodes_finish">Cuando terminen los episodios nuevos</string>
     <string name="station_editor_wizard_step1_subtitle">Empieza con una plantilla rápida o elige podcasts abajo.</string>
     <string name="station_editor_wizard_step1_title">¿Qué debe reproducir esta emisora?</string>

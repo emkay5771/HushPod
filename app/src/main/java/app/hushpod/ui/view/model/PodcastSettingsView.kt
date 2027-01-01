@@ -120,6 +120,7 @@ fun PodcastSettingsView(
     val detailsHeader = stringResource(R.string.view_podcast_settings_details)
     val subscriptionHeader = stringResource(R.string.view_podcast_settings_subscription)
     val playbackHeader = stringResource(R.string.view_podcast_settings_playback)
+    val scannerHeader = stringResource(R.string.oobe_step_scanner)
 
     val isLocal = podcast.isLocal
     val localShow = rememberLocalShow(podcast.origin)
@@ -216,7 +217,7 @@ fun PodcastSettingsView(
                                                     vm.setOverrideTitle(db, podcast, "")
                                                 }
                                             ) {
-                                                Icon(Icons.Rounded.Restore, contentDescription = "Restore original title")
+                                                Icon(Icons.Rounded.Restore, contentDescription = stringResource(R.string.library_text_settings_restore_title))
                                             }
                                         }
                                     }
@@ -272,13 +273,13 @@ fun PodcastSettingsView(
                         SettingsControlRow(
                             position = pos,
                             icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                            label = "Auto add to Up Next",
-                            description = "Automatically queue new episodes when downloaded or refreshed"
+                            label = stringResource(R.string.library_text_settings_auto_add),
+                            description = stringResource(R.string.library_text_settings_auto_add_desc)
                         ) {
                             val modes = listOf(
-                                AutoAddUpNextMode.OFF to "Off",
-                                AutoAddUpNextMode.PLAY_NEXT to "Play next",
-                                AutoAddUpNextMode.PLAY_LAST to "Play last"
+                                AutoAddUpNextMode.OFF to stringResource(R.string.station_editor_off),
+                                AutoAddUpNextMode.PLAY_NEXT to stringResource(R.string.scanner_play_next),
+                                AutoAddUpNextMode.PLAY_LAST to stringResource(R.string.scanner_play_last)
                             )
                             app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
                                 options = modes,
@@ -354,7 +355,7 @@ fun PodcastSettingsView(
                     SettingsControlRow(
                         position = pos,
                         icon = Icons.Rounded.Speed,
-                        label = "Playback speed",
+                        label = stringResource(R.string.station_editor_playback_speed),
                         description = stringResource(R.string.podcast_speed_desc)
                     ) {
                         ChoiceChips(
@@ -387,14 +388,17 @@ fun PodcastSettingsView(
                     SettingsControlRow(
                         position = pos,
                         icon = Icons.Rounded.Shield,
-                        label = "Mute words",
+                        label = stringResource(R.string.library_text_settings_mute_words),
                         description = stringResource(R.string.podcast_mute_desc)
                     ) {
                         ChoiceChips(
                             options = listOf<Pair<Boolean?, String>>(
-                                null to "Default (${if (globalWordMuting) "On" else "Off"})",
-                                true to "On",
-                                false to "Off"
+                                null to stringResource(
+                                    R.string.library_text_settings_default,
+                                    if (globalWordMuting) stringResource(R.string.library_text_settings_on) else stringResource(R.string.station_editor_off)
+                                ),
+                                true to stringResource(R.string.library_text_settings_on),
+                                false to stringResource(R.string.station_editor_off)
                             ),
                             isSelected = { podcastWordMuting == it },
                             onSelect = { value ->
@@ -422,12 +426,12 @@ fun PodcastSettingsView(
                     SettingsControlRow(
                         position = pos,
                         icon = Icons.Rounded.FastForward,
-                        label = "Sponsor skipping",
+                        label = stringResource(R.string.filter_section_sponsors),
                         description = stringResource(R.string.podcast_ads_desc)
                     ) {
                         ChoiceChips(
                             options = listOf<Pair<AdPolicyMode?, String>>(
-                                null to "Default (${adPolicyLabel(globalPolicy)})",
+                                null to stringResource(R.string.library_text_settings_default, adPolicyLabel(globalPolicy)),
                                 AdPolicyMode.AUTO_SKIP to adPolicyLabel(AdPolicyMode.AUTO_SKIP),
                                 AdPolicyMode.MARK_ONLY to adPolicyLabel(AdPolicyMode.MARK_ONLY),
                                 AdPolicyMode.OFF to adPolicyLabel(AdPolicyMode.OFF)
@@ -474,17 +478,17 @@ fun PodcastSettingsView(
                 }
             }
 
-            if (!isLocal) settingsGroup(header = "Scanner stations", key = "scanner") {
+            if (!isLocal) settingsGroup(header = scannerHeader, key = "scanner") {
                 row { pos ->
                     val currentOverride = podcast.showTypeOverrideEnum()
                     SettingsControlRow(
                         position = pos,
                         icon = Icons.Rounded.Radio,
-                        label = "Show type",
+                        label = stringResource(R.string.library_text_settings_show_type),
                         description = stringResource(R.string.podcast_show_type_desc)
                     ) {
                         ChoiceChips(
-                            options = app.hushpod.api.db.model.PodcastShowTypeOverride.entries.map { it to it.label },
+                            options = app.hushpod.api.db.model.PodcastShowTypeOverride.entries.map { it to showTypeLabel(it) },
                             isSelected = { currentOverride == it },
                             onSelect = { chosen ->
                                 vm.setShowTypeOverride(db, podcast, chosen.dbValue)
@@ -523,11 +527,22 @@ fun PodcastSettingsView(
 }
 
 /** Same names as the HushPod settings' sponsor-skipping choices. */
+@Composable
 private fun adPolicyLabel(mode: AdPolicyMode): String = when (mode) {
-    AdPolicyMode.AUTO_SKIP -> "Auto-skip"
-    AdPolicyMode.MARK_ONLY -> "Mark only"
-    AdPolicyMode.OFF -> "Off"
+    AdPolicyMode.AUTO_SKIP -> stringResource(R.string.settings_text_ads_auto)
+    AdPolicyMode.MARK_ONLY -> stringResource(R.string.settings_text_ads_mark)
+    AdPolicyMode.OFF -> stringResource(R.string.station_editor_off)
 }
+
+@Composable
+private fun showTypeLabel(type: app.hushpod.api.db.model.PodcastShowTypeOverride): String = stringResource(
+    when (type) {
+        app.hushpod.api.db.model.PodcastShowTypeOverride.AUTO -> R.string.library_text_settings_show_type_auto
+        app.hushpod.api.db.model.PodcastShowTypeOverride.NEWS -> R.string.library_text_settings_show_type_news
+        app.hushpod.api.db.model.PodcastShowTypeOverride.SERIAL -> R.string.library_text_settings_show_type_serial
+        app.hushpod.api.db.model.PodcastShowTypeOverride.EPISODIC -> R.string.library_text_settings_show_type_episodic
+    }
+)
 
 /**
  * A grouped row with an icon, a title and a description above a full-width control.  The

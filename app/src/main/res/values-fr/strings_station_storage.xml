@@ -1,30 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="station_keep_none">Rien n\'est téléchargé à l\'avance.</string>
-    <string name="station_keep_none_short">Aucun téléchargement à l\'avance</string>
     <string name="station_keep_none_streams">Rien n\'est téléchargé à l\'avance. Les épisodes sont diffusés en streaming pendant l\'écoute.</string>
     <plurals name="station_keep_hours">
         <item quantity="one">%1$d heure</item>
         <item quantity="many">%1$d heures</item>
         <item quantity="other">%1$d heures</item>
     </plurals>
-    <plurals name="station_keep_summary">
-        <item quantity="one">%1$d heure hors ligne</item>
-        <item quantity="many">%1$d heures hors ligne</item>
-        <item quantity="other">%1$d heures hors ligne</item>
-    </plurals>
-    <plurals name="station_keep_next">
-        <item quantity="one">Votre prochain épisode : %2$s, environ %3$s.</item>
-        <item quantity="many">Vos %1$d prochains épisodes : %2$s, environ %3$s.</item>
-        <item quantity="other">Vos %1$d prochains épisodes : %2$s, environ %3$s.</item>
-    </plurals>
     <string name="station_keep_nothing_coming">Rien n\'est prévu sur cette station pour le moment.</string>
     <string name="station_keep_full">Il n\'y a plus de place pour le moment. Les stations se partagent %1$s.</string>
     <string name="station_keep_full_change">Modifier la limite</string>
     <string name="station_keep_phone_full">Ce téléphone est presque plein, donc plus rien ne sera téléchargé pour l\'instant.</string>
-    <string name="station_keep_cloud">Utilise jusqu\'à %1$s de vos heures cloud maintenant. Ensuite, seuls les nouveaux épisodes en utilisent.</string>
-    <string name="station_keep_cloud_kept_phone">Ce téléphone filtre ces épisodes, car vos dernières heures cloud sont gardées pour ce que vous choisissez.</string>
-    <string name="station_keep_cloud_kept_play">Ces épisodes sont filtrés quand vous les écoutez, car vos dernières heures cloud sont gardées pour ce que vous choisissez.</string>
+    <string name="station_keep_cloud_kept_phone">Vos dernières heures cloud sont gardées pour ce que vous choisissez. C\'est donc ce téléphone qui filtre.</string>
+    <string name="station_keep_cloud_kept_play">Vos dernières heures cloud sont gardées pour ce que vous choisissez. Les épisodes sont donc filtrés au moment de la lecture.</string>
     <string name="station_storage_title">Stockage des stations</string>
     <string name="station_storage_used">%1$s utilisés sur %2$s</string>
     <string name="station_storage_up_to">Jusqu\'à %1$s</string>

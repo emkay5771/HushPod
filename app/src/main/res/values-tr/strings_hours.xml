@@ -2,7 +2,7 @@
 <resources>
     <string name="hours_none_left">Saat kalmadı</string>
     <string name="hours_top_up">Saat ekle</string>
-    <string name="hours_top_up_subtitle">Hesabınız aktif olduğu sürece ek saatlerin süresi dolmaz.</string>
+    <string name="hours_top_up_subtitle">Planınızı iptal etseniz bile ek saatlerin süresi dolmaz.</string>
     <string name="hours_out_card">Bu telefonda filtrelemeye devam edebilirsiniz.</string>
     <string name="hours_out_title">Bulut saatleriniz bitti</string>
     <string name="hours_out_title_short">Bulut saatleri yetmiyor</string>
@@ -13,7 +13,7 @@
     <string name="hours_out_phone">Şimdilik bu telefonu kullan</string>
     <string name="hours_out_phone_desc">Ücretsizdir ama daha yavaştır ve biraz pil harcar. Yeniden saatiniz olduğunda HushPod buluta döner.</string>
     <string name="hours_out_phone_desc_files">Ücretsizdir ama daha yavaştır. HushPod önce filtre dosyalarını Wi-Fi ile bir kez indirir (yaklaşık 520 MB).</string>
-    <string name="hours_out_top_up_desc">10 saat ekleyin. Hesabınız aktif olduğu sürece süreleri dolmaz.</string>
+    <string name="hours_out_top_up_desc">10 saat ekleyin. Planınızı iptal etseniz bile süreleri dolmaz.</string>
     <string name="hours_out_error">Bulut saatleri yetmiyor</string>
     <string name="hours_out_note_phone">Bu telefonda filtreleniyor. Bulut saatleri yetmedi.</string>
     <string name="hours_out_notice_phone">İndirildi. Bulut saatleri yetmediği için bu telefon filtreliyor.</string>

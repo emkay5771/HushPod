@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
  * After coming back, the plan is loaded again, so a change shows without a tap.
  */
 @Composable
-fun rememberManageSubscription(entitlement: CloudEntitlementState): (() -> Unit)? {
+fun rememberManageSubscription(entitlement: CloudEntitlementState, toAddCard: Boolean = false): (() -> Unit)? {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -43,7 +43,7 @@ fun rememberManageSubscription(entitlement: CloudEntitlementState): (() -> Unit)
     if (!provider.canManage(entitlement)) return null
     return {
         scope.launch {
-            provider.openManagePage(context, entitlement)
+            provider.openManagePage(context, entitlement, toAddCard)
                 .onSuccess { opened = true }
                 .onFailure {
                     Toast.makeText(context, resources.getString(R.string.billing_manage_failed), Toast.LENGTH_LONG).show()
@@ -66,23 +66,29 @@ internal suspend fun waitForPurchase(
         delay(wait)
         val now = refresh().getOrNull() ?: continue
         if (hasNewPurchase(before, now, topUp)) return now
+        if (now.trialRefused && !before.trialRefused) return null
     }
     return null
 }
 
 internal fun hasNewPurchase(before: CloudEntitlementState, now: CloudEntitlementState, topUp: Boolean): Boolean {
     if (topUp) return now.topupSeconds > before.topupSeconds
-    return now.hasSubscription && (!before.hasSubscription || now.planId != before.planId)
+    return now.hasSubscription &&
+        (!before.hasSubscription || now.planId != before.planId || (before.isTrial && !now.isTrial && !now.isLate))
 }
 
 /** A monthly plan that is running, not only bought hours. */
 internal val CloudEntitlementState.hasSubscription: Boolean
     get() = hasPlan && planId in setOf(HushCastPlans.PLAN_LITE, HushCastPlans.PLAN_PLUS, HushCastPlans.PLAN_PRO)
 
-/** Stripe gives each person one free week. Google Play already leaves the offer out by itself. */
+/**
+ * One free week for each person and each phone. Google Play already leaves it out for people who had one,
+ * but it doesn't know about the phone.
+ */
 internal fun List<SubscriptionPlan>.withoutUsedTrial(
     entitlement: CloudEntitlementState,
-    playDecides: Boolean
+    playDecides: Boolean,
+    phoneHadTrial: Boolean
 ): List<SubscriptionPlan> =
-    if (playDecides || entitlement.provider == "NONE") this
+    if (!phoneHadTrial && (playDecides || entitlement.provider == "NONE")) this
     else map { it.copy(trialDays = null, trialLabel = null) }

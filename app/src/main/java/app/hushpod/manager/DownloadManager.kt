@@ -37,17 +37,19 @@ class DownloadManager {
             forceCloudReprocess: Boolean = false,
             reprocessStage: String? = null,
             /** One of [DownloadStarter]. */
-            startedBy: String = if (auto) DownloadStarter.QUEUE else DownloadStarter.YOU
+            startedBy: String = if (auto) DownloadStarter.QUEUE else DownloadStarter.YOU,
+            /** Whose download it is afterwards. An episode playing on a station was asked for, yet the station removes it. */
+            owner: String = startedBy
         ) {
             // Already on the phone, and never filtered.
             if (app.hushpod.local.LocalAudio.isLocal(episodeId)) return
             val existing = db.podcastEpisodeDownloads().getSync(episodeId)
             if (existing == null) {
-                db.podcastEpisodeDownloads().add(episodeId, startedBy, wantedAt = System.currentTimeMillis())
+                db.podcastEpisodeDownloads().add(episodeId, owner, wantedAt = System.currentTimeMillis())
             } else if (!forceReprocess) {
                 // Filtering an episode again doesn't change whose download it is.
-                val owner = DownloadStarter.owner(existing.startedBy, startedBy)
-                if (owner != existing.startedBy) db.podcastEpisodeDownloads().setStartedBy(episodeId, owner)
+                val keeper = DownloadStarter.owner(existing.startedBy, owner)
+                if (keeper != existing.startedBy) db.podcastEpisodeDownloads().setStartedBy(episodeId, keeper)
             }
             db.podcastEpisodeDownloads().setState(
                 episodeId,

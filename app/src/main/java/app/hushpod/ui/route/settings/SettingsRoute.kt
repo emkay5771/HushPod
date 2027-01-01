@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.hushpod.BuildConfig
+import app.hushpod.GITHUB_LINK
 import app.hushpod.KOFI_LINK
 import app.hushpod.R
 import app.hushpod.billing.HushCastBillingGraph
@@ -203,11 +204,11 @@ fun SettingsRoute(
                     val statusDesc = if (whereLabel == null) {
                         stringResource(R.string.filter_setup_prompt)
                     } else {
-                        val mStr = if (wordMuting) "Muting on" else "Muting off"
+                        val mStr = if (wordMuting) stringResource(R.string.settings_text_status_muting_on) else stringResource(R.string.settings_text_status_muting_off)
                         val sStr = when (adPolicy) {
-                            app.hushpod.automute.dsp.AdPolicyMode.AUTO_SKIP -> "Skipping on"
-                            app.hushpod.automute.dsp.AdPolicyMode.MARK_ONLY -> "Marking only"
-                            app.hushpod.automute.dsp.AdPolicyMode.OFF -> "Skipping off"
+                            app.hushpod.automute.dsp.AdPolicyMode.AUTO_SKIP -> stringResource(R.string.settings_text_status_skipping_on)
+                            app.hushpod.automute.dsp.AdPolicyMode.MARK_ONLY -> stringResource(R.string.settings_text_status_marking_only)
+                            app.hushpod.automute.dsp.AdPolicyMode.OFF -> stringResource(R.string.settings_text_status_skipping_off)
                         }
                         "$mStr · $sStr · $whereLabel"
                     }
@@ -383,10 +384,10 @@ fun SettingsRoute(
                         icon = {
                             Icon(
                                 Icons.Rounded.Construction,
-                                "Updates & notifications"
+                                stringResource(R.string.settings_text_main_updates)
                             )
                         },
-                        label = "Updates & notifications",
+                        label = stringResource(R.string.settings_text_main_updates),
                         index = pos.index,
                         count = pos.count,
                         onClick = {
@@ -480,22 +481,26 @@ fun SettingsRoute(
                         }
                     )
                 }
-                row { pos ->
-                    SettingsListItem(
-                        icon = {
-                            Icon(
-                                Icons.Rounded.Code,
-                                contentDescription = ""
-                            )
-                        },
-                        label = "Source code",
-                        description = "View HushPod on GitHub",
-                        index = pos.index,
-                        count = pos.count,
-                        onClick = {
-                            uriHandler.openUri("https://github.com/emkay5771/HushPod")
-                        }
-                    )
+                // The page offers the version that isn't from Google Play, so that one leaves it out. The
+                // address is on the licenses page, as plain text.
+                if (!HushCastBillingGraph.managesSubscriptionsInPlay) {
+                    row { pos ->
+                        SettingsListItem(
+                            icon = {
+                                Icon(
+                                    Icons.Rounded.Code,
+                                    contentDescription = ""
+                                )
+                            },
+                            label = stringResource(R.string.settings_text_about_source),
+                            description = stringResource(R.string.settings_text_about_source_desc),
+                            index = pos.index,
+                            count = pos.count,
+                            onClick = {
+                                uriHandler.openUri(GITHUB_LINK)
+                            }
+                        )
+                    }
                 }
                 row { pos ->
                     SettingsListItem(
@@ -505,8 +510,8 @@ fun SettingsRoute(
                                 contentDescription = ""
                             )
                         },
-                        label = "Open-source licenses",
-                        description = "See used software and their licenses",
+                        label = stringResource(R.string.settings_text_about_licenses),
+                        description = stringResource(R.string.settings_text_about_licenses_desc),
                         index = pos.index,
                         count = pos.count,
                         onClick = {
@@ -523,8 +528,8 @@ fun SettingsRoute(
                                     contentDescription = ""
                                 )
                             },
-                            label = "Support HushPod on Ko-fi",
-                            description = "Help keep HushPod free and open source — buy me a coffee :)",
+                            label = stringResource(R.string.settings_text_about_kofi),
+                            description = stringResource(R.string.settings_text_about_kofi_desc),
                             index = pos.index,
                             count = pos.count,
                             onClick = {
@@ -561,6 +566,7 @@ fun SettingsRoute(
             entitlement = entitlementState,
             onDismiss = { showMembershipSheet = false },
             onOpenPaywall = { showPaywallSheet = true },
+            onTopUp = { showTopUp = true },
             onOpenWebSync = { onPane(SettingsListenKey()) },
             onOpenAppearance = { onPane(SettingsAppearanceKey()) },
             onOpenSounds = { onPane(SettingsHushCastKey()) },
@@ -610,8 +616,8 @@ fun RoamingWarningDialog(vm: SettingsViewModel) {
         title = {
             Text(
                 when (vm.roamingWarningDialogState.value) {
-                    is RoamingWarningDialogState.ShowDownload -> "Download while roaming?"
-                    else -> "Refresh podcasts while roaming?"
+                    is RoamingWarningDialogState.ShowDownload -> stringResource(R.string.settings_text_roaming_download)
+                    else -> stringResource(R.string.settings_text_roaming_refresh)
                 }
             )
         },
@@ -633,7 +639,7 @@ fun RoamingWarningDialog(vm: SettingsViewModel) {
                     contentColor = MaterialTheme.colorScheme.onErrorContainer
                 )
             ) {
-                Text("Cancel")
+                Text(stringResource(R.string.common_action_cancel))
             }
         },
         confirmButton = {
@@ -661,7 +667,7 @@ fun RoamingWarningDialog(vm: SettingsViewModel) {
                     contentColor = MaterialTheme.colorScheme.onError
                 )
             ) {
-                Text("Allow")
+                Text(stringResource(R.string.settings_text_roaming_allow))
             }
         }
     )

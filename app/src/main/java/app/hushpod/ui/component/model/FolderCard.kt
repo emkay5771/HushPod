@@ -28,9 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.hushpod.PodcastFolder
+import app.hushpod.R
 import app.hushpod.SubscriptionsBadgeMode
 import app.hushpod.api.db.model.PodcastSubscriptionBundle
 import app.hushpod.ui.dialog.ShimmerAsyncImage
@@ -137,7 +139,7 @@ fun FolderCard(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "${items.size} ${if (items.size == 1) "podcast" else "podcasts"}",
+                        text = pluralStringResource(R.plurals.card_station_podcasts, items.size, items.size),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = Typography.labelMedium,

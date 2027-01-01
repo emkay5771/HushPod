@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outside_bought">Du hast diesen Tarif außerhalb von Google Play gekauft.</string>
+    <string name="outside_renews">Verlängert sich am %1$s</string>
+    <string name="outside_off">Verlängerung ausschalten</string>
+    <string name="outside_off_desc">Behalte deinen Tarif bis zum %1$s und zahle danach nichts mehr.</string>
+    <string name="outside_off_desc_no_date">Behalte deinen Tarif bis zum Ende des Monats und zahle danach nichts mehr.</string>
+    <string name="outside_off_ask">Verlängerung ausschalten?</string>
+    <string name="outside_off_ask_text">Du behältst %1$s und deine Stunden bis zum %2$s, und dir wird nichts mehr berechnet. In dieser App kannst du die Verlängerung nicht wieder einschalten, aber danach kannst du in Google Play einen neuen Tarif wählen.</string>
+    <string name="outside_off_ask_text_no_date">Du behältst %1$s und deine Stunden bis zum Ende des Monats, und dir wird nichts mehr berechnet. In dieser App kannst du die Verlängerung nicht wieder einschalten, aber danach kannst du in Google Play einen neuen Tarif wählen.</string>
+    <string name="outside_off_yes">Ausschalten</string>
+    <string name="outside_off_no">Eingeschaltet lassen</string>
+    <string name="outside_ends">Dein Tarif endet am %1$s</string>
+    <string name="outside_off_done">Die Verlängerung ist ausgeschaltet</string>
+    <string name="outside_ends_text">Dir wird nichts mehr berechnet. Bis dahin kannst du deine Stunden nutzen und danach hier einen neuen Tarif wählen.</string>
+    <string name="outside_late">Deine letzte Zahlung hat nicht geklappt</string>
+    <string name="outside_late_text">Du hast diesen Tarif außerhalb von Google Play gekauft, deshalb kannst du die Karte hier nicht ändern.</string>
+    <string name="outside_late_hold">Deine Monatsstunden pausieren, bis die Zahlung klappt.</string>
+    <string name="outside_end">Diesen Tarif beenden</string>
+    <string name="outside_end_after">Danach kannst du in Google Play einen neuen wählen.</string>
+    <string name="outside_end_ask">Diesen Tarif beenden?</string>
+    <string name="outside_end_ask_text">Er endet sofort, und dir wird nichts mehr berechnet. Aufgeladene Stunden bleiben erhalten.</string>
+    <string name="outside_end_yes">Tarif beenden</string>
+    <string name="outside_ended">Dein Tarif ist beendet</string>
+    <string name="outside_two">Du zahlst für zwei Tarife</string>
+    <string name="outside_two_text">Du hast noch einen Tarif, den du außerhalb von Google Play gekauft hast: %1$s.</string>
+    <string name="outside_two_renews">Er verlängert sich am %1$s.</string>
+    <string name="outside_two_off">Verlängerung davon ausschalten</string>
+    <string name="outside_two_ask">Verlängerung davon ausschalten?</string>
+    <string name="outside_two_ask_text">Für %1$s wird dir nichts mehr berechnet. Dein Tarif aus Google Play (%2$s) bleibt, wie er ist.</string>
+    <string name="outside_blocked">Du hast schon einen Tarif, den du außerhalb von Google Play gekauft hast. Er muss enden, bevor du hier einen anderen starten kannst.</string>
+    <string name="outside_error">Dein Tarif konnte nicht geändert werden. Prüfe deine Verbindung und versuche es erneut.</string>
+</resources>

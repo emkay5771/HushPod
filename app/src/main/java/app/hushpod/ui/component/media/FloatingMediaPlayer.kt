@@ -608,7 +608,7 @@ fun FloatingMediaPlayer(
                                                 30000L -> Icons.Rounded.Replay30
                                                 else -> Icons.Rounded.Replay
                                             },
-                                            contentDescription = "Skip back"
+                                            contentDescription = stringResource(R.string.player_text_player_skip_back)
                                         )
                                     }
 
@@ -659,7 +659,7 @@ fun FloatingMediaPlayer(
                                                     true -> Icons.Rounded.Pause
                                                     false -> Icons.Rounded.PlayArrow
                                                 },
-                                                contentDescription = if (playing) "Pause" else "Play"
+                                                contentDescription = if (playing) stringResource(R.string.common_action_pause) else stringResource(R.string.common_action_play)
                                             )
                                         }
                                     }
@@ -699,7 +699,7 @@ fun FloatingMediaPlayer(
                                                 30000L -> Icons.Rounded.Forward30
                                                 else -> Icons.Rounded.Forward
                                             },
-                                            contentDescription = "Skip forward"
+                                            contentDescription = stringResource(R.string.player_text_player_skip_forward)
                                         )
                                     }
                                 }

@@ -816,8 +816,8 @@ class PlaybackService : MediaLibraryService() {
      * A station or playlist gives the episode it starts, and the one after it, the same download and Clean Audio
      * treatment Up Next gives an episode you play or queue ([app.hushpod.manager.PlaybackAutoPrepare]), judged by
      * the station's own Clean Audio level: Up Next's episodes get it when you queue them, a station's never are.
-     * The next one too, so it's ready when this one ends. Stations set to Wait until checked are left to their
-     * hold, which downloads right away on your own network settings.
+     * The next one too, so it's ready when this one ends, unless the station has Download ahead off. A station set to
+     * wait gets the one it plays from its hold, which downloads right away on your own network settings.
      */
     private fun prepareChannelEpisodes(episodeId: String, origin: String) {
         val source = PlaybackStatePrefs.loadParsedActiveSource(this)
@@ -828,17 +828,19 @@ class PlaybackService : MediaLibraryService() {
             ?.let { item -> item.getEpisodeId()?.let { id -> id to item.getOrigin() } }
         prepareChannelJob?.cancel()
         prepareChannelJob = scope.launch(Dispatchers.IO) {
-            if (source is ActivePlaybackSource.Station &&
-                db.stations().getStationSync(source.stationId)?.station?.holdUntilClean == true
-            ) {
-                return@launch
-            }
-            for ((id, epOrigin) in listOfNotNull(episodeId to origin, next)) {
+            val station = (source as? ActivePlaybackSource.Station)?.let { db.stations().getStationSync(it.stationId)?.station }
+            val playing = (episodeId to origin).takeIf { station?.holdUntilClean != true }
+            playing?.let { app.hushpod.scanner.StationPrewarmScheduler.askedToPlay += it.first }
+            for ((id, epOrigin) in listOfNotNull(playing, next.takeIf { station?.getsNextReady != false })) {
                 runCatching {
                     val bundle = db.podcastEpisodes().getSyncNullable(id) ?: return@runCatching
                     val policy = resolveCurrentAudioPolicy(id, epOrigin ?: bundle.episode.origin)
                     val protectionActive = policy.wordMutingEnabled || policy.adPolicy != AdPolicyMode.OFF
-                    app.hushpod.manager.PlaybackAutoPrepare.prepare(this@PlaybackService, db, bundle, protectionActive)
+                    app.hushpod.manager.PlaybackAutoPrepare.prepare(
+                        this@PlaybackService, db, bundle, protectionActive,
+                        stationId = station?.id,
+                        comesNext = station != null && id != episodeId
+                    )
                 }.onFailure { android.util.Log.w("HushCastTune", "Couldn't prepare $id for the channel", it) }
             }
         }
@@ -2191,7 +2193,8 @@ class PlaybackService : MediaLibraryService() {
                     withContext(Dispatchers.IO) {
                         db.podcastEpisodes().getSyncNullable(episodeId)?.let { b ->
                             app.hushpod.scanner.PlaybackOrchestrator.kickOffUrgentCleanAudio(
-                                this@PlaybackService, db, b, HushCastEngineBridge.defaultActionMode
+                                this@PlaybackService, db, b, HushCastEngineBridge.defaultActionMode,
+                                stationId = (parsedSource as? ActivePlaybackSource.Station)?.stationId
                             )
                         }
                     }
@@ -2207,7 +2210,8 @@ class PlaybackService : MediaLibraryService() {
             withContext(Dispatchers.IO) {
                 db.podcastEpisodes().getSyncNullable(episodeId)?.let { b ->
                     app.hushpod.scanner.PlaybackOrchestrator.kickOffUrgentCleanAudio(
-                        this@PlaybackService, db, b, HushCastEngineBridge.defaultActionMode
+                        this@PlaybackService, db, b, HushCastEngineBridge.defaultActionMode,
+                        stationId = (parsedSource as? ActivePlaybackSource.Station)?.stationId
                     )
                 }
             }

@@ -38,7 +38,6 @@
     .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block-end: 2.5rem; }
     .brand { display: inline-flex; align-items: center; gap: 0.6rem; text-decoration: none; color: inherit; font-weight: 800; font-size: 1.05rem; }
     .brand img { width: 32px; height: 32px; border-radius: 9px; display: block; }
-    .back { text-decoration: none; font-weight: 600; font-size: 0.9rem; }
     h1 { margin: 0 0 0.5rem; font-size: clamp(1.85rem, 1.4rem + 1.5vw, 2.6rem); letter-spacing: -0.03em; text-wrap: balance; }
     .meta { color: var(--on-surface-variant); font-size: 0.9rem; margin-block-end: 2rem; }
     .callout { background: var(--primary-container); color: var(--on-primary-container); padding: 1.15rem 1.35rem; border-radius: 1.25rem; margin-block-end: 2rem; font-weight: 500; }
@@ -52,8 +51,7 @@
 <body>
   <div class="wrap">
     <header class="top">
-      <a class="brand" href="../"><img src="../icon.svg" alt="">HushPod</a>
-      <a class="back" href="../">← Back to home</a>
+      <span class="brand"><img src="../icon.svg" alt="">HushPod</span>
     </header>
 
     <main>
@@ -73,7 +71,7 @@
         <li><strong>Podcast search:</strong> When you search for shows, HushPod queries Podcast Index and/or the Apple Podcasts directory (Apple search can be disabled in Settings).</li>
         <li><strong>On-device AI model downloads:</strong> When you download local AI models over Wi-Fi, HushPod fetches the model files directly from their public hosting repositories.</li>
         <li><strong>Optional self-hosted companion worker:</strong> If you choose to pair your own computer or private server via QR code, HushPod sends episode audio URLs, titles, and your access token strictly to the server address you configure.</li>
-        <li><strong>Optional HushPod Cloud (when enabled and opted in):</strong> If you subscribe to or use HushPod Cloud, the app sends an anonymous device/account ID, the episode’s audio URL, episode and podcast titles, the podcast feed URL, your transcript search queries, and Google Play or Stripe purchase tokens over HTTPS to <code>api.hushpod.app</code> for transcription, ad detection, and quota billing.</li>
+        <li><strong>Optional HushPod Cloud (when enabled and opted in):</strong> If you subscribe to or use HushPod Cloud, the app sends an anonymous device/account ID, the episode’s audio URL, episode and podcast titles, the podcast feed URL, your transcript search queries, and Google Play or Stripe purchase tokens over HTTPS to <code>api.hushpod.app</code> for transcription, ad detection, and quota billing. If you start a free trial through Stripe, Stripe also keeps a code that stands for your card, so that each card gets one free trial. It isn’t your card number, and Stripe keeps it after your account is deleted. Each phone also gets one free trial. When you look at the plans or start a trial, the app sends a scrambled code made from your phone’s Android ID, not the ID itself. Once a trial has started, we keep a scrambled copy of that code and the month for two years. We store them without your account, so they don’t tell us who you are, and they stay after your account is deleted.</li>
         <li><strong>Optional HushPod Web Sync (when enabled and opted in):</strong> Linking a browser requires no email, password, or OAuth. It uses an anonymous 256-bit account secret generated on your phone. Your subscriptions, folders, stations, Up Next queue, playback progress, word-filter list and rules, skip and mute times, acoustic fingerprints, and the transcripts of episodes scanned on your phone are compressed and <strong>end-to-end encrypted on your device</strong> before upload, and stored under scrambled names, so we can’t read them or see which shows they belong to. We do store the name of each linked device (such as “Chrome on Mac”), its role, and when it was linked and last used, so you can manage your linked browsers. When you use the web player, podcast feeds and podcast searches pass through <code>api.hushpod.app</code>. Episodes scanned by HushPod Cloud are different: their audio and transcripts are <strong>not</strong> end-to-end encrypted, because our servers create or store them for the scan (see section 3). For these reasons, we do not describe HushPod Web Sync as “zero-knowledge.”</li>
       </ul>
 
@@ -89,7 +87,7 @@
       <p>Your subscriptions, playback progress, custom filter words, and analysis results are stored locally on your Android device. You can export, back up, or delete this data at any time in Settings. If you scan a QR code, the open-source version asks for camera permission. The camera picture is read on your phone and is never saved or sent. The Google Play version uses Google’s scanner instead and doesn’t ask for camera permission.</p>
 
       <h2>5. Open Source &amp; Verification</h2>
-      <p>HushPod is open-source software licensed under GPL-3.0. Anyone can inspect the network behavior and source code at <a href="https://github.com/emkay5771/HushPod">github.com/emkay5771/HushPod</a>.</p>
+      <p>HushPod is open-source software licensed under GPL-3.0. Anyone can inspect the network behavior and source code at github.com/emkay5771/HushPod.</p>
 
       <h2>6. Contact</h2>
       <p>Questions about privacy? Email <a href="mailto:support@hushpod.app">support@hushpod.app</a>.</p>

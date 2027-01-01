@@ -143,7 +143,7 @@
     <string name="privacy_cloud_delete">Eliminar la cuenta en la nube</string>
     <string name="privacy_cloud_delete_body">Pedir a HushPod Cloud que borre tu cuenta anónima y su uso</string>
     <string name="privacy_cloud_delete_title">¿Eliminar tu cuenta en la nube?</string>
-    <string name="privacy_cloud_delete_text">Esto pide a HushPod Cloud que elimine tu cuenta anónima y su historial de uso. Tus podcasts, descargas y ajustes en este teléfono se mantienen. Si te suscribiste en Google Play, cancela la suscripción también allí. Cualquier otro plan termina de inmediato.</string>
+    <string name="privacy_cloud_delete_text">Esto pide a HushPod Cloud que elimine tu cuenta anónima y su historial de uso. Tus podcasts, descargas y ajustes en este teléfono se mantienen. Si te suscribiste en Google Play, cancela la suscripción también allí. Cualquier otro plan termina de inmediato. Las horas que no hayas usado también se eliminan.</string>
     <string name="privacy_cloud_delete_confirm">Eliminar</string>
     <string name="privacy_cloud_deleting">Eliminando…</string>
     <string name="privacy_cloud_deleted">Cuenta en la nube eliminada.</string>

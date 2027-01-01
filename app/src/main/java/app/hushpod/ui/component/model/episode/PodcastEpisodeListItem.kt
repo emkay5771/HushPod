@@ -1,5 +1,6 @@
 package app.hushpod.ui.component.model.episode
 
+import androidx.compose.ui.platform.LocalResources
 import app.hushpod.ui.theme.expressiveMenuShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -104,6 +105,7 @@ fun PodcastEpisodeListItem(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val db = app.hushpod.ui.helper.LocalDatabase.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val playerVm = playerVm ?: viewModel<MediaPlayerViewModel>()
@@ -132,8 +134,9 @@ fun PodcastEpisodeListItem(
         (progressSec.toFloat() / durationSec.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
-    val formattedDuration = remember(durationSec, progressSec, isPlayed) {
+    val formattedDuration = remember(resources, durationSec, progressSec, isPlayed) {
         formatPocketCastsDuration(
+            resources = resources,
             durationSec = durationSec,
             progressSec = progressSec,
             isPlayed = isPlayed
@@ -174,7 +177,10 @@ fun PodcastEpisodeListItem(
         isProcessed = isProcessed,
         isAnalyzing = isAnalyzing,
         isPlayingNow = isActivelyPlaying
-    )
+    ).map { stringResource(it) }.joinToString(", ")
+    val selectLabel = stringResource(R.string.library_text_row_select)
+    val playNextLabel = stringResource(R.string.scanner_play_next)
+    val playLastLabel = stringResource(R.string.scanner_play_last)
     val containerColor = if (isSelected) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
@@ -191,15 +197,15 @@ fun PodcastEpisodeListItem(
             )
             .semantics {
                 customActions = listOf(
-                    CustomAccessibilityAction("Select episode") {
+                    CustomAccessibilityAction(selectLabel) {
                         onLongClick()
                         true
                     },
-                    CustomAccessibilityAction("Play next") {
+                    CustomAccessibilityAction(playNextLabel) {
                         playerVm.playNext(context, bundle)
                         true
                     },
-                    CustomAccessibilityAction("Play last") {
+                    CustomAccessibilityAction(playLastLabel) {
                         playerVm.enqueue(context, bundle)
                         true
                     }
@@ -213,11 +219,11 @@ fun PodcastEpisodeListItem(
             )
             .semantics {
                 customActions = listOf(
-                    CustomAccessibilityAction("Play next") {
+                    CustomAccessibilityAction(playNextLabel) {
                         playerVm.playNext(context, bundle)
                         true
                     },
-                    CustomAccessibilityAction("Play last") {
+                    CustomAccessibilityAction(playLastLabel) {
                         playerVm.enqueue(context, bundle)
                         true
                     }
@@ -232,14 +238,14 @@ fun PodcastEpisodeListItem(
             onDismissRequest = { showContextMenu = false }
         ) {
             androidx.compose.material3.DropdownMenuItem(
-                text = { Text("Play next") },
+                text = { Text(playNextLabel) },
                 onClick = {
                     showContextMenu = false
                     playerVm.playNext(context, bundle)
                 }
             )
             androidx.compose.material3.DropdownMenuItem(
-                text = { Text("Play last") },
+                text = { Text(playLastLabel) },
                 onClick = {
                     showContextMenu = false
                     playerVm.enqueue(context, bundle)
@@ -247,7 +253,7 @@ fun PodcastEpisodeListItem(
             )
             if (!isDownloaded && !isDownloading && !bundle.episode.isLocal) {
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text("Download") },
+                    text = { Text(stringResource(R.string.common_action_download)) },
                     onClick = {
                         showContextMenu = false
                         scope.launch {
@@ -257,7 +263,7 @@ fun PodcastEpisodeListItem(
                 )
             }
             androidx.compose.material3.DropdownMenuItem(
-                text = { Text(if (isPlayed) "Mark as unplayed" else "Mark as played") },
+                text = { Text(if (isPlayed) stringResource(R.string.library_text_mark_unplayed) else stringResource(R.string.common_action_mark_as_played)) },
                 onClick = {
                     showContextMenu = false
                     scope.launch {
@@ -295,7 +301,7 @@ fun PodcastEpisodeListItem(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = "Selected",
+                        contentDescription = stringResource(R.string.station_editor_selected),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(28.dp)
                     )
@@ -386,7 +392,7 @@ fun PodcastEpisodeListItem(
                     if (isInQueue) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                            contentDescription = "In Up Next",
+                            contentDescription = stringResource(R.string.library_text_row_in_up_next_icon),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
@@ -398,8 +404,8 @@ fun PodcastEpisodeListItem(
                             val label = downloadProgress?.sourceLabel.orEmpty()
                             val statusText = when {
                                 label.isNotBlank() && (downloadProgress?.totalBytes ?: -1L) <= 0L -> app.hushpod.ui.hushcast.filterStepText(context, label)
-                                pct != null && pct >= 0 -> "Downloading $pct%"
-                                else -> "Downloading…"
+                                pct != null && pct >= 0 -> stringResource(R.string.library_text_row_downloading_percent, pct)
+                                else -> stringResource(R.string.common_downloading)
                             }
                             Text(
                                 text = statusText,
@@ -452,7 +458,7 @@ fun PodcastEpisodeListItem(
                             if (isDownloaded) {
                                 Icon(
                                     imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = "Downloaded",
+                                    contentDescription = stringResource(R.string.common_downloaded),
                                     tint = Color(0xFF4CAF50),
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -460,7 +466,7 @@ fun PodcastEpisodeListItem(
                             if (isProcessed) {
                                 Icon(
                                     imageVector = Icons.Rounded.Shield,
-                                    contentDescription = "HushPod ready",
+                                    contentDescription = stringResource(R.string.filter_badge_ready),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -485,7 +491,7 @@ fun PodcastEpisodeListItem(
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = "Played",
+                            text = stringResource(R.string.common_state_played),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -558,9 +564,9 @@ fun PodcastEpisodeListItem(
                                 else -> Icons.Rounded.PlayArrow
                             },
                             contentDescription = when {
-                                isActivelyPlaying -> "Pause"
-                                isPlayed -> "Replay"
-                                else -> "Play"
+                                isActivelyPlaying -> stringResource(R.string.common_action_pause)
+                                isPlayed -> stringResource(R.string.library_text_row_replay)
+                                else -> stringResource(R.string.common_action_play)
                             },
                             tint = when {
                                 isActivelyPlaying -> MaterialTheme.colorScheme.onPrimary
@@ -590,7 +596,7 @@ fun episodeRowShape(index: Int, count: Int): androidx.compose.ui.graphics.Shape 
         ListItemDefaults.segmentedShapes(index = index, count = count).shape
     }
 
-/** D1: what TalkBack says about an episode row's state, most important first. */
+/** D1: what TalkBack says about an episode row's state, most important first, as string resources. */
 fun episodeRowStateDescription(
     isPlayed: Boolean,
     hasProgress: Boolean,
@@ -601,28 +607,29 @@ fun episodeRowStateDescription(
     isProcessed: Boolean,
     isAnalyzing: Boolean,
     isPlayingNow: Boolean
-): String {
-    val parts = ArrayList<String>(5)
+): List<Int> {
+    val parts = ArrayList<Int>(5)
     when {
-        isPlayingNow -> parts += "Playing"
-        isPlayed -> parts += "Played"
-        hasProgress -> parts += "In progress"
-        else -> parts += "Unplayed"
+        isPlayingNow -> parts += R.string.scanner_key_playing
+        isPlayed -> parts += R.string.common_state_played
+        hasProgress -> parts += R.string.library_text_in_progress
+        else -> parts += R.string.library_text_row_state_unplayed
     }
-    if (isInQueue) parts += "in Up Next"
+    if (isInQueue) parts += R.string.library_text_row_state_in_up_next
     when {
-        isDownloading -> parts += "downloading"
-        downloadFailed -> parts += "download failed"
-        isDownloaded -> parts += "downloaded"
+        isDownloading -> parts += R.string.library_text_row_state_downloading
+        downloadFailed -> parts += R.string.library_text_row_state_download_failed
+        isDownloaded -> parts += R.string.library_text_row_state_downloaded
     }
     when {
-        isAnalyzing -> parts += "filtering"
-        isProcessed -> parts += "HushPod ready"
+        isAnalyzing -> parts += R.string.library_text_row_state_filtering
+        isProcessed -> parts += R.string.filter_badge_ready
     }
-    return parts.joinToString(", ")
+    return parts
 }
 
 private fun formatPocketCastsDuration(
+    resources: android.content.res.Resources,
     durationSec: Int,
     progressSec: Int,
     isPlayed: Boolean
@@ -637,9 +644,9 @@ private fun formatPocketCastsDuration(
     val hours = totalMin / 60
     val mins = totalMin % 60
     val base = when {
-        hours > 0 && mins > 0 -> "${hours}h ${mins}m"
-        hours > 0 -> "${hours}h"
-        else -> "${mins}m"
+        hours > 0 && mins > 0 -> resources.getString(R.string.station_editor_duration_hours_minutes, hours, mins)
+        hours > 0 -> resources.getString(R.string.station_editor_duration_hours, hours)
+        else -> resources.getString(R.string.station_editor_duration_minutes, mins)
     }
-    return if (!isPlayed && progressSec > 0) "$base left" else base
+    return if (!isPlayed && progressSec > 0) resources.getString(R.string.format_play_time_left, base) else base
 }

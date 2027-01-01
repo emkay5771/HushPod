@@ -1,5 +1,6 @@
 package app.hushpod.ui.view.model
 
+import androidx.compose.ui.res.pluralStringResource
 import app.hushpod.ui.theme.expressiveMenuShape
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
@@ -306,26 +307,26 @@ fun PodcastDetailView(
     } else if (showMarkAllPlayedDialog) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showMarkAllPlayedDialog = false },
-            title = { Text("Mark all as played?") },
-            text = { Text("All episodes of ${podcast.fetchTitle()} will be marked as played.") },
+            title = { Text(stringResource(R.string.library_text_mark_all_title)) },
+            text = { Text(stringResource(R.string.library_text_mark_all_podcast_text, podcast.fetchTitle())) },
             confirmButton = {
                 androidx.compose.material3.Button(
                     onClick = {
                         showMarkAllPlayedDialog = false
                         scope.launch {
                             db.podcastEpisodePlayStates().markAllPlayedForOrigin(podcast.origin)
-                            vm.snackbarHostState.showSnackbar("Marked all episodes as played")
+                            vm.snackbarHostState.showSnackbar(resources.getString(R.string.library_text_marked_all))
                         }
                     }
                 ) {
-                    Text("Mark as played")
+                    Text(stringResource(R.string.common_action_mark_as_played))
                 }
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(
                     onClick = { showMarkAllPlayedDialog = false }
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             }
         )
@@ -391,11 +392,17 @@ fun PodcastDetailView(
                             ),
                             navigationIcon = {
                                 IconButton(onClick = { selectedEpisodeIds.clear() }) {
-                                    Icon(Icons.Rounded.Close, "Clear selection")
+                                    Icon(Icons.Rounded.Close, stringResource(R.string.library_text_podcast_clear_selection))
                                 }
                             },
                             title = {
-                                Text("${selectedEpisodeIds.size} selected")
+                                Text(
+                                    pluralStringResource(
+                                        R.plurals.library_text_podcast_selected,
+                                        selectedEpisodeIds.size,
+                                        selectedEpisodeIds.size
+                                    )
+                                )
                             },
                             actions = {
                                 IconButton(
@@ -410,7 +417,7 @@ fun PodcastDetailView(
                                         }
                                     }
                                 ) {
-                                    Icon(Icons.Rounded.SelectAll, "Select all")
+                                    Icon(Icons.Rounded.SelectAll, stringResource(R.string.library_text_podcast_select_all))
                                 }
                             }
                         )
@@ -452,7 +459,7 @@ fun PodcastDetailView(
                                 Box {
                                     BubbleButton(
                                         icon = androidx.compose.material.icons.Icons.Rounded.MoreVert,
-                                        contentDescription = "More options",
+                                        contentDescription = stringResource(R.string.lineup_action_more_options),
                                         onClick = { showOverflowMenu = true }
                                     )
                                     androidx.compose.material3.DropdownMenu(
@@ -461,7 +468,7 @@ fun PodcastDetailView(
                                         onDismissRequest = { showOverflowMenu = false }
                                     ) {
                                             androidx.compose.material3.DropdownMenuItem(
-                                                text = { Text("Mark all as played") },
+                                                text = { Text(stringResource(R.string.library_text_mark_all)) },
                                                 leadingIcon = {
                                                     Icon(Icons.Rounded.Done, contentDescription = null)
                                                 },
@@ -575,7 +582,7 @@ fun PodcastDetailView(
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Icon(Icons.Rounded.QueuePlayNext, contentDescription = null)
-                                        Text("Play next", style = MaterialTheme.typography.labelSmall)
+                                        Text(stringResource(R.string.scanner_play_next), style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                                 androidx.compose.material3.TextButton(
@@ -586,7 +593,7 @@ fun PodcastDetailView(
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
-                                        Text("Play last", style = MaterialTheme.typography.labelSmall)
+                                        Text(stringResource(R.string.scanner_play_last), style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                                 val actionScope = rememberCoroutineScope()
@@ -603,7 +610,7 @@ fun PodcastDetailView(
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Icon(Icons.Rounded.FileDownload, contentDescription = null)
-                                        Text("Download", style = MaterialTheme.typography.labelSmall)
+                                        Text(stringResource(R.string.common_action_download), style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                                 androidx.compose.material3.TextButton(
@@ -620,7 +627,7 @@ fun PodcastDetailView(
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Icon(Icons.Rounded.Done, contentDescription = null)
-                                        Text("Mark as played", style = MaterialTheme.typography.labelSmall)
+                                        Text(stringResource(R.string.common_action_mark_as_played), style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
@@ -858,7 +865,7 @@ fun PodcastDetailView(
                                                     false -> Icons.Rounded.FavoriteBorder
                                                 },
                                                 label = when(subscribed) {
-                                                    true -> "Subscribed"
+                                                    true -> stringResource(R.string.library_text_podcast_subscribed)
                                                     false -> stringResource(R.string.common_action_subscribe)
                                                 }
                                             )
@@ -996,7 +1003,7 @@ fun PodcastDetailView(
         onDismiss = {
             vm.showDeleteDialog.value = false
         },
-        title = "Delete podcast?",
+        title = stringResource(R.string.library_text_podcast_delete_title),
         itemName = podcast.fetchTitle(),
         additionalText = stringResource(R.string.dialog_delete_confirmation_podcast),
         onConfirm = {
@@ -1013,7 +1020,7 @@ fun PodcastDetailView(
             Text(stringResource(R.string.common_action_unsubscribe))
         },
         text = {
-            Text("Unsubscribe from ${podcast.fetchTitle()}? Downloaded episodes and history will be kept.")
+            Text(stringResource(R.string.library_text_podcast_unsubscribe_text, podcast.fetchTitle()))
         },
         confirmButton = {
             androidx.compose.material3.Button(
@@ -1031,7 +1038,7 @@ fun PodcastDetailView(
                     vm.showUnsubscribeDialog.value = false
                 }
             ) {
-                Text("Cancel")
+                Text(stringResource(R.string.common_action_cancel))
             }
         }
     )
@@ -1134,7 +1141,7 @@ fun LazyListScope.podcastDetailViewEpisodesDestination(
                             vm.searchFilterOrderBarState.negativeFilter.add(PodcastEpisodesFilter.PLAYED)
                         }
                     },
-                    label = { Text("Exclude played") }
+                    label = { Text(stringResource(R.string.library_text_filter_exclude_played)) }
                 )
 
                 val onlyDownloaded = PodcastEpisodesFilter.DOWNLOADED in vm.searchFilterOrderBarState.filter
@@ -1148,7 +1155,7 @@ fun LazyListScope.podcastDetailViewEpisodesDestination(
                             vm.searchFilterOrderBarState.filter.add(PodcastEpisodesFilter.DOWNLOADED)
                         }
                     },
-                    label = { Text("Downloaded") }
+                    label = { Text(stringResource(R.string.common_downloaded)) }
                 )
 
                 val inProgress = PodcastEpisodesFilter.PAUSED in vm.searchFilterOrderBarState.filter
@@ -1162,7 +1169,7 @@ fun LazyListScope.podcastDetailViewEpisodesDestination(
                             vm.searchFilterOrderBarState.filter.add(PodcastEpisodesFilter.PAUSED)
                         }
                     },
-                    label = { Text("In progress") }
+                    label = { Text(stringResource(R.string.library_text_in_progress)) }
                 )
             }
         }

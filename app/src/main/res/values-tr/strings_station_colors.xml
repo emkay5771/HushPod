@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_color_lavender">Lavanta</string>
+    <string name="station_color_mint">Nane yeşili</string>
+    <string name="station_color_peach">Şeftali</string>
+    <string name="station_color_sky">Gök mavisi</string>
+    <string name="station_color_coral">Mercan</string>
+    <string name="station_color_periwinkle">Cezayir menekşesi</string>
+    <string name="station_color_orange">Turuncu</string>
+    <string name="station_color_teal">Camgöbeği</string>
+    <string name="station_color_pink">Pembe</string>
+    <string name="station_color_light_green">Açık yeşil</string>
+    <string name="station_color_indigo">Çivit mavisi</string>
+    <string name="station_color_turquoise">Turkuaz</string>
+    <string name="station_color_light_orange">Açık turuncu</string>
+    <string name="station_color_green">Yeşil</string>
+    <string name="station_color_yellow">Sarı</string>
+    <string name="station_color_purple">Mor</string>
+    <string name="station_color_blue_gray">Mavi gri</string>
+    <string name="station_color_red">Kırmızı</string>
+</resources>

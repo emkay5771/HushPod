@@ -44,6 +44,7 @@ object HushCastPrefs {
     private const val KEY_CLOUD_BASE_URL = "cloud_base_url"
     private const val KEY_CLOUD_DEVICE_ID = "cloud_device_id"
     private const val KEY_CLOUD_USER_ID = "cloud_user_id"
+    private const val KEY_TRIAL_PHONE_COUNTED = "trial_phone_counted"
     private const val KEY_CLOUD_JWT_ENC = "cloud_jwt_enc"
     private const val KEY_CLOUD_JWT_EXPIRES_EPOCH_SEC = "cloud_jwt_expires_epoch_sec"
     private const val KEY_CLOUD_ENTITLEMENT_JSON = "cloud_entitlement_json"
@@ -404,6 +405,10 @@ object HushCastPrefs {
             if (clearDeviceId) remove(KEY_CLOUD_DEVICE_ID)
         }.apply()
     }
+
+    fun isTrialPhoneCounted(context: Context): Boolean = prefs(context).getBoolean(KEY_TRIAL_PHONE_COUNTED, false)
+
+    fun setTrialPhoneCounted(context: Context) = prefs(context).edit().putBoolean(KEY_TRIAL_PHONE_COUNTED, true).apply()
 
     /** Effective worker URL for the active mode (Cloud URL in HUSHCAST_CLOUD, BYO URL otherwise). */
     fun getDesktopWorkerUrl(context: Context): String = when (getWorkerMode(context)) {

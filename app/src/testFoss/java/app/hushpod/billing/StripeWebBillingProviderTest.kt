@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 class StripeWebBillingProviderTest {
 
@@ -113,8 +114,94 @@ class StripeWebBillingProviderTest {
     fun `the free week is not offered a second time`() {
         val plans = HushCastPlans.defaultPlans.map { it.copy(trialDays = 7) }
         val used = CloudEntitlementState(provider = "STRIPE")
-        assertTrue(plans.withoutUsedTrial(used, playDecides = false).all { it.trialDays == null })
-        assertEquals(plans, plans.withoutUsedTrial(CloudEntitlementState(), playDecides = false))
-        assertEquals(plans, plans.withoutUsedTrial(used, playDecides = true))
+        val none = CloudEntitlementState()
+        fun offered(entitlement: CloudEntitlementState, playDecides: Boolean, phoneHadTrial: Boolean) =
+            plans.withoutUsedTrial(entitlement, playDecides, phoneHadTrial)
+        assertTrue(offered(used, playDecides = false, phoneHadTrial = false).all { it.trialDays == null })
+        assertEquals(plans, offered(none, playDecides = false, phoneHadTrial = false))
+        assertEquals(plans, offered(used, playDecides = true, phoneHadTrial = false))
+        listOf(true, false).forEach { play ->
+            assertTrue(offered(none, playDecides = play, phoneHadTrial = true).all { it.trialDays == null })
+        }
+    }
+
+    private val trial = """"planId":"plus","status":"ACTIVE","provider":"STRIPE","isTrial":true,"includedSeconds":10,"remainingSeconds":0"""
+    private val running = """"planId":"plus","status":"ACTIVE","provider":"STRIPE","isTrial":false,"includedSeconds":10,"remainingSeconds":10"""
+
+    /** Answers start-now with each of [answers] in turn (null: no connection), and says the plan is [plan] when asked. */
+    private inner class StartServer(private vararg val answers: Pair<Int, String>?, private val plan: String = trial) : CloudHttpTransport {
+        val bodies = mutableListOf<String?>()
+        override suspend fun request(method: String, url: String, bearerToken: String?, jsonBody: String?): CloudHttpTransport.HttpResponse {
+            if (url.endsWith("/v1/me/entitlement")) return CloudHttpTransport.HttpResponse(200, "{$plan}")
+            assertEquals("https://api.hushpod.app/v1/billing/stripe/start-now", url)
+            bodies += jsonBody
+            val (code, body) = answers[bodies.size - 1] ?: throw IOException("offline")
+            return CloudHttpTransport.HttpResponse(code, body)
+        }
+        val provider = StripeWebBillingProvider(CloudEntitlementRepository(FakeAuthStore(), this, clockEpochSec = { 1_700_000_000L }))
+    }
+
+    private val noPage: (String) -> Unit = { error("opened $it") }
+
+    @Test
+    fun `starting a plan early saves the new hours`() = runTest {
+        val server = StartServer(200 to """{"result":"started","entitlement":{$running}}""")
+        val result = server.provider.startNow("plus", "request-1", openPage = noPage) as PurchaseResult.Success
+        assertFalse(result.entitlement.isTrial)
+        assertEquals(10, result.entitlement.remainingSeconds)
+        assertEquals("""{"planId":"plus","requestId":"request-1"}""", server.bodies.single())
+    }
+
+    @Test
+    fun `what was asked before the payment is sent along, also when it is repeated`() = runTest {
+        val server = StartServer(null, 200 to """{"result":"started","entitlement":{$running}}""")
+        server.provider.startNow("plus", "request-1", "Start Standard now?", noPage)
+        assertEquals(List(2) { """{"planId":"plus","requestId":"request-1","shownText":"Start Standard now?"}""" }, server.bodies)
+    }
+
+    @Test
+    fun `a dropped connection repeats the same request once`() = runTest {
+        val server = StartServer(null, 200 to """{"result":"started","entitlement":{$running}}""")
+        assertTrue(server.provider.startNow("pro", openPage = noPage) is PurchaseResult.Success)
+        assertEquals(2, server.bodies.size)
+        assertEquals("the same tap", server.bodies[0], server.bodies[1])
+
+        val offline = StartServer(null, null)
+        assertEquals(PurchaseProblem.NOT_STARTED, (offline.provider.startNow("pro", openPage = noPage) as PurchaseResult.Failure).problem)
+        assertEquals(2, offline.bodies.size)
+        val refused = StartServer(502 to "{}")
+        assertTrue(refused.provider.startNow("pro", openPage = noPage) is PurchaseResult.Failure)
+        assertEquals("an answer is not repeated", 1, refused.bodies.size)
+    }
+
+    @Test
+    fun `each tap is a new request`() = runTest {
+        val server = StartServer(200 to """{"result":"failed","entitlement":{$trial}}""", 200 to """{"result":"failed","entitlement":{$trial}}""")
+        repeat(2) { assertEquals(PurchaseResult.Declined, server.provider.startNow("plus", openPage = noPage)) }
+        assertFalse(server.bodies[0] == server.bodies[1])
+    }
+
+    @Test
+    fun `the bank's page opens only over https`() = runTest {
+        fun server(url: String) = StartServer(200 to """{"result":"confirm","confirmUrl":"$url","entitlement":{$trial}}""")
+        var opened: String? = null
+        val asked = server("https://hooks.stripe.com/3ds").provider.startNow("plus") { opened = it }
+        assertTrue(asked is PurchaseResult.PendingExternalCheckout)
+        assertEquals("https://hooks.stripe.com/3ds", opened)
+        assertTrue(server("http://hooks.stripe.com/3ds").provider.startNow("plus", openPage = noPage) is PurchaseResult.Failure)
+    }
+
+    @Test
+    fun `a trial that ended by itself counts as started`() = runTest {
+        val server = StartServer(409 to """{"error":"NO_TRIAL"}""", plan = running)
+        assertTrue(server.provider.startNow("plus", openPage = noPage) is PurchaseResult.Success)
+    }
+
+    @Test
+    fun `waits while the payment is being checked`() = runTest {
+        val slow = StartServer(200 to """{"result":"processing","entitlement":{$trial}}""")
+        assertTrue(slow.provider.startNow("plus", openPage = noPage) is PurchaseResult.Pending)
+        val done = StartServer(200 to """{"result":"processing","entitlement":{$trial}}""", plan = running)
+        assertTrue(done.provider.startNow("plus", openPage = noPage) is PurchaseResult.Success)
     }
 }

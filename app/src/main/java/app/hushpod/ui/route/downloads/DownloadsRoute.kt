@@ -1,5 +1,6 @@
 package app.hushpod.ui.route.downloads
 
+import androidx.compose.ui.res.pluralStringResource
 import app.hushpod.ui.theme.expressiveMenuShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -72,6 +73,7 @@ fun DownloadsRoute(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var showRemovePlayedConfirm by remember { androidx.compose.runtime.mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     // S7: one lookup and one Set for the whole list, not one per row.
     val playerVm = androidx.lifecycle.viewmodel.compose.viewModel<app.hushpod.ui.vm.MediaPlayerViewModel>()
     val queueEpisodeIds by remember(playerVm) {
@@ -90,11 +92,14 @@ fun DownloadsRoute(
             onDismissRequest = { showRemovePlayedConfirm = false },
             title = {
                 Text(
-                    if (playedDownloads.size == 1) "Remove 1 played download?"
-                    else "Remove ${playedDownloads.size} played downloads?"
+                    pluralStringResource(
+                        R.plurals.library_text_downloads_remove_played_title,
+                        playedDownloads.size,
+                        playedDownloads.size
+                    )
                 )
             },
-            text = { Text("The audio files of played episodes are deleted from this device. The episode that's playing is kept.") },
+            text = { Text(stringResource(R.string.library_text_downloads_remove_played_text)) },
             confirmButton = {
                 androidx.compose.material3.Button(onClick = {
                     showRemovePlayedConfirm = false
@@ -110,13 +115,17 @@ fun DownloadsRoute(
                             )
                         }
                         snackbarHostState.showSnackbar(
-                            if (removedCount == 1) "Removed 1 played download" else "Removed $removedCount played downloads"
+                            resources.getQuantityString(
+                                R.plurals.library_text_downloads_removed_played,
+                                removedCount,
+                                removedCount
+                            )
                         )
                     }
-                }) { Text("Remove") }
+                }) { Text(stringResource(R.string.lineup_swipe_remove)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showRemovePlayedConfirm = false }) { Text("Cancel") }
+                androidx.compose.material3.TextButton(onClick = { showRemovePlayedConfirm = false }) { Text(stringResource(R.string.common_action_cancel)) }
             }
         )
     }
@@ -150,12 +159,12 @@ fun DownloadsRoute(
                 subtitle = {
                     val count = pager.itemCount
                     if (count > 0 || onScannerActive) {
-                        val countText = "$count ${if (count == 1) "episode" else "episodes"}"
+                        val countText = pluralStringResource(R.plurals.car_station_episodes, count, count)
                         val base = if (count > 0 && totalSize.value > 0L) "$countText · ${formatFileSize(totalSize.value)}" else if (count > 0) countText else ""
                         Text(
                             text = when {
-                                base.isNotEmpty() && onScannerActive -> "$base · On Scanner"
-                                onScannerActive -> "On Scanner"
+                                base.isNotEmpty() && onScannerActive -> "$base · ${stringResource(R.string.library_text_list_on_scanner)}"
+                                onScannerActive -> stringResource(R.string.library_text_list_on_scanner)
                                 else -> base
                             },
                             maxLines = 1
@@ -166,7 +175,7 @@ fun DownloadsRoute(
                     if (pager.itemCount > 0) {
                         app.hushpod.ui.component.common.BubbleButton(
                             icon = androidx.compose.material.icons.Icons.Rounded.PlayArrow,
-                            contentDescription = "Play all"
+                            contentDescription = stringResource(R.string.library_text_list_play_all)
                         ) {
                             if (scannerEnabled && shownOnScanner) {
                                 playerVm.tuneSource("list:${SystemLists.DOWNLOADS.id}", autoPlay = true)
@@ -189,7 +198,7 @@ fun DownloadsRoute(
                             androidx.compose.material3.IconButton(onClick = { showOverflowMenu = true }) {
                                 androidx.compose.material3.Icon(
                                     androidx.compose.material.icons.Icons.Rounded.MoreVert,
-                                    contentDescription = "More actions"
+                                    contentDescription = stringResource(R.string.library_text_list_more_actions)
                                 )
                             }
                             androidx.compose.material3.DropdownMenu(
@@ -199,7 +208,7 @@ fun DownloadsRoute(
                             ) {
                                 if (pager.itemCount > 0) {
                                     androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text("Add all to Up Next") },
+                                        text = { Text(stringResource(R.string.library_text_list_add_all)) },
                                         leadingIcon = {
                                             androidx.compose.material3.Icon(
                                                 androidx.compose.material.icons.Icons.AutoMirrored.Rounded.PlaylistAdd,
@@ -222,7 +231,7 @@ fun DownloadsRoute(
                                 }
                                 if (scannerEnabled) {
                                     androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text(if (shownOnScanner) "Hide from Scanner" else "Show on Scanner") },
+                                        text = { Text(if (shownOnScanner) stringResource(R.string.library_text_list_hide_from_scanner) else stringResource(R.string.library_text_list_show_on_scanner)) },
                                         leadingIcon = {
                                             androidx.compose.material3.Icon(
                                                 Icons.Rounded.Radio,
@@ -241,7 +250,8 @@ fun DownloadsRoute(
                                                     showOnScanner = !shownOnScanner
                                                 )
                                                 snackbarHostState.showSnackbar(
-                                                    if (!shownOnScanner) "Added to Scanner dial" else "Removed from Scanner dial"
+                                                    if (!shownOnScanner) resources.getString(R.string.library_text_list_added_to_scanner)
+                                                    else resources.getString(R.string.library_text_list_removed_from_scanner)
                                                 )
                                             }
                                         }
@@ -249,7 +259,7 @@ fun DownloadsRoute(
                                 }
                                 if (playedDownloads.isNotEmpty()) {
                                     androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text("Remove played downloads") },
+                                        text = { Text(stringResource(R.string.library_text_downloads_remove_played)) },
                                         leadingIcon = {
                                             androidx.compose.material3.Icon(
                                                 androidx.compose.material.icons.Icons.Rounded.Delete,
@@ -343,7 +353,7 @@ fun DownloadsRoute(
                                             PodcastEpisodeDownloadState.DOWNLOADING.value ->
                                                 formatFileSize(liveProgress?.progressBytes ?: bundle.download.progress)
                                             PodcastEpisodeDownloadState.FAILED.value ->
-                                                "Failed"
+                                                stringResource(R.string.library_text_downloads_failed)
                                             else ->
                                                 formatFileSize(bundle.download.size)
                                         },

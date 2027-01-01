@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outside_bought">Compraste este plan fuera de Google Play.</string>
+    <string name="outside_renews">Se renueva el %1$s</string>
+    <string name="outside_off">Desactivar la renovación</string>
+    <string name="outside_off_desc">Conserva tu plan hasta el %1$s y después deja de pagar.</string>
+    <string name="outside_off_desc_no_date">Conserva tu plan hasta que acabe el mes y después deja de pagar.</string>
+    <string name="outside_off_ask">¿Desactivar la renovación?</string>
+    <string name="outside_off_ask_text">Conservas %1$s y tus horas hasta el %2$s, y no se te volverá a cobrar. No puedes reactivarla en esta app, pero después puedes elegir un plan nuevo en Google Play.</string>
+    <string name="outside_off_ask_text_no_date">Conservas %1$s y tus horas hasta que acabe el mes, y no se te volverá a cobrar. No puedes reactivarla en esta app, pero después puedes elegir un plan nuevo en Google Play.</string>
+    <string name="outside_off_yes">Desactivar</string>
+    <string name="outside_off_no">Dejarla activa</string>
+    <string name="outside_ends">Tu plan termina el %1$s</string>
+    <string name="outside_off_done">La renovación está desactivada</string>
+    <string name="outside_ends_text">No se te volverá a cobrar. Puedes usar tus horas hasta entonces y elegir aquí un plan nuevo después.</string>
+    <string name="outside_late">Tu último pago no se ha completado</string>
+    <string name="outside_late_text">Compraste este plan fuera de Google Play, así que aquí no puedes cambiar la tarjeta.</string>
+    <string name="outside_late_hold">Tus horas mensuales están en pausa hasta que se pague.</string>
+    <string name="outside_end">Terminar este plan</string>
+    <string name="outside_end_after">Después puedes elegir uno nuevo en Google Play.</string>
+    <string name="outside_end_ask">¿Terminar este plan?</string>
+    <string name="outside_end_ask_text">Termina ahora y no se te volverá a cobrar. Conservas las horas que añadiste con una recarga.</string>
+    <string name="outside_end_yes">Terminar plan</string>
+    <string name="outside_ended">Tu plan ha terminado</string>
+    <string name="outside_two">Estás pagando dos planes</string>
+    <string name="outside_two_text">También tienes un plan que compraste fuera de Google Play: %1$s.</string>
+    <string name="outside_two_renews">Se renueva el %1$s.</string>
+    <string name="outside_two_off">Desactivar su renovación</string>
+    <string name="outside_two_ask">¿Desactivar su renovación?</string>
+    <string name="outside_two_ask_text">No se te volverá a cobrar por %1$s. Tu plan de Google Play (%2$s) sigue igual.</string>
+    <string name="outside_blocked">Ya tienes un plan que compraste fuera de Google Play. Tiene que terminar antes de que puedas empezar otro aquí.</string>
+    <string name="outside_error">No se ha podido cambiar tu plan. Comprueba tu conexión e inténtalo de nuevo.</string>
+</resources>

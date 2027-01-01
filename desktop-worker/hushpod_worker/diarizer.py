@@ -353,14 +353,16 @@ class SpeakerEmbedder:
                             d = nv_root / sub
                             if d.is_dir():
                                 for so in sorted(d.glob("*.so*")):
-                                    if so.is_file():
+                                    # libnvblas hijacks CPU matrix maths process-wide and crashes without a config file.
+                                    if so.is_file() and not so.name.startswith("libnvblas"):
                                         try:
                                             ctypes.CDLL(str(so), mode=ctypes.RTLD_GLOBAL)
                                         except OSError:
                                             pass
                     except Exception:
                         pass
-                providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+                # The default search times every convolution method for each new input length.
+                providers = [("CUDAExecutionProvider", {"cudnn_conv_algo_search": "HEURISTIC"}), "CPUExecutionProvider"]
             else:
                 providers = ["CPUExecutionProvider"]
 

@@ -2,7 +2,6 @@ package app.hushpod.ui.scanner
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import app.hushpod.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -227,7 +228,7 @@ fun ScannerIconPickerSheet(
                                 color = if (isSelected) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
                                 shape = RoundedCornerShape(14.dp)
                             )
-                            .clickable {
+                            .selectable(selected = isSelected, role = Role.RadioButton) {
                                 onSelect(item.id)
                                 onDismiss()
                             }
@@ -235,7 +236,7 @@ fun ScannerIconPickerSheet(
                     ) {
                         Icon(
                             imageVector = item.vector,
-                            contentDescription = itemLabel,
+                            contentDescription = null,
                             tint = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(22.dp)
                         )

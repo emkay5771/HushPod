@@ -109,7 +109,7 @@ class CarCommands(
         val pos = sessionPlayer.currentPosition
         val observer = HushCastEngineBridge.adSkipObserver
         val ads = observer.getAdWindows().map {
-            CarAd(it.startMs, it.endMs, formatAdDisplayLabel(it), observer.willAutoSkip(it))
+            CarAd(it.startMs, it.endMs, formatAdDisplayLabel(it, context), observer.willAutoSkip(it))
         }
         val pending = HushCastEngineBridge.pendingUndoEvent.value
         val undoValid = pending != null &&
@@ -120,7 +120,7 @@ class CarCommands(
             sponsorSkippingOn = observer.policyMode != AdPolicyMode.OFF,
             ads = ads,
             undoValid = undoValid,
-            undoAdLabel = pending?.event?.adWindow?.let { formatAdDisplayLabel(it) },
+            undoAdLabel = pending?.event?.adWindow?.let { formatAdDisplayLabel(it, context) },
             undoSkippedMs = pending?.event?.let { (it.jumpedToMs - it.jumpedFromMs).coerceAtLeast(0L) } ?: 0L,
             chapters = HushCastEngineBridge.currentResolvedChapters.map { CarChapter(it.startMs, it.title) },
             skippedChapterStarts = HushCastEngineBridge.getSkippedChapterRanges().mapTo(HashSet()) { it.startMs }

@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dialogs and playlist editor -->
+    <string name="player_text_dialog_delete_title">Eliminare?</string>
+    <string name="player_text_dialog_will_be_deleted">“%1$s” verrà eliminato.</string>
+    <string name="player_text_playlist_pick_icon">Scegli l\'icona della playlist</string>
+    <string name="player_text_playlist_on_scanner">Mostra in Scanner</string>
+    <string name="player_text_playlist_on_scanner_desc">Mostra questa playlist sul quadrante di Scanner e in Android Auto</string>
+    <string name="player_text_playlist_remove_played">Rimuovi gli episodi riprodotti</string>
+    <string name="player_text_playlist_remove_played_desc">Rimuove gli episodi da questa playlist quando li finisci</string>
+    <string name="player_text_download_replace_desktop">Sostituisci con la versione del computer</string>
+    <string name="player_text_download_delete_title">Eliminare il download?</string>
+    <string name="player_text_download_delete_desc">Il file audio viene rimosso da questo dispositivo. Puoi scaricarlo di nuovo più tardi.</string>
+
+    <!-- Transcript -->
+    <string name="player_text_transcript_title">Trascrizione</string>
+    <string name="player_text_transcript_generated">Creata da HushPod</string>
+    <string name="player_text_transcript_from_publisher">Fornita dall\'editore</string>
+    <string name="player_text_transcript_load_failed">Impossibile caricare questa trascrizione.</string>
+    <string name="player_text_transcript_speaker">Voce %1$d</string>
+    <string name="player_text_transcript_share_subject">Trascrizione: %1$s</string>
+    <string name="player_text_transcript_share">Condividi trascrizione</string>
+    <string name="player_text_transcript_close">Chiudi trascrizione</string>
+    <string name="player_text_transcript_search">Cerca nella trascrizione</string>
+    <string name="player_text_transcript_search_hint">Cerca nella trascrizione…</string>
+    <string name="player_text_transcript_match_previous">Risultato precedente</string>
+    <string name="player_text_transcript_match_next">Risultato successivo</string>
+    <string name="player_text_transcript_none">Ancora nessuna trascrizione</string>
+    <string name="player_text_transcript_download">Scarica per avere la trascrizione</string>
+    <string name="player_text_transcript_download_desc">Scarica questo episodio per avere una trascrizione che segue l\'audio.</string>
+    <string name="player_text_transcript_empty">La trascrizione è vuota</string>
+    <string name="player_text_transcript_unsupported">Formato della trascrizione non supportato</string>
+    <string name="player_text_transcript_play_from_here">Riproduci da qui</string>
+    <string name="player_text_transcript_copy_text">Copia testo</string>
+    <string name="player_text_transcript_follow">Segui la riproduzione</string>
+    <string name="player_text_transcript_sponsor_collapse">Comprimi trascrizione della pubblicità</string>
+    <string name="player_text_transcript_sponsor_expand">Espandi trascrizione della pubblicità</string>
+    <string name="player_text_transcript_play_anyway">Riproduci comunque</string>
+    <string name="player_text_more_actions">Altre azioni</string>
+    <string name="player_text_word_mute">Silenzia parola</string>
+    <string name="player_text_word_unmute">Riattiva parola</string>
+    <string name="player_text_word_unmute_action">Riattiva audio</string>
+    <string name="player_text_word_mute_named">Silenzia “%1$s”</string>
+    <string name="player_text_word_unmute_named">Riattiva “%1$s”</string>
+    <string name="player_text_word_mute_title">Silenziare “%1$s”?</string>
+    <string name="player_text_word_mute_desc">Aggiungi “%1$s” al tuo elenco di parole. Viene silenziata in ogni episodio.</string>
+    <string name="player_text_word_unmute_title">Riattivare “%1$s” qui?</string>
+    <string name="player_text_word_unmute_desc">Questo punto si sentirà. “%1$s” resta nel tuo elenco di parole.</string>
+
+    <!-- Chapters -->
+    <string name="player_text_chapters_title">Capitoli</string>
+    <plurals name="player_text_chapters_count">
+        <item quantity="one">%1$d capitolo</item>
+        <item quantity="many">%1$d capitoli</item>
+        <item quantity="other">%1$d capitoli</item>
+    </plurals>
+    <plurals name="player_text_chapters_skipped">
+        <item quantity="one">%1$d saltato</item>
+        <item quantity="many">%1$d saltati</item>
+        <item quantity="other">%1$d saltati</item>
+    </plurals>
+    <string name="player_text_chapters_edit_skips">Modifica salti</string>
+    <string name="player_text_chapter_open_link">Apri link del capitolo</string>
+    <string name="player_text_chapter_previous">Capitolo precedente</string>
+
+    <!-- Sleep timer -->
+    <string name="player_text_timer_paused_note">In pausa · riparte con la riproduzione</string>
+    <string name="player_text_timer_turn_off">Disattiva sleep timer</string>
+    <plurals name="player_text_timer_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="many">%1$d minuti</item>
+        <item quantity="other">%1$d minuti</item>
+    </plurals>
+    <plurals name="player_text_timer_hours">
+        <item quantity="one">%1$d ora</item>
+        <item quantity="many">%1$d ore</item>
+        <item quantity="other">%1$d ore</item>
+    </plurals>
+    <string name="player_text_timer_end_of_chapter">Fine del capitolo · %1$s</string>
+    <string name="player_text_timer_end_of_episode">Fine dell\'episodio · %1$s</string>
+    <string name="player_text_timer_custom">Personalizzato</string>
+    <string name="player_text_timer_start">Avvia timer</string>
+
+    <!-- HushPod sheet: word muting and ad skipping are named separately -->
+    <string name="player_text_sheet_for_station">Per %1$s</string>
+    <string name="player_text_sheet_this_episode">Solo questo episodio</string>
+    <string name="player_text_sheet_off_episode">Disattivato (questo episodio)</string>
+    <string name="player_text_sheet_off_for_episode">Disattivato per questo episodio</string>
+    <string name="player_text_sheet_muting_episode">Parole silenziate (questo episodio)</string>
+    <string name="player_text_sheet_skipping_episode">Salto della pubblicità (questo episodio)</string>
+    <string name="player_text_sheet_speed_episode">Velocità (questo episodio)</string>
+    <string name="player_text_sheet_auto_skip">Salto automatico</string>
+    <string name="player_text_sheet_mark_only">Solo segnalare</string>
+    <string name="player_text_sheet_for_podcast">Per questo podcast</string>
+    <string name="player_text_sheet_off_for_podcast">Disattivato per questo podcast</string>
+    <string name="player_text_sheet_muting">Parole silenziate</string>
+    <string name="player_text_sheet_muting_podcast_desc">Parole silenziate in questo podcast: %1$s</string>
+    <string name="player_text_sheet_default_value">Predefinito (%1$s)</string>
+    <string name="player_text_sheet_default_on">Predefinito (attivo)</string>
+    <string name="player_text_sheet_default_off">Predefinito (disattivato)</string>
+    <string name="player_text_sheet_set_for_podcast">Impostato per questo podcast</string>
+    <plurals name="player_text_sheet_words_muted">
+        <item quantity="one">%1$d parola silenziata in questo episodio</item>
+        <item quantity="many">%1$d parole silenziate in questo episodio</item>
+        <item quantity="other">%1$d parole silenziate in questo episodio</item>
+    </plurals>
+    <plurals name="player_text_sheet_ads_found">
+        <item quantity="one">%1$d annuncio trovato</item>
+        <item quantity="many">%1$d annunci trovati</item>
+        <item quantity="other">%1$d annunci trovati</item>
+    </plurals>
+    <string name="player_text_sheet_skip_sure_desc">Salta la pubblicità di cui HushPod è sicuro. Tutti i podcast.</string>
+    <string name="player_text_sheet_skip_all_desc">Salta tutta la pubblicità trovata, anche quella probabile. Tutti i podcast.</string>
+    <string name="player_text_sheet_skip_balanced_desc">Equilibrato, scelto nelle Impostazioni. Tutti i podcast.</string>
+    <string name="player_text_sheet_skip_sure">Pubblicità certa</string>
+    <string name="player_text_sheet_skip_all">Tutta la pubblicità</string>
+    <string name="player_text_sheet_fewer_options">Meno opzioni</string>
+    <string name="player_text_sheet_mute_style">Tipo di silenziamento</string>
+    <string name="player_text_sheet_skip_categories">Cosa saltare</string>
+    <string name="player_text_sheet_skip_categories_podcast">Cosa saltare (questo podcast)</string>
+    <string name="player_text_sheet_use_default">Usa predefinito</string>
+    <string name="player_text_reset_default">Ripristina</string>
+
+    <!-- Seek bar and the names of skipped parts -->
+    <string name="player_text_label_sponsor">Sponsor</string>
+    <string name="player_text_label_sponsor_named">Sponsor: %1$s</string>
+    <string name="player_text_label_suggested">Possibile pubblicità</string>
+    <string name="player_text_label_promo">Promo di podcast</string>
+    <string name="player_text_label_membership">Abbonamento</string>
+    <string name="player_text_label_intro">Intro / chiusura</string>
+    <string name="player_text_label_skipped">%1$s saltato</string>
+    <string name="player_text_seek_fine">Preciso %1$s</string>
+    <string name="player_text_seek_drag">Trascina ↓ per più precisione</string>
+    <string name="player_text_seek_muted">Silenziato: %1$s</string>
+    <string name="player_text_seek_remaining">%1$s rimanenti</string>
+    <string name="player_text_seek_in_part">in: %1$s</string>
+
+    <!-- Toolbar and Customize player -->
+    <string name="player_text_action_speed">Velocità</string>
+    <string name="player_text_action_sleep">Sleep timer</string>
+    <string name="player_text_action_favorite">Preferito</string>
+    <string name="player_text_action_go_to_podcast">Vai al podcast</string>
+    <string name="player_text_action_episode_details">Dettagli dell\'episodio</string>
+    <string name="player_text_customize_title">Personalizza player</string>
+    <string name="player_text_customize_tabs">Schede</string>
+    <string name="player_text_customize_tabs_desc">Trascina per riordinare. “In riproduzione” resta sempre la prima.</string>
+    <string name="player_text_customize_always_shown">Sempre visibile</string>
+    <string name="player_text_customize_shown">Visibile</string>
+    <string name="player_text_customize_hidden">Nascosta</string>
+    <string name="player_text_customize_toolbar">Barra degli strumenti</string>
+    <string name="player_text_customize_visible_icons">Icone visibili</string>
+    <string name="player_text_customize_toolbar_desc">Trascina per riordinare. Il resto è nel menu ⋯.</string>
+    <string name="player_text_customize_in_toolbar">Nella barra</string>
+    <string name="player_text_customize_in_menu">Nel menu ⋯</string>
+    <string name="player_text_customize_preview">Anteprima della barra: %1$s</string>
+    <string name="player_text_customize_preview_more">Anteprima della barra: %1$s, poi Altro</string>
+
+    <!-- Speed sheet -->
+    <string name="player_text_speed_title">Effetti di riproduzione</string>
+    <string name="player_text_speed_all_podcasts">Tutti i podcast</string>
+    <string name="player_text_speed_this_podcast">Questo podcast</string>
+    <string name="player_text_speed_station_named">Stazione: %1$s</string>
+    <string name="player_text_speed_this_episode">Questo episodio</string>
+    <string name="player_text_speed_station_desc">Usata su %1$s al posto della velocità del podcast o predefinita.</string>
+    <string name="player_text_speed_station_fallback">questa stazione</string>
+    <string name="player_text_speed_podcast_desc">Questo podcast ha la sua velocità.</string>
+    <string name="player_text_speed_all_desc">Usata per tutti i podcast senza una velocità propria o della stazione.</string>
+    <string name="player_text_speed_slower">Più lento di 0,05×</string>
+    <string name="player_text_speed_faster">Più veloce di 0,05×</string>
+    <string name="player_text_speed_trim_silence">Riduci i silenzi</string>
+    <string name="player_text_speed_trim_silence_desc">Salta le pause nel parlato</string>
+    <string name="player_text_speed_volume_boost">Aumenta volume</string>
+    <string name="player_text_speed_volume_boost_desc">Rende le voci basse più forti e chiare</string>
+
+    <!-- Up Next -->
+    <plurals name="player_text_queue_count">
+        <item quantity="one">%1$d episodio in coda</item>
+        <item quantity="many">%1$d episodi in coda</item>
+        <item quantity="other">%1$d episodi in coda</item>
+    </plurals>
+    <string name="player_text_queue_now_playing">IN RIPRODUZIONE</string>
+    <string name="player_text_queue_nothing_next">Niente in coda</string>
+    <string name="player_text_queue_add_hint">Aggiungi episodi da un podcast o da un elenco.</string>
+
+    <!-- Player -->
+    <string name="player_text_player_collapse">Riduci player</string>
+    <string name="player_text_player_skip_back">Indietro</string>
+    <string name="player_text_player_skip_forward">Avanti</string>
+    <plurals name="player_text_player_seek_back">
+        <item quantity="one">Indietro di %1$d secondo</item>
+        <item quantity="many">Indietro di %1$d secondi</item>
+        <item quantity="other">Indietro di %1$d secondi</item>
+    </plurals>
+    <plurals name="player_text_player_seek_forward">
+        <item quantity="one">Avanti di %1$d secondo</item>
+        <item quantity="many">Avanti di %1$d secondi</item>
+        <item quantity="other">Avanti di %1$d secondi</item>
+    </plurals>
+    <string name="player_text_player_download_episode">Scarica episodio</string>
+    <string name="player_text_player_episode_fallback">Episodio</string>
+    <string name="player_text_player_summary">Riassunto</string>
+    <string name="player_text_player_open_episode">Apri la pagina dell\'episodio</string>
+    <string name="player_text_player_skip">Salta</string>
+    <string name="player_text_player_ok">OK</string>
+    <string name="player_text_player_remove_download_title">Rimuovere il download?</string>
+    <string name="player_text_player_remove_download_desc">Eliminare da questo dispositivo il file audio scaricato?</string>
+</resources>

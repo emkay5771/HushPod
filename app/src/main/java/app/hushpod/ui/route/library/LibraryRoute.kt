@@ -161,7 +161,7 @@ fun LibraryRoute(
         ) {
             item {
                 Text(
-                    text = "Filters",
+                    text = stringResource(R.string.library_text_library_filters),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
@@ -186,7 +186,7 @@ fun LibraryRoute(
             if (allListsCount > 0) {
                 item {
                     Text(
-                        text = "Playlists",
+                        text = stringResource(R.string.car_section_playlists),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier

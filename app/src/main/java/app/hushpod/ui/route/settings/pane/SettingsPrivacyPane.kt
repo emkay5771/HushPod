@@ -110,8 +110,8 @@ fun SettingsPrivacyPane(
                         val cm = context.getSystemService(android.content.ClipboardManager::class.java)
                         cm?.setPrimaryClip(
                             android.content.ClipData.newPlainText(
-                                "HushPod Deletion Credentials",
-                                "Account ID: ${creds.userId}\nDeletion Code: ${creds.deletionCode}"
+                                resources.getString(R.string.settings_text_privacy_clip_label),
+                                resources.getString(R.string.settings_text_privacy_clip_text, creds.userId, creds.deletionCode)
                             )
                         )
                         deletionCredentials = null

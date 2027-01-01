@@ -34,6 +34,8 @@ object DownloadStarter {
 
     fun station(id: String): String = STATION + id
 
+    fun stationOr(id: String?, other: String): String = if (id == null) other else station(id)
+
     fun stationId(startedBy: String): String? =
         startedBy.takeIf { it.startsWith(STATION) }?.removePrefix(STATION)
 

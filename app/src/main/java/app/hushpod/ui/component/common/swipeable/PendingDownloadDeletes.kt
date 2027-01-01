@@ -99,10 +99,6 @@ fun decideDownloadSwipe(
     else -> DownloadSwipeDecision.DOWNLOAD
 }
 
-const val DOWNLOAD_REMOVED_MESSAGE = "Download removed"
-const val DOWNLOAD_KEPT_MESSAGE = "Download kept"
-const val CANT_REMOVE_PLAYING_MESSAGE = "Can't remove the episode that's playing"
-
 /** The app-wide tracker.  [hiddenIds] is snapshot state, so rows read it without a collector. */
 object PendingDownloadDeletes {
     var hiddenIds by mutableStateOf<Set<String>>(emptySet())

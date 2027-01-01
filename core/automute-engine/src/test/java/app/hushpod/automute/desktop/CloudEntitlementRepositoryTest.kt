@@ -174,6 +174,89 @@ class CloudEntitlementRepositoryTest {
         assertFalse(repo.entitlementState.value.hasActiveCloudAccess)
     }
 
+    private class TrialPhone(val store: CloudAuthStore) : CloudAuthStore by store {
+        var counted = false
+        override fun getTrialPhoneCode() = "c0de"
+        override fun isTrialPhoneCounted() = counted
+        override fun setTrialPhoneCounted() {
+            counted = true
+        }
+    }
+
+    /** Answers like the server: [asked] has each request about the phone, and [hadTrial] is null without a connection. */
+    private class TrialServer(var hadTrial: Boolean?, var onTrial: Boolean = false) : CloudHttpTransport {
+        val asked = mutableListOf<String?>()
+        override suspend fun request(method: String, url: String, bearerToken: String?, jsonBody: String?): CloudHttpTransport.HttpResponse {
+            if (!url.endsWith("/v1/me/trial-phone")) {
+                return CloudHttpTransport.HttpResponse(200, """{"planId":"plus","status":"ACTIVE","provider":"STRIPE","isTrial":$onTrial,"remainingSeconds":10}""")
+            }
+            asked += jsonBody
+            val answer = hadTrial ?: throw java.io.IOException("Offline")
+            return CloudHttpTransport.HttpResponse(200, """{"hadTrial":$answer}""")
+        }
+    }
+
+    private fun phone() = TrialPhone(InMemoryAuthStore("https://example.test").apply { setJwt("ok", 2_000_000_000L) })
+
+    @Test
+    fun `a phone is counted once its free trial runs, and again only after a failure`() = runBlocking {
+        val server = TrialServer(hadTrial = null)
+        val store = phone()
+        val repo = CloudEntitlementRepository(store, server) { 1_700_000_000L }
+        repo.refreshEntitlement().getOrThrow()
+        assertEquals("a paid plan doesn't count", 0, server.asked.size)
+
+        server.onTrial = true
+        assertTrue("the plan still arrives", repo.refreshEntitlement().getOrThrow().isTrial)
+        assertFalse(store.counted)
+        server.hadTrial = true
+        repeat(3) { repo.refreshEntitlement().getOrThrow() }
+        assertTrue(store.counted)
+        assertEquals(2, server.asked.size)
+        assertEquals("""{"phoneCode":"c0de"}""", server.asked.last())
+    }
+
+    @Test
+    fun `a trial that is already used is noticed right before buying`() = runBlocking {
+        val server = TrialServer(hadTrial = null)
+        val repo = CloudEntitlementRepository(phone(), server) { 1_700_000_000L }
+        assertFalse("without an answer the trial goes ahead", repo.trialIsNoLongerFree())
+        server.hadTrial = false
+        assertFalse(repo.trialIsNoLongerFree())
+        server.hadTrial = true
+        assertTrue(repo.trialIsNoLongerFree())
+        assertTrue(repo.phoneHadTrial.value)
+        assertFalse("the screen shows it now, so the paid plan can be bought", repo.trialIsNoLongerFree())
+    }
+
+    @Test
+    fun `Stripe's page gets the phone's code only while a trial is possible`() = runBlocking {
+        val sent = mutableListOf<String?>()
+        val transport = object : CloudHttpTransport {
+            override suspend fun request(method: String, url: String, bearerToken: String?, jsonBody: String?): CloudHttpTransport.HttpResponse {
+                if (url.endsWith("/checkout")) sent += jsonBody
+                return CloudHttpTransport.HttpResponse(
+                    200,
+                    if (url.endsWith("/checkout")) """{"checkoutUrl":"https://example.test"}"""
+                    else """{"planId":"free","status":"EXPIRED","provider":"STRIPE"}"""
+                )
+            }
+        }
+        val repo = CloudEntitlementRepository(phone(), transport) { 1_700_000_000L }
+        repo.createStripeCheckoutUrl("plus").getOrThrow()
+        repo.refreshEntitlement().getOrThrow()
+        repo.createStripeCheckoutUrl("plus").getOrThrow()
+        assertEquals(listOf("""{"planId":"plus","phoneCode":"c0de"}""", """{"planId":"plus"}"""), sent)
+    }
+
+    @Test
+    fun `the phone's own ID isn't sent`() {
+        val code = trialPhoneCode("9774d56d682e549c")
+        assertTrue(code.matches(Regex("[0-9a-f]{64}")))
+        assertFalse("9774d56d" in code)
+        assertEquals(code, trialPhoneCode("9774d56d682e549c"))
+    }
+
     @Test
     fun `401 triggers re-auth and retry once`() = runBlocking {
         val store = InMemoryAuthStore(baseUrl)
@@ -328,6 +411,25 @@ class CloudEntitlementRepositoryTest {
     )
 
     @Test
+    fun `the billing page can open where a card is added`() = runBlocking {
+        val bodies = mutableListOf<String?>()
+        val repo = CloudEntitlementRepository(
+            store = SecretAuthStore(pending = false),
+            transport = object : CloudHttpTransport {
+                override suspend fun request(method: String, url: String, bearerToken: String?, jsonBody: String?): CloudHttpTransport.HttpResponse {
+                    if (url.contains("/auth/")) return CloudHttpTransport.HttpResponse(200, """{"accessToken":"t","userId":"u","expiresAtEpochSec":2000000000}""")
+                    bodies += jsonBody
+                    return CloudHttpTransport.HttpResponse(200, """{"portalUrl":"https://billing.stripe.com/p/x"}""")
+                }
+            },
+            clockEpochSec = { 1_700_000_000L }
+        )
+        repo.createStripePortalUrl().getOrThrow()
+        repo.createStripePortalUrl(toAddCard = true).getOrThrow()
+        assertEquals(listOf("{}", """{"page":"card"}"""), bodies)
+    }
+
+    @Test
     fun `billing errors show the server's sentence, never raw data`() = runBlocking {
         assertEquals("https://billing.stripe.com/p/x", answering(200, """{"portalUrl":"https://billing.stripe.com/p/x"}""").createStripePortalUrl().getOrThrow())
         val refused = answering(409, """{"error":"ALREADY_SUBSCRIBED","message":"You already have a plan"}""")
@@ -340,5 +442,27 @@ class CloudEntitlementRepositoryTest {
     fun `an account whose plan couldn't be canceled is not deleted`() = runBlocking {
         val error = answering(503, """{"error":"PLAN_NOT_CANCELED","message":"x"}""").deleteCloudAccount().exceptionOrNull()
         assertTrue(error is PlanNotCanceledException)
+    }
+
+    @Test
+    fun `a Stripe plan is read, and no plan is not an error`() = runBlocking {
+        assertNull(answering(200, """{"plan":null}""").fetchStripePlan().getOrThrow())
+        val plan = answering(200, """{"plan":{"planId":"plus","status":"ON_HOLD","isTrial":false,"renews":true,"endsEpochSec":9,"later":1}}""")
+            .fetchStripePlan().getOrThrow()!!
+        assertEquals(StripePlan("plus", "ON_HOLD", renews = true, endsEpochSec = 9), plan)
+        assertTrue(plan.isUnpaid)
+        assertTrue("an error is not an answer", answering(502, "{}").fetchStripePlan().isFailure)
+    }
+
+    @Test
+    fun `turning off renewal saves the plan that comes back`() = runBlocking {
+        val repo = answering(
+            200,
+            """{"plan":{"planId":"plus","status":"ACTIVE","renews":false,"endsEpochSec":9},"entitlement":{"planId":"plus","status":"ACTIVE","provider":"STRIPE","autoRenewing":false,"includedSeconds":5,"remainingSeconds":5}}"""
+        )
+        assertFalse(repo.turnOffStripeRenewal().getOrThrow()!!.renews)
+        assertEquals("STRIPE", repo.entitlementState.value.provider)
+        assertFalse(repo.entitlementState.value.autoRenewing)
+        assertEquals("free", answering(502, "{}").also { assertTrue(it.turnOffStripeRenewal().isFailure) }.entitlementState.value.planId)
     }
 }

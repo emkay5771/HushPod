@@ -90,6 +90,11 @@ fun SettingsPlaybackPane(
             )
         }
     ) {
+        val seekingHeader = stringResource(R.string.settings_text_playback_seeking)
+        val playbackHeader = stringResource(R.string.route_settings_playback)
+        val listsHeader = stringResource(R.string.settings_text_lists_header)
+        val headsetHeader = stringResource(R.string.settings_text_headset_header)
+
         LazyColumn(
             Modifier
                 .padding(it)
@@ -98,7 +103,7 @@ fun SettingsPlaybackPane(
 
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
         ) {
-            settingsGroup(header = "Seeking", key = "seek", spaceAbove = 0.dp) {
+            settingsGroup(header = seekingHeader, key = "seek", spaceAbove = 0.dp) {
                 row { pos ->
                     val increment = vm.repository.behavior.playerSeekBackIncrement.collectAsState(10000)
 
@@ -166,7 +171,7 @@ fun SettingsPlaybackPane(
                 }
             }
 
-            settingsGroup(header = "Playback", key = "playback") {
+            settingsGroup(header = playbackHeader, key = "playback") {
                 row { pos ->
                     val savedSpeed = vm.repository.behavior.playerPlaybackSpeed.collectAsState(1f)
                     val speed = remember { mutableStateOf(1f) }
@@ -176,10 +181,10 @@ fun SettingsPlaybackPane(
                         icon = {
                             Icon(
                                 androidx.compose.material.icons.Icons.Rounded.Speed,
-                                "Default playback speed"
+                                stringResource(R.string.settings_text_playback_speed)
                             )
                         },
-                        label = "Default playback speed",
+                        label = stringResource(R.string.settings_text_playback_speed),
                         value = speed.value,
                         onValueChange = { speed.value = (kotlin.math.round(it * 10f) / 10f).coerceIn(0.5f, 3.0f) },
                         valueRange = 0.5f..3.0f,
@@ -211,11 +216,11 @@ fun SettingsPlaybackPane(
                         icon = {
                             Icon(
                                 Icons.Rounded.Replay,
-                                "Intelligent playback resumption"
+                                stringResource(R.string.settings_text_playback_resume)
                             )
                         },
-                        label = "Intelligent playback resumption",
-                        description = "Automatically rewind a few seconds when resuming after a pause",
+                        label = stringResource(R.string.settings_text_playback_resume),
+                        description = stringResource(R.string.settings_text_playback_resume_desc),
                         index = pos.index,
                         count = pos.count
                     )
@@ -230,11 +235,11 @@ fun SettingsPlaybackPane(
                         icon = {
                             Icon(
                                 androidx.compose.material.icons.Icons.Rounded.Speed,
-                                "Remaining time display"
+                                stringResource(R.string.settings_text_playback_remaining)
                             )
                         },
-                        label = "Remaining time display",
-                        description = remainingMode.value.label,
+                        label = stringResource(R.string.settings_text_playback_remaining),
+                        description = stringResource(remainingMode.value.labelRes),
                         onClick = { showPicker.value = true },
                         index = pos.index,
                         count = pos.count
@@ -243,7 +248,7 @@ fun SettingsPlaybackPane(
                     if (showPicker.value) {
                         androidx.compose.material3.AlertDialog(
                             onDismissRequest = { showPicker.value = false },
-                            title = { Text("Remaining time display") },
+                            title = { Text(stringResource(R.string.settings_text_playback_remaining)) },
                             text = {
                                 androidx.compose.foundation.layout.Column {
                                     app.hushpod.RemainingTimeDisplayMode.entries.forEach { mode ->
@@ -266,21 +271,21 @@ fun SettingsPlaybackPane(
                                                 // Same 48 dp footprint as an interactive radio button.
                                                 modifier = Modifier.padding(14.dp)
                                             )
-                                            Text(mode.label, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                                            Text(stringResource(mode.labelRes), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
                                         }
                                     }
                                 }
                             },
                             confirmButton = {},
                             dismissButton = {
-                                androidx.compose.material3.TextButton(onClick = { showPicker.value = false }) { Text("Cancel") }
+                                androidx.compose.material3.TextButton(onClick = { showPicker.value = false }) { Text(stringResource(R.string.common_action_cancel)) }
                             }
                         )
                     }
                 }
             }
 
-            settingsGroup(header = "Up Next & lists", key = "lists") {
+            settingsGroup(header = listsHeader, key = "lists") {
                 row { pos ->
                     val tapUpNextToPlay = vm.repository.behavior.tapUpNextToPlay.collectAsState(true)
 
@@ -294,11 +299,11 @@ fun SettingsPlaybackPane(
                         icon = {
                             Icon(
                                 Icons.AutoMirrored.Rounded.PlaylistAdd,
-                                "Tap Up Next to play"
+                                stringResource(R.string.settings_text_lists_tap)
                             )
                         },
-                        label = "Tap Up Next to play",
-                        description = "Tapping a queued episode plays it immediately instead of opening episode details",
+                        label = stringResource(R.string.settings_text_lists_tap),
+                        description = stringResource(R.string.settings_text_lists_tap_desc),
                         index = pos.index,
                         count = pos.count
                     )
@@ -322,11 +327,15 @@ fun SettingsPlaybackPane(
                         icon = {
                             Icon(
                                 Icons.AutoMirrored.Rounded.PlaylistAdd,
-                                "Row swipe actions"
+                                stringResource(R.string.settings_text_swipe_title)
                             )
                         },
-                        label = "Row swipe actions",
-                        description = "Right: ${swipeRightPrimary.label} • Left: ${swipeLeftPrimary.label}",
+                        label = stringResource(R.string.settings_text_swipe_title),
+                        description = stringResource(
+                            R.string.settings_text_swipe_summary,
+                            stringResource(swipeRightPrimary.labelRes),
+                            stringResource(swipeLeftPrimary.labelRes)
+                        ),
                         onClick = { showSwipeSheet.value = true },
                         index = pos.index,
                         count = pos.count
@@ -356,7 +365,7 @@ fun SettingsPlaybackPane(
                 }
             }
 
-            settingsGroup(header = "Headset buttons", key = "headset") {
+            settingsGroup(header = headsetHeader, key = "headset") {
                 row { pos ->
                     val headsetNext = vm.repository.behavior.headsetNextAction.collectAsState(
                         app.hushpod.HeadsetNextAction.SKIP_FORWARD
@@ -367,11 +376,11 @@ fun SettingsPlaybackPane(
                         icon = {
                             Icon(
                                 Icons.Rounded.Forward,
-                                "Headset Next button"
+                                stringResource(R.string.settings_text_headset_next)
                             )
                         },
-                        label = "Headset Next button",
-                        description = headsetNext.value.label,
+                        label = stringResource(R.string.settings_text_headset_next),
+                        description = stringResource(headsetNext.value.labelRes),
                         onClick = { showPicker.value = true },
                         index = pos.index,
                         count = pos.count
@@ -380,7 +389,7 @@ fun SettingsPlaybackPane(
                     if (showPicker.value) {
                         androidx.compose.material3.AlertDialog(
                             onDismissRequest = { showPicker.value = false },
-                            title = { Text("Headset Next button") },
+                            title = { Text(stringResource(R.string.settings_text_headset_next)) },
                             text = {
                                 androidx.compose.foundation.layout.Column {
                                     app.hushpod.HeadsetNextAction.entries.forEach { action ->
@@ -403,14 +412,14 @@ fun SettingsPlaybackPane(
                                                 // Same 48 dp footprint as an interactive radio button.
                                                 modifier = Modifier.padding(14.dp)
                                             )
-                                            Text(action.label, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                                            Text(stringResource(action.labelRes), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
                                         }
                                     }
                                 }
                             },
                             confirmButton = {},
                             dismissButton = {
-                                androidx.compose.material3.TextButton(onClick = { showPicker.value = false }) { Text("Cancel") }
+                                androidx.compose.material3.TextButton(onClick = { showPicker.value = false }) { Text(stringResource(R.string.common_action_cancel)) }
                             }
                         )
                     }
@@ -425,11 +434,11 @@ fun SettingsPlaybackPane(
                         icon = {
                             Icon(
                                 Icons.Rounded.Replay,
-                                "Headset Previous button"
+                                stringResource(R.string.settings_text_headset_previous)
                             )
                         },
-                        label = "Headset Previous button",
-                        description = headsetPrev.value.label,
+                        label = stringResource(R.string.settings_text_headset_previous),
+                        description = stringResource(headsetPrev.value.labelRes),
                         onClick = { showPicker.value = true },
                         index = pos.index,
                         count = pos.count
@@ -438,7 +447,7 @@ fun SettingsPlaybackPane(
                     if (showPicker.value) {
                         androidx.compose.material3.AlertDialog(
                             onDismissRequest = { showPicker.value = false },
-                            title = { Text("Headset Previous button") },
+                            title = { Text(stringResource(R.string.settings_text_headset_previous)) },
                             text = {
                                 androidx.compose.foundation.layout.Column {
                                     app.hushpod.HeadsetPrevAction.entries.forEach { action ->
@@ -461,14 +470,14 @@ fun SettingsPlaybackPane(
                                                 // Same 48 dp footprint as an interactive radio button.
                                                 modifier = Modifier.padding(14.dp)
                                             )
-                                            Text(action.label, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                                            Text(stringResource(action.labelRes), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
                                         }
                                     }
                                 }
                             },
                             confirmButton = {},
                             dismissButton = {
-                                androidx.compose.material3.TextButton(onClick = { showPicker.value = false }) { Text("Cancel") }
+                                androidx.compose.material3.TextButton(onClick = { showPicker.value = false }) { Text(stringResource(R.string.common_action_cancel)) }
                             }
                         )
                     }
@@ -503,22 +512,22 @@ private fun PocketCastsSwipeActionsSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Row swipe actions",
+                text = stringResource(R.string.settings_text_swipe_title),
                 style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() }
             )
             Text(
-                text = "Swipe halfway to reveal both actions, or swipe all the way across to trigger the primary action.",
+                text = stringResource(R.string.settings_text_swipe_help),
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             // Live Pocket Casts-style two-row preview (swipe right & swipe left)
-            SettingsGroupColumn(header = "Preview") {
+            SettingsGroupColumn(header = stringResource(R.string.scanner_import_link_preview)) {
                 row { pos ->
                     SwipeDirectionPreviewRow(
                         position = pos,
-                        directionLabel = "Swipe right →",
+                        directionLabel = stringResource(R.string.settings_text_swipe_preview_right),
                         isSwipeRight = true,
                         primary = rightPrimary,
                         secondary = rightSecondary
@@ -527,7 +536,7 @@ private fun PocketCastsSwipeActionsSheet(
                 row { pos ->
                     SwipeDirectionPreviewRow(
                         position = pos,
-                        directionLabel = "← Swipe left",
+                        directionLabel = stringResource(R.string.settings_text_swipe_preview_left),
                         isSwipeRight = false,
                         primary = leftPrimary,
                         secondary = leftSecondary
@@ -535,12 +544,12 @@ private fun PocketCastsSwipeActionsSheet(
                 }
             }
 
-            SettingsGroupColumn(header = "Swipe right") {
+            SettingsGroupColumn(header = stringResource(R.string.settings_text_swipe_right)) {
                 row { pos ->
                     SwipeConfigSlotRow(
                         position = pos,
-                        title = "Primary action",
-                        subtitle = "Full swipe or outer button",
+                        title = stringResource(R.string.settings_text_swipe_primary),
+                        subtitle = stringResource(R.string.settings_text_swipe_primary_desc),
                         action = rightPrimary,
                         onClick = { editingSlot = "RIGHT_PRIMARY" }
                     )
@@ -548,20 +557,20 @@ private fun PocketCastsSwipeActionsSheet(
                 row { pos ->
                     SwipeConfigSlotRow(
                         position = pos,
-                        title = "Secondary action",
-                        subtitle = "Half swipe inner button",
+                        title = stringResource(R.string.settings_text_swipe_secondary),
+                        subtitle = stringResource(R.string.settings_text_swipe_secondary_desc),
                         action = rightSecondary,
                         onClick = { editingSlot = "RIGHT_SECONDARY" }
                     )
                 }
             }
 
-            SettingsGroupColumn(header = "Swipe left") {
+            SettingsGroupColumn(header = stringResource(R.string.settings_text_swipe_left)) {
                 row { pos ->
                     SwipeConfigSlotRow(
                         position = pos,
-                        title = "Primary action",
-                        subtitle = "Full swipe or outer button",
+                        title = stringResource(R.string.settings_text_swipe_primary),
+                        subtitle = stringResource(R.string.settings_text_swipe_primary_desc),
                         action = leftPrimary,
                         onClick = { editingSlot = "LEFT_PRIMARY" }
                     )
@@ -569,8 +578,8 @@ private fun PocketCastsSwipeActionsSheet(
                 row { pos ->
                     SwipeConfigSlotRow(
                         position = pos,
-                        title = "Secondary action",
-                        subtitle = "Half swipe inner button",
+                        title = stringResource(R.string.settings_text_swipe_secondary),
+                        subtitle = stringResource(R.string.settings_text_swipe_secondary_desc),
                         action = leftSecondary,
                         onClick = { editingSlot = "LEFT_SECONDARY" }
                     )
@@ -584,10 +593,10 @@ private fun PocketCastsSwipeActionsSheet(
 
     editingSlot?.let { slot ->
         val (title, current, onSelect) = when (slot) {
-            "RIGHT_PRIMARY" -> Triple("Swipe right: primary action", rightPrimary, onRightPrimaryChange)
-            "RIGHT_SECONDARY" -> Triple("Swipe right: secondary action", rightSecondary, onRightSecondaryChange)
-            "LEFT_PRIMARY" -> Triple("Swipe left: primary action", leftPrimary, onLeftPrimaryChange)
-            else -> Triple("Swipe left: secondary action", leftSecondary, onLeftSecondaryChange)
+            "RIGHT_PRIMARY" -> Triple(stringResource(R.string.settings_text_swipe_right_primary), rightPrimary, onRightPrimaryChange)
+            "RIGHT_SECONDARY" -> Triple(stringResource(R.string.settings_text_swipe_right_secondary), rightSecondary, onRightSecondaryChange)
+            "LEFT_PRIMARY" -> Triple(stringResource(R.string.settings_text_swipe_left_primary), leftPrimary, onLeftPrimaryChange)
+            else -> Triple(stringResource(R.string.settings_text_swipe_left_secondary), leftSecondary, onLeftSecondaryChange)
         }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { editingSlot = null },
@@ -623,7 +632,7 @@ private fun PocketCastsSwipeActionsSheet(
                             )
                             androidx.compose.foundation.layout.Spacer(Modifier.padding(horizontal = 6.dp))
                             Text(
-                                text = action.label,
+                                text = stringResource(action.labelRes),
                                 style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -633,7 +642,7 @@ private fun PocketCastsSwipeActionsSheet(
             confirmButton = {},
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = { editingSlot = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             }
         )
@@ -776,14 +785,15 @@ private fun swipeActionIcon(
     app.hushpod.EpisodeSwipeAction.NONE -> androidx.compose.material.icons.Icons.Rounded.Block
 }
 
+@Composable
 private fun swipeActionShortLabel(
     action: app.hushpod.EpisodeSwipeAction
 ): String = when (action) {
-    app.hushpod.EpisodeSwipeAction.PLAY_NEXT -> "Play next"
-    app.hushpod.EpisodeSwipeAction.PLAY_LAST -> "Play last"
-    app.hushpod.EpisodeSwipeAction.DOWNLOAD -> "Download"
-    app.hushpod.EpisodeSwipeAction.MARK_PLAYED -> "Played"
-    app.hushpod.EpisodeSwipeAction.NONE -> "None"
+    app.hushpod.EpisodeSwipeAction.PLAY_NEXT -> stringResource(R.string.settings_text_swipe_short_next)
+    app.hushpod.EpisodeSwipeAction.PLAY_LAST -> stringResource(R.string.settings_text_swipe_short_last)
+    app.hushpod.EpisodeSwipeAction.DOWNLOAD -> stringResource(R.string.car_action_download)
+    app.hushpod.EpisodeSwipeAction.MARK_PLAYED -> stringResource(R.string.settings_text_swipe_short_played)
+    app.hushpod.EpisodeSwipeAction.NONE -> stringResource(R.string.settings_text_swipe_none)
 }
 
 @Composable

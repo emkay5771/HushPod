@@ -82,6 +82,7 @@ fun NewEpisodesRoute(
 
     val newEpisodes = vm.newEpisodes.collectAsLazyPagingItems()
     val context = androidx.compose.ui.platform.LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     var showOverflowMenu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showMarkAllConfirm by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val pullState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
@@ -99,19 +100,19 @@ fun NewEpisodesRoute(
     if (showMarkAllConfirm) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showMarkAllConfirm = false },
-            title = { Text("Mark all as played?") },
-            text = { Text("This marks all unplayed episodes from your subscribed podcasts as played.") },
+            title = { Text(stringResource(R.string.library_text_mark_all_title)) },
+            text = { Text(stringResource(R.string.library_text_mark_all_new_text)) },
             confirmButton = {
                 androidx.compose.material3.Button(onClick = {
                     showMarkAllConfirm = false
                     vm.markAllPlayed()
                     scope.launch {
-                        snackbarHostState.showSnackbar("Marked all episodes as played")
+                        snackbarHostState.showSnackbar(resources.getString(R.string.library_text_marked_all))
                     }
-                }) { Text("Mark as played") }
+                }) { Text(stringResource(R.string.common_action_mark_as_played)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showMarkAllConfirm = false }) { Text("Cancel") }
+                androidx.compose.material3.TextButton(onClick = { showMarkAllConfirm = false }) { Text(stringResource(R.string.common_action_cancel)) }
             }
         )
     }
@@ -134,7 +135,7 @@ fun NewEpisodesRoute(
                     if(newEpisodes.itemCount > 0) {
                         app.hushpod.ui.component.common.BubbleButton(
                             icon = androidx.compose.material.icons.Icons.Rounded.PlayArrow,
-                            contentDescription = "Play all"
+                            contentDescription = stringResource(R.string.library_text_list_play_all)
                         ) {
                             if (scannerEnabled && shownOnScanner) {
                                 playerVm.tuneSource("list:${app.hushpod.api.db.model.SystemLists.NEW_EPISODES.id}", autoPlay = true)
@@ -152,7 +153,7 @@ fun NewEpisodesRoute(
                             androidx.compose.material3.IconButton(onClick = { showOverflowMenu = true }) {
                                 androidx.compose.material3.Icon(
                                     androidx.compose.material.icons.Icons.Rounded.MoreVert,
-                                    contentDescription = "More actions"
+                                    contentDescription = stringResource(R.string.library_text_list_more_actions)
                                 )
                             }
                             androidx.compose.material3.DropdownMenu(
@@ -162,7 +163,7 @@ fun NewEpisodesRoute(
                             ) {
                                 if (newEpisodes.itemCount > 0) {
                                     androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text("Add all to Up Next") },
+                                        text = { Text(stringResource(R.string.library_text_list_add_all)) },
                                         leadingIcon = {
                                             androidx.compose.material3.Icon(
                                                 androidx.compose.material.icons.Icons.AutoMirrored.Rounded.PlaylistAdd,
@@ -177,7 +178,7 @@ fun NewEpisodesRoute(
                                         }
                                     )
                                     androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text("Mark all as played") },
+                                        text = { Text(stringResource(R.string.library_text_mark_all)) },
                                         leadingIcon = {
                                             androidx.compose.material3.Icon(
                                                 androidx.compose.material.icons.Icons.Rounded.Done,
@@ -192,7 +193,7 @@ fun NewEpisodesRoute(
                                 }
                                 if (scannerEnabled) {
                                     androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text(if (shownOnScanner) "Hide from Scanner" else "Show on Scanner") },
+                                        text = { Text(if (shownOnScanner) stringResource(R.string.library_text_list_hide_from_scanner) else stringResource(R.string.library_text_list_show_on_scanner)) },
                                         leadingIcon = {
                                             androidx.compose.material3.Icon(
                                                 androidx.compose.material.icons.Icons.Rounded.Radio,
@@ -211,7 +212,8 @@ fun NewEpisodesRoute(
                                                     showOnScanner = !shownOnScanner
                                                 )
                                                 snackbarHostState.showSnackbar(
-                                                    if (!shownOnScanner) "Added to Scanner dial" else "Removed from Scanner dial"
+                                                    if (!shownOnScanner) resources.getString(R.string.library_text_list_added_to_scanner)
+                                                    else resources.getString(R.string.library_text_list_removed_from_scanner)
                                                 )
                                             }
                                         }
@@ -250,17 +252,17 @@ fun NewEpisodesRoute(
                 androidx.compose.material3.FilterChip(
                     selected = vm.excludePlayed.value,
                     onClick = { vm.excludePlayed.value = !vm.excludePlayed.value },
-                    label = { Text("Exclude played") }
+                    label = { Text(stringResource(R.string.library_text_filter_exclude_played)) }
                 )
                 androidx.compose.material3.FilterChip(
                     selected = vm.onlyInProgress.value,
                     onClick = { vm.onlyInProgress.value = !vm.onlyInProgress.value },
-                    label = { Text("In progress") }
+                    label = { Text(stringResource(R.string.library_text_in_progress)) }
                 )
                 androidx.compose.material3.FilterChip(
                     selected = vm.onlyDownloaded.value,
                     onClick = { vm.onlyDownloaded.value = !vm.onlyDownloaded.value },
-                    label = { Text("Downloaded") }
+                    label = { Text(stringResource(R.string.common_downloaded)) }
                 )
             }
 
@@ -341,7 +343,9 @@ fun NewEpisodesRoute(
 
                                     SwipeableItemActionResult(
                                         isDismissed = vm.excludePlayed.value && markPlayed,
-                                        message = if (markPlayed) "Marked as played" else "Marked as unplayed",
+                                        message = resources.getString(
+                                            if (markPlayed) R.string.snackbar_marked_as_played else R.string.snackbar_marked_as_unplayed
+                                        ),
                                         onUndo = {
                                             vm.markPlayed(item, !markPlayed)
                                         }

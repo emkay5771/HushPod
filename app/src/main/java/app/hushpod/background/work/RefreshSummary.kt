@@ -20,11 +20,14 @@ data class RefreshSummary(
     }
 
     companion object {
+        /** The saved reason without a connection. Reasons are for the logs; the UI words its own. */
+        const val OFFLINE = "Couldn't reach the feeds. Check your connection."
+
         fun shortReason(error: Throwable?): String {
             var cause: Throwable? = error
             var depth = 0
             while (cause != null && depth < 5) {
-                if (isNetworkError(cause)) return "Couldn't reach the feeds. Check your connection."
+                if (isNetworkError(cause)) return OFFLINE
                 cause = cause.cause
                 depth++
             }

@@ -46,7 +46,7 @@
     <string name="lineup_chip_new_today_hours_ago">New today · %1$dh ago</string>
     <string name="lineup_chip_new_around">New around %1$s · Skip to wait for it</string>
     <string name="lineup_chip_waiting_for_wifi">Waiting for Wi-Fi to download</string>
-    <string name="lineup_chip_checking_before_play">Checking audio before it plays</string>
+    <string name="lineup_chip_checking_before_play">Filtering before it plays</string>
     <string name="lineup_meta_next_in_series">Next in the series</string>
 
     <!-- Listening time -->
@@ -72,7 +72,7 @@
     <string name="lineup_action_restore">Restore</string>
     <string name="lineup_action_restore_named">Restore %1$s</string>
     <string name="lineup_action_episode_info">Episode info</string>
-    <string name="lineup_action_check_audio">Check audio</string>
+    <string name="lineup_action_check_audio">Filter this episode</string>
     <string name="lineup_action_more_options">More options</string>
     <string name="lineup_action_move_up">Move up</string>
     <string name="lineup_action_move_down">Move down</string>
@@ -88,16 +88,16 @@
     <string name="lineup_nothing_to_skip">Nothing to skip to</string>
 
     <!-- HushCast status shield -->
-    <string name="lineup_shield_not_checked">Audio not checked</string>
-    <string name="lineup_shield_failed">Audio check failed</string>
-    <string name="lineup_shield_word_mute">Words checked</string>
+    <string name="lineup_shield_not_checked">Not filtered yet</string>
+    <string name="lineup_shield_failed">Filtering failed</string>
+    <string name="lineup_shield_word_mute">Words ready</string>
     <string name="lineup_shield_queued">Queued</string>
     <string name="lineup_shield_checking">Filtering</string>
     <string name="lineup_shield_checking_percent">Filtering, %1$d%%</string>
     <string name="lineup_shield_ready">Hushed</string>
     <string name="lineup_check_sent_to_worker">Sent to be filtered</string>
-    <string name="lineup_check_started_on_device">Checking the audio on this phone</string>
-    <string name="lineup_check_waiting_for_charger">Will check the audio when the phone is charging</string>
+    <string name="lineup_check_started_on_device">Filtering on this phone</string>
+    <string name="lineup_check_waiting_for_charger">Will filter this when the phone is charging</string>
 
     <!-- Empty states -->
     <string name="lineup_empty_station_title">All caught up for today</string>
@@ -113,7 +113,7 @@
     <!-- Up Next row used by the player queue (MediaItemListItem) -->
     <string name="lineup_item_reorder">Reorder episode</string>
     <string name="lineup_item_badge_hushed">Hushed</string>
-    <string name="lineup_item_badge_word_mute">Words checked</string>
+    <string name="lineup_item_badge_word_mute">Words ready</string>
     <string name="lineup_item_badge_queued">Queued</string>
     <string name="lineup_item_badge_processing">Filtering</string>
     <string name="lineup_item_queued_for_worker">Waiting to be filtered</string>

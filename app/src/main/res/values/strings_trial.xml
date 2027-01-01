@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_out_title">Your trial hours are used up</string>
+    <plurals name="trial_hours_start">
+        <item quantity="one">Your %1$d monthly hour starts on %2$s, when your trial ends.</item>
+        <item quantity="many">Your %1$d monthly hours start on %2$s, when your trial ends.</item>
+        <item quantity="other">Your %1$d monthly hours start on %2$s, when your trial ends.</item>
+    </plurals>
+    <string name="trial_canceled">You canceled, so your trial ends on %1$s.</string>
+    <string name="trial_no_wait">Don\'t want to wait?</string>
+    <string name="trial_keep_going">Want to keep going?</string>
+    <plurals name="trial_offer">
+        <item quantity="one">Start %2$s today for %3$s and get %1$d hour right away. Your free trial ends, and the plan renews every month until you cancel.</item>
+        <item quantity="many">Start %2$s today for %3$s and get %1$d hours right away. Your free trial ends, and the plan renews every month until you cancel.</item>
+        <item quantity="other">Start %2$s today for %3$s and get %1$d hours right away. Your free trial ends, and the plan renews every month until you cancel.</item>
+    </plurals>
+    <plurals name="trial_offer_play">
+        <item quantity="one">Start %2$s today for %3$s and get %1$d hour right away. Your free trial ends, and the plan renews every month until you cancel in Google Play.</item>
+        <item quantity="many">Start %2$s today for %3$s and get %1$d hours right away. Your free trial ends, and the plan renews every month until you cancel in Google Play.</item>
+        <item quantity="other">Start %2$s today for %3$s and get %1$d hours right away. Your free trial ends, and the plan renews every month until you cancel in Google Play.</item>
+    </plurals>
+    <string name="trial_start_now">Start %1$s now</string>
+    <string name="trial_start_now_price">Start %1$s now (%2$s)</string>
+    <plurals name="trial_start_now_desc">
+        <item quantity="one">%2$s today for %1$d hour, then monthly</item>
+        <item quantity="many">%2$s today for %1$d hours, then monthly</item>
+        <item quantity="other">%2$s today for %1$d hours, then monthly</item>
+    </plurals>
+    <string name="trial_other_plan">Choose another plan</string>
+    <string name="trial_choose_title">Choose a plan</string>
+    <string name="trial_choose_text">It starts today, and your free trial ends.</string>
+    <string name="trial_your_trial">Your trial</string>
+    <plurals name="trial_terms">
+        <item quantity="one">You pay %2$s today and get %1$d hour. It renews every month until you cancel.</item>
+        <item quantity="many">You pay %2$s today and get %1$d hours. It renews every month until you cancel.</item>
+        <item quantity="other">You pay %2$s today and get %1$d hours. It renews every month until you cancel.</item>
+    </plurals>
+    <plurals name="trial_terms_play">
+        <item quantity="one">You pay %2$s today and get %1$d hour. It renews every month until you cancel in Google Play.</item>
+        <item quantity="many">You pay %2$s today and get %1$d hours. It renews every month until you cancel in Google Play.</item>
+        <item quantity="other">You pay %2$s today and get %1$d hours. It renews every month until you cancel in Google Play.</item>
+    </plurals>
+    <string name="trial_ask_title">Start %1$s now?</string>
+    <plurals name="trial_ask_text">
+        <item quantity="one">We\'ll charge %2$s to the card you added for your trial. You get %1$d hour today, and your free trial ends. It renews every month until you cancel. You can cancel at any time with Manage subscription.</item>
+        <item quantity="many">We\'ll charge %2$s to the card you added for your trial. You get %1$d hours today, and your free trial ends. It renews every month until you cancel. You can cancel at any time with Manage subscription.</item>
+        <item quantity="other">We\'ll charge %2$s to the card you added for your trial. You get %1$d hours today, and your free trial ends. It renews every month until you cancel. You can cancel at any time with Manage subscription.</item>
+    </plurals>
+    <string name="trial_ask_pay">Pay %1$s</string>
+    <string name="trial_declined_title">The payment didn\'t go through</string>
+    <string name="trial_declined_text">You weren\'t charged, and your free trial continues.</string>
+    <string name="trial_declined_again">Try again</string>
+    <string name="trial_declined_card">Use another card</string>
+    <string name="trial_started_title">%1$s has started</string>
+    <plurals name="trial_started_hours">
+        <item quantity="one">You have %1$d cloud hour.</item>
+        <item quantity="many">You have %1$d cloud hours.</item>
+        <item quantity="other">You have %1$d cloud hours.</item>
+    </plurals>
+    <plurals name="trial_started_waiting">
+        <item quantity="one">The episode that was waiting is being filtered now.</item>
+        <item quantity="many">The %1$d episodes that were waiting are being filtered now.</item>
+        <item quantity="other">The %1$d episodes that were waiting are being filtered now.</item>
+    </plurals>
+    <string name="trial_not_started">The plan hasn\'t started. Check your connection and try again.</string>
+    <string name="trial_refused">This card has already had a free trial</string>
+    <string name="trial_refused_text">Your trial didn\'t start, and you weren\'t charged. You can still choose a plan below.</string>
+    <string name="trial_phone_used">This phone has already had a free trial</string>
+    <string name="trial_phone_used_text">You can still choose a plan below.</string>
+</resources>

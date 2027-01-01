@@ -236,7 +236,7 @@ fun LazyListScope.pagerSection(
 ),
                 snackbarHostState = vm.snackbarHostState,
                 shape = app.hushpod.ui.component.model.episode.episodeRowShape(it, pager.itemCount),
-                endAction = SwipeableItemActions.DeleteAction(label = "Remove from history") {
+                endAction = SwipeableItemActions.DeleteAction(label = stringResource(R.string.library_text_history_remove)) {
                     vm.delete(historyElement)
 
                     SwipeableItemActionResult(

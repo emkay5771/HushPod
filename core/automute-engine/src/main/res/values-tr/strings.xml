@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_download_channel">Filtre dosyası indirmeleri</string>
+    <string name="model_download_title">Filtre dosyaları indiriliyor</string>
+    <string name="model_download_preparing">İndirme hazırlanıyor…</string>
+    <string name="model_download_words">Kelimeleri bulma dosyaları</string>
+    <string name="model_download_ads">Reklamları bulma dosyaları</string>
+    <string name="model_download_cancel">İptal</string>
+</resources>

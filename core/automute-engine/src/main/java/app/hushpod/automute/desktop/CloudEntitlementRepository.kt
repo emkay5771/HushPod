@@ -1,6 +1,8 @@
 package app.hushpod.automute.desktop
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.provider.Settings
 import app.hushpod.automute.engine.HushCastPrefs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +17,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 @Serializable
 data class CloudEntitlementState(
@@ -31,7 +34,11 @@ data class CloudEntitlementState(
     val remainingSeconds: Int = 0,
     val isStale: Boolean = false,
     val lastSyncedEpochSec: Long = 0L,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    /** A plan without hours until its late payment goes through. [planId] is then "free", or "topup" with bought hours. */
+    val onHoldPlanId: String? = null,
+    /** The free trial didn't start because its card already had one. Nothing was charged. */
+    val trialRefused: Boolean = false
 ) {
     val totalAvailableSeconds: Int
         get() = (includedSeconds + topupSeconds).coerceAtLeast(0)
@@ -41,6 +48,13 @@ data class CloudEntitlementState(
 
     val isGrace: Boolean
         get() = status == "GRACE"
+
+    /**
+     * The last payment failed. A stale plan doesn't count: offline, it only means the month is over and the
+     * app couldn't ask yet.
+     */
+    val isLate: Boolean
+        get() = !isStale && (status == "GRACE" || status == "ON_HOLD" || onHoldPlanId != null)
 
     val isQuotaExhausted: Boolean
         get() = (status == "ACTIVE" || status == "GRACE") && remainingSeconds <= 0
@@ -81,7 +95,9 @@ data class EntitlementResponseDto(
     val includedSeconds: Int = 0,
     val usedSeconds: Int = 0,
     val topupSeconds: Int = 0,
-    val remainingSeconds: Int = 0
+    val remainingSeconds: Int = 0,
+    val onHoldPlanId: String? = null,
+    val trialRefused: Boolean = false
 )
 
 @Serializable
@@ -119,7 +135,9 @@ data class PlayVerifyRequest(
 
 @Serializable
 data class StripeCheckoutRequest(
-    val planId: String
+    val planId: String,
+    /** Only while a free trial is possible. Stripe's page then leaves it out when the phone had one. */
+    val phoneCode: String? = null
 )
 
 @Serializable
@@ -131,6 +149,27 @@ data class StripeCheckoutResponse(
 data class StripePortalResponse(
     val portalUrl: String
 )
+
+/** A plan that was bought through Stripe and hasn't ended, as Stripe sees it now. */
+@Serializable
+data class StripePlan(
+    val planId: String,
+    val status: String,
+    val isTrial: Boolean = false,
+    /** It will charge again. */
+    val renews: Boolean = false,
+    val endsEpochSec: Long? = null
+) {
+    /** The last payment didn't go through, or the plan is on hold for it. */
+    val isUnpaid: Boolean get() = status != "ACTIVE"
+}
+
+@Serializable
+private data class StripePlanResponse(val plan: StripePlan? = null)
+
+/** Billing answers can carry the account's plan as it is after the call. */
+@Serializable
+private data class WithEntitlement(val entitlement: EntitlementResponseDto? = null)
 
 @Serializable
 private data class CloudErrorBody(val message: String? = null)
@@ -148,6 +187,12 @@ open class CloudApiException(
 /** The account wasn't deleted, because its plan would have kept charging. */
 class PlanNotCanceledException(statusCode: Int) : CloudApiException(statusCode, "The plan couldn't be canceled")
 
+@Serializable
+private data class TrialPhoneRequest(val phoneCode: String)
+
+@Serializable
+private data class TrialPhoneResponse(val hadTrial: Boolean = false)
+
 interface CloudAuthStore {
     fun getBaseUrl(): String
     fun getDeviceId(): String
@@ -162,6 +207,12 @@ interface CloudAuthStore {
     fun getCachedEntitlementJson(): String?
     fun setCachedEntitlementJson(json: String?)
     fun clearAuth()
+
+    /** Stands for this phone when it asks for a free trial. Null when there is nothing to make it from. */
+    fun getTrialPhoneCode(): String? = null
+    /** The server already knows that this phone had its free trial. */
+    fun isTrialPhoneCounted(): Boolean = false
+    fun setTrialPhoneCounted() {}
 }
 
 class PrefsCloudAuthStore(context: Context) : CloudAuthStore {
@@ -184,11 +235,29 @@ class PrefsCloudAuthStore(context: Context) : CloudAuthStore {
 
     override fun getCachedEntitlementJson(): String? = HushCastPrefs.getCachedEntitlementJson(appContext)
     override fun setCachedEntitlementJson(json: String?) = HushCastPrefs.setCachedEntitlementJson(appContext, json)
+    /**
+     * Android gives each app its own ID, which stays the same after a reinstall and changes with a factory
+     * reset. Only a code made from it leaves the phone, and the code can't be turned back into the ID.
+     */
+    @SuppressLint("HardwareIds")
+    override fun getTrialPhoneCode(): String? =
+        Settings.Secure.getString(appContext.contentResolver, Settings.Secure.ANDROID_ID)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { trialPhoneCode(it) }
+
+    override fun isTrialPhoneCounted(): Boolean = HushCastPrefs.isTrialPhoneCounted(appContext)
+    override fun setTrialPhoneCounted() = HushCastPrefs.setTrialPhoneCounted(appContext)
+
     override fun clearAuth() {
         HushCastPrefs.clearCloudAuth(appContext, clearDeviceId = false)
         CloudEntitlementRepository.onCloudAccountDeleted?.invoke(appContext)
     }
 }
+
+internal fun trialPhoneCode(androidId: String): String =
+    MessageDigest.getInstance("SHA-256")
+        .digest("hushpod free trial:$androidId".toByteArray())
+        .joinToString("") { "%02x".format(it) }
 
 interface CloudHttpTransport {
     data class HttpResponse(val code: Int, val body: String)
@@ -254,6 +323,11 @@ class CloudEntitlementRepository(
 
     private val _entitlementState = MutableStateFlow(loadInitialCachedState())
     val entitlementState: StateFlow<CloudEntitlementState> = _entitlementState.asStateFlow()
+
+    private val _phoneHadTrial = MutableStateFlow(false)
+
+    /** This phone has already had its free trial, maybe on another account. See [checkPhoneTrial]. */
+    val phoneHadTrial: StateFlow<Boolean> = _phoneHadTrial.asStateFlow()
 
     private fun loadInitialCachedState(): CloudEntitlementState {
         val raw = store.getCachedEntitlementJson() ?: return CloudEntitlementState()
@@ -375,6 +449,7 @@ class CloudEntitlementRepository(
             val dto = json.decodeFromString<EntitlementResponseDto>(resp.body)
             val fresh = dto.toState(clockEpochSec())
             persistState(fresh)
+            countTrialPhone(fresh)
             Result.success(fresh)
         } catch (c: CancellationException) {
             throw c
@@ -385,6 +460,28 @@ class CloudEntitlementRepository(
             }
             Result.failure(t)
         }
+    }
+
+    /** Asks the server whether this phone has had its free trial. During a trial, this also counts the phone. */
+    suspend fun checkPhoneTrial(): Result<Boolean> = runCatchingCancellable {
+        val code = store.getTrialPhoneCode() ?: return@runCatchingCancellable false
+        val resp = executeAuthenticated("POST", "/v1/me/trial-phone", json.encodeToString(TrialPhoneRequest(code)))
+        if (resp.code !in 200..299) throw CloudApiException(resp.code, "Trial check failed (HTTP ${resp.code})")
+        val hadTrial = json.decodeFromString<TrialPhoneResponse>(resp.body).hadTrial
+        if (hadTrial) store.setTrialPhoneCounted()
+        _phoneHadTrial.value = hadTrial
+        hadTrial
+    }
+
+    /**
+     * For right before a free trial is bought. True when the phone turns out to have had one while the
+     * screen still offered it. Without an answer the trial goes ahead.
+     */
+    suspend fun trialIsNoLongerFree(): Boolean = !phoneHadTrial.value && checkPhoneTrial().getOrDefault(false)
+
+    /** When this fails, the next refresh tries again. */
+    private suspend fun countTrialPhone(state: CloudEntitlementState) {
+        if (state.isTrial && !store.isTrialPhoneCounted()) checkPhoneTrial()
     }
 
     suspend fun activateTrialIfEligible(): Result<CloudEntitlementState> = runCatchingCancellable {
@@ -410,11 +507,14 @@ class CloudEntitlementRepository(
         val dto = json.decodeFromString<EntitlementResponseDto>(resp.body)
         val fresh = dto.toState(clockEpochSec())
         persistState(fresh)
+        countTrialPhone(fresh)
         fresh
     }
 
     suspend fun createStripeCheckoutUrl(planId: String): Result<String> = runCatchingCancellable {
-        val body = json.encodeToString(StripeCheckoutRequest(planId = planId))
+        val body = json.encodeToString(
+            StripeCheckoutRequest(planId, store.getTrialPhoneCode().takeIf { entitlementState.value.provider == "NONE" })
+        )
         val resp = executeAuthenticated("POST", "/v1/billing/stripe/checkout", jsonBody = body)
         if (resp.code !in 200..299) {
             throw billingError(resp, "Stripe checkout failed")
@@ -423,11 +523,37 @@ class CloudEntitlementRepository(
         parsed.checkoutUrl
     }
 
-    /** Stripe's page for changing or canceling the plan. The link only works for a short time. */
-    suspend fun createStripePortalUrl(): Result<String> = runCatchingCancellable {
-        val resp = executeAuthenticated("POST", "/v1/billing/stripe/portal", jsonBody = "{}")
+    /**
+     * Stripe's page for changing or canceling the plan, or only for adding a card. The link only works for
+     * a short time.
+     */
+    suspend fun createStripePortalUrl(toAddCard: Boolean = false): Result<String> = runCatchingCancellable {
+        val body = if (toAddCard) """{"page":"card"}""" else "{}"
+        val resp = executeAuthenticated("POST", "/v1/billing/stripe/portal", jsonBody = body)
         if (resp.code !in 200..299) throw billingError(resp, "Billing page failed")
         json.decodeFromString<StripePortalResponse>(resp.body).portalUrl
+    }
+
+    /**
+     * The Stripe plan that hasn't ended, or null. [entitlementState] can't answer that: with a plan on hold
+     * and top-up hours left, it only names the hours.
+     */
+    suspend fun fetchStripePlan(): Result<StripePlan?> = runCatchingCancellable {
+        val resp = executeAuthenticated("GET", "/v1/billing/stripe/plan")
+        if (resp.code !in 200..299) throw billingError(resp, "Plan check failed")
+        json.decodeFromString<StripePlanResponse>(resp.body).plan
+    }
+
+    /** A paid plan then runs until its end date, and an unpaid one ends now. Returns what is left. */
+    suspend fun turnOffStripeRenewal(): Result<StripePlan?> = billingCall("/v1/billing/stripe/renewal-off", "{}")
+        .mapCatching { json.decodeFromString<StripePlanResponse>(it).plan }
+
+    /** For billing calls that only one version of the app makes. Saves the plan when the answer has it. */
+    suspend fun billingCall(path: String, jsonBody: String): Result<String> = runCatchingCancellable {
+        val resp = executeAuthenticated("POST", path, jsonBody = jsonBody)
+        if (resp.code !in 200..299) throw billingError(resp, "Billing call failed")
+        json.decodeFromString<WithEntitlement>(resp.body).entitlement?.let { persistState(it.toState(clockEpochSec())) }
+        resp.body
     }
 
     /** Shows the server's own sentence, which is written for people, when it sent one. */
@@ -494,7 +620,8 @@ class CloudEntitlementRepository(
             planId = planId,
             status = status,
             provider = provider,
-            isTrial = isTrial,
+            // The server keeps the trial's hours until the first payment, but the trial itself is over.
+            isTrial = isTrial && status != "GRACE" && status != "ON_HOLD",
             autoRenewing = autoRenewing,
             periodEndEpochSec = periodEndEpochSec,
             memberSinceEpochSec = memberSinceEpochSec,
@@ -504,7 +631,9 @@ class CloudEntitlementRepository(
             remainingSeconds = remainingSeconds,
             isStale = false,
             lastSyncedEpochSec = nowEpochSec,
-            errorMessage = null
+            errorMessage = null,
+            onHoldPlanId = onHoldPlanId,
+            trialRefused = trialRefused
         )
 
     private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> = try {

@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.hushpod.R
@@ -51,6 +52,7 @@ fun DownloadManagementBottomSheet(
     val scope = rememberCoroutineScope()
 
     val context = LocalContext.current
+    val resources = LocalResources.current
     val db = LocalDatabase.current
 
     val sheetState = rememberModalBottomSheetState()
@@ -136,7 +138,7 @@ fun DownloadManagementBottomSheet(
                             }
                         }
                     ) {
-                        Text("Replace with desktop version")
+                        Text(stringResource(R.string.player_text_download_replace_desktop))
                     }
                 }
             }
@@ -147,15 +149,15 @@ fun DownloadManagementBottomSheet(
                 if (showDeleteConfirm.value) {
                     app.hushpod.ui.dialog.DeleteConfirmationDialog(
                         onDismiss = { showDeleteConfirm.value = false },
-                        title = "Delete download?",
+                        title = stringResource(R.string.player_text_download_delete_title),
                         itemName = bundle.episode.title,
-                        additionalText = "The audio file is removed from this device. You can download it again later.",
+                        additionalText = stringResource(R.string.player_text_download_delete_desc),
                         onConfirm = {
                             // Item 2: never delete the file the player is using.
                             if (playerVm.metadataEpisodeId == bundle.episode.id) {
                                 android.widget.Toast.makeText(
                                     context,
-                                    app.hushpod.ui.component.common.swipeable.CANT_REMOVE_PLAYING_MESSAGE,
+                                    resources.getString(R.string.library_text_swipe_cant_remove_playing),
                                     android.widget.Toast.LENGTH_SHORT
                                 ).show()
                                 return@DeleteConfirmationDialog

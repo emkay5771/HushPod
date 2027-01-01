@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_lite">Lite</string>
+    <string name="plan_standard">Standard</string>
+    <string name="plan_pro">Pro</string>
+    <string name="plan_topup">Zusätzliche Stunden</string>
+    <string name="plan_free">Kostenlose Version</string>
+    <string name="plan_lite_desc">Ideal für ein paar Sendungen pro Woche</string>
+    <string name="plan_standard_desc">Ideal für alle, die täglich hören</string>
+    <string name="plan_pro_desc">Ideal, wenn bei dir immer etwas läuft</string>
+    <string name="plan_topup_desc">Sie verfallen nicht, auch wenn du dein Abo kündigst</string>
+    <string name="plan_free_desc">Filtere auf diesem Handy oder nutze deinen eigenen Computer</string>
+    <string name="plan_no_limit">Ohne Limit</string>
+    <string name="plan_badge_popular">Am beliebtesten</string>
+    <string name="plan_badge_value">Bester Preis pro Stunde</string>
+    <string name="plan_price_monthly">%1$s/Monat</string>
+    <string name="purchase_not_finished">Der Kauf hat nicht geklappt. Versuche es noch einmal.</string>
+    <string name="purchase_not_available">Das kann gerade nicht gekauft werden. Versuche es später noch einmal.</string>
+    <string name="purchase_not_confirmed">Google Play hat deinen Kauf, aber HushPod konnte ihn noch nicht bestätigen. Prüfe deine Verbindung und tippe dann auf „Käufe wiederherstellen“.</string>
+    <plurals name="plan_hours_monthly">
+        <item quantity="one">%1$d Stunde im Monat</item>
+        <item quantity="other">%1$d Stunden im Monat</item>
+    </plurals>
+    <plurals name="plan_hours_once">
+        <item quantity="one">%1$d Stunde</item>
+        <item quantity="other">%1$d Stunden</item>
+    </plurals>
+</resources>

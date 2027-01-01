@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -192,25 +193,6 @@ fun OpmlImportingRoute(
                             Spacer(Modifier.height(32.dp))
 
                             SelectOpmlFileButton()
-
-                            Spacer(Modifier.height(48.dp))
-
-                            LazyColumn(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = 300.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                item {
-                                    Text(
-                                        modifier = Modifier.alpha(0.4f),
-                                        text = state.reason,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 10.sp,
-                                        lineHeight = 10.sp
-                                    )
-                                }
-                            }
                         }
                     }
 
@@ -269,9 +251,9 @@ fun OpmlImportingRoute(
                                         ) {
                                             Text(
                                                 if(allSelected) {
-                                                    "Deselect all (${vm.selectedOrigins.size}/$importableCount)"
+                                                    stringResource(R.string.library_text_import_deselect_all, vm.selectedOrigins.size, importableCount)
                                                 } else {
-                                                    "Select all (${vm.selectedOrigins.size}/$importableCount)"
+                                                    stringResource(R.string.library_text_import_select_all, vm.selectedOrigins.size, importableCount)
                                                 }
                                             )
                                         }
@@ -298,12 +280,12 @@ fun OpmlImportingRoute(
                                                 )
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(
-                                                        text = "Also create Scanner stations from OPML folders",
+                                                        text = stringResource(R.string.library_text_import_folder_stations),
                                                         style = MaterialTheme.typography.titleSmall
                                                     )
                                                     val folderCount = vm.detectedStationGroups.size
                                                     Text(
-                                                        text = "Found $folderCount station folder${if (folderCount == 1) "" else "s"} in this OPML file",
+                                                        text = pluralStringResource(R.plurals.library_text_import_folders_found, folderCount, folderCount),
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )

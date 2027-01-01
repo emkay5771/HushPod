@@ -197,7 +197,7 @@ private fun BoxScope.SearchContent(
                     )
                     androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Add this feed",
+                            text = stringResource(R.string.library_text_add_this_podcast),
                             style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
                             color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -285,11 +285,11 @@ private fun BoxScope.SearchContent(
                 is DiscoverSearchState.Error -> {
                     ErrorLayout(
                         title = {
-                            if (state.isNetworkError) "No connection" else "Search failed"
+                            if (state.isNetworkError) stringResource(R.string.library_text_discover_no_connection) else stringResource(R.string.library_text_discover_search_failed)
                         }
                     ) {
                         Text(
-                            text = state.error,
+                            text = stringResource(if (state.isNetworkError) R.string.error_search_offline else R.string.error_search),
                             textAlign = TextAlign.Center
                         )
                         Spacer(Modifier.height(12.dp))

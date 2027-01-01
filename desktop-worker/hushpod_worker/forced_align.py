@@ -58,6 +58,8 @@ class ForcedAligner:
             os.environ.setdefault("TORCH_HOME", str(models_dir))
 
     def is_available(self) -> bool:
+        if os.environ.get("HUSHCAST_FORCED_ALIGN", "1").strip() == "0":
+            return False  # MMS_FA's weights are non-commercial, so the paid cloud worker turns it off
         if self._available is not None:
             return self._available
         try:

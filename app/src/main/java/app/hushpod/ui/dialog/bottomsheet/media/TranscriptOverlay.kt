@@ -343,9 +343,10 @@ fun TranscriptOverlay(
     var menuLineIdx by remember { mutableStateOf<Int?>(null) }
     var menuWord by remember { mutableStateOf<Word?>(null) }
 
+    val transcriptTitle = stringResource(R.string.player_text_transcript_title)
     fun copyText(text: String) {
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("Transcript", text))
+        clipboard.setPrimaryClip(ClipData.newPlainText(transcriptTitle, text))
     }
 
     fun isWordMuted(word: Word): Boolean {
@@ -383,7 +384,7 @@ fun TranscriptOverlay(
                     onClick = onClose,
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close transcript")
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.player_text_transcript_close))
                 }
             } else {
                 Spacer(Modifier.width(12.dp))
@@ -392,7 +393,7 @@ fun TranscriptOverlay(
             Column(modifier = Modifier.weight(1f)) {
                 if (!embeddedInPane) {
                     Text(
-                        text = "Transcript",
+                        text = transcriptTitle,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -420,14 +421,14 @@ fun TranscriptOverlay(
                     },
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Rounded.Search, contentDescription = "Search transcript")
+                    Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.player_text_transcript_search))
                 }
 
                 if (onShareTxt != null) IconButton(
                     onClick = { onShareTxt(lines) },
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Rounded.Share, contentDescription = "Share transcript")
+                    Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.player_text_transcript_share))
                 }
             }
         }
@@ -448,7 +449,7 @@ fun TranscriptOverlay(
                 OutlinedTextField(
                     value = searchInput,
                     onValueChange = { searchInput = it },
-                    placeholder = { Text("Search transcript…") },
+                    placeholder = { Text(stringResource(R.string.player_text_transcript_search_hint)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -469,7 +470,7 @@ fun TranscriptOverlay(
                         },
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Previous match")
+                        Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = stringResource(R.string.player_text_transcript_match_previous))
                     }
                     IconButton(
                         enabled = matchingLineIndices.isNotEmpty(),
@@ -480,7 +481,7 @@ fun TranscriptOverlay(
                         },
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Next match")
+                        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.player_text_transcript_match_next))
                     }
                 }
             }
@@ -528,14 +529,14 @@ fun TranscriptOverlay(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = if (state.isDownloaded) "No transcript yet" else "Download to get a transcript",
+                            text = if (state.isDownloaded) stringResource(R.string.player_text_transcript_none) else stringResource(R.string.player_text_transcript_download),
                             style = MaterialTheme.typography.titleMedium
                         )
                         val action = if (state.isDownloaded) onProcessNow else onDownloadNow
                         if (action != null) {
                             Spacer(Modifier.height(12.dp))
                             Button(onClick = action) {
-                                Text(if (state.isDownloaded) stringResource(R.string.filter_action) else "Download")
+                                Text(if (state.isDownloaded) stringResource(R.string.filter_action) else stringResource(R.string.common_action_download))
                             }
                         }
                     }
@@ -544,7 +545,7 @@ fun TranscriptOverlay(
                 TranscriptLoadState.Empty -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "Transcript is empty",
+                            text = stringResource(R.string.player_text_transcript_empty),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -554,7 +555,7 @@ fun TranscriptOverlay(
                 TranscriptLoadState.UnsupportedFormat -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "Unsupported transcript format",
+                            text = stringResource(R.string.player_text_transcript_unsupported),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -576,7 +577,7 @@ fun TranscriptOverlay(
                         )
                         Spacer(Modifier.height(12.dp))
                         Button(onClick = onRetry) {
-                            Text("Try again")
+                            Text(stringResource(R.string.local_filter_try_again))
                         }
                     }
                 }
@@ -638,8 +639,11 @@ fun TranscriptOverlay(
                                 menuLineIdx = idx
                             }
 
+                            val playFromHereLabel = stringResource(R.string.player_text_transcript_play_from_here)
+                            val copyTextLabel = stringResource(R.string.player_text_transcript_copy_text)
+                            val wordActionLabel = if (firstWordMuted) stringResource(R.string.player_text_word_unmute) else stringResource(R.string.player_text_word_mute)
                             val rowSemantics = Modifier.semantics {
-                                onClick(label = "Play from here") {
+                                onClick(label = playFromHereLabel) {
                                     if (canPlayFromHere) {
                                         onSeekToMs(line.startMs)
                                         true
@@ -649,7 +653,7 @@ fun TranscriptOverlay(
                                 }
                                 customActions = buildList {
                                     if (onShareTxt != null) add(
-                                        CustomAccessibilityAction("Copy text") {
+                                        CustomAccessibilityAction(copyTextLabel) {
                                             copyText(line.text)
                                             true
                                         }
@@ -657,7 +661,7 @@ fun TranscriptOverlay(
                                     if (firstMutableWord != null && onMuteWord != null) {
                                         add(
                                             CustomAccessibilityAction(
-                                                if (firstWordMuted) "Unmute word" else "Mute word"
+                                                wordActionLabel
                                             ) {
                                                 onMuteWord(firstMutableWord)
                                                 true
@@ -721,8 +725,8 @@ fun TranscriptOverlay(
                                             .then(
                                                 if (line.words.isEmpty()) {
                                                     Modifier.combinedClickable(
-                                                        onClickLabel = "Play from here",
-                                                        onLongClickLabel = "More actions",
+                                                        onClickLabel = playFromHereLabel,
+                                                        onLongClickLabel = stringResource(R.string.player_text_more_actions),
                                                         onClick = {
                                                             if (canPlayFromHere) onSeekToMs(line.startMs)
                                                         },
@@ -821,7 +825,7 @@ fun TranscriptOverlay(
                                         if (canPlayFromHere) {
                                             DropdownMenuItem(
                                                 leadingIcon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null) },
-                                                text = { Text("Play from here") },
+                                                text = { Text(playFromHereLabel) },
                                                 onClick = {
                                                     val targetMs = resolveWordSeekMs(menuWord, line.startMs)
                                                     menuLineIdx = null
@@ -832,7 +836,7 @@ fun TranscriptOverlay(
                                         }
                                         if (onShareTxt != null) DropdownMenuItem(
                                             leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
-                                            text = { Text("Copy text") },
+                                            text = { Text(copyTextLabel) },
                                             onClick = {
                                                 menuLineIdx = null
                                                 copyText(line.text)
@@ -851,8 +855,8 @@ fun TranscriptOverlay(
                                                 },
                                                 text = {
                                                     Text(
-                                                        if (muted) "Unmute \"${cleanMuteWord(word.text)}\""
-                                                        else "Mute \"${cleanMuteWord(word.text)}\""
+                                                        if (muted) stringResource(R.string.player_text_word_unmute_named, cleanMuteWord(word.text))
+                                                        else stringResource(R.string.player_text_word_mute_named, cleanMuteWord(word.text))
                                                     )
                                                 },
                                                 onClick = {
@@ -905,7 +909,7 @@ fun TranscriptOverlay(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("Follow playback")
+                            Text(stringResource(R.string.player_text_transcript_follow))
                         }
                     }
                 }
@@ -931,7 +935,7 @@ private fun SponsorBlockHeader(
             .padding(bottom = if (isExpanded) 4.dp else 0.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(
-                onClickLabel = if (isExpanded) "Collapse sponsor transcript" else "Expand sponsor transcript",
+                onClickLabel = if (isExpanded) stringResource(R.string.player_text_transcript_sponsor_collapse) else stringResource(R.string.player_text_transcript_sponsor_expand),
                 onClick = onToggleExpand
             )
     ) {
@@ -951,7 +955,7 @@ private fun SponsorBlockHeader(
             Spacer(Modifier.width(6.dp))
             val seconds = ((ad.endMs - ad.startMs) / 1000L).coerceAtLeast(0L)
             Text(
-                text = "${formatAdDisplayLabel(ad)} · ${seconds}s",
+                text = "${adDisplayLabel(ad)} · ${seconds}s",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.weight(1f),
@@ -963,12 +967,12 @@ private fun SponsorBlockHeader(
                     onClick = onPlayAnyway,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Play anyway")
+                    Text(stringResource(R.string.player_text_transcript_play_anyway))
                 }
             }
             Icon(
                 imageVector = if (isExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                contentDescription = if (isExpanded) "Collapse sponsor transcript" else "Expand sponsor transcript",
+                contentDescription = if (isExpanded) stringResource(R.string.player_text_transcript_sponsor_collapse) else stringResource(R.string.player_text_transcript_sponsor_expand),
                 tint = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.size(20.dp)
             )
@@ -998,8 +1002,8 @@ fun WordMuteDialog(
     if (mutedIds.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Unmute \"$cleanWord\" here?") },
-            text = { Text("This spot plays with sound. \"$cleanWord\" stays on your mute list.") },
+            title = { Text(stringResource(R.string.player_text_word_unmute_title, cleanWord)) },
+            text = { Text(stringResource(R.string.player_text_word_unmute_desc, cleanWord)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1007,20 +1011,20 @@ fun WordMuteDialog(
                         onUnmuteSegments(mutedIds)
                     }
                 ) {
-                    Text("Unmute")
+                    Text(stringResource(R.string.player_text_word_unmute_action))
                 }
             },
             dismissButton = {
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             }
         )
     } else {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Mute \"$cleanWord\"?") },
-            text = { Text("Add \"$cleanWord\" to your mute list. It's muted in every episode.") },
+            title = { Text(stringResource(R.string.player_text_word_mute_title, cleanWord)) },
+            text = { Text(stringResource(R.string.player_text_word_mute_desc, cleanWord)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1028,12 +1032,12 @@ fun WordMuteDialog(
                         onAddMuteWord(cleanWord)
                     }
                 ) {
-                    Text("Mute word")
+                    Text(stringResource(R.string.player_text_word_mute))
                 }
             },
             dismissButton = {
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             }
         )

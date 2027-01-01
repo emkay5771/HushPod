@@ -3,6 +3,7 @@ package app.hushpod
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.annotation.StringRes
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -109,29 +110,29 @@ enum class AutoAddUpNextMode {
     PLAY_LAST
 }
 
-enum class EpisodeSwipeAction(val label: String) {
-    PLAY_NEXT("Add to Up Next (Play next)"),
-    PLAY_LAST("Add to Up Next (Play last)"),
-    MARK_PLAYED("Mark played / unplayed"),
-    DOWNLOAD("Download / delete download"),
-    NONE("None")
+enum class EpisodeSwipeAction(@param:StringRes val labelRes: Int) {
+    PLAY_NEXT(R.string.settings_text_swipe_play_next),
+    PLAY_LAST(R.string.settings_text_swipe_play_last),
+    MARK_PLAYED(R.string.settings_text_swipe_mark_played),
+    DOWNLOAD(R.string.settings_text_swipe_download),
+    NONE(R.string.settings_text_swipe_none)
 }
 
-enum class HeadsetNextAction(val label: String) {
-    SKIP_FORWARD("Skip forward"),
-    NEXT_EPISODE("Next episode in queue"),
-    NEXT_CHAPTER("Next chapter (otherwise skip forward)")
+enum class HeadsetNextAction(@param:StringRes val labelRes: Int) {
+    SKIP_FORWARD(R.string.settings_text_headset_skip_forward),
+    NEXT_EPISODE(R.string.settings_text_headset_next_episode),
+    NEXT_CHAPTER(R.string.settings_text_headset_next_chapter)
 }
 
-enum class HeadsetPrevAction(val label: String) {
-    SKIP_BACK("Skip back"),
-    PREV_EPISODE("Previous episode / restart")
+enum class HeadsetPrevAction(@param:StringRes val labelRes: Int) {
+    SKIP_BACK(R.string.settings_text_headset_skip_back),
+    PREV_EPISODE(R.string.settings_text_headset_previous_episode)
 }
 
-enum class RemainingTimeDisplayMode(val label: String) {
-    BOTH("Both (e.g. -24:10 (-16:07))"),
-    ADJUSTED("Adjusted only (speed & skips)"),
-    RAW("Original time only")
+enum class RemainingTimeDisplayMode(@param:StringRes val labelRes: Int) {
+    BOTH(R.string.settings_text_playback_remaining_both),
+    ADJUSTED(R.string.settings_text_playback_remaining_adjusted),
+    RAW(R.string.settings_text_playback_remaining_raw)
 }
 
 enum class CarSkipButtonMode {

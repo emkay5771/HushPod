@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dialogs and playlist editor -->
+    <string name="player_text_dialog_delete_title">Silinsin mi?</string>
+    <string name="player_text_dialog_will_be_deleted">“%1$s” silinecek.</string>
+    <string name="player_text_playlist_pick_icon">Liste simgesi seç</string>
+    <string name="player_text_playlist_on_scanner">Scanner\'da göster</string>
+    <string name="player_text_playlist_on_scanner_desc">Bu listeyi Scanner kadranında ve Android Auto\'da göster</string>
+    <string name="player_text_playlist_remove_played">Dinlenen bölümleri çıkar</string>
+    <string name="player_text_playlist_remove_played_desc">Biten bölümleri bu listeden otomatik çıkar</string>
+    <string name="player_text_download_replace_desktop">Bilgisayardaki sürümle değiştir</string>
+    <string name="player_text_download_delete_title">İndirme silinsin mi?</string>
+    <string name="player_text_download_delete_desc">Ses dosyası bu cihazdan kaldırılır. Daha sonra yeniden indirebilirsiniz.</string>
+
+    <!-- Transcript -->
+    <string name="player_text_transcript_title">Metin</string>
+    <string name="player_text_transcript_generated">HushPod tarafından oluşturuldu</string>
+    <string name="player_text_transcript_from_publisher">Yayıncıdan</string>
+    <string name="player_text_transcript_load_failed">Bu metin yüklenemedi.</string>
+    <string name="player_text_transcript_speaker">Konuşmacı %1$d</string>
+    <string name="player_text_transcript_share_subject">Metin: %1$s</string>
+    <string name="player_text_transcript_share">Metni paylaş</string>
+    <string name="player_text_transcript_close">Metni kapat</string>
+    <string name="player_text_transcript_search">Metinde ara</string>
+    <string name="player_text_transcript_search_hint">Metinde ara…</string>
+    <string name="player_text_transcript_match_previous">Önceki sonuç</string>
+    <string name="player_text_transcript_match_next">Sonraki sonuç</string>
+    <string name="player_text_transcript_none">Henüz metin yok</string>
+    <string name="player_text_transcript_download">Metin için indirin</string>
+    <string name="player_text_transcript_download_desc">Sesle birlikte ilerleyen bir metin için bu bölümü indirin.</string>
+    <string name="player_text_transcript_empty">Metin boş</string>
+    <string name="player_text_transcript_unsupported">Metin biçimi desteklenmiyor</string>
+    <string name="player_text_transcript_play_from_here">Buradan oynat</string>
+    <string name="player_text_transcript_copy_text">Metni kopyala</string>
+    <string name="player_text_transcript_follow">Oynatmayı takip et</string>
+    <string name="player_text_transcript_sponsor_collapse">Reklam metnini daralt</string>
+    <string name="player_text_transcript_sponsor_expand">Reklam metnini genişlet</string>
+    <string name="player_text_transcript_play_anyway">Yine de oynat</string>
+    <string name="player_text_more_actions">Diğer işlemler</string>
+    <string name="player_text_word_mute">Kelimeyi sessize al</string>
+    <string name="player_text_word_unmute">Kelimenin sesini aç</string>
+    <string name="player_text_word_unmute_action">Sesini aç</string>
+    <string name="player_text_word_mute_named">“%1$s” kelimesini sessize al</string>
+    <string name="player_text_word_unmute_named">“%1$s” kelimesinin sesini aç</string>
+    <string name="player_text_word_mute_title">“%1$s” sessize alınsın mı?</string>
+    <string name="player_text_word_mute_desc">“%1$s” kelime listenize eklenir ve her bölümde sessize alınır.</string>
+    <string name="player_text_word_unmute_title">“%1$s” burada duyulsun mu?</string>
+    <string name="player_text_word_unmute_desc">Bu kısım sesli oynatılır. “%1$s” kelime listenizde kalır.</string>
+
+    <!-- Chapters -->
+    <string name="player_text_chapters_title">Kısımlar</string>
+    <plurals name="player_text_chapters_count">
+        <item quantity="one">%1$d kısım</item>
+        <item quantity="other">%1$d kısım</item>
+    </plurals>
+    <plurals name="player_text_chapters_skipped">
+        <item quantity="one">%1$d atlandı</item>
+        <item quantity="other">%1$d atlandı</item>
+    </plurals>
+    <string name="player_text_chapters_edit_skips">Atlananları düzenle</string>
+    <string name="player_text_chapter_open_link">Kısım bağlantısını aç</string>
+    <string name="player_text_chapter_previous">Önceki kısım</string>
+
+    <!-- Sleep timer -->
+    <string name="player_text_timer_paused_note">Duraklatıldı · oynatırken geri sayar</string>
+    <string name="player_text_timer_turn_off">Uyku zamanlayıcısını kapat</string>
+    <plurals name="player_text_timer_minutes">
+        <item quantity="one">%1$d dakika</item>
+        <item quantity="other">%1$d dakika</item>
+    </plurals>
+    <plurals name="player_text_timer_hours">
+        <item quantity="one">%1$d saat</item>
+        <item quantity="other">%1$d saat</item>
+    </plurals>
+    <string name="player_text_timer_end_of_chapter">Kısmın sonu · %1$s</string>
+    <string name="player_text_timer_end_of_episode">Bölümün sonu · %1$s</string>
+    <string name="player_text_timer_custom">Özel</string>
+    <string name="player_text_timer_start">Zamanlayıcıyı başlat</string>
+
+    <!-- HushPod sheet: word muting and ad skipping are named separately -->
+    <string name="player_text_sheet_for_station">%1$s için</string>
+    <string name="player_text_sheet_this_episode">Yalnızca bu bölüm</string>
+    <string name="player_text_sheet_off_episode">Kapalı (bu bölüm)</string>
+    <string name="player_text_sheet_off_for_episode">Bu bölüm için kapalı</string>
+    <string name="player_text_sheet_muting_episode">Kelime sessize alma (bu bölüm)</string>
+    <string name="player_text_sheet_skipping_episode">Reklam atlama (bu bölüm)</string>
+    <string name="player_text_sheet_speed_episode">Oynatma hızı (bu bölüm)</string>
+    <string name="player_text_sheet_auto_skip">Otomatik atla</string>
+    <string name="player_text_sheet_mark_only">Yalnızca işaretle</string>
+    <string name="player_text_sheet_for_podcast">Bu podcast için</string>
+    <string name="player_text_sheet_off_for_podcast">Bu podcast için kapalı</string>
+    <string name="player_text_sheet_muting">Kelime sessize alma</string>
+    <string name="player_text_sheet_muting_podcast_desc">Bu podcast için kelime sessize alma: %1$s</string>
+    <string name="player_text_sheet_default_value">Varsayılan (%1$s)</string>
+    <string name="player_text_sheet_default_on">Varsayılan (açık)</string>
+    <string name="player_text_sheet_default_off">Varsayılan (kapalı)</string>
+    <string name="player_text_sheet_set_for_podcast">Bu podcast için ayarlandı</string>
+    <plurals name="player_text_sheet_words_muted">
+        <item quantity="one">Bu bölümde %1$d kelime sessize alındı</item>
+        <item quantity="other">Bu bölümde %1$d kelime sessize alındı</item>
+    </plurals>
+    <plurals name="player_text_sheet_ads_found">
+        <item quantity="one">%1$d reklam bulundu</item>
+        <item quantity="other">%1$d reklam bulundu</item>
+    </plurals>
+    <string name="player_text_sheet_skip_sure_desc">HushPod\'un emin olduğu reklamları atlar. Tüm podcast\'ler.</string>
+    <string name="player_text_sheet_skip_all_desc">Olası olanlar dahil bulunan her reklamı atlar. Tüm podcast\'ler.</string>
+    <string name="player_text_sheet_skip_balanced_desc">Dengeli, Ayarlar\'dan seçildi. Tüm podcast\'ler.</string>
+    <string name="player_text_sheet_skip_sure">Kesin reklamlar</string>
+    <string name="player_text_sheet_skip_all">Bulunan tüm reklamlar</string>
+    <string name="player_text_sheet_fewer_options">Daha az seçenek</string>
+    <string name="player_text_sheet_mute_style">Sessize alma şekli</string>
+    <string name="player_text_sheet_skip_categories">Atlanacak türler</string>
+    <string name="player_text_sheet_skip_categories_podcast">Atlanacak türler (bu podcast)</string>
+    <string name="player_text_sheet_use_default">Varsayılanı kullan</string>
+    <string name="player_text_reset_default">Varsayılana sıfırla</string>
+
+    <!-- Seek bar and the names of skipped parts -->
+    <string name="player_text_label_sponsor">Sponsor</string>
+    <string name="player_text_label_sponsor_named">Sponsor: %1$s</string>
+    <string name="player_text_label_suggested">Olası reklam</string>
+    <string name="player_text_label_promo">Podcast tanıtımı</string>
+    <string name="player_text_label_membership">Üyelik</string>
+    <string name="player_text_label_intro">Giriş / kapanış</string>
+    <string name="player_text_label_skipped">%1$s atlandı</string>
+    <string name="player_text_seek_fine">Hassas %1$s</string>
+    <string name="player_text_seek_drag">Hassas ayar için ↓ sürükleyin</string>
+    <string name="player_text_seek_muted">Sessiz: %1$s</string>
+    <string name="player_text_seek_remaining">%1$s kaldı</string>
+    <string name="player_text_seek_in_part">şu anda: %1$s</string>
+
+    <!-- Toolbar and Customize player -->
+    <string name="player_text_action_speed">Hız</string>
+    <string name="player_text_action_sleep">Uyku zamanlayıcısı</string>
+    <string name="player_text_action_favorite">Favori</string>
+    <string name="player_text_action_go_to_podcast">Podcast\'e git</string>
+    <string name="player_text_action_episode_details">Bölüm ayrıntıları</string>
+    <string name="player_text_customize_title">Oynatıcıyı özelleştir</string>
+    <string name="player_text_customize_tabs">Sekmeler</string>
+    <string name="player_text_customize_tabs_desc">Sıralamak için sürükleyin. “Oynatılıyor” hep başta kalır.</string>
+    <string name="player_text_customize_always_shown">Her zaman görünür</string>
+    <string name="player_text_customize_shown">Görünür</string>
+    <string name="player_text_customize_hidden">Gizli</string>
+    <string name="player_text_customize_toolbar">Araç çubuğu</string>
+    <string name="player_text_customize_visible_icons">Görünen simgeler</string>
+    <string name="player_text_customize_toolbar_desc">Sıralamak için sürükleyin. Kalanlar ⋯ menüsünde.</string>
+    <string name="player_text_customize_in_toolbar">Araç çubuğunda</string>
+    <string name="player_text_customize_in_menu">⋯ menüsünde</string>
+    <string name="player_text_customize_preview">Araç çubuğu önizlemesi: %1$s</string>
+    <string name="player_text_customize_preview_more">Araç çubuğu önizlemesi: %1$s, ardından Diğer</string>
+
+    <!-- Speed sheet -->
+    <string name="player_text_speed_title">Oynatma efektleri</string>
+    <string name="player_text_speed_all_podcasts">Tüm podcast\'ler</string>
+    <string name="player_text_speed_this_podcast">Bu podcast</string>
+    <string name="player_text_speed_station_named">İstasyon: %1$s</string>
+    <string name="player_text_speed_this_episode">Bu bölüm</string>
+    <string name="player_text_speed_station_desc">%1$s çalarken podcast hızı veya varsayılan hız yerine kullanılır.</string>
+    <string name="player_text_speed_station_fallback">Bu istasyon</string>
+    <string name="player_text_speed_podcast_desc">Bu podcast kendi hızında oynatılır.</string>
+    <string name="player_text_speed_all_desc">Kendi hızı veya istasyon hızı olmayan tüm podcast\'lerde kullanılır.</string>
+    <string name="player_text_speed_slower">0,05× yavaşlat</string>
+    <string name="player_text_speed_faster">0,05× hızlandır</string>
+    <string name="player_text_speed_trim_silence">Sessizlikleri kısalt</string>
+    <string name="player_text_speed_trim_silence_desc">Konuşmadaki sessiz boşlukları atlar</string>
+    <string name="player_text_speed_volume_boost">Sesi güçlendir</string>
+    <string name="player_text_speed_volume_boost_desc">Kısık sesleri daha yüksek ve net yapar</string>
+
+    <!-- Up Next -->
+    <plurals name="player_text_queue_count">
+        <item quantity="one">Sırada %1$d bölüm</item>
+        <item quantity="other">Sırada %1$d bölüm</item>
+    </plurals>
+    <string name="player_text_queue_now_playing">ŞİMDİ OYNATILIYOR</string>
+    <string name="player_text_queue_nothing_next">Sırada bir şey yok</string>
+    <string name="player_text_queue_add_hint">Herhangi bir podcast\'ten veya listeden bölüm ekleyin.</string>
+
+    <!-- Player -->
+    <string name="player_text_player_collapse">Oynatıcıyı küçült</string>
+    <string name="player_text_player_skip_back">Geri sar</string>
+    <string name="player_text_player_skip_forward">İleri sar</string>
+    <plurals name="player_text_player_seek_back">
+        <item quantity="one">%1$d saniye geri</item>
+        <item quantity="other">%1$d saniye geri</item>
+    </plurals>
+    <plurals name="player_text_player_seek_forward">
+        <item quantity="one">%1$d saniye ileri</item>
+        <item quantity="other">%1$d saniye ileri</item>
+    </plurals>
+    <string name="player_text_player_download_episode">Bölümü indir</string>
+    <string name="player_text_player_episode_fallback">Bölüm</string>
+    <string name="player_text_player_summary">Özet</string>
+    <string name="player_text_player_open_episode">Bölüm sayfasını aç</string>
+    <string name="player_text_player_skip">Atla</string>
+    <string name="player_text_player_ok">Tamam</string>
+    <string name="player_text_player_remove_download_title">İndirme kaldırılsın mı?</string>
+    <string name="player_text_player_remove_download_desc">İndirilen ses dosyası bu cihazdan silinsin mi?</string>
+</resources>

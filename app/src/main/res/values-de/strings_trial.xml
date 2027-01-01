@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_out_title">Deine Teststunden sind aufgebraucht</string>
+    <plurals name="trial_hours_start">
+        <item quantity="one">Deine %1$d Monatsstunde beginnt am %2$s, wenn deine Testphase endet.</item>
+        <item quantity="other">Deine %1$d Monatsstunden beginnen am %2$s, wenn deine Testphase endet.</item>
+    </plurals>
+    <string name="trial_canceled">Du hast gekündigt, deshalb endet deine Testphase am %1$s.</string>
+    <string name="trial_no_wait">Du möchtest nicht warten?</string>
+    <string name="trial_keep_going">Möchtest du weitermachen?</string>
+    <plurals name="trial_offer">
+        <item quantity="one">Starte %2$s heute für %3$s und erhalte sofort %1$d Stunde. Deine Testphase endet, und der Tarif verlängert sich jeden Monat, bis du kündigst.</item>
+        <item quantity="other">Starte %2$s heute für %3$s und erhalte sofort %1$d Stunden. Deine Testphase endet, und der Tarif verlängert sich jeden Monat, bis du kündigst.</item>
+    </plurals>
+    <plurals name="trial_offer_play">
+        <item quantity="one">Starte %2$s heute für %3$s und erhalte sofort %1$d Stunde. Deine Testphase endet, und der Tarif verlängert sich jeden Monat, bis du in Google Play kündigst.</item>
+        <item quantity="other">Starte %2$s heute für %3$s und erhalte sofort %1$d Stunden. Deine Testphase endet, und der Tarif verlängert sich jeden Monat, bis du in Google Play kündigst.</item>
+    </plurals>
+    <string name="trial_start_now">%1$s jetzt starten</string>
+    <string name="trial_start_now_price">%1$s jetzt starten (%2$s)</string>
+    <plurals name="trial_start_now_desc">
+        <item quantity="one">Heute %2$s für %1$d Stunde, danach monatlich</item>
+        <item quantity="other">Heute %2$s für %1$d Stunden, danach monatlich</item>
+    </plurals>
+    <string name="trial_other_plan">Anderen Tarif wählen</string>
+    <string name="trial_choose_title">Tarif wählen</string>
+    <string name="trial_choose_text">Er startet heute, und deine Testphase endet.</string>
+    <string name="trial_your_trial">Deine Testphase</string>
+    <plurals name="trial_terms">
+        <item quantity="one">Du zahlst heute %2$s und bekommst %1$d Stunde. Der Tarif verlängert sich jeden Monat, bis du kündigst.</item>
+        <item quantity="other">Du zahlst heute %2$s und bekommst %1$d Stunden. Der Tarif verlängert sich jeden Monat, bis du kündigst.</item>
+    </plurals>
+    <plurals name="trial_terms_play">
+        <item quantity="one">Du zahlst heute %2$s und bekommst %1$d Stunde. Der Tarif verlängert sich jeden Monat, bis du in Google Play kündigst.</item>
+        <item quantity="other">Du zahlst heute %2$s und bekommst %1$d Stunden. Der Tarif verlängert sich jeden Monat, bis du in Google Play kündigst.</item>
+    </plurals>
+    <string name="trial_ask_title">%1$s jetzt starten?</string>
+    <plurals name="trial_ask_text">
+        <item quantity="one">Wir buchen %2$s von der Karte ab, die du für die Testphase angegeben hast. Du bekommst heute %1$d Stunde, und deine Testphase endet. Der Tarif verlängert sich jeden Monat, bis du kündigst. Das geht jederzeit über „Abo verwalten“.</item>
+        <item quantity="other">Wir buchen %2$s von der Karte ab, die du für die Testphase angegeben hast. Du bekommst heute %1$d Stunden, und deine Testphase endet. Der Tarif verlängert sich jeden Monat, bis du kündigst. Das geht jederzeit über „Abo verwalten“.</item>
+    </plurals>
+    <string name="trial_ask_pay">%1$s zahlen</string>
+    <string name="trial_declined_title">Die Zahlung hat nicht geklappt</string>
+    <string name="trial_declined_text">Dir wurde nichts berechnet, und deine Testphase läuft weiter.</string>
+    <string name="trial_declined_again">Erneut versuchen</string>
+    <string name="trial_declined_card">Andere Karte verwenden</string>
+    <string name="trial_started_title">%1$s ist gestartet</string>
+    <plurals name="trial_started_hours">
+        <item quantity="one">Du hast %1$d Cloud-Stunde.</item>
+        <item quantity="other">Du hast %1$d Cloud-Stunden.</item>
+    </plurals>
+    <plurals name="trial_started_waiting">
+        <item quantity="one">Die wartende Folge wird jetzt gefiltert.</item>
+        <item quantity="other">Die %1$d wartenden Folgen werden jetzt gefiltert.</item>
+    </plurals>
+    <string name="trial_not_started">Der Tarif ist noch nicht gestartet. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="trial_refused">Mit dieser Karte wurde schon kostenlos getestet</string>
+    <string name="trial_refused_text">Deine Testphase hat nicht begonnen, und dir wurde nichts berechnet. Du kannst unten trotzdem einen Tarif auswählen.</string>
+    <string name="trial_phone_used">Auf diesem Handy wurde schon kostenlos getestet</string>
+    <string name="trial_phone_used_text">Du kannst unten trotzdem einen Tarif auswählen.</string>
+</resources>

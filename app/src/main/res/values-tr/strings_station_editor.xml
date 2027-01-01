@@ -64,8 +64,6 @@
     <string name="station_editor_import_subtitle">Paylaşılan Scanner istasyonu · %1$s</string>
     <string name="station_editor_import_will_subscribe">Abone olunup eklenecek</string>
     <string name="station_editor_imported_station_name">İçe aktarılan istasyon</string>
-    <string name="station_editor_keep_ready_offline_description">Sırada ne varsa indirir ve filtreler</string>
-    <string name="station_editor_keep_ready_offline_wifi">Wi-Fi ile çevrimdışı hazır tut</string>
     <string name="station_editor_length_20_to_45">20–45 dakika</string>
     <string name="station_editor_length_any">Her uzunluk</string>
     <string name="station_editor_length_over_45">45 dakikadan uzun</string>
@@ -104,7 +102,7 @@
     <string name="station_editor_preset_default">Varsayılanı kullan</string>
     <string name="station_editor_preset_default_summary">HushPod ayarlarınızı ve her podcast’in kendi ayarlarını izler</string>
     <string name="station_editor_preset_family">Aileye uygun</string>
-    <string name="station_editor_preset_family_summary">Sıkı kelime susturma, müstehcen ve dini içeriği ve reklamları atlar, bölümler kontrol edilene kadar bekler</string>
+    <string name="station_editor_preset_family_summary">Sıkı kelime susturma, müstehcen ve dini içeriği atlar, reklamları atlar ve bölümler filtrelenene kadar bekler</string>
     <string name="station_editor_preset_original">Orijinal ses</string>
     <string name="station_editor_preset_original_summary">Bu istasyonda susturma veya sponsor atlama yok</string>
     <string name="station_editor_preview_count_and_duration">%1$s · %2$s</string>
@@ -150,8 +148,7 @@
     <string name="station_editor_template_quick_listens">Kısa Dinlemeler</string>
     <string name="station_editor_template_quick_listens_tile">Kısa Dinlemeler (20 dakikadan kısa)</string>
     <string name="station_editor_unlink">Bağlantıyı kaldır</string>
-    <string name="station_editor_wait_until_checked">Kontrol edilene kadar bekle</string>
-    <string name="station_editor_wait_until_checked_description">Bu istasyonda kontrol edilmemiş sesi asla çalmaz. Hazır olan bölümlere geçer.</string>
+    <string name="station_editor_wait_until_checked">Filtrelenmeyi bekler</string>
     <string name="station_editor_when_fresh_episodes_finish">Yeni bölümler bittiğinde</string>
     <string name="station_editor_wizard_step1_subtitle">Hızlı bir başlangıçla başlayın veya aşağıdan podcast seçin.</string>
     <string name="station_editor_wizard_step1_title">Bu istasyon ne çalsın?</string>

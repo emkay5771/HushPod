@@ -48,7 +48,7 @@ const PART_NAMES = {
 
 /** The scan's own names, such as "DAI Ad Break", mean nothing to a listener, so only known ones are used. */
 export function skippedText(segment) {
-  const name = segment.unchecked ? "a part your phone hasn't checked" : (PART_NAMES[segment.label] ?? "a sponsor");
+  const name = segment.unchecked ? "a part your phone hasn't filtered" : (PART_NAMES[segment.label] ?? "a sponsor");
   return `Skipped ${name} (${formatTime((segment.end_ms - segment.start_ms) / 1000)})`;
 }
 
@@ -58,7 +58,7 @@ export function skippedLine(segment) {
   const length = seconds < 60 ? `${Math.max(1, Math.round(seconds))} sec` : formatLength(seconds * 1000);
   const name = segment.unchecked ? null : PART_NAMES[segment.label]?.replace(/^an? /, "");
   if (name) return `${name[0].toUpperCase()}${name.slice(1)} skipped (${length})`;
-  return segment.unchecked ? `${length} skipped, not checked by your phone` : `${length} of ads skipped`;
+  return segment.unchecked ? `${length} skipped, not filtered by your phone` : `${length} of ads skipped`;
 }
 
 /** Beside the title: whether what you hear is filtered. Turning a filter off here counts too. */
@@ -113,7 +113,7 @@ export function segmentName(segment) {
   const kind = segmentKind(segment);
   if (kind === "word") return "Filtered word";
   if (kind === "mark") return "Possible ad";
-  if (segment.unchecked) return "Not checked by your phone, skipped";
+  if (segment.unchecked) return "Not filtered by your phone, skipped";
   const name = PART_NAMES[segment.label]?.replace(/^an? /, "") ?? "sponsor";
   return `${name[0].toUpperCase()}${name.slice(1)}, skipped`;
 }

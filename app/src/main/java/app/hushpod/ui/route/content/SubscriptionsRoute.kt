@@ -142,7 +142,7 @@ fun SubscriptionsRoute(
                     IconButton(onClick = { showOptionsSheet = true }) {
                         Icon(
                             imageVector = Icons.Rounded.Tune,
-                            contentDescription = "Subscription options"
+                            contentDescription = stringResource(R.string.library_text_subscriptions_options)
                         )
                     }
                 }

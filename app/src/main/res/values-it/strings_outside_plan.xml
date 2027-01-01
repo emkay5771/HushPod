@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outside_bought">Hai acquistato questo piano fuori da Google Play.</string>
+    <string name="outside_renews">Si rinnova il %1$s</string>
+    <string name="outside_off">Disattiva il rinnovo</string>
+    <string name="outside_off_desc">Tieni il piano fino al %1$s, poi smetti di pagare.</string>
+    <string name="outside_off_desc_no_date">Tieni il piano fino alla fine del mese, poi smetti di pagare.</string>
+    <string name="outside_off_ask">Disattivare il rinnovo?</string>
+    <string name="outside_off_ask_text">Tieni %1$s e le tue ore fino al %2$s e non ti verrà addebitato altro. Non puoi riattivarlo in questa app, ma dopo puoi scegliere un nuovo piano in Google Play.</string>
+    <string name="outside_off_ask_text_no_date">Tieni %1$s e le tue ore fino alla fine del mese e non ti verrà addebitato altro. Non puoi riattivarlo in questa app, ma dopo puoi scegliere un nuovo piano in Google Play.</string>
+    <string name="outside_off_yes">Disattiva</string>
+    <string name="outside_off_no">Lascia attivo</string>
+    <string name="outside_ends">Il tuo piano finisce il %1$s</string>
+    <string name="outside_off_done">Il rinnovo è disattivato</string>
+    <string name="outside_ends_text">Non ti verrà addebitato altro. Fino ad allora puoi usare le tue ore, poi scegliere qui un nuovo piano.</string>
+    <string name="outside_late">L\'ultimo pagamento non è riuscito</string>
+    <string name="outside_late_text">Hai acquistato questo piano fuori da Google Play, quindi qui non puoi cambiare la carta.</string>
+    <string name="outside_late_hold">Le tue ore mensili sono in pausa finché il pagamento non va a buon fine.</string>
+    <string name="outside_end">Termina questo piano</string>
+    <string name="outside_end_after">Dopo puoi sceglierne uno nuovo in Google Play.</string>
+    <string name="outside_end_ask">Terminare questo piano?</string>
+    <string name="outside_end_ask_text">Finisce ora e non ti verrà addebitato altro. Le ore aggiunte con una ricarica restano.</string>
+    <string name="outside_end_yes">Termina piano</string>
+    <string name="outside_ended">Il tuo piano è finito</string>
+    <string name="outside_two">Stai pagando due piani</string>
+    <string name="outside_two_text">Hai anche un piano acquistato fuori da Google Play: %1$s.</string>
+    <string name="outside_two_renews">Si rinnova il %1$s.</string>
+    <string name="outside_two_off">Disattiva il suo rinnovo</string>
+    <string name="outside_two_ask">Disattivare il suo rinnovo?</string>
+    <string name="outside_two_ask_text">Non ti verrà addebitato altro per %1$s. Il tuo piano di Google Play (%2$s) resta com\'è.</string>
+    <string name="outside_blocked">Hai già un piano acquistato fuori da Google Play. Deve finire prima che tu possa iniziarne un altro qui.</string>
+    <string name="outside_error">Impossibile modificare il piano. Controlla la connessione e riprova.</string>
+</resources>

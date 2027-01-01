@@ -1,5 +1,6 @@
 package app.hushpod.ui.component.media
 
+import app.hushpod.ui.dialog.bottomsheet.media.adDisplayLabel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -135,7 +136,7 @@ fun OneTapUndoAdSkipBanner(
                 val savedSec = ((event.jumpedToMs - event.jumpedFromMs) / 1000L).coerceAtLeast(0L)
                 val savedText = "${savedSec / 60L}:${(savedSec % 60L).toString().padStart(2, '0')}"
                 Text(
-                    text = "Skipped ${event.adWindow.label} ($savedText)",
+                    text = stringResource(R.string.car_ad_skipped, adDisplayLabel(event.adWindow), savedText),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -146,7 +147,7 @@ fun OneTapUndoAdSkipBanner(
             ) {
                 Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Undo", color = MaterialTheme.colorScheme.inversePrimary)
+                Text(stringResource(R.string.common_action_undo), color = MaterialTheme.colorScheme.inversePrimary)
             }
         }
     }
@@ -287,7 +288,7 @@ fun HushCastAnalyzeDialog(
                     }
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             }
         }

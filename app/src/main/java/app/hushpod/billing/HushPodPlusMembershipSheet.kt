@@ -25,9 +25,11 @@ import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CreditCardOff
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.MoreTime
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.Button
@@ -40,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -261,7 +264,9 @@ fun HushPodPlusSettingsCard(
                             color = cs.onPrimaryContainer
                         )
                         val since = entitlement.memberSinceEpochSec
-                        val subLine = if (since != null && since > 0L) {
+                        val subLine = if (entitlement.isLate) {
+                            stringResource(R.string.billing_late)
+                        } else if (since != null && since > 0L) {
                             val duration = remember(since, context) { formatMembershipDuration(context, since) }
                             val date = remember(since, context) { formatEpochDate(context, since) }
                             stringResource(R.string.billing_member_tenure_line, duration, date)
@@ -273,7 +278,11 @@ fun HushPodPlusSettingsCard(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = if (since != null && since > 0L) Icons.Rounded.CalendarMonth else Icons.Rounded.Favorite,
+                                imageVector = when {
+                                    entitlement.isLate -> Icons.Rounded.CreditCardOff
+                                    since != null && since > 0L -> Icons.Rounded.CalendarMonth
+                                    else -> Icons.Rounded.Favorite
+                                },
                                 contentDescription = null,
                                 modifier = Modifier.size(15.dp),
                                 tint = cs.onPrimaryContainer.copy(alpha = 0.8f)
@@ -357,7 +366,7 @@ fun HushPodPlusSettingsCard(
                             color = cs.onSurface
                         )
                         Text(
-                            text = stringResource(R.string.billing_member_explore_subtitle),
+                            text = stringResource(if (entitlement.isLate) R.string.billing_late else R.string.billing_member_explore_subtitle),
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant,
                             maxLines = 2,
@@ -393,14 +402,22 @@ fun HushPodPlusMembershipSheet(
     entitlement: CloudEntitlementState,
     onDismiss: () -> Unit,
     onOpenPaywall: () -> Unit,
+    onTopUp: () -> Unit,
     onOpenWebSync: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenSounds: () -> Unit,
 ) {
     if (!visible) return
     val context = LocalContext.current
+    val startNow = rememberStartPlanNow(entitlement)
+    val outside = rememberOutsidePlan(entitlement, onEnded = {
+        onDismiss()
+        onOpenPaywall()
+    })
     val cs = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    LaunchedEffect(Unit) { runCatching { HushCastBillingGraph.entitlementRepository(context).refreshEntitlement() } }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -468,7 +485,7 @@ fun HushPodPlusMembershipSheet(
 
                         val statusLabel = when {
                             entitlement.isTrial -> stringResource(R.string.billing_member_status_trial)
-                            entitlement.isGrace -> stringResource(R.string.billing_member_status_grace)
+                            entitlement.isLate -> stringResource(R.string.billing_member_status_grace)
                             else -> stringResource(R.string.billing_member_status_active)
                         }
                         Surface(
@@ -480,6 +497,7 @@ fun HushPodPlusMembershipSheet(
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = cs.onSurface,
+                                textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }
@@ -543,10 +561,15 @@ fun HushPodPlusMembershipSheet(
             }
 
             // Cloud usage meter + renewal date
+            if (outside.paysTwice) OutsidePlanNotice(outside, onTopUp = null)
+            if (!outside.blocksPlans) LatePaymentNotice(entitlement)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 CloudUsageMeterCard(entitlement = entitlement)
-                entitlement.periodEndEpochSec?.takeIf { it > 0L }?.let { endSec ->
-                    val renewalText = if (entitlement.autoRenewing) {
+                entitlement.periodEndEpochSec?.takeIf { it > 0L && !outside.blocksPlans && !entitlement.isLate }?.let { endSec ->
+                    val trialText = if (entitlement.isTrial) hoursRenewText(entitlement) else null
+                    val renewalText = if (trialText != null) {
+                        trialText
+                    } else if (entitlement.autoRenewing) {
                         stringResource(R.string.billing_member_renews_on, formatEpochDate(context, endSec))
                     } else {
                         stringResource(R.string.billing_member_active_through, formatEpochDate(context, endSec))
@@ -556,6 +579,26 @@ fun HushPodPlusMembershipSheet(
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 6.dp)
+                    )
+                }
+            }
+
+            if (outside.blocksPlans) {
+                OutsidePlanNotice(outside, onTopUp = {
+                    onDismiss()
+                    onTopUp()
+                })
+            } else if (startNow.trialPlan != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StartNowRows(startNow)
+                    HoursOption(
+                        icon = Icons.Rounded.MoreTime,
+                        title = stringResource(R.string.hours_top_up),
+                        description = stringResource(R.string.hours_out_top_up_desc),
+                        onClick = {
+                            onDismiss()
+                            onTopUp()
+                        }
                     )
                 }
             }
@@ -621,17 +664,19 @@ fun HushPodPlusMembershipSheet(
 
             // Actions
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = {
-                        onDismiss()
-                        onOpenPaywall()
-                    },
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                ) {
-                    Text(stringResource(R.string.billing_member_change_plan))
+                if (!outside.blocksPlans && startNow.trialPlan == null && !entitlement.isLate) {
+                    Button(
+                        onClick = {
+                            onDismiss()
+                            onOpenPaywall()
+                        },
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                    ) {
+                        Text(stringResource(R.string.billing_member_change_plan))
+                    }
                 }
                 rememberManageSubscription(entitlement)?.let { manageSubscription ->
                     OutlinedButton(

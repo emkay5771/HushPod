@@ -10,13 +10,13 @@
     <string name="scanner_undo_skipped_until_time_tomorrow">Yarın %1$s saatine kadar atlandı</string>
     <string name="scanner_undo_skipped_new_around">Atlandı · Yeni bölüm %1$s civarı</string>
     <string name="scanner_undo_skipped">Atlandı</string>
-    <string name="scanner_status_checking_audio">Yayında · Ses kontrol ediliyor…</string>
+    <string name="scanner_status_checking_audio">Yayında · Ses filtreleniyor…</string>
     <string name="scanner_status_waiting_for_wifi">Yayında · Wi-Fi bekleniyor…</string>
     <string name="scanner_channel_up_next">Sıradaki</string>
     <string name="scanner_previous_channel">Önceki kanal</string>
     <string name="scanner_next_channel">Sonraki kanal</string>
-    <string name="scanner_rail_audio_check_failed">%1$s · Ses kontrolü başarısız oldu</string>
-    <string name="scanner_rail_checking_audio">%1$s · Ses kontrol ediliyor…</string>
+    <string name="scanner_rail_audio_check_failed">%1$s · Filtrelenemedi</string>
+    <string name="scanner_rail_checking_audio">%1$s · Ses filtreleniyor…</string>
     <string name="scanner_rail_waiting_for_wifi">%1$s · Wi-Fi bekleniyor…</string>
     <string name="scanner_turned_off">Scanner kapatıldı</string>
     <string name="scanner_a11y_tuner">Kanal kadranı, %1$s</string>
@@ -32,7 +32,7 @@
     <string name="scanner_popover_playlist_sub">Çalma listesi</string>
     <string name="scanner_action_skip_episode">Bölümü atla</string>
     <string name="scanner_a11y_skip_playlist_episode">%1$s atla</string>
-    <string name="scanner_status_check_failed">Duraklatıldı · Ses kontrolü başarısız oldu</string>
+    <string name="scanner_status_check_failed">Duraklatıldı · Filtrelenemedi</string>
     <string name="scanner_status_on_air_original">Yayında · Orijinal ses</string>
     <string name="scanner_status_paused_original">Duraklatıldı · Orijinal ses</string>
     <string name="scanner_status_on_air_clean">Yayında · Temiz ve hazır</string>
@@ -121,8 +121,8 @@
         <item quantity="one">%1$d hafta önce</item>
         <item quantity="other">%1$d hafta önce</item>
     </plurals>
-    <string name="scanner_check_downloading_first">İndiriliyor, ardından ses kontrol edilecek</string>
-    <string name="scanner_check_waiting_for_charger">Ses, telefon şarj olurken kontrol edilecek. Devam etmek için bölümü atlayın.</string>
+    <string name="scanner_check_downloading_first">İndiriliyor, ardından filtrelenecek</string>
+    <string name="scanner_check_waiting_for_charger">Telefon şarj olurken filtrelenecek. Devam etmek için bölümü atlayın.</string>
 
     <!-- Now Playing station switcher -->
     <string name="scanner_popover_title">İSTASYON DEĞİŞTİR</string>

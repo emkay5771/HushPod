@@ -9,7 +9,6 @@
     <string name="filter_step_preparing_download">İndirme hazırlanıyor</string>
     <string name="filter_step_downloading">Ses indiriliyor</string>
     <string name="filter_step_finishing_download">İndirme tamamlanıyor</string>
-    <string name="filter_step_checking">Ses kontrol ediliyor</string>
     <string name="filter_step_preparing">Ses hazırlanıyor</string>
     <string name="filter_step_reading_audio">Ses okunuyor</string>
     <string name="filter_step_listening">Dinlemeye hazırlanıyor</string>
@@ -146,7 +145,7 @@
     <string name="filter_files_update">Güncelle (Wi-Fi)</string>
     <string name="filter_files_check">Dosyaları denetle</string>
     <string name="filter_files_delete">Dosyaları sil</string>
-    <string name="filter_wait_desc">Dinleyeceğiniz kısım filtrelenene kadar bekler.</string>
+    <string name="filter_wait_desc">Bölümler filtrelendikten sonra başlar. Reklam atlama açıksa bu, bölümün tamamı demektir.</string>
     <string name="podcast_speed_desc">Bu podcast için farklı bir hız kullan</string>
     <string name="podcast_speed_default">Diğerleriyle aynı (%1$s)</string>
     <string name="podcast_mute_desc">Bu podcast\'te kelimeler sessize alınsın mı, seçin</string>

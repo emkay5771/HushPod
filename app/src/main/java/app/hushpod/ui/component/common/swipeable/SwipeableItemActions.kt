@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -281,7 +282,7 @@ abstract class SwipeableItemAction(
 
 interface SwipeableItemActions {
     class DeleteAction(
-        label: String = "Delete",
+        label: String? = null,
         onAction: suspend () -> SwipeableItemActionResult
     ) : SwipeableItemAction(
         style = {
@@ -296,8 +297,8 @@ interface SwipeableItemActions {
         onActionHandler = {
             onAction
         },
-        label = { label },
-        shortLabel = { "Delete" }
+        label = { label ?: stringResource(R.string.common_action_delete) },
+        shortLabel = { stringResource(R.string.common_action_delete) }
     )
 
     class CheckAction(
@@ -317,12 +318,12 @@ interface SwipeableItemActions {
         onActionHandler = {
             onAction
         },
-        label = { label ?: if (isChecked) "Mark as unplayed" else "Mark as played" },
-        shortLabel = { if (isChecked) "Unplayed" else "Played" }
+        label = { label ?: if (isChecked) stringResource(R.string.library_text_mark_unplayed) else stringResource(R.string.common_action_mark_as_played) },
+        shortLabel = { if (isChecked) stringResource(R.string.library_text_swipe_unplayed_short) else stringResource(R.string.common_state_played) }
     )
 
     class ResetAction(
-        label: String = "Reset progress",
+        label: String? = null,
         onAction: suspend () -> SwipeableItemActionResult
     ) : SwipeableItemAction(
         style = {
@@ -337,8 +338,8 @@ interface SwipeableItemActions {
         onActionHandler = {
             onAction
         },
-        label = { label },
-        shortLabel = { "Reset" }
+        label = { label ?: stringResource(R.string.library_text_swipe_reset_progress) },
+        shortLabel = { stringResource(R.string.library_text_swipe_reset_short) }
     )
 
     /**
@@ -627,9 +628,9 @@ interface SwipeableItemActions {
             val queued = (activeSource is ActivePlaybackSource.UpNext) &&
                 (inQueue ?: playerVm.queue.contains(bundle.episode.id))
             when {
-                queued -> "Remove"
-                playNext -> "Next"
-                else -> "End"
+                queued -> stringResource(R.string.lineup_swipe_remove)
+                playNext -> stringResource(R.string.library_text_swipe_next_short)
+                else -> stringResource(R.string.library_text_swipe_end_short)
             }
         }
     )
@@ -656,6 +657,7 @@ interface SwipeableItemActions {
         },
         onActionHandler = actionHandler@{
             val context = androidx.compose.ui.platform.LocalContext.current
+            val resources = androidx.compose.ui.platform.LocalResources.current
             val db = LocalDatabase.current
             val tracker = PendingDownloadDeletes.tracker
             return@actionHandler inner@{
@@ -667,7 +669,7 @@ interface SwipeableItemActions {
                 when (decideDownloadSwipe(fileExists, tracker.isPending(id), isCurrent)) {
                     DownloadSwipeDecision.BLOCKED_PLAYING -> SwipeableItemActionResult(
                         isDismissed = false,
-                        message = CANT_REMOVE_PLAYING_MESSAGE,
+                        message = resources.getString(R.string.library_text_swipe_cant_remove_playing),
                         onUndo = { },
                         showUndo = false
                     )
@@ -676,7 +678,7 @@ interface SwipeableItemActions {
                         tracker.undo(id)
                         SwipeableItemActionResult(
                             isDismissed = false,
-                            message = DOWNLOAD_KEPT_MESSAGE,
+                            message = resources.getString(R.string.library_text_swipe_download_kept),
                             onUndo = { },
                             showUndo = false
                         )
@@ -686,7 +688,7 @@ interface SwipeableItemActions {
                         tracker.mark(id)
                         SwipeableItemActionResult(
                             isDismissed = false,
-                            message = DOWNLOAD_REMOVED_MESSAGE,
+                            message = resources.getString(R.string.library_text_swipe_download_removed),
                             // Instant: the file was never touched.
                             onUndo = { tracker.undo(id) },
                             onTimeout = {
@@ -718,7 +720,7 @@ interface SwipeableItemActions {
                         )
                         SwipeableItemActionResult(
                             isDismissed = false,
-                            message = "Downloading episode",
+                            message = resources.getString(R.string.library_text_swipe_downloading),
                             onUndo = {
                                 app.hushpod.manager.DownloadManager.deleteEpisodeDownload(
                                     context = context,
@@ -732,7 +734,7 @@ interface SwipeableItemActions {
             }
         },
         label = {
-            if (bundle.isShownAsDownloaded()) "Remove download" else "Download"
+            if (bundle.isShownAsDownloaded()) stringResource(R.string.library_text_swipe_remove_download) else stringResource(R.string.common_action_download)
         }
     )
 }

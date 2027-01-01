@@ -154,7 +154,7 @@ fun StationPolicyBadge.displayLabel(): String = when (this) {
     StationPolicyBadge.OriginalAudio -> stringResource(R.string.station_editor_preset_original)
     StationPolicyBadge.CustomFilter -> stringResource(R.string.scanner_badge_custom_filter)
     is StationPolicyBadge.Speed -> AudioPolicyResolver.formatSpeed(speed)
-    StationPolicyBadge.WaitUntilChecked -> stringResource(R.string.station_editor_wait_until_checked)
+    StationPolicyBadge.WaitsUntilFiltered -> stringResource(R.string.station_editor_wait_until_checked)
     StationPolicyBadge.DownloadedOnly -> stringResource(R.string.scanner_badge_downloaded_only)
 }
 

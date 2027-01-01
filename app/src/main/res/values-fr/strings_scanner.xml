@@ -10,13 +10,13 @@
     <string name="scanner_undo_skipped_until_time_tomorrow">Passé jusqu’à demain à %1$s</string>
     <string name="scanner_undo_skipped_new_around">Passé · Nouvel épisode vers %1$s</string>
     <string name="scanner_undo_skipped">Passé</string>
-    <string name="scanner_status_checking_audio">À l’antenne · Vérification de l’audio…</string>
+    <string name="scanner_status_checking_audio">À l’antenne · Filtrage de l’audio…</string>
     <string name="scanner_status_waiting_for_wifi">À l’antenne · En attente du Wi-Fi…</string>
     <string name="scanner_channel_up_next">À suivre</string>
     <string name="scanner_previous_channel">Chaîne précédente</string>
     <string name="scanner_next_channel">Chaîne suivante</string>
-    <string name="scanner_rail_audio_check_failed">%1$s · Échec de la vérification audio</string>
-    <string name="scanner_rail_checking_audio">%1$s · Vérification de l’audio…</string>
+    <string name="scanner_rail_audio_check_failed">%1$s · Échec du filtrage</string>
+    <string name="scanner_rail_checking_audio">%1$s · Filtrage de l’audio…</string>
     <string name="scanner_rail_waiting_for_wifi">%1$s · En attente du Wi-Fi…</string>
     <string name="scanner_turned_off">Scanner désactivé</string>
     <string name="scanner_a11y_tuner">Cadran des chaînes, %1$s</string>
@@ -32,7 +32,7 @@
     <string name="scanner_popover_playlist_sub">Playlist</string>
     <string name="scanner_action_skip_episode">Passer l’épisode</string>
     <string name="scanner_a11y_skip_playlist_episode">Passer %1$s</string>
-    <string name="scanner_status_check_failed">En pause · Échec de la vérification audio</string>
+    <string name="scanner_status_check_failed">En pause · Échec du filtrage</string>
     <string name="scanner_status_on_air_original">À l’antenne · Audio d’origine</string>
     <string name="scanner_status_paused_original">En pause · Audio d’origine</string>
     <string name="scanner_status_on_air_clean">À l’antenne · Filtré et prêt</string>
@@ -125,8 +125,8 @@
         <item quantity="many">il y a %1$d semaines</item>
         <item quantity="other">il y a %1$d semaines</item>
     </plurals>
-    <string name="scanner_check_downloading_first">Téléchargement, puis vérification de l’audio</string>
-    <string name="scanner_check_waiting_for_charger">L’audio sera vérifié quand le téléphone sera en charge. Passez l’épisode pour continuer.</string>
+    <string name="scanner_check_downloading_first">Téléchargement, puis filtrage</string>
+    <string name="scanner_check_waiting_for_charger">Sera filtré quand le téléphone sera en charge. Passez l’épisode pour continuer.</string>
 
     <!-- Now Playing station switcher -->
     <string name="scanner_popover_title">CHANGER DE STATION</string>

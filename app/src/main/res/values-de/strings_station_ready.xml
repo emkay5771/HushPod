@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_ready_title">Bereit zum Abspielen</string>
+    <string name="station_ready_ahead">Im Voraus laden</string>
+    <string name="station_ready_next">Nächste Folge</string>
+    <string name="station_ready_about">Etwa %1$s</string>
+    <string name="station_ready_off_plays">Es wird nichts im Voraus geladen. Jede Folge wird erst gefiltert, wenn sie startet. Am Anfang hörst du also vielleicht noch stummgeschaltete Wörter und Werbung.</string>
+    <string name="station_ready_off_waits">Es wird nichts im Voraus geladen. Bis eine Folge startet, kann es dauern, weil sie zuerst gefiltert wird.</string>
+    <string name="station_ready_next_about">Während du hörst, wird auch die nächste Folge vorbereitet.</string>
+    <plurals name="station_ready_hours_about">
+        <item quantity="one">Deine nächste Folge: %2$s, etwa %3$s. Lädt über WLAN.</item>
+        <item quantity="other">Deine nächsten %1$d Folgen: %2$s, etwa %3$s. Lädt über WLAN.</item>
+    </plurals>
+    <string name="station_ready_cloud_next">Braucht Cloud-Stunden, während du hörst.</string>
+    <string name="station_ready_cloud_hours">Braucht jetzt bis zu %1$s deiner Cloud-Stunden, danach nur noch für neue Folgen.</string>
+    <string name="station_ready_unfiltered">Wenn eine Folge noch nicht gefiltert ist</string>
+    <string name="station_ready_same">Wie in der App</string>
+    <string name="station_ready_same_play">Wie in der App: trotzdem abspielen</string>
+    <string name="station_ready_same_wait">Wie in der App: warten</string>
+    <string name="station_ready_play">Trotzdem abspielen</string>
+    <string name="station_ready_wait">Warten</string>
+    <string name="station_ready_same_play_about">Im Moment spielt die App sie trotzdem ab. Das kannst du in den Einstellungen unter „Filtern“ ändern.</string>
+    <string name="station_ready_same_wait_about">Im Moment wartet die App. Das kannst du in den Einstellungen unter „Filtern“ ändern.</string>
+    <string name="station_ready_play_about">Sie startet sofort. Am Anfang hörst du also vielleicht noch stummgeschaltete Wörter und Werbung.</string>
+    <string name="station_ready_wait_about">Spielt die nächste Folge, die bereit ist. Gibt es keine, wartet der Sender, bis diese gefiltert ist.</string>
+</resources>

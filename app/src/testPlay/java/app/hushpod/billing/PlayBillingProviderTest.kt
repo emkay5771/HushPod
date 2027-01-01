@@ -4,9 +4,10 @@ import app.hushpod.automute.desktop.CloudAuthStore
 import app.hushpod.automute.desktop.CloudEntitlementRepository
 import app.hushpod.automute.desktop.CloudHttpTransport
 import com.android.billingclient.api.BillingClient
-import com.android.billingclient.api.BillingFlowParams
+import com.android.billingclient.api.BillingFlowParams.ProductDetailsParams.SubscriptionProductReplacementParams.ReplacementMode
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -109,9 +110,7 @@ class PlayBillingProviderTest {
                     )
                 }
             }
-            override suspend fun consumePurchase(purchaseToken: String) {
-                consumed += purchaseToken
-            }
+            override suspend fun consumePurchase(purchaseToken: String): Boolean = consumed.add(purchaseToken)
         }
 
         val result = PlayBillingProvider.restoreVerifiedPurchases(
@@ -123,7 +122,7 @@ class PlayBillingProviderTest {
     }
 
     @Test
-    fun `restorePurchases consumes topup only after verifyPlayPurchase succeeds`() = runTest {
+    fun `restoring keeps the top-up open, so it can be restored again`() = runTest {
         val consumed = mutableListOf<String>()
         val gateway = object : PlayBillingProvider.RestoreGateway {
             override suspend fun ensureConnected() {}
@@ -155,9 +154,7 @@ class PlayBillingProviderTest {
                     )
                 }
             }
-            override suspend fun consumePurchase(purchaseToken: String) {
-                consumed += purchaseToken
-            }
+            override suspend fun consumePurchase(purchaseToken: String): Boolean = consumed.add(purchaseToken)
         }
 
         val result = PlayBillingProvider.restoreVerifiedPurchases(
@@ -165,11 +162,11 @@ class PlayBillingProviderTest {
             gateway = gateway
         )
         assertTrue(result.isSuccess)
-        assertEquals(listOf("topup-tok"), consumed)
+        assertTrue(consumed.isEmpty())
     }
 
     @Test
-    fun `reconcileUnverifiedPurchases verifies unacknowledged subs and consumes topups`() = runTest {
+    fun `starting the app keeps the top-up open`() = runTest {
         val consumed = mutableListOf<String>()
         val gateway = object : PlayBillingProvider.RestoreGateway {
             override suspend fun ensureConnected() {}
@@ -207,16 +204,14 @@ class PlayBillingProviderTest {
                     )
                 }
             }
-            override suspend fun consumePurchase(purchaseToken: String) {
-                consumed += purchaseToken
-            }
+            override suspend fun consumePurchase(purchaseToken: String): Boolean = consumed.add(purchaseToken)
         }
 
         PlayBillingProvider.reconcileUnverifiedPurchases(
             entitlementRepository = repoWithVerifyStatus(200),
             gateway = gateway
         )
-        assertEquals(listOf("topup-pending"), consumed)
+        assertTrue(consumed.isEmpty())
     }
 
     @Test
@@ -230,7 +225,7 @@ class PlayBillingProviderTest {
                     purchases = emptyList()
                 )
             }
-            override suspend fun consumePurchase(purchaseToken: String) {}
+            override suspend fun consumePurchase(purchaseToken: String) = true
         }
 
         val result = PlayBillingProvider.restoreVerifiedPurchases(
@@ -264,11 +259,11 @@ class PlayBillingProviderTest {
             HushCastPlans.PLAN_PLUS
         )
 
-        assertEquals(BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.CHARGE_PRORATED_PRICE, upgradeLiteToPlus)
-        assertEquals(BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.CHARGE_PRORATED_PRICE, upgradePlusToPro)
-        assertEquals(BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.DEFERRED, downgradeProToPlus)
-        assertEquals(BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.DEFERRED, downgradePlusToLite)
-        assertEquals(BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.CHARGE_PRORATED_PRICE, unknownOld)
+        assertEquals(ReplacementMode.CHARGE_PRORATED_PRICE, upgradeLiteToPlus)
+        assertEquals(ReplacementMode.CHARGE_PRORATED_PRICE, upgradePlusToPro)
+        assertEquals(ReplacementMode.DEFERRED, downgradeProToPlus)
+        assertEquals(ReplacementMode.DEFERRED, downgradePlusToLite)
+        assertEquals(ReplacementMode.CHARGE_PRORATED_PRICE, unknownOld)
     }
 
     @Test
@@ -294,7 +289,7 @@ class PlayBillingProviderTest {
                     PlayBillingProvider.RestorablePurchase("sub-tok", listOf(HushCastPlans.PLAY_PRODUCT_PLUS), true, acknowledged)
                 )
             )
-            override suspend fun consumePurchase(purchaseToken: String) {}
+            override suspend fun consumePurchase(purchaseToken: String) = true
         }
 
     @Test
@@ -313,5 +308,106 @@ class PlayBillingProviderTest {
         assertEquals("plus", (back as PurchaseResult.Success).entitlement.planId)
         val refused = PlayBillingProvider.finishAlreadyOwned(repoWithVerifyStatus(409), gatewayWith(acknowledged = true))
         assertTrue(refused is PurchaseResult.Failure)
+    }
+
+    /** One top-up that is still open in Google Play. */
+    private fun gatewayWithTopUp(closed: MutableList<String>, closes: Boolean = true, paid: Boolean = true) =
+        object : PlayBillingProvider.RestoreGateway {
+            override suspend fun ensureConnected() {}
+            override suspend fun queryPurchases(productType: String) = PlayBillingProvider.QueryPurchasesOutcome(
+                responseCode = BillingClient.BillingResponseCode.OK,
+                debugMessage = "",
+                purchases = listOf(PlayBillingProvider.RestorablePurchase("top-tok", listOf(HushCastPlans.PLAY_PRODUCT_TOPUP_10H), paid, true))
+            )
+            override suspend fun consumePurchase(purchaseToken: String): Boolean {
+                if (closes) closed += purchaseToken
+                return closes
+            }
+        }
+
+    @Test
+    fun `the earlier top-up is closed before the next one, but only once the server knows it`() = runTest {
+        val closed = mutableListOf<String>()
+        assertNull(PlayBillingProvider.closeEarlierTopUps(repoWithVerifyStatus(200), gatewayWithTopUp(closed)))
+        assertEquals(listOf("top-tok"), closed)
+        closed.clear()
+        assertTrue(PlayBillingProvider.closeEarlierTopUps(repoWithVerifyStatus(500), gatewayWithTopUp(closed)) is PurchaseResult.Failure)
+        assertTrue(PlayBillingProvider.closeEarlierTopUps(repoWithVerifyStatus(200), gatewayWithTopUp(closed, closes = false)) is PurchaseResult.Failure)
+        assertNull("a pending payment stays", PlayBillingProvider.closeEarlierTopUps(repoWithVerifyStatus(200), gatewayWithTopUp(closed, paid = false)))
+        assertTrue(closed.isEmpty())
+    }
+
+    @Test
+    fun `a top-up that is still pending isn't called a success`() = runTest {
+        val result = PlayBillingProvider.finishAlreadyOwned(
+            repoWithVerifyStatus(200), gatewayWithTopUp(mutableListOf(), paid = false), BillingKind.TOPUP
+        )
+        assertTrue(result is PurchaseResult.Pending)
+    }
+
+    private fun offer(basePlan: String, token: String, free: Boolean = false) = PlayBillingProvider.Offer(
+        basePlan, token,
+        listOfNotNull(
+            if (free) PlayBillingProvider.Phase(0, "Free", "P7D") else null,
+            PlayBillingProvider.Phase(6_990_000, "$6.99", "P1M")
+        )
+    )
+
+    @Test
+    fun `the plan without a trial is only used to start early`() {
+        val startNow = offer(PlayBillingProvider.START_NOW_BASE_PLAN, "now")
+        val regular = offer("monthly", "regular")
+        val trial = offer("monthly", "trial", free = true)
+
+        // Before the trial, whatever order Google sends them in.
+        for (offers in listOf(listOf(startNow, regular, trial), listOf(trial, regular, startNow))) {
+            assertEquals("trial", PlayBillingProvider.regularOffer(offers)?.token)
+            assertEquals("this phone had its trial", "regular", PlayBillingProvider.regularOffer(offers, mayStartFree = false)?.token)
+            assertEquals("now", PlayBillingProvider.startNowOffer(offers, HushCastPlans.PLAN_PLUS)?.token)
+        }
+        // During it, Google leaves the trial out.
+        val during = listOf(startNow, regular)
+        assertEquals("regular", PlayBillingProvider.regularOffer(during)?.token)
+        assertEquals("now", PlayBillingProvider.startNowOffer(during, HushCastPlans.PLAN_PLUS)?.token)
+        // Not set up in the Play Console: starting early isn't offered.
+        assertNull(PlayBillingProvider.startNowOffer(listOf(trial, regular), HushCastPlans.PLAN_PLUS))
+        assertEquals("regular", PlayBillingProvider.startNowOffer(listOf(regular), HushCastPlans.PLAN_PRO)?.token)
+        assertNull(PlayBillingProvider.regularOffer(emptyList()))
+        assertNull(PlayBillingProvider.regularOffer(listOf(trial), mayStartFree = false))
+    }
+
+    @Test
+    fun `starting early replaces the trial for the full price, also with the same plan`() {
+        fun owned(product: String, paid: Boolean = true) = PlayBillingProvider.RestorablePurchase("old", listOf(product), paid, true)
+        val trial = listOf(owned(HushCastPlans.PLAY_PRODUCT_PLUS))
+        for (product in listOf(HushCastPlans.PLAY_PRODUCT_LITE, HushCastPlans.PLAY_PRODUCT_PLUS, HushCastPlans.PLAY_PRODUCT_PRO)) {
+            assertEquals(
+                PlayBillingProvider.Replacement("old", HushCastPlans.PLAY_PRODUCT_PLUS, ReplacementMode.CHARGE_FULL_PRICE),
+                PlayBillingProvider.replacementFor(trial, product, startNow = true)
+            )
+        }
+        assertNull("a plan isn't switched to itself", PlayBillingProvider.replacementFor(trial, HushCastPlans.PLAY_PRODUCT_PLUS, startNow = false))
+        assertEquals(ReplacementMode.DEFERRED, PlayBillingProvider.replacementFor(trial, HushCastPlans.PLAY_PRODUCT_LITE, startNow = false)?.mode)
+        assertNull("another Google account", PlayBillingProvider.replacementFor(emptyList(), HushCastPlans.PLAY_PRODUCT_PLUS, startNow = true))
+        assertNull(PlayBillingProvider.replacementFor(listOf(owned(HushCastPlans.PLAY_PRODUCT_PLUS, paid = false)), HushCastPlans.PLAY_PRODUCT_PRO, startNow = true))
+        assertNull(PlayBillingProvider.replacementFor(listOf(owned("something_else")), HushCastPlans.PLAY_PRODUCT_PRO, startNow = true))
+    }
+
+    @Test
+    fun `no second plan while one from outside Google Play has not ended`() = runTest {
+        fun repo(code: Int, body: String) = CloudEntitlementRepository(
+            store = FakeAuthStore(),
+            transport = object : CloudHttpTransport {
+                override suspend fun request(method: String, url: String, bearerToken: String?, jsonBody: String?) =
+                    CloudHttpTransport.HttpResponse(code, body)
+            },
+            clockEpochSec = { 1_700_000_000L }
+        )
+        assertNull(PlayBillingProvider.newPlanProblem(repo(200, """{"plan":null}""")))
+        for (status in listOf("ACTIVE", "GRACE", "ON_HOLD", "PAUSED")) {
+            val found = PlayBillingProvider.newPlanProblem(repo(200, """{"plan":{"planId":"plus","status":"$status","isTrial":false,"renews":false}}"""))
+            assertEquals(status, PurchaseProblem.OUTSIDE_PLAN, found?.problem)
+        }
+        assertEquals("unknown is not a yes", PurchaseProblem.NOT_FINISHED, PlayBillingProvider.newPlanProblem(repo(502, "{}"))?.problem)
     }
 }

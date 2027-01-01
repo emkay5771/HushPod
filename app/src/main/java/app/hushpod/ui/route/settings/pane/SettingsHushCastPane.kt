@@ -288,11 +288,11 @@ fun SettingsHushCastPane(
                 val statusText = if (whereLabel == null) {
                     stringResource(R.string.filter_setup_prompt)
                 } else {
-                    val mutingStr = if (wordMutingEnabled) "Muting on" else "Muting off"
+                    val mutingStr = if (wordMutingEnabled) stringResource(R.string.settings_text_status_muting_on) else stringResource(R.string.settings_text_status_muting_off)
                     val skipStr = when (selectedAdPolicy) {
-                        AdPolicyMode.AUTO_SKIP -> "Skipping on"
-                        AdPolicyMode.MARK_ONLY -> "Marking only"
-                        AdPolicyMode.OFF -> "Skipping off"
+                        AdPolicyMode.AUTO_SKIP -> stringResource(R.string.settings_text_status_skipping_on)
+                        AdPolicyMode.MARK_ONLY -> stringResource(R.string.settings_text_status_marking_only)
+                        AdPolicyMode.OFF -> stringResource(R.string.settings_text_status_skipping_off)
                     }
                     "$mutingStr · $skipStr · $whereLabel"
                 }
@@ -307,7 +307,7 @@ fun SettingsHushCastPane(
                             ) {
                                 Column(Modifier.semantics(mergeDescendants = true) { }) {
                                     Text(
-                                        text = "Status",
+                                        text = stringResource(R.string.settings_text_status_title),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
@@ -329,7 +329,7 @@ fun SettingsHushCastPane(
                             row { _ ->
                                 app.hushpod.billing.CloudUsageMeterCard(
                                     entitlement = cloudEntitlement,
-                                    actionLabel = if (cloudEntitlement.hasActiveCloudAccess) "Manage" else "Upgrade",
+                                    actionLabel = if (cloudEntitlement.hasActiveCloudAccess) stringResource(R.string.settings_text_cloud_manage) else stringResource(R.string.settings_text_cloud_upgrade),
                                     onActionClick = { showPaywallSheet = true }
                                 )
                             }
@@ -346,9 +346,9 @@ fun SettingsHushCastPane(
                                 val promoMs = reclaimedByCategory.filter {
                                     it.category == "house_promo" || it.category == "membership_pitch"
                                 }.sumOf { it.totalMs }
-                                if (adsMs > 0L) add("${formatReclaimedDuration(adsMs)} ads")
-                                if (introOutroMs > 0L) add("${formatReclaimedDuration(introOutroMs)} intros/outros")
-                                if (promoMs > 0L) add("${formatReclaimedDuration(promoMs)} promos")
+                                if (adsMs > 0L) add(stringResource(R.string.settings_text_saved_ads, formatReclaimedDuration(adsMs)))
+                                if (introOutroMs > 0L) add(stringResource(R.string.settings_text_saved_intros, formatReclaimedDuration(introOutroMs)))
+                                if (promoMs > 0L) add(stringResource(R.string.settings_text_saved_promos, formatReclaimedDuration(promoMs)))
                             }.joinToString(" · ")
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Speed, null) },
@@ -360,7 +360,7 @@ fun SettingsHushCastPane(
                                 description = if (totalReclaimedMs > 0L) {
                                     listOfNotNull(
                                         breakdown.takeIf { it.isNotBlank() },
-                                        "$totalSkips skipped"
+                                        pluralStringResource(R.plurals.card_saved_skipped, totalSkips, totalSkips)
                                     ).joinToString(" · ")
                                 } else {
                                     stringResource(R.string.filter_saved_empty)
@@ -376,11 +376,11 @@ fun SettingsHushCastPane(
                         row { pos ->
                             SettingsListItem(
                                 icon = { Icon(Icons.AutoMirrored.Rounded.VolumeOff, null) },
-                                label = "Muting",
+                                label = stringResource(R.string.filter_section_muting),
                                 description = if (wordMutingEnabled) {
-                                    "On · ${HushCastLabels.modeLabel(selectedActionMode)}"
+                                    stringResource(R.string.settings_text_muting_on, HushCastLabels.modeLabel(selectedActionMode))
                                 } else {
-                                    "Off"
+                                    stringResource(R.string.oobe_level_off)
                                 },
                                 index = pos.index,
                                 count = pos.count,
@@ -390,11 +390,11 @@ fun SettingsHushCastPane(
                         row { pos ->
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Shield, null) },
-                                label = "Sponsor skipping",
+                                label = stringResource(R.string.filter_section_sponsors),
                                 description = when (selectedAdPolicy) {
-                                    AdPolicyMode.AUTO_SKIP -> "Auto-skip"
-                                    AdPolicyMode.MARK_ONLY -> "Mark only"
-                                    AdPolicyMode.OFF -> "Off"
+                                    AdPolicyMode.AUTO_SKIP -> stringResource(R.string.settings_text_ads_auto)
+                                    AdPolicyMode.MARK_ONLY -> stringResource(R.string.settings_text_ads_mark)
+                                    AdPolicyMode.OFF -> stringResource(R.string.oobe_level_off)
                                 },
                                 index = pos.index,
                                 count = pos.count,
@@ -406,12 +406,12 @@ fun SettingsHushCastPane(
                                 .collectAsStateWithLifecycle(initialValue = HushCastPrefs.getFilterSettings(context))
                             SettingsListItem(
                                 icon = { Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, null) },
-                                label = "Word list",
+                                label = stringResource(R.string.filter_section_words),
                                 description = buildList {
-                                    add("Profanity: " + FilterLabels.level(hubFilters.profanity))
-                                    if (hubFilters.explicit) add("Explicit")
-                                    if (hubFilters.religious) add("Religious")
-                                    if (rules.isNotEmpty()) add("${rules.size} of your words")
+                                    add(stringResource(R.string.settings_text_words_profanity, FilterLabels.level(hubFilters.profanity)))
+                                    if (hubFilters.explicit) add(stringResource(R.string.settings_text_words_explicit))
+                                    if (hubFilters.religious) add(stringResource(R.string.settings_text_words_religious))
+                                    if (rules.isNotEmpty()) add(pluralStringResource(R.plurals.settings_text_words_own, rules.size, rules.size))
                                 }.joinToString(" · "),
                                 index = pos.index,
                                 count = pos.count,
@@ -431,7 +431,7 @@ fun SettingsHushCastPane(
                         row { pos ->
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Tune, null) },
-                                label = "Advanced",
+                                label = stringResource(R.string.filter_section_advanced),
                                 description = stringResource(R.string.filter_advanced_desc),
                                 index = pos.index,
                                 count = pos.count,
@@ -457,15 +457,15 @@ fun SettingsHushCastPane(
                                     scope.launch { settingsRepository.hushCast.setWordMutingEnabled(it) }
                                 },
                                 icon = { Icon(Icons.AutoMirrored.Rounded.VolumeOff, contentDescription = null) },
-                                label = "Word auto-muting",
-                                description = "Mute the words on your word list while you listen",
+                                label = stringResource(R.string.settings_text_muting_words),
+                                description = stringResource(R.string.settings_text_muting_words_desc),
                                 index = pos.index,
                                 count = pos.count
                             )
                         }
                     }
 
-                    settingsGroup(header = "Mute mode", key = "mode") {
+                    settingsGroup(header = resources.getString(R.string.settings_text_muting_mode), key = "mode") {
                         row { pos ->
                             SettingsGroupSurface(position = pos) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -499,15 +499,15 @@ fun SettingsHushCastPane(
                     }
 
                     settingsGroup(
-                        header = "Timing precision",
-                        description = "Padding before and after each muted word",
+                        header = resources.getString(R.string.settings_text_timing_title),
+                        description = resources.getString(R.string.settings_text_timing_desc),
                         key = "precision"
                     ) {
                         MuteTimingPrecision.entries.forEach { precision ->
                             row(key = precision.name) { pos ->
                                 ChoiceRow(
                                     position = pos,
-                                    title = precision.label,
+                                    title = stringResource(precision.labelRes),
                                     selected = selectedPrecision == precision,
                                     enabled = wordMutingEnabled,
                                     onSelect = {
@@ -531,14 +531,14 @@ fun SettingsHushCastPane(
                 val skippingOn = selectedAdPolicy != AdPolicyMode.OFF
 
                 SettingsLazyColumn(padding) {
-                    settingsGroup(header = "Sponsor & section skipping", key = "policy", spaceAbove = 0.dp) {
+                    settingsGroup(header = resources.getString(R.string.settings_text_ads_header), key = "policy", spaceAbove = 0.dp) {
                         row { pos ->
                             SettingsGroupSurface(position = pos) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     val policies = listOf(
-                                        AdPolicyMode.AUTO_SKIP to "Auto-skip",
-                                        AdPolicyMode.MARK_ONLY to "Mark only",
-                                        AdPolicyMode.OFF to "Off"
+                                        AdPolicyMode.AUTO_SKIP to stringResource(R.string.settings_text_ads_auto),
+                                        AdPolicyMode.MARK_ONLY to stringResource(R.string.settings_text_ads_mark),
+                                        AdPolicyMode.OFF to stringResource(R.string.oobe_level_off)
                                     )
                                     app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
                                         options = policies,
@@ -553,9 +553,9 @@ fun SettingsHushCastPane(
                                     }
                                     Text(
                                         text = when (selectedAdPolicy) {
-                                            AdPolicyMode.AUTO_SKIP -> "Detected sponsor reads are skipped automatically"
-                                            AdPolicyMode.MARK_ONLY -> "Sponsor sections are marked, and you choose what to skip"
-                                            AdPolicyMode.OFF -> "Episodes play without sponsor detection"
+                                            AdPolicyMode.AUTO_SKIP -> stringResource(R.string.settings_text_ads_auto_desc)
+                                            AdPolicyMode.MARK_ONLY -> stringResource(R.string.settings_text_ads_mark_desc)
+                                            AdPolicyMode.OFF -> stringResource(R.string.settings_text_ads_off_desc)
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -566,14 +566,14 @@ fun SettingsHushCastPane(
                     }
 
                     if (selectedAdPolicy == AdPolicyMode.AUTO_SKIP) {
-                        settingsGroup(header = "Confidence", key = "confidence") {
+                        settingsGroup(header = resources.getString(R.string.settings_text_ads_when), key = "confidence") {
                             row { pos ->
                                 SettingsGroupSurface(position = pos) {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         val scopes = listOf(
-                                            AdAutoSkipScope.HIGH_CONFIDENCE_ONLY to "High (80%+)",
-                                            AdAutoSkipScope.MODERATE_AND_HIGH to "Balanced",
-                                            AdAutoSkipScope.ALL_DETECTED to "All ads"
+                                            AdAutoSkipScope.HIGH_CONFIDENCE_ONLY to stringResource(R.string.settings_text_ads_when_sure),
+                                            AdAutoSkipScope.MODERATE_AND_HIGH to stringResource(R.string.settings_text_ads_when_balanced),
+                                            AdAutoSkipScope.ALL_DETECTED to stringResource(R.string.settings_text_ads_when_all)
                                         )
                                         app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
                                             options = scopes,
@@ -589,11 +589,11 @@ fun SettingsHushCastPane(
                                         Text(
                                             text = when (selectedAutoSkipScope) {
                                                 AdAutoSkipScope.HIGH_CONFIDENCE_ONLY ->
-                                                    "Only skip high-confidence sponsor reads (80%+). Suggested ads show a Skip button."
+                                                    stringResource(R.string.settings_text_ads_when_sure_desc)
                                                 AdAutoSkipScope.MODERATE_AND_HIGH ->
-                                                    "Skip likely and high-confidence ads (65%+)."
+                                                    stringResource(R.string.settings_text_ads_when_balanced_desc)
                                                 AdAutoSkipScope.ALL_DETECTED ->
-                                                    "Skip all detected ads, including suggested ads."
+                                                    stringResource(R.string.settings_text_ads_when_all_desc)
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -603,12 +603,12 @@ fun SettingsHushCastPane(
                             }
                         }
 
-                        settingsGroup(header = "Section types to auto-skip", key = "classes") {
+                        settingsGroup(header = resources.getString(R.string.settings_text_ads_what), key = "classes") {
                             listOf(
-                                "sponsor_ad" to "Sponsors / ads",
-                                "house_promo" to "Show promos",
-                                "membership_pitch" to "Membership pitches",
-                                "boilerplate" to "Intros / outros"
+                                "sponsor_ad" to R.string.card_saved_ads,
+                                "house_promo" to R.string.card_saved_promos,
+                                "membership_pitch" to R.string.card_saved_memberships,
+                                "boilerplate" to R.string.card_saved_intros
                             ).forEach { (cls, label) ->
                                 row(key = cls) { pos ->
                                     val checked = cls in selectedClasses
@@ -620,7 +620,7 @@ fun SettingsHushCastPane(
                                             HushCastEngineBridge.autoSkipClasses = updated
                                             scope.launch { settingsRepository.hushCast.setAdAutoSkipClasses(updated) }
                                         },
-                                        label = label,
+                                        label = stringResource(label),
                                         index = pos.index,
                                         count = pos.count
                                     )
@@ -639,8 +639,8 @@ fun SettingsHushCastPane(
                                     scope.launch { settingsRepository.hushCast.setSponsorSkipSoundEnabled(enabled) }
                                 },
                                 icon = { Icon(Icons.Rounded.NotificationsActive, contentDescription = null) },
-                                label = "Play a sound when an ad is skipped",
-                                description = "So you know the episode jumped ahead",
+                                label = stringResource(R.string.settings_text_ads_sound),
+                                description = stringResource(R.string.settings_text_ads_sound_desc),
                                 index = pos.index,
                                 count = pos.count
                             )
@@ -716,8 +716,8 @@ fun SettingsHushCastPane(
                             defaultActionMode = selectedActionMode
                         )
                         val res = snackbarHostState.showSnackbar(
-                            message = "Removed \"${rule.pattern}\"",
-                            actionLabel = "Undo",
+                            message = resources.getString(R.string.settings_text_words_removed, rule.pattern),
+                            actionLabel = resources.getString(R.string.common_action_undo),
                             duration = SnackbarDuration.Short
                         )
                         if (res == SnackbarResult.ActionPerformed) {
@@ -732,8 +732,8 @@ fun SettingsHushCastPane(
 
                 SettingsLazyColumn(padding, Modifier.focusTarget()) {
                     settingsGroup(
-                        header = "Profanity",
-                        description = if (updating) "Updating episodes…" else null,
+                        header = resources.getString(R.string.oobe_filter_profanity),
+                        description = if (updating) resources.getString(R.string.settings_text_words_updating) else null,
                         key = "profanity",
                         spaceAbove = 0.dp
                     ) {
@@ -748,7 +748,7 @@ fun SettingsHushCastPane(
                                     )
                                 },
                                 icon = { Icon(Icons.AutoMirrored.Rounded.VolumeOff, contentDescription = null) },
-                                label = "Mute profanity",
+                                label = stringResource(R.string.settings_text_words_mute_profanity),
                                 description = FilterLabels.levelDescription(filters.profanity),
                                 index = pos.index,
                                 count = pos.count
@@ -774,8 +774,8 @@ fun SettingsHushCastPane(
                         row { pos ->
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Visibility, contentDescription = null) },
-                                label = "See what's muted",
-                                description = "Every word, and the level that mutes it",
+                                label = stringResource(R.string.oobe_filter_see_muted),
+                                description = stringResource(R.string.settings_text_words_see_muted_desc),
                                 index = pos.index,
                                 count = pos.count,
                                 onClick = { shownSheet = FilterWordsSheetKind.PROFANITY }
@@ -783,14 +783,14 @@ fun SettingsHushCastPane(
                         }
                     }
 
-                    settingsGroup(header = "Other filters", key = "filters") {
+                    settingsGroup(header = resources.getString(R.string.settings_text_words_other_filters), key = "filters") {
                         row { pos ->
                             SettingsSwitchListItem(
                                 checked = filters.explicit,
                                 onCheckedChange = { updateFilters(filters.copy(explicit = it)) },
                                 icon = { Icon(Icons.Rounded.Explicit, contentDescription = null) },
-                                label = "Explicit content",
-                                description = "Sexual terms",
+                                label = stringResource(R.string.oobe_filter_explicit),
+                                description = stringResource(R.string.settings_text_words_explicit_desc),
                                 index = pos.index,
                                 count = pos.count
                             )
@@ -800,8 +800,8 @@ fun SettingsHushCastPane(
                                 checked = filters.religious,
                                 onCheckedChange = { updateFilters(filters.copy(religious = it)) },
                                 icon = { Icon(Icons.Rounded.VoiceOverOff, contentDescription = null) },
-                                label = "Religious exclamations",
-                                description = "Phrases like “oh my God”, never “God” on its own",
+                                label = stringResource(R.string.oobe_filter_religious),
+                                description = stringResource(R.string.settings_text_words_religious_desc),
                                 index = pos.index,
                                 count = pos.count
                             )
@@ -809,7 +809,7 @@ fun SettingsHushCastPane(
                         row { pos ->
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Visibility, contentDescription = null) },
-                                label = "See these words and phrases",
+                                label = stringResource(R.string.settings_text_words_see_phrases),
                                 index = pos.index,
                                 count = pos.count,
                                 onClick = { shownSheet = FilterWordsSheetKind.OTHER }
@@ -818,8 +818,8 @@ fun SettingsHushCastPane(
                     }
 
                     settingsGroup(
-                        header = "Your words",
-                        description = "Words and phrases you add are always muted",
+                        header = resources.getString(R.string.settings_text_words_yours),
+                        description = resources.getString(R.string.settings_text_words_yours_desc),
                         key = "add"
                     ) {
                         row { pos ->
@@ -831,9 +831,9 @@ fun SettingsHushCastPane(
                                     OutlinedTextField(
                                         value = newPattern,
                                         onValueChange = { newPattern = it },
-                                        label = { Text(if (isRegex) "Regex" else "Word or phrase") },
+                                        label = { Text(if (isRegex) stringResource(R.string.settings_text_words_pattern) else stringResource(R.string.settings_text_words_word_or_phrase)) },
                                         supportingText = if (isRegex) {
-                                            { Text("Tip: \\bword\\b matches the whole word only") }
+                                            { Text(stringResource(R.string.settings_text_words_pattern_tip)) }
                                         } else null,
                                         trailingIcon = {
                                             // Regex is for the few who need it: a toggle in the field,
@@ -844,7 +844,7 @@ fun SettingsHushCastPane(
                                             ) {
                                                 Icon(
                                                     Icons.Rounded.Code,
-                                                    contentDescription = "Treat as regex",
+                                                    contentDescription = stringResource(R.string.settings_text_words_match_pattern),
                                                     tint = if (isRegex) MaterialTheme.colorScheme.primary
                                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -857,7 +857,7 @@ fun SettingsHushCastPane(
                                         enabled = newPattern.isNotBlank(),
                                         onClick = { addWord() }
                                     ) {
-                                        Icon(Icons.Rounded.Add, contentDescription = "Add to your words")
+                                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.settings_text_words_add))
                                     }
                                 }
                             }
@@ -868,7 +868,7 @@ fun SettingsHushCastPane(
                                     value = searchQuery,
                                     onValueChange = { searchQuery = it },
                                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                                    label = { Text("Search your words") },
+                                    label = { Text(stringResource(R.string.settings_text_words_search)) },
                                     singleLine = true,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -892,8 +892,9 @@ fun SettingsHushCastPane(
                                 val modeLabel = if (rule.actionMode.equals(app.hushpod.automute.storage.DEFAULT_RULE_MODE, ignoreCase = true)) {
                                     HushCastLabels.modeLabel(selectedActionMode)
                                 } else {
-                                    runCatching { HushCastLabels.modeLabel(MuteActionMode.valueOf(rule.actionMode)) }
-                                        .getOrElse { rule.actionMode.lowercase().replace('_', ' ') }
+                                    runCatching { MuteActionMode.valueOf(rule.actionMode) }.getOrNull()
+                                        ?.let { HushCastLabels.modeLabel(it) }
+                                        ?: rule.actionMode.lowercase().replace('_', ' ')
                                 }
                                 LaunchedEffect(dismissState.targetValue) {
                                     if (dismissState.targetValue != SwipeToDismissBoxValue.Settled) {
@@ -945,7 +946,7 @@ fun SettingsHushCastPane(
                                         content = {
                                             Text(rule.pattern, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         },
-                                        description = modeLabel + if (rule.isRegex) " • Regex" else "",
+                                        description = if (rule.isRegex) stringResource(R.string.settings_text_words_mode_pattern, modeLabel) else modeLabel,
                                         trailingContent = {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Switch(
@@ -953,7 +954,7 @@ fun SettingsHushCastPane(
                                                     onCheckedChange = null
                                                 )
                                                 IconButton(onClick = { deleteRuleWithUndo(rule) }) {
-                                                    Icon(Icons.Rounded.Delete, contentDescription = "Delete ${rule.pattern}")
+                                                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.settings_text_words_delete, rule.pattern))
                                                 }
                                             }
                                         },
@@ -1075,7 +1076,7 @@ fun SettingsHushCastPane(
                                         text = when (workerMode) {
                                             WorkerMode.OFF -> stringResource(R.string.filter_where_phone_desc)
                                             WorkerMode.HUSHCAST_CLOUD -> stringResource(R.string.filter_where_cloud_desc)
-                                            WorkerMode.SELF_HOSTED -> "Connect your own desktop or Modal worker over Wi-Fi or HTTPS."
+                                            WorkerMode.SELF_HOSTED -> stringResource(R.string.settings_text_where_own_desc)
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1142,33 +1143,33 @@ fun SettingsHushCastPane(
                                             ) {
                                                 Text(
                                                     if (cloudEntitlement.isQuotaExhausted) stringResource(R.string.hours_top_up)
-                                                    else if (cloudEntitlement.hasPlan) "Upgrade / Top up"
-                                                    else "Start free trial / Subscribe"
+                                                    else if (cloudEntitlement.hasPlan) stringResource(R.string.settings_text_where_upgrade_top_up)
+                                                    else stringResource(R.string.settings_text_where_trial_subscribe)
                                                 )
                                             }
                                             OutlinedButton(
                                                 enabled = !cloudBusy,
                                                 onClick = {
                                                     cloudBusy = true
-                                                    cloudStatus = "Restoring purchases…"
+                                                    cloudStatus = resources.getString(R.string.settings_text_where_restoring)
                                                     scope.launch {
                                                         billingProvider.restorePurchases().fold(
                                                             onSuccess = { restored ->
-                                                                cloudStatus = if (restored.hasActiveCloudAccess) {
-                                                                    "Restored ${restored.planId} (${app.hushpod.billing.formatCloudDuration(restored.remainingSeconds)} left)."
+                                                                cloudStatus = if (restored.hasPlan) {
+                                                                    app.hushpod.billing.restoredText(resources, restored)
                                                                 } else {
-                                                                    "No active subscription found."
+                                                                    resources.getString(R.string.billing_no_active_sub)
                                                                 }
                                                             },
                                                             onFailure = {
-                                                                cloudStatus = it.message ?: "Restore failed"
+                                                                cloudStatus = it.message ?: resources.getString(R.string.billing_restore_failed)
                                                             }
                                                         )
                                                         cloudBusy = false
                                                     }
                                                 }
                                             ) {
-                                                Text("Restore")
+                                                Text(stringResource(R.string.route_restore_action_restore))
                                             }
                                         }
                                         app.hushpod.billing.rememberManageSubscription(cloudEntitlement)?.let { manageSubscription ->
@@ -1207,7 +1208,7 @@ fun SettingsHushCastPane(
                                         OutlinedTextField(
                                             value = desktopUrl,
                                             onValueChange = { desktopUrl = it },
-                                            label = { Text("Worker URL (e.g. http://192.168.1.50:8765)") },
+                                            label = { Text(stringResource(R.string.settings_text_where_worker_url)) },
                                             singleLine = true,
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -1219,7 +1220,7 @@ fun SettingsHushCastPane(
                                         OutlinedTextField(
                                             value = desktopToken,
                                             onValueChange = { desktopToken = it },
-                                            label = { Text("Pairing token") },
+                                            label = { Text(stringResource(R.string.settings_text_where_pairing_token)) },
                                             singleLine = true,
                                             visualTransformation = PasswordVisualTransformation(),
                                             modifier = Modifier
@@ -1240,7 +1241,7 @@ fun SettingsHushCastPane(
                                                     desktopStatus = null
                                                     scanWorkerQr()
                                                 }
-                                            ) { Text("Scan QR") }
+                                            ) { Text(stringResource(R.string.settings_text_where_scan_qr)) }
                                             OutlinedButton(
                                                 enabled = !desktopBusy,
                                                 onClick = {
@@ -1253,12 +1254,12 @@ fun SettingsHushCastPane(
                                                             HushCastPrefs.setDesktopWorkerUrl(context, found.url)
                                                             desktopStatus = resources.getString(R.string.filter_connect_found, found.serviceName)
                                                         } else {
-                                                            desktopStatus = "No HushPod worker found on local Wi-Fi."
+                                                            desktopStatus = resources.getString(R.string.settings_text_where_no_worker)
                                                         }
                                                         desktopBusy = false
                                                     }
                                                 }
-                                            ) { Text("Discover") }
+                                            ) { Text(stringResource(R.string.settings_text_where_discover)) }
                                             Button(
                                                 enabled = !desktopBusy && desktopUrl.isNotBlank(),
                                                 onClick = {
@@ -1274,7 +1275,7 @@ fun SettingsHushCastPane(
                                                         }
                                                     }
                                                 }
-                                            ) { Text("Test") }
+                                            ) { Text(stringResource(R.string.settings_text_where_test)) }
                                         }
                                         desktopStatus?.let { status ->
                                             Spacer(Modifier.height(8.dp))
@@ -1369,7 +1370,7 @@ fun SettingsHushCastPane(
                                 trailingContent = {
                                     Icon(
                                         imageVector = if (showLocalModels) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                        contentDescription = if (showLocalModels) "Collapse" else "Expand"
+                                        contentDescription = if (showLocalModels) stringResource(R.string.settings_text_files_collapse) else stringResource(R.string.settings_text_files_expand)
                                     )
                                 },
                                 index = pos.index,
@@ -1482,7 +1483,7 @@ fun SettingsHushCastPane(
                                     HushCastPrefs.setWaitForFilteringBeforePlay(context, enabled)
                                 },
                                 icon = { Icon(Icons.Rounded.Shield, contentDescription = null) },
-                                label = "Wait for filtering before playing",
+                                label = stringResource(R.string.settings_text_battery_wait),
                                 description = stringResource(R.string.filter_wait_desc),
                                 index = pos.index,
                                 count = pos.count
@@ -1495,7 +1496,7 @@ fun SettingsHushCastPane(
                                     HushCastPrefs.setAnalyzeOnlyWhileCharging(context, enabled)
                                 },
                                 icon = { Icon(Icons.Rounded.Power, contentDescription = null) },
-                                label = "Filter only while charging",
+                                label = stringResource(R.string.settings_text_battery_charging),
                                 description = stringResource(R.string.local_filter_app_charging_hint),
                                 index = pos.index,
                                 count = pos.count
@@ -1836,6 +1837,13 @@ private fun SettingsLazyColumn(
         content = content
     )
 }
+
+private val MuteTimingPrecision.labelRes: Int
+    get() = when (this) {
+        MuteTimingPrecision.TIGHT -> R.string.settings_text_timing_tight
+        MuteTimingPrecision.BALANCED -> R.string.settings_text_timing_balanced
+        MuteTimingPrecision.WIDE -> R.string.settings_text_timing_wide
+    }
 
 /** A grouped radio row for a single choice. */
 @Composable

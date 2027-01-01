@@ -1,5 +1,6 @@
 package app.hushpod.ui.dialog.bottomsheet.media
 
+import androidx.compose.ui.res.pluralStringResource
 import app.hushpod.R
 import app.hushpod.ui.theme.expressiveMenuShape
 import android.content.Intent
@@ -344,7 +345,7 @@ fun PlayerHushCastSheet(
                             onClick = { showAdvancedReprocess = !showAdvancedReprocess },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Advanced")
+                            Text(stringResource(R.string.filter_section_advanced))
                             Spacer(Modifier.width(4.dp))
                             Icon(
                                 imageVector = if (showAdvancedReprocess) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
@@ -422,7 +423,7 @@ fun PlayerHushCastSheet(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "For ${activeStation.station.name}",
+                                text = stringResource(R.string.player_text_sheet_for_station, activeStation.station.name),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = stPal.accent
                             )
@@ -433,7 +434,7 @@ fun PlayerHushCastSheet(
                             )
                         }
                         TextButton(onClick = { editingActiveStation = true }) {
-                            Text("Edit station")
+                            Text(stringResource(R.string.lineup_action_edit_station))
                         }
                     }
                 }
@@ -471,7 +472,7 @@ fun PlayerHushCastSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Just this episode",
+                    text = stringResource(R.string.player_text_sheet_this_episode),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
@@ -482,7 +483,7 @@ fun PlayerHushCastSheet(
                             HushCastEngineBridge.clearEpisodeAudioOverrideIfMatches(episodeId)
                         }
                     ) {
-                        Text("Clear")
+                        Text(stringResource(R.string.lineup_action_clear))
                     }
                 }
             }
@@ -496,7 +497,7 @@ fun PlayerHushCastSheet(
             run {
                 var epMenuOpen by remember { mutableStateOf(false) }
                 val epFilterLabel = when {
-                    episodeOverride?.wordMutingEnabled == false -> "Off (this episode)"
+                    episodeOverride?.wordMutingEnabled == false -> stringResource(R.string.player_text_sheet_off_episode)
                     episodeOverride?.filterLevel != null -> activeLevels.level(episodeOverride.filterLevel)
                     else -> stringResource(R.string.filter_same_default)
                 }
@@ -508,7 +509,7 @@ fun PlayerHushCastSheet(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Word muting (this episode)",
+                        text = stringResource(R.string.player_text_sheet_muting_episode),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f)
                     )
@@ -542,7 +543,7 @@ fun PlayerHushCastSheet(
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Off for this episode") },
+                                text = { Text(stringResource(R.string.player_text_sheet_off_for_episode)) },
                                 onClick = {
                                     epMenuOpen = false
                                     HushCastEngineBridge.updateEpisodeAudioOverride(episodeId) {
@@ -589,9 +590,9 @@ fun PlayerHushCastSheet(
 
                 var epAdMenuOpen by remember { mutableStateOf(false) }
                 val epAdLabel = when (episodeOverride?.adPolicy) {
-                    AdPolicyMode.AUTO_SKIP -> "Auto-skip"
-                    AdPolicyMode.MARK_ONLY -> "Mark only"
-                    AdPolicyMode.OFF -> "Off"
+                    AdPolicyMode.AUTO_SKIP -> stringResource(R.string.player_text_sheet_auto_skip)
+                    AdPolicyMode.MARK_ONLY -> stringResource(R.string.player_text_sheet_mark_only)
+                    AdPolicyMode.OFF -> stringResource(R.string.station_editor_off)
                     null -> stringResource(R.string.filter_same_default)
                 }
                 Row(
@@ -602,7 +603,7 @@ fun PlayerHushCastSheet(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Sponsor skipping (this episode)",
+                        text = stringResource(R.string.player_text_sheet_skipping_episode),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f)
                     )
@@ -618,9 +619,9 @@ fun PlayerHushCastSheet(
                         ) {
                             listOf(
                                 null to stringResource(R.string.filter_same_default),
-                                AdPolicyMode.AUTO_SKIP to "Auto-skip",
-                                AdPolicyMode.MARK_ONLY to "Mark only",
-                                AdPolicyMode.OFF to "Off"
+                                AdPolicyMode.AUTO_SKIP to stringResource(R.string.player_text_sheet_auto_skip),
+                                AdPolicyMode.MARK_ONLY to stringResource(R.string.player_text_sheet_mark_only),
+                                AdPolicyMode.OFF to stringResource(R.string.station_editor_off)
                             ).forEach { (mode, label) ->
                                 androidx.compose.material3.DropdownMenuItem(
                                     text = { Text(label) },
@@ -650,7 +651,7 @@ fun PlayerHushCastSheet(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Playback speed (this episode)",
+                        text = stringResource(R.string.player_text_sheet_speed_episode),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f)
                     )
@@ -703,7 +704,7 @@ fun PlayerHushCastSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "For this podcast",
+                    text = stringResource(R.string.player_text_sheet_for_podcast),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
@@ -722,7 +723,7 @@ fun PlayerHushCastSheet(
                             }
                         }
                     ) {
-                        Text("Reset to default")
+                        Text(stringResource(R.string.player_text_reset_default))
                     }
                 }
             }
@@ -732,9 +733,9 @@ fun PlayerHushCastSheet(
                 val levels = app.hushpod.ui.route.settings.pane.FilterLabels
                 val offHere = podcastWordMuting == false
                 val currentLabel = when {
-                    offHere -> "Off"
+                    offHere -> stringResource(R.string.station_editor_off)
                     podcastLevel != null -> levels.level(podcastLevel!!)
-                    else -> "Default (${levels.level(globalFilters.profanity).lowercase()})"
+                    else -> stringResource(R.string.player_text_sheet_default_value, levels.level(globalFilters.profanity).lowercase())
                 }
                 var menuOpen by remember { mutableStateOf(false) }
 
@@ -756,7 +757,7 @@ fun PlayerHushCastSheet(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Word muting", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.player_text_sheet_muting), style = MaterialTheme.typography.titleMedium)
                         val activeMuteCount by androidx.compose.runtime.produceState(
                             initialValue = muteSegments.count { it.enabled },
                             key1 = episodeId,
@@ -776,16 +777,17 @@ fun PlayerHushCastSheet(
                             }
                         }
                         Text(
-                            text = "$activeMuteCount muted in this episode",
+                            text = pluralStringResource(R.plurals.player_text_sheet_words_muted, activeMuteCount, activeMuteCount),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    val mutingButtonLabel = stringResource(R.string.player_text_sheet_muting_podcast_desc, currentLabel)
                     androidx.compose.foundation.layout.Box {
                         androidx.compose.material3.OutlinedButton(
                             onClick = { menuOpen = true },
                             modifier = Modifier.semantics {
-                                contentDescription = "Word muting for this podcast: $currentLabel"
+                                contentDescription = mutingButtonLabel
                             }
                         ) {
                             Text(currentLabel, maxLines = 1)
@@ -805,15 +807,15 @@ fun PlayerHushCastSheet(
                                     text = { Text(label) },
                                     onClick = onClick,
                                     leadingIcon = {
-                                        if (selected) Icon(androidx.compose.material.icons.Icons.Rounded.Check, contentDescription = "Selected")
+                                        if (selected) Icon(androidx.compose.material.icons.Icons.Rounded.Check, contentDescription = stringResource(R.string.station_editor_selected))
                                     }
                                 )
                             }
                             item(
-                                "Default (${levels.level(globalFilters.profanity).lowercase()})",
+                                stringResource(R.string.player_text_sheet_default_value, levels.level(globalFilters.profanity).lowercase()),
                                 selected = !offHere && podcastLevel == null
                             ) { choose(null, null) }
-                            item("Off for this podcast", selected = offHere) { choose(false, null) }
+                            item(stringResource(R.string.player_text_sheet_off_for_podcast), selected = offHere) { choose(false, null) }
                             androidx.compose.material3.HorizontalDivider()
                             levels.levels.forEach { level ->
                                 item(levels.level(level), selected = !offHere && podcastLevel == level) { choose(true, level) }
@@ -854,10 +856,17 @@ fun PlayerHushCastSheet(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Sponsor skipping", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.filter_section_sponsors), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = (if (hasAdPolicyOverride) "Set for this podcast" else "Default (${if (globalAdPolicy == AdPolicyMode.AUTO_SKIP) "on" else "off"})") +
-                            " · ${adSegments.size} ${if (adSegments.size == 1) "ad" else "ads"} detected",
+                        text = stringResource(
+                            R.string.lineup_meta_join,
+                            when {
+                                hasAdPolicyOverride -> stringResource(R.string.player_text_sheet_set_for_podcast)
+                                globalAdPolicy == AdPolicyMode.AUTO_SKIP -> stringResource(R.string.player_text_sheet_default_on)
+                                else -> stringResource(R.string.player_text_sheet_default_off)
+                            },
+                            pluralStringResource(R.plurals.player_text_sheet_ads_found, adSegments.size, adSegments.size)
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -869,23 +878,23 @@ fun PlayerHushCastSheet(
 
             // I10: this choice is the auto-skip confidence (all podcasts), not a scope.  Say so.
             Text(
-                text = "Auto-skip",
+                text = stringResource(R.string.player_text_sheet_auto_skip),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary
             )
             Text(
                 text = when (autoSkipScope) {
-                    AdAutoSkipScope.HIGH_CONFIDENCE_ONLY -> "Skips ads HushPod is sure about. All podcasts."
-                    AdAutoSkipScope.ALL_DETECTED -> "Skips every detected ad, including likely ones. All podcasts."
-                    AdAutoSkipScope.MODERATE_AND_HIGH -> "Balanced, set in Settings. All podcasts."
+                    AdAutoSkipScope.HIGH_CONFIDENCE_ONLY -> stringResource(R.string.player_text_sheet_skip_sure_desc)
+                    AdAutoSkipScope.ALL_DETECTED -> stringResource(R.string.player_text_sheet_skip_all_desc)
+                    AdAutoSkipScope.MODERATE_AND_HIGH -> stringResource(R.string.player_text_sheet_skip_balanced_desc)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(6.dp))
             val scopeChoices = listOf(
-                AdAutoSkipScope.HIGH_CONFIDENCE_ONLY to "Confirmed sponsors",
-                AdAutoSkipScope.ALL_DETECTED to "All detected ads"
+                AdAutoSkipScope.HIGH_CONFIDENCE_ONLY to stringResource(R.string.player_text_sheet_skip_sure),
+                AdAutoSkipScope.ALL_DETECTED to stringResource(R.string.player_text_sheet_skip_all)
             )
             app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
                 options = scopeChoices,
@@ -906,7 +915,7 @@ fun PlayerHushCastSheet(
                 onClick = { showMoreOptions = !showMoreOptions },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (showMoreOptions) "Fewer options" else "More options")
+                Text(if (showMoreOptions) stringResource(R.string.player_text_sheet_fewer_options) else stringResource(R.string.lineup_action_more_options))
                 Spacer(Modifier.width(4.dp))
                 Icon(
                     imageVector = if (showMoreOptions) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
@@ -921,7 +930,7 @@ fun PlayerHushCastSheet(
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "Mute style",
+                        text = stringResource(R.string.player_text_sheet_mute_style),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -968,7 +977,7 @@ fun PlayerHushCastSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (hasSkipClassesOverride) "Skip categories (this show)" else "Skip categories",
+                            text = if (hasSkipClassesOverride) stringResource(R.string.player_text_sheet_skip_categories_podcast) else stringResource(R.string.player_text_sheet_skip_categories),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -981,17 +990,17 @@ fun PlayerHushCastSheet(
                                     }
                                 }
                             ) {
-                                Text("Use global default")
+                                Text(stringResource(R.string.player_text_sheet_use_default))
                             }
                         }
                     }
                     Spacer(Modifier.height(6.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
-                            "sponsor_ad" to "Sponsors / ads",
-                            "house_promo" to "Show promos",
-                            "membership_pitch" to "Membership pitches",
-                            "boilerplate" to "Intros / outros"
+                            "sponsor_ad" to stringResource(R.string.card_saved_ads),
+                            "house_promo" to stringResource(R.string.card_saved_promos),
+                            "membership_pitch" to stringResource(R.string.card_saved_memberships),
+                            "boilerplate" to stringResource(R.string.card_saved_intros)
                         ).forEach { (cls, label) ->
                             val selected = cls in effectiveSkipClasses
                             FilterChip(

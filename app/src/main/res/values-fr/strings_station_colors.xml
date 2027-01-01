@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_color_lavender">Lavande</string>
+    <string name="station_color_mint">Menthe</string>
+    <string name="station_color_peach">Pêche</string>
+    <string name="station_color_sky">Bleu ciel</string>
+    <string name="station_color_coral">Corail</string>
+    <string name="station_color_periwinkle">Pervenche</string>
+    <string name="station_color_orange">Orange</string>
+    <string name="station_color_teal">Bleu canard</string>
+    <string name="station_color_pink">Rose</string>
+    <string name="station_color_light_green">Vert clair</string>
+    <string name="station_color_indigo">Indigo</string>
+    <string name="station_color_turquoise">Turquoise</string>
+    <string name="station_color_light_orange">Orange clair</string>
+    <string name="station_color_green">Vert</string>
+    <string name="station_color_yellow">Jaune</string>
+    <string name="station_color_purple">Violet</string>
+    <string name="station_color_blue_gray">Gris bleu</string>
+    <string name="station_color_red">Rouge</string>
+</resources>

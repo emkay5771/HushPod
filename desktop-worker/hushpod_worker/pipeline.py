@@ -19,6 +19,12 @@ from .ad_tagger import (
     postprocess_ad_segments,
     split_sentences,
 )
+from .asr_nano import (
+    NanoTranscriber,
+    detect_language_from_audio,
+    normalize_lang_code,
+    select_asr_engine_for_language,
+)
 from .asr_parakeet import ParakeetTranscriber, is_parakeet_language
 from .audio import (
     assign_speakers,
@@ -622,6 +628,10 @@ class LocalMlBackend:
     Runs whisper.cpp (or faster-whisper on CUDA) + Qwen3-Embedding-0.6B + ad_tagger.onnx.
     """
 
+    # Cloud: keep the fingerprint so saving a DAI reference does not decode the audio again.
+    keep_fingerprint = False
+    last_fingerprint = None
+
     def __init__(self, models_dir: Path, ad_tagger_onnx: Optional[Path] = None) -> None:
         self.models_dir = models_dir
         self.models_dir.mkdir(parents=True, exist_ok=True)
@@ -634,6 +644,7 @@ class LocalMlBackend:
         self._whisper_instance: Optional[tuple[str, bool, object]] = None  # (path, use_dtw, model) (V24)
         self._faster_whisper_pipeline = None
         self._parakeet = ParakeetTranscriber(models_dir=str(models_dir), accelerator=detect_accelerator())
+        self._nano = NanoTranscriber(models_dir=str(models_dir))
         self._ort_session = None
         self.speaker_model = models_dir / SPEAKER_MODEL_FILENAME
         self._speaker_embedder: Optional[SpeakerEmbedder] = None
@@ -655,10 +666,54 @@ class LocalMlBackend:
                 return candidate
         return self.models_dir / "ggml-base.en-q5_1.bin"
 
-    def whisper_model_name(self) -> str:
-        if self._should_use_parakeet("en"):
-            return self._parakeet.model_name
+    @staticmethod
+    def _multi_engine_mode() -> bool:
+        """True when the engine is picked per language (cloud: HUSHCAST_ASR_ENGINE=auto)."""
+        return os.environ.get("HUSHCAST_ASR_ENGINE", "").strip().lower() in ("nano", "auto")
+
+    def _whisper_engine_name(self) -> str:
+        """Name of the Whisper engine that really runs (faster-whisper on CUDA in multi-engine mode)."""
+        if self._multi_engine_mode() and self._should_use_faster_whisper():
+            repo, _rev = resolve_faster_whisper_source(os.environ.get("HUSHCAST_FASTER_WHISPER_MODEL", ""))
+            return f"faster-whisper {repo}"
         return self.whisper_model.name
+
+    def _should_use_nano(self, lang: str = "") -> bool:
+        engine = os.environ.get("HUSHCAST_ASR_ENGINE", "").strip().lower()
+        if engine in ("whispercpp", "faster-whisper", "parakeet"):
+            return False
+        if engine not in ("nano", "auto"):
+            return False
+        norm = normalize_lang_code(lang)
+        if not norm:
+            return False
+        primary, _fallback, _chosen = select_asr_engine_for_language(norm)
+        return primary == "nano" and self._nano.is_available()
+
+    def _select_engine_by_listening(self, pcm_16k: np.ndarray, language: Optional[str]) -> tuple[str, str, str]:
+        """(primary, fallback, language). Listens even when the feed has a tag, so a wrong tag is caught and logged."""
+        feed_lang = normalize_lang_code(language)
+        det_lang = ""
+        try:
+            if self._should_use_faster_whisper():
+                det_lang = detect_language_from_audio(
+                    pcm_16k,
+                    faster_whisper_model=self._get_faster_whisper_pipeline().model,
+                    feed_language=feed_lang or None,
+                )
+        except Exception:
+            logger.warning("Audio language detection unavailable", exc_info=True)
+        return select_asr_engine_for_language(feed_lang or None, det_lang or None)
+
+    def _active_asr_model_name(self, lang: str = "en") -> str:
+        if self._should_use_nano(lang):
+            return self._nano.model_name
+        if self._should_use_parakeet(lang):
+            return self._parakeet.model_name
+        return self._whisper_engine_name()
+
+    def whisper_model_name(self) -> str:
+        return self._active_asr_model_name("en")
 
     def chat_model_path(self) -> Optional[Path]:
         env_chat = os.environ.get("HUSHPOD_CHAT_MODEL", "").strip()
@@ -714,6 +769,7 @@ class LocalMlBackend:
                 self._whisper_instance is not None
                 or self._faster_whisper_pipeline is not None
                 or self._parakeet._model is not None
+                or self._nano._model is not None
             )
             and self._embedding_llm is not None
             and self._ort_session is not None
@@ -846,14 +902,21 @@ class LocalMlBackend:
         try:
             self._get_ort_session()
             self._get_speaker_embedder()
-            if self._should_use_parakeet("en"):
+            use_nano = self._should_use_nano("en")
+            if use_nano:
+                self._nano._ensure_loaded()
+                if self._should_use_faster_whisper():
+                    self._get_faster_whisper_pipeline()  # language detection + ar/ja/ko/vi/zh fallback
+            elif self._should_use_parakeet("en"):
                 self._parakeet._ensure_loaded()
             elif self._should_use_faster_whisper():
                 self._get_faster_whisper_pipeline()
             else:
                 use_dtw = not self._forced_aligner.is_available()
                 self._get_whisper_cpp(use_dtw=use_dtw)
-            self._forced_aligner._ensure_loaded()
+            if not use_nano:
+                # Nano has its own word timings; the aligner loads on first use for other engines.
+                self._forced_aligner._ensure_loaded()
             with self._model_lock:
                 self._get_embedding_llm()
             if not self._low_mem:
@@ -1270,7 +1333,7 @@ class LocalMlBackend:
 
             cpu_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="hc-cpu")
             frames_future = cpu_pool.submit(_decode_and_extract_frames, audio_path)
-            if fingerprint_store is not None:
+            if fingerprint_store is not None or self.keep_fingerprint:
                 podcast_key = normalize_podcast_key(podcast_origin, podcast_title)
                 fp_future = cpu_pool.submit(
                     compute_fingerprint,
@@ -1384,9 +1447,32 @@ class LocalMlBackend:
                 except Exception:
                     logger.warning("Failed to load ASR checkpoint %s; running ASR fresh", asr_checkpoint_path, exc_info=True)
 
+            actual_asr_model = self._active_asr_model_name(lang)
             if not use_feed_transcript and not used_asr_checkpoint:
-                use_parakeet = self._should_use_parakeet(lang)
-                asr_label = self._parakeet.model_name if use_parakeet else self.whisper_model.name
+                whisper_lang: Optional[str] = lang
+                primary_engine = ""
+                fallback_engine = "whisper"
+                if self._multi_engine_mode():
+                    primary_engine, fallback_engine, chosen_lang = self._select_engine_by_listening(
+                        pcm_16k, language
+                    )
+                    lang = whisper_lang = chosen_lang
+                    if not chosen_lang:
+                        # Never assume English: let Whisper pick the language itself.
+                        logger.warning("Language unknown (no usable feed tag or detection); using Whisper auto-detect")
+                        whisper_lang = None
+                use_nano = primary_engine == "nano" and self._should_use_nano(lang)
+                use_parakeet = (
+                    (not use_nano)
+                    and primary_engine != "detect"
+                    and self._should_use_parakeet(lang)
+                )
+                asr_label = (
+                    self._nano.model_name
+                    if use_nano
+                    else (self._parakeet.model_name if use_parakeet else self._whisper_engine_name())
+                )
+                actual_asr_model = asr_label
                 on_progress(
                     JobState.TRANSCRIBING,
                     30,
@@ -1416,10 +1502,30 @@ class LocalMlBackend:
                 hb = threading.Thread(target=_whisper_heartbeat, daemon=True)
                 hb.start()
                 try:
-                    if use_parakeet:
-                        def _on_pk_chunk(frac: float) -> None:
-                            tr_progress.segment(frac * duration_sec)
+                    def _on_pk_chunk(frac: float) -> None:
+                        tr_progress.segment(frac * duration_sec)
 
+                    def _run_nano() -> tuple[list[WordDto], list[SegmentDto]]:
+                        return self._nano.transcribe(
+                            pcm_16k,
+                            language=lang,
+                            cancel_event=cancel_event,
+                            on_chunk=_on_pk_chunk,
+                        )
+
+                    def _run_alone(run_engine) -> tuple[list[WordDto], list[SegmentDto]]:
+                        # Nano, Whisper and the title model share the GPU in multi-engine mode; a second
+                        # engine only fits a long episode while the title model is unloaded (it reloads
+                        # by itself for the titles).
+                        if not self._multi_engine_mode() or detect_accelerator() != "cuda":
+                            return run_engine()
+                        release_chat_llm()
+                        try:
+                            return run_engine()
+                        finally:
+                            self._parakeet.release()
+
+                    def _run_parakeet() -> tuple[list[WordDto], list[SegmentDto]]:
                         fw_gap_decoder = None
 
                         def _pk_gap_fallback(start_s: float, end_s: float) -> list[WordDto]:
@@ -1441,23 +1547,24 @@ class LocalMlBackend:
                                 if w.text.strip()
                             ]
 
-                        words, segments = self._parakeet.transcribe(
+                        return self._parakeet.transcribe(
                             pcm_16k,
                             cancel_event=cancel_event,
                             on_chunk_progress=_on_pk_chunk,
                             gap_fallback=_pk_gap_fallback,
                         )
-                    elif self._should_use_faster_whisper():
-                        fw_pipe = self._get_faster_whisper_pipeline()
-                        words, segments = _transcribe_faster_whisper(
-                            fw_pipe,
-                            pcm_16k,
-                            lang=lang,
-                            duration_sec=duration_sec,
-                            initial_prompt=build_initial_prompt(podcast_title, episode_title, lang),
-                            cancel_event=cancel_event,
-                        )
-                    else:
+
+                    def _run_whisper() -> tuple[list[WordDto], list[SegmentDto]]:
+                        if self._should_use_faster_whisper():
+                            fw_pipe = self._get_faster_whisper_pipeline()
+                            return _transcribe_faster_whisper(
+                                fw_pipe,
+                                pcm_16k,
+                                lang=whisper_lang,
+                                duration_sec=duration_sec,
+                                initial_prompt=build_initial_prompt(podcast_title, episode_title, whisper_lang or "und"),
+                                cancel_event=cancel_event,
+                            )
                         use_dtw = not self._forced_aligner.is_available()
                         whisper = self._get_whisper_cpp(use_dtw=use_dtw)
 
@@ -1472,7 +1579,7 @@ class LocalMlBackend:
 
                         transcribe_kwargs: dict[str, object] = {
                             "token_timestamps": True,
-                            "language": lang,
+                            "language": whisper_lang or "auto",
                             "temperature_inc": 0.0,
                             "new_segment_callback": _on_new_segment,
                             "abort_callback": _abort_cb,
@@ -1480,14 +1587,35 @@ class LocalMlBackend:
                         try:
                             raw_segments = whisper.transcribe(pcm_16k, **transcribe_kwargs)
                         except TypeError:
-                            # Fallback if pywhispercpp version doesn't accept all kwargs
                             fallback_kwargs: dict[str, object] = {"token_timestamps": True}
                             if not self.whisper_model.name.endswith(".en.bin"):
                                 fallback_kwargs["language"] = lang
                             raw_segments = whisper.transcribe(pcm_16k, **fallback_kwargs)
                         if cancel_event is not None and cancel_event.is_set():
                             raise RuntimeError("Job cancelled")
-                        words, segments = _extract_whisper_words_and_segments(whisper, raw_segments)
+                        return _extract_whisper_words_and_segments(whisper, raw_segments)
+
+                    if use_nano:
+                        try:
+                            words, segments = _run_nano()
+                            actual_asr_model = self._nano.model_name
+                        except InterruptedError:
+                            raise
+                        except Exception:
+                            logger.warning(
+                                "Nano ASR failed for lang=%r; falling back to %s",
+                                lang,
+                                fallback_engine,
+                                exc_info=True,
+                            )
+                            words, segments = _run_alone(_run_whisper)
+                            actual_asr_model = self._whisper_engine_name()
+                    elif use_parakeet:
+                        words, segments = _run_alone(_run_parakeet)
+                        actual_asr_model = self._parakeet.model_name
+                    else:
+                        words, segments = _run_alone(_run_whisper)
+                        actual_asr_model = self._whisper_engine_name()
                 finally:
                     tr_done.set()
                     hb.join(timeout=1.0)
@@ -1503,7 +1631,14 @@ class LocalMlBackend:
                 )
 
                 word_scores: Optional[list[float]] = None
-                if words and segments and len(pcm_16k) > 0 and self._forced_aligner.is_available():
+                ran_nano = actual_asr_model == self._nano.model_name
+                if (
+                    words
+                    and segments
+                    and len(pcm_16k) > 0
+                    and not ran_nano  # keep Nano's own word timings
+                    and self._forced_aligner.is_available()
+                ):
                     on_progress(JobState.TRANSCRIBING, 61, f"Refining word timing ({len(words)} words)")
                     t_fa = time.monotonic()
                     word_scores = [-1.0] * len(words)
@@ -1532,6 +1667,7 @@ class LocalMlBackend:
                 if (
                     words
                     and len(pcm_16k) > 0
+                    and not ran_nano
                     and self._should_use_parakeet(lang)
                     and detect_accelerator() == "cuda"
                     and os.environ.get("HUSHCAST_PROFANITY_VERIFY", "0").strip() == "1"
@@ -1714,6 +1850,11 @@ class LocalMlBackend:
             elif diarize_future is not None:
                 diarize_future.result()
                 diarize_future = None
+            if self.keep_fingerprint and fp_future is not None:
+                try:
+                    self.last_fingerprint = fp_future.result()
+                except Exception:
+                    logger.warning("Episode fingerprint failed for %s", episode_id, exc_info=True)
         finally:
             if cpu_pool is not None:
                 cpu_pool.shutdown(wait=False, cancel_futures=True)
@@ -1736,6 +1877,14 @@ class LocalMlBackend:
 
             t_llm = time.monotonic()
             try:
+                # Only multi-engine mode knows the spoken language; elsewhere titles stay as they were.
+                chapter_language = lang if self._multi_engine_mode() else None
+                # The show and episode names let the title model name the host instead of "Speaker".
+                chapter_source = (
+                    ": ".join(t.strip() for t in (podcast_title, episode_title) if t and t.strip())
+                    if self._multi_engine_mode()
+                    else ""
+                )
                 summary, chapters = generate_chapters_and_summary(
                     segments=segments,
                     embeddings=emb_2d,
@@ -1744,6 +1893,8 @@ class LocalMlBackend:
                     audio_path=audio_path,
                     has_feed_chapters=bool(feed_chapters_url),
                     on_token=_on_llm_token,
+                    language=chapter_language,
+                    episode_title=chapter_source or None,
                 )
             finally:
                 llm_s = time.monotonic() - t_llm
@@ -1782,7 +1933,7 @@ class LocalMlBackend:
             adSegments=ad_segments,
             summary=summary,
             chapters=chapters,
-            whisperModel=self._parakeet.model_name if self._should_use_parakeet(lang) else self.whisper_model.name,
+            whisperModel=actual_asr_model,
             analysisDurationMs=elapsed_ms,
             workerAccelerator=detect_accelerator(),
             pipelineVersion=PIPELINE_VERSION,
@@ -1925,6 +2076,284 @@ class LocalMlBackend:
             summary=summary,
             chapters=chapters,
             whisperModel=existing_bundle.whisperModel or self.whisper_model.name,
+            analysisDurationMs=elapsed_ms,
+            workerAccelerator=detect_accelerator(),
+            pipelineVersion=PIPELINE_VERSION,
+        )
+        return bundle, emb_2d
+
+    def analyze_with_canonical_cache(
+        self,
+        *,
+        audio_path: Path,
+        file_sha256: str,
+        episode_id: str,
+        canonical_bundle_path: Path,
+        canonical_fp_path: Path,
+        on_progress: ProgressCallback,
+        language: Optional[str] = None,
+        cancel_event: Optional[threading.Event] = None,
+        episode_title: Optional[str] = None,
+        podcast_title: Optional[str] = None,
+        podcast_origin: Optional[str] = None,
+        min_coverage: float = 0.70,
+        join_margin_ms: int = 4000,
+    ) -> tuple[DesktopAnalysisBundle, np.ndarray]:
+        """Phase 3 DAI fast-path: aligns User B's audio against User A's stored canonical bundle + fingerprint.
+
+        Falls back to full `analyze_with_embeddings` whenever coverage < min_coverage, most of the file would
+        need re-reading, the saved transcript came from another engine or version, or alignment fails.
+        Re-transcribes every unmatched gap and small edit with that same engine, plus a 4s join margin on
+        both sides, keeps the shifted chapters, and runs speakers and `ad_tagger.onnx` over the whole
+        stitched episode.
+        """
+        from .canonical_stitch import reread_ranges, shift_chapters_for_runs, stitch_episode_transcript
+        from .asr_nano import _group_words_to_segments
+        from concurrent.futures import ThreadPoolExecutor
+        from .fingerprint import DAI_MAX_EDITS, EpisodeFingerprint, align_same_episode_dai
+        import numpy as np
+
+        t0 = time.monotonic()
+
+        def _fallback(reason: str, coverage: float = 0.0):
+            self._last_dai_stats = {
+                "used": False,
+                "coverage": round(coverage, 4),
+                "fallbackReason": reason,
+                "mlSec": round(time.monotonic() - t0, 3),
+            }
+            logger.info("DAI canonical fallback: %s", self._last_dai_stats)
+            return self.analyze_with_embeddings(
+                audio_path=audio_path,
+                file_sha256=file_sha256,
+                episode_id=episode_id,
+                feed_transcript_raw=None,
+                feed_transcript_mime="",
+                on_progress=on_progress,
+                language=language,
+                cancel_event=cancel_event,
+                episode_title=episode_title,
+                podcast_title=podcast_title,
+                podcast_origin=podcast_origin,
+            )
+
+        marks: dict[str, float] = {}
+        t_step = t0
+
+        def _mark(step: str) -> None:
+            nonlocal t_step
+            now = time.monotonic()
+            marks[step] = round(now - t_step, 2)
+            t_step = now
+
+        def _reraise_if_cancelled(exc: Exception) -> None:
+            if (cancel_event is not None and cancel_event.is_set()) or "cancelled" in str(exc).lower():
+                raise exc
+
+        multi_engine = self._multi_engine_mode()
+        lang = _normalize_whisper_language(language)
+        if not multi_engine and not self._should_use_parakeet(lang):
+            logger.info("DAI canonical fast-path skipped for non-Parakeet language %r; falling back", lang)
+            return _fallback("unsupported_language")
+
+        cpu_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="hc-dai")
+        try:
+            try:
+                canon_bundle = DesktopAnalysisBundle.model_validate_json(
+                    canonical_bundle_path.read_text(encoding="utf-8")
+                )
+                canon_fp = EpisodeFingerprint.from_bytes(
+                    canonical_fp_path.read_bytes(),
+                    file_sha256=canon_bundle.fileSha256,
+                    podcast_key=normalize_podcast_key(podcast_origin, podcast_title),
+                    episode_id=canon_bundle.episodeId,
+                )
+                if canon_bundle.pipelineVersion != PIPELINE_VERSION:
+                    return _fallback("version_mismatch")
+                on_progress(JobState.DOWNLOADING, 15, "Decoding audio for DAI alignment")
+
+                def _frames():
+                    mid, side = decode_audio_24k_mid_side(audio_path)
+                    return extract_audio_frames(mid, sr=24000, side_pcm=side) if len(mid) > 0 else None
+
+                frames_future = cpu_pool.submit(_frames)  # overlaps the 16 kHz decode
+                pcm_16k, duration_sec = decode_audio_16k_mono(audio_path)
+                _mark("decode")
+
+                alignment = align_same_episode_dai(pcm_16k, canon_fp)
+                _mark("match")
+            except Exception as exc:
+                _reraise_if_cancelled(exc)
+                logger.warning("DAI canonical alignment unavailable; falling back to full pipeline", exc_info=True)
+                return _fallback("alignment_error")
+
+            if alignment.coverage_ratio < min_coverage or not alignment.matched_runs:
+                logger.info(
+                    "DAI alignment coverage %.2f < %.2f (%d runs); falling back to full pipeline",
+                    alignment.coverage_ratio,
+                    min_coverage,
+                    len(alignment.matched_runs),
+                )
+                return _fallback("low_coverage", coverage=alignment.coverage_ratio)
+            if len(alignment.edited_ranges) > DAI_MAX_EDITS:
+                return _fallback("different_version", coverage=alignment.coverage_ratio)
+            reread_ms = sum(hi - lo for lo, hi in reread_ranges(alignment, join_margin_ms))
+            if multi_engine and reread_ms > 0.5 * alignment.query_duration_ms:
+                return _fallback("too_much_to_reread", coverage=alignment.coverage_ratio)
+
+            # Never join/stitch transcripts produced by different ASR engines.
+            if multi_engine:
+                _primary, _backup, lang = self._select_engine_by_listening(pcm_16k, language)
+                if not lang:
+                    return _fallback("unknown_language", coverage=alignment.coverage_ratio)
+            use_nano = self._should_use_nano(lang)
+            if not use_nano and not self._should_use_parakeet(lang):
+                return _fallback("unsupported_language", coverage=alignment.coverage_ratio)
+            current_model = self._active_asr_model_name(lang)
+            canon_model = str(canon_bundle.whisperModel or "")
+            if canon_model and current_model and canon_model != current_model:
+                logger.info(
+                    "DAI engine mismatch (canonical=%r vs current=%r); falling back to full pipeline",
+                    canon_model,
+                    current_model,
+                )
+                return _fallback("engine_mismatch", coverage=alignment.coverage_ratio)
+            _mark("language")
+
+            on_progress(
+                JobState.TRANSCRIBING,
+                40,
+                f"Matched {alignment.coverage_ratio * 100:.0f}% • Re-transcribing {len(alignment.unmatched_gaps)} gap(s)",
+            )
+
+            def _transcribe_slice(start_ms: int, end_ms: int) -> list[WordDto]:
+                lo = max(0, int(start_ms * 16))
+                hi = min(len(pcm_16k), int(end_ms * 16))
+                if hi - lo < 1600:
+                    return []
+                slice_pcm = pcm_16k[lo:hi]
+                base_s = start_ms / 1000.0
+                if use_nano:
+                    w_list, _segs = self._nano.transcribe(slice_pcm, language=lang, cancel_event=cancel_event)
+                    return [
+                        WordDto(start=round(w.start + base_s, 3), end=round(w.end + base_s, 3), text=w.text)
+                        for w in w_list
+                    ]
+                w_list, seg_list = self._parakeet.transcribe(
+                    slice_pcm,
+                    cancel_event=cancel_event,
+                )
+                if w_list and self._forced_aligner.is_available():
+                    try:
+                        self._forced_aligner.align_words(
+                            slice_pcm,
+                            seg_list,
+                            w_list,
+                            cancel_event=cancel_event,
+                        )
+                    except Exception as exc:
+                        if (cancel_event is not None and cancel_event.is_set()) or "cancelled" in str(exc).lower():
+                            raise
+                        logger.warning(
+                            "Forced alignment failed on DAI gap slice [%dms, %dms]",
+                            start_ms,
+                            end_ms,
+                            exc_info=True,
+                        )
+                return [
+                    WordDto(start=round(w.start + base_s, 3), end=round(w.end + base_s, 3), text=w.text)
+                    for w in w_list
+                ]
+
+            try:
+                words, segments, _merged_ranges = stitch_episode_transcript(
+                    canon_bundle.wordIndexBlob.words,
+                    alignment,
+                    _transcribe_slice,
+                    margin_ms=join_margin_ms,
+                    segment_fn=_group_words_to_segments if use_nano else None,
+                )
+                if multi_engine and not use_nano and detect_accelerator() == "cuda":
+                    self._parakeet.release()
+                _mark("speech")
+
+                # Speakers: fbanks on the CPU while the GPU embeds, as in the full pipeline.
+                speaker_embedder = self._get_speaker_embedder() if segments and len(pcm_16k) > 0 else None
+                fbank_future = (
+                    cpu_pool.submit(prepare_diarization_fbanks, pcm_16k, segments)
+                    if speaker_embedder is not None
+                    else None
+                )
+
+                # Run ad_tagger.onnx over the WHOLE stitched episode (episode-wide audio levels & length context)
+                on_progress(JobState.EMBEDDING, 72, "Embedding stitched segments")
+                texts = [s.text for s in segments]
+                if texts:
+                    emb_2d = self._embed_segments(texts, cancel_event=cancel_event)
+                    emb = emb_2d[None, :, :]
+                    _mark("embed")
+                    try:
+                        if fbank_future is not None:
+                            finish_diarization(segments, fbank_future.result(), speaker_embedder)
+                        else:
+                            assign_speakers(pcm_16k, segments)
+                    except Exception:
+                        logger.warning("Neural speaker diarization failed on stitched episode", exc_info=True)
+                        try:
+                            assign_speakers(pcm_16k, segments)
+                        except Exception:
+                            logger.warning("Speaker assignment skipped on stitched episode", exc_info=True)
+                    _mark("speakers")
+                    on_progress(JobState.TAGGING, 86, "Detecting ads across stitched episode")
+                    frames = frames_future.result()
+                    feats = compute_segment_features(frames, segments, duration_sec=duration_sec)[None, :, :]
+                    sess = self._get_ort_session()
+                    probs = sess.run(None, {"emb": emb, "feats": feats})[0][0]
+                    ad_segments = decode_ad_segments(probs, segments)
+                    ad_segments = postprocess_ad_segments(
+                        ad_segments,
+                        words=words,
+                        duration_s=duration_sec,
+                        frames=frames,
+                    )
+                else:
+                    emb_2d = np.zeros((0, 1024), dtype=np.float32)
+                    ad_segments = []
+                _mark("ads")
+
+                duration_ms = int(round(duration_sec * 1000.0))
+                shifted_chapters = shift_chapters_for_runs(
+                    canon_bundle.chapters,
+                    alignment.matched_runs,
+                    duration_ms,
+                )
+            except Exception as exc:
+                _reraise_if_cancelled(exc)
+                logger.warning("DAI canonical stitching failed; falling back to full pipeline", exc_info=True)
+                return _fallback("stitch_error", coverage=alignment.coverage_ratio)
+        finally:
+            cpu_pool.shutdown(wait=False, cancel_futures=True)
+
+        elapsed_s = time.monotonic() - t0
+        elapsed_ms = int(elapsed_s * 1000)
+        self._last_dai_stats = {
+            "used": True,
+            "coverage": round(alignment.coverage_ratio, 4),
+            "fallbackReason": None,
+            "mlSec": round(elapsed_s, 3),
+            "rereadSec": round(reread_ms / 1000.0, 1),
+            "stepSec": marks,
+        }
+        logger.info("DAI canonical complete: %s", self._last_dai_stats)
+        bundle = DesktopAnalysisBundle(
+            fileSha256=file_sha256,
+            episodeId=episode_id,
+            durationSec=duration_sec,
+            wordIndexBlob=WordIndexBlobDto(words=words, segments=segments),
+            adSegments=ad_segments,
+            summary=canon_bundle.summary,
+            chapters=shifted_chapters,
+            whisperModel=canon_bundle.whisperModel or self.whisper_model.name,
             analysisDurationMs=elapsed_ms,
             workerAccelerator=detect_accelerator(),
             pipelineVersion=PIPELINE_VERSION,

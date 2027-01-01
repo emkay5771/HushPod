@@ -9,7 +9,6 @@
     <string name="filter_step_preparing_download">Download wird vorbereitet</string>
     <string name="filter_step_downloading">Audio wird geladen</string>
     <string name="filter_step_finishing_download">Download wird abgeschlossen</string>
-    <string name="filter_step_checking">Audio wird geprüft</string>
     <string name="filter_step_preparing">Audio wird vorbereitet</string>
     <string name="filter_step_reading_audio">Audio wird eingelesen</string>
     <string name="filter_step_listening">Bereit machen zum Zuhören</string>
@@ -146,7 +145,7 @@
     <string name="filter_files_update">Aktualisieren (WLAN)</string>
     <string name="filter_files_check">Dateien prüfen</string>
     <string name="filter_files_delete">Dateien löschen</string>
-    <string name="filter_wait_desc">Wartet, bis der nächste Abschnitt gefiltert ist.</string>
+    <string name="filter_wait_desc">Episoden starten, sobald sie gefiltert sind. Wenn „Werbung überspringen“ an ist, heißt das: die ganze Episode.</string>
     <string name="podcast_speed_desc">Für diesen Podcast ein anderes Tempo verwenden</string>
     <string name="podcast_speed_default">Wie bei allen (%1$s)</string>
     <string name="podcast_mute_desc">Lege fest, ob in diesem Podcast Wörter stummgeschaltet werden</string>

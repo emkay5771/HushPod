@@ -158,6 +158,7 @@ test("says why an episode couldn't be filtered", async () => {
   await quota.scans.start(episode);
   await until(() => quota.done.length);
   assert.match(scanProblem(quota.done[0]), /enough hours/);
+  assert.match(scanProblem({ status: 429, code: "TOO_MANY_UNPAID_JOBS" }), /tomorrow/);
   const refused = cloud();
   refused.submitJob = async () => {
     throw Object.assign(new Error("429"), { status: 429, code: "TOO_MANY_CONCURRENT_JOBS" });

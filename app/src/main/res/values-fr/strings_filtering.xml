@@ -9,7 +9,6 @@
     <string name="filter_step_preparing_download">Préparation du téléchargement</string>
     <string name="filter_step_downloading">Téléchargement de l\'audio</string>
     <string name="filter_step_finishing_download">Fin du téléchargement</string>
-    <string name="filter_step_checking">Vérification de l\'audio</string>
     <string name="filter_step_preparing">Préparation de l\'audio</string>
     <string name="filter_step_reading_audio">Lecture de l\'audio</string>
     <string name="filter_step_listening">Préparation de l\'écoute</string>
@@ -148,7 +147,7 @@
     <string name="filter_files_update">Mettre à jour (Wi-Fi)</string>
     <string name="filter_files_check">Vérifier les fichiers</string>
     <string name="filter_files_delete">Supprimer les fichiers</string>
-    <string name="filter_wait_desc">Attend que le passage à venir soit filtré.</string>
+    <string name="filter_wait_desc">Les épisodes démarrent une fois filtrés. Si le saut des pubs est activé, cela veut dire l\'épisode entier.</string>
     <string name="podcast_speed_desc">Utiliser une autre vitesse pour ce podcast</string>
     <string name="podcast_speed_default">Comme les autres (%1$s)</string>
     <string name="podcast_mute_desc">Choisissez si des mots sont coupés dans ce podcast</string>

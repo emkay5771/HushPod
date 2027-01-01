@@ -9,7 +9,6 @@
     <string name="filter_step_preparing_download">Preparazione del download</string>
     <string name="filter_step_downloading">Download dell\'audio</string>
     <string name="filter_step_finishing_download">Completamento del download</string>
-    <string name="filter_step_checking">Controllo dell\'audio</string>
     <string name="filter_step_preparing">Preparazione dell\'audio</string>
     <string name="filter_step_reading_audio">Lettura dell\'audio</string>
     <string name="filter_step_listening">Preparazione all\'ascolto</string>
@@ -148,7 +147,7 @@
     <string name="filter_files_update">Aggiorna (Wi-Fi)</string>
     <string name="filter_files_check">Controlla i file</string>
     <string name="filter_files_delete">Elimina i file</string>
-    <string name="filter_wait_desc">Aspetta che la parte che stai per ascoltare sia filtrata.</string>
+    <string name="filter_wait_desc">Gli episodi partono quando sono filtrati. Se il salto della pubblicità è attivo, vuol dire l\'intero episodio.</string>
     <string name="podcast_speed_desc">Usa un\'altra velocità per questo podcast</string>
     <string name="podcast_speed_default">Come gli altri (%1$s)</string>
     <string name="podcast_mute_desc">Scegli se silenziare le parole in questo podcast</string>

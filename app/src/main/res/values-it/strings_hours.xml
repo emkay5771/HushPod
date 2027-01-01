@@ -2,7 +2,7 @@
 <resources>
     <string name="hours_none_left">Ore finite</string>
     <string name="hours_top_up">Ricarica</string>
-    <string name="hours_top_up_subtitle">Le ore ricaricate non scadono finché l\'account è attivo.</string>
+    <string name="hours_top_up_subtitle">Le ore ricaricate non scadono, anche se annulli il tuo piano.</string>
     <string name="hours_out_card">Puoi comunque filtrare su questo telefono.</string>
     <string name="hours_out_title">Hai finito le ore cloud</string>
     <string name="hours_out_title_short">Ore cloud insufficienti</string>
@@ -13,7 +13,7 @@
     <string name="hours_out_phone">Usa questo telefono per ora</string>
     <string name="hours_out_phone_desc">È gratis, ma più lento, e consuma un po\' di batteria. HushPod tornerà al cloud quando avrai di nuovo ore.</string>
     <string name="hours_out_phone_desc_files">È gratis, ma più lento. Prima HushPod scarica una sola volta i file per il filtro tramite Wi-Fi (circa 520 MB).</string>
-    <string name="hours_out_top_up_desc">Aggiungi 10 ore. Non scadono finché l\'account è attivo.</string>
+    <string name="hours_out_top_up_desc">Aggiungi 10 ore. Non scadono, anche se annulli il tuo piano.</string>
     <string name="hours_out_error">Ore cloud insufficienti</string>
     <string name="hours_out_note_phone">Filtro su questo telefono. Ore cloud insufficienti.</string>
     <string name="hours_out_notice_phone">Scaricato. Le ore cloud non bastavano, quindi lo sta filtrando questo telefono.</string>

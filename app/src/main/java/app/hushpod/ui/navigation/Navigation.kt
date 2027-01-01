@@ -23,12 +23,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import app.hushpod.R
 import app.hushpod.api.db.model.PodcastEpisodeModel
 import app.hushpod.ui.DetailPaneKey
 import app.hushpod.ui.local.AddFolderRoute
@@ -427,7 +429,7 @@ fun Navigation(
 
 
                 else -> NavEntry(Unknown) {
-                    Text("Unknown route")
+                    Text(stringResource(R.string.library_text_unknown_page))
                 }
             }
         }

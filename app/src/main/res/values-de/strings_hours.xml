@@ -2,7 +2,7 @@
 <resources>
     <string name="hours_none_left">Keine Stunden</string>
     <string name="hours_top_up">Aufladen</string>
-    <string name="hours_top_up_subtitle">Zusatzstunden verfallen nicht, solange dein Konto aktiv ist.</string>
+    <string name="hours_top_up_subtitle">Zusatzstunden verfallen nicht, auch wenn du dein Abo kündigst.</string>
     <string name="hours_out_card">Du kannst weiterhin auf diesem Handy filtern.</string>
     <string name="hours_out_title">Deine Cloud-Stunden sind aufgebraucht</string>
     <string name="hours_out_title_short">Nicht genug Cloud-Stunden</string>
@@ -13,7 +13,7 @@
     <string name="hours_out_phone">Vorerst dieses Handy nutzen</string>
     <string name="hours_out_phone_desc">Das ist kostenlos, dauert aber länger und braucht etwas Akku. Sobald du wieder Stunden hast, nutzt HushPod wieder die Cloud.</string>
     <string name="hours_out_phone_desc_files">Das ist kostenlos, dauert aber länger. HushPod lädt zuerst einmalig die Filterdateien über WLAN (etwa 520 MB).</string>
-    <string name="hours_out_top_up_desc">10 Stunden hinzufügen. Sie verfallen nicht, solange dein Konto aktiv ist.</string>
+    <string name="hours_out_top_up_desc">10 Stunden hinzufügen. Sie verfallen nicht, auch wenn du dein Abo kündigst.</string>
     <string name="hours_out_error">Nicht genug Cloud-Stunden</string>
     <string name="hours_out_note_phone">Dieses Handy filtert. Nicht genug Cloud-Stunden übrig.</string>
     <string name="hours_out_notice_phone">Heruntergeladen. Die Cloud-Stunden haben nicht gereicht, deshalb filtert dieses Handy.</string>

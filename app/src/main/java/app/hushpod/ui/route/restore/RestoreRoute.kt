@@ -212,7 +212,7 @@ fun RestoreRoute() {
                             title = { stringResource(R.string.route_restore_invalid_backup_file) }
                         ) {
                             Text(
-                                text = state.reason,
+                                text = stringResource(R.string.error_restore),
                                 textAlign = TextAlign.Center
                             )
 

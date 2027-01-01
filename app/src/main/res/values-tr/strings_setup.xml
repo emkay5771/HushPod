@@ -143,7 +143,7 @@
     <string name="privacy_cloud_delete">Bulut hesabını sil</string>
     <string name="privacy_cloud_delete_body">HushPod Cloud\'dan anonim hesabınızı ve kullanımınızı silmesini isteyin</string>
     <string name="privacy_cloud_delete_title">Bulut hesabınız silinsin mi?</string>
-    <string name="privacy_cloud_delete_text">Bu işlem, HushPod Cloud\'dan anonim hesabınızı ve kullanım geçmişini silmesini ister. Bu telefondaki podcast\'leriniz, indirmeleriniz ve ayarlarınız kalır. Google Play\'den abone olduysanız aboneliği orada da iptal edin. Diğer planlar hemen sona erer.</string>
+    <string name="privacy_cloud_delete_text">Bu işlem, HushPod Cloud\'dan anonim hesabınızı ve kullanım geçmişini silmesini ister. Bu telefondaki podcast\'leriniz, indirmeleriniz ve ayarlarınız kalır. Google Play\'den abone olduysanız aboneliği orada da iptal edin. Diğer planlar hemen sona erer. Kullanmadığınız saatler de silinir.</string>
     <string name="privacy_cloud_delete_confirm">Sil</string>
     <string name="privacy_cloud_deleting">Siliniyor…</string>
     <string name="privacy_cloud_deleted">Bulut hesabı silindi.</string>

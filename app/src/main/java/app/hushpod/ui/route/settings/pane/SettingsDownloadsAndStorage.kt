@@ -183,11 +183,11 @@ fun SettingsDownloadsAndStoragePane(
                         icon = {
                             Icon(
                                 Icons.Rounded.FileDownload,
-                                "Auto-download queued episodes"
+                                stringResource(R.string.settings_text_downloads_auto)
                             )
                         },
-                        label = "Auto-download queued episodes",
-                        description = "Download episodes when you add them to Up Next, and the playing and next episode on a station or playlist",
+                        label = stringResource(R.string.settings_text_downloads_auto),
+                        description = stringResource(R.string.settings_text_downloads_auto_desc),
 
                         index = pos.index,
                         count = pos.count
@@ -274,9 +274,9 @@ fun SettingsDownloadsAndStoragePane(
                     if(showConfirm.value) {
                         androidx.compose.material3.AlertDialog(
                             onDismissRequest = { showConfirm.value = false },
-                            title = { Text("Clean up all downloads?") },
+                            title = { Text(stringResource(R.string.settings_text_downloads_clean_title)) },
                             text = {
-                                Text("This will delete all downloaded episode audio files (${app.hushpod.ui.formatFileSize(totalSize.value)}) from your device.")
+                                Text(stringResource(R.string.settings_text_downloads_clean_body, app.hushpod.ui.formatFileSize(totalSize.value)))
                             },
                             confirmButton = {
                                 androidx.compose.material3.TextButton(
@@ -295,12 +295,12 @@ fun SettingsDownloadsAndStoragePane(
                                         }
                                     }
                                 ) {
-                                    Text("Delete all")
+                                    Text(stringResource(R.string.settings_text_downloads_clean_action))
                                 }
                             },
                             dismissButton = {
                                 androidx.compose.material3.TextButton(onClick = { showConfirm.value = false }) {
-                                    Text("Cancel")
+                                    Text(stringResource(R.string.common_action_cancel))
                                 }
                             }
                         )
@@ -310,14 +310,14 @@ fun SettingsDownloadsAndStoragePane(
                         icon = {
                             Icon(
                                 Icons.Rounded.CleaningServices,
-                                "Clean up downloaded episodes"
+                                stringResource(R.string.settings_text_downloads_clean)
                             )
                         },
-                        label = "Clean up downloaded episodes",
+                        label = stringResource(R.string.settings_text_downloads_clean),
                         description = if(totalSize.value > 0L)
-                            "${app.hushpod.ui.formatFileSize(totalSize.value)} currently used"
+                            stringResource(R.string.settings_text_downloads_used, app.hushpod.ui.formatFileSize(totalSize.value))
                         else
-                            "No downloaded episodes",
+                            stringResource(R.string.settings_text_downloads_none),
                         enabled = totalSize.value > 0L,
                         index = pos.index,
                         count = pos.count,

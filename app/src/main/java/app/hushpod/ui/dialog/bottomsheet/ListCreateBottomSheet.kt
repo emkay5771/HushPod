@@ -57,6 +57,8 @@ import app.hushpod.ui.helper.LocalSettingsRepository
 import app.hushpod.ui.scanner.CustomStationColorDialog
 import app.hushpod.ui.scanner.ScannerIconPickerSheet
 import app.hushpod.ui.scanner.ScannerIcons
+import app.hushpod.ui.scanner.pickable
+import app.hushpod.ui.scanner.stationColorName
 import app.hushpod.ui.theme.Typography
 import app.hushpod.ui.vm.list.ListCreateBottomSheetState
 import app.hushpod.ui.vm.list.ListCreateBottomSheetViewModel
@@ -173,7 +175,7 @@ fun ListCreateBottomSheet(
 
                     is ListCreateBottomSheetState.Error -> {
                         ErrorLayout {
-                            Text(state.reason)
+                            Text(stringResource(R.string.error_playlist_save))
                         }
                     }
                 }
@@ -245,7 +247,7 @@ internal fun PlaylistAppearanceAndScannerControls(
                         ) {
                             Icon(
                                 imageVector = ScannerIcons.resolve(iconId),
-                                contentDescription = "Pick playlist icon",
+                                contentDescription = stringResource(R.string.player_text_playlist_pick_icon),
                                 tint = palette.accent,
                                 modifier = Modifier.size(24.dp)
                             )
@@ -264,7 +266,7 @@ internal fun PlaylistAppearanceAndScannerControls(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .clickable { onSelectColor(preset.accentHex) },
+                                .pickable(selected, stringResource(stationColorName(preset.accentHex))) { onSelectColor(preset.accentHex) },
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
@@ -315,9 +317,9 @@ internal fun PlaylistAppearanceAndScannerControls(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Show on Scanner", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.player_text_playlist_on_scanner), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        text = "Include this playlist as a channel on the Scanner dial & Android Auto",
+                        text = stringResource(R.string.player_text_playlist_on_scanner_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -341,9 +343,9 @@ internal fun PlaylistAppearanceAndScannerControls(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Remove played episodes", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.player_text_playlist_remove_played), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        text = "Automatically remove episodes from this playlist once finished",
+                        text = stringResource(R.string.player_text_playlist_remove_played_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

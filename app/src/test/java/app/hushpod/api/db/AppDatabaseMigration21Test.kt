@@ -55,17 +55,17 @@ class AppDatabaseMigration21Test {
         assertEquals(20, MIGRATION_20_21.startVersion)
         assertEquals(21, MIGRATION_20_21.endVersion)
         assertTrue(ALL_MIGRATIONS.contains(MIGRATION_20_21))
-        // A contiguous chain 1 -> 27, so every older install can upgrade in place.
+        // A contiguous chain 1 -> 28, so every older install can upgrade in place.
         ALL_MIGRATIONS.toList().zipWithNext().forEach { (a, b) -> assertEquals(a.endVersion, b.startVersion) }
         assertEquals(1, ALL_MIGRATIONS.first().startVersion)
-        assertEquals(27, ALL_MIGRATIONS.last().endVersion)
-        assertEquals(27, MAX_APP_DB_VERSION)
+        assertEquals(28, ALL_MIGRATIONS.last().endVersion)
+        assertEquals(28, MAX_APP_DB_VERSION)
     }
 
     @Test
-    fun `latest exported schema is version 27`() {
+    fun `latest exported schema is version 28`() {
         val latest = schemaDir().listFiles()!!.mapNotNull { it.nameWithoutExtension.toIntOrNull() }.max()
-        assertEquals(27, latest)
+        assertEquals(28, latest)
     }
 
     @Test
@@ -160,5 +160,21 @@ class AppDatabaseMigration21Test {
             assertTrue(field["notNull"]!!.jsonPrimitive.boolean)
         }
         assertEquals("''", added.getValue("startedBy").second)
+    }
+
+    @Test
+    fun `migration 27 to 28 adds exactly playing unfiltered episodes, off for every station`() {
+        val executed = mutableListOf<String>()
+        MIGRATION_27_28.migrate(recordingDb(executed))
+        val added = executed.map {
+            Regex("ALTER TABLE `station` ADD COLUMN `(\\w+)` INTEGER NOT NULL DEFAULT 0").matchEntire(it.trim())!!.groupValues[1]
+        }.toSet()
+        val before = fields(27, "station")
+        val after = fields(28, "station")
+        assertEquals(after.keys - before.keys, added)
+        for (column in added) {
+            assertEquals("0", after.getValue(column)["defaultValue"]!!.jsonPrimitive.content)
+            assertTrue(after.getValue(column)["notNull"]!!.jsonPrimitive.boolean)
+        }
     }
 }

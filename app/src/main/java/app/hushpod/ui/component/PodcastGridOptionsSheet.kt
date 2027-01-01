@@ -23,9 +23,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.hushpod.R
 import app.hushpod.SubscriptionsBadgeMode
 import app.hushpod.SubscriptionsLayout
 import app.hushpod.SubscriptionsSort
@@ -57,15 +59,15 @@ fun PodcastGridOptionsSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            Text("Podcast options", style = Typography.titleLargeEmphasized, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.library_text_podcast_options), style = Typography.titleLargeEmphasized, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(16.dp))
 
-            Text("Layout", style = Typography.labelLarge, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.settings_layout), style = Typography.labelLarge, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(8.dp))
             val layoutOptions = listOf(
-                SubscriptionsLayout.LARGE_GRID to "Large grid",
-                SubscriptionsLayout.SMALL_GRID to "Small grid",
-                SubscriptionsLayout.LIST to "List"
+                SubscriptionsLayout.LARGE_GRID to stringResource(R.string.library_text_grid_large),
+                SubscriptionsLayout.SMALL_GRID to stringResource(R.string.library_text_grid_small),
+                SubscriptionsLayout.LIST to stringResource(R.string.library_text_grid_list)
             )
             app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
                 options = layoutOptions,
@@ -76,12 +78,12 @@ fun PodcastGridOptionsSheet(
             }
 
             Spacer(Modifier.height(16.dp))
-            Text("Sort by", style = Typography.labelLarge, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.library_text_grid_sort_by), style = Typography.labelLarge, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(8.dp))
             val sortOptions = listOf(
-                SubscriptionsSort.RECENTLY_ADDED to "New episodes",
+                SubscriptionsSort.RECENTLY_ADDED to stringResource(R.string.route_new_episodes),
                 SubscriptionsSort.A_Z to "A–Z",
-                SubscriptionsSort.CUSTOM to "Custom"
+                SubscriptionsSort.CUSTOM to stringResource(R.string.look_color_custom)
             )
             app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
                 options = sortOptions,
@@ -92,12 +94,12 @@ fun PodcastGridOptionsSheet(
             }
 
             Spacer(Modifier.height(16.dp))
-            Text("Badges", style = Typography.labelLarge, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.library_text_grid_badges), style = Typography.labelLarge, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(8.dp))
             val badgeOptions = listOf(
-                SubscriptionsBadgeMode.UNPLAYED_COUNT to "Count",
-                SubscriptionsBadgeMode.LATEST_ONLY to "Dot",
-                SubscriptionsBadgeMode.OFF to "Off"
+                SubscriptionsBadgeMode.UNPLAYED_COUNT to stringResource(R.string.library_text_grid_badge_count),
+                SubscriptionsBadgeMode.LATEST_ONLY to stringResource(R.string.library_text_grid_badge_dot),
+                SubscriptionsBadgeMode.OFF to stringResource(R.string.station_editor_off)
             )
             app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
                 options = badgeOptions,
@@ -115,7 +117,7 @@ fun PodcastGridOptionsSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Reorder by dragging", style = Typography.bodyLarge)
+                    Text(stringResource(R.string.library_text_grid_reorder), style = Typography.bodyLarge)
                     Switch(
                         checked = reorderMode,
                         onCheckedChange = { checked ->
@@ -136,7 +138,7 @@ fun PodcastGridOptionsSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Show titles in grid", style = Typography.bodyLarge)
+                    Text(stringResource(R.string.library_text_grid_show_titles), style = Typography.bodyLarge)
                     Switch(
                         checked = showGridTitles,
                         onCheckedChange = { checked ->
@@ -161,7 +163,7 @@ fun PodcastGridOptionsSheet(
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
-                Text("New folder")
+                Text(stringResource(R.string.library_text_folder_new))
             }
             if (hasFolders) {
                 Spacer(Modifier.height(8.dp))
@@ -172,7 +174,7 @@ fun PodcastGridOptionsSheet(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Organize folders")
+                    Text(stringResource(R.string.library_text_folder_organize))
                 }
             }
             }

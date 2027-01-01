@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -247,7 +248,11 @@ fun PodcastPreviewView(
                                                         color = MaterialTheme.colorScheme.secondaryContainer
                                                     ) {
                                                         Text(
-                                                            text = "${loadedEpisodes.size} ${stringResource(R.string.common_episodes).lowercase()}",
+                                                            text = pluralStringResource(
+                                                                R.plurals.car_station_episodes,
+                                                                loadedEpisodes.size,
+                                                                loadedEpisodes.size
+                                                            ),
                                                             style = Typography.labelMedium,
                                                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
@@ -386,7 +391,7 @@ fun PodcastPreviewView(
                                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
                                                 Text(
-                                                    text = epState.reason,
+                                                    text = stringResource(R.string.error_load),
                                                     style = Typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -534,7 +539,7 @@ fun PodcastPreviewView(
 
                     is PodcastPreviewState.Error -> {
                         ErrorLayout {
-                            Text(state.reason)
+                            Text(stringResource(R.string.error_load), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
                     }
                 }

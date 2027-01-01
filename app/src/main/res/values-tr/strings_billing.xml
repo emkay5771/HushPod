@@ -4,7 +4,7 @@
     <string name="billing_cloud_subtitle">Bilgisayarınızda dinleyin, podcast bölümlerini telefonunuzun pilini harcamadan hızla filtreletin, istediğiniz simgeyi, temayı veya sesi seçin.</string>
     <string name="billing_selected">Seçili</string>
     <string name="billing_current_badge">Mevcut</string>
-    <string name="billing_grace_suffix"> (Ek süre)</string>
+    <string name="billing_grace_suffix"> (ödeme başarısız)</string>
     <string name="billing_stale_suffix"> (Son bilinen)</string>
     <string name="billing_hours_left">%1$s kaldı</string>
     <string name="billing_quota_exhausted">Tüm bulut saatlerinizi kullandınız.</string>
@@ -25,14 +25,14 @@
     <string name="billing_manage_subscription">Aboneliği yönet</string>
     <string name="billing_privacy_policy">Gizlilik Politikası</string>
     <string name="billing_terms_of_service">Kullanım Koşulları</string>
-    <string name="billing_auto_renew_disclosure">Abonelikler, Google Play Abonelikler bölümünden yenileme tarihinden en az 24 saat önce iptal edilmedikçe her ay otomatik yenilenir. Hesabınız aktif olduğu sürece ek paket saatlerinin süresi dolmaz.</string>
+    <string name="billing_auto_renew_disclosure">Abonelikler, iptal edene kadar her ay yenilenir. Google Play aboneliklerinizden istediğiniz zaman iptal edebilirsiniz. Planınızı iptal etseniz bile ek saatlerin süresi dolmaz.</string>
     <string name="billing_no_activity">Satın alma açılamadı. Yeniden deneyin.</string>
     <string name="billing_active">HushPod Cloud aktif!</string>
     <string name="billing_pending_external">Tarayıcınızda tamamlayın, ardından buraya dönün.</string>
     <string name="billing_cancelled">Satın alma iptal edildi.</string>
     <string name="billing_restored">%1$s geri yüklendi (%2$s kaldı).</string>
     <string name="billing_no_active_sub">Aktif bulut aboneliği bulunamadı.</string>
-    <string name="billing_restore_failed">Geri yükleme başarısız</string>
+    <string name="billing_restore_failed">Satın almalarınız geri yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin.</string>
     <string name="privacy_cloud_web_delete">Hesabınızı web\'den silin</string>
     <string name="privacy_cloud_web_delete_body">hushpod.app/delete-account için tek kullanımlık kod alın</string>
     <string name="privacy_cloud_web_delete_title">Silme kodunuz</string>
@@ -46,7 +46,7 @@
     <string name="hushcast_reprocess_cloud_title">HushPod Cloud\'da yeniden filtrelensin mi?</string>
     <string name="hushcast_reprocess_cloud_body">Bölüm yeniden filtrelenir ve bulut saati harcanır.</string>
     <string name="hushcast_reprocess_cloud_confirm">Yeniden filtrele</string>
-    <string name="billing_auto_renew_disclosure_web">Abonelikler, iptal edene kadar her ay yenilenir. Aboneliği yönet ile istediğiniz zaman iptal edebilirsiniz. Ek saatler hesabınız aktif olduğu sürece sona ermez.</string>
+    <string name="billing_auto_renew_disclosure_web">Abonelikler, iptal edene kadar her ay yenilenir. Aboneliği yönet ile istediğiniz zaman iptal edebilirsiniz. Planınızı iptal etseniz bile ek saatlerin süresi dolmaz.</string>
     <string name="billing_section_monthly">Aylık planlar</string>
     <string name="billing_section_topup">Ek saatler</string>
     <string name="billing_section_free">Veya kendiniz çalıştırın</string>
@@ -104,7 +104,10 @@
     <string name="billing_member_explore_subtitle">Bilgisayarda dinleme, hızlı filtreleme, temalar ve sesler</string>
     <string name="billing_member_explore_cta">Keşfet</string>
     <string name="billing_member_status_trial">Deneme</string>
-    <string name="billing_member_status_grace">Ek süre</string>
+    <string name="billing_member_status_grace">Ödeme başarısız</string>
+    <string name="billing_late">Ödemeniz gerçekleşmedi</string>
+    <string name="billing_late_text">%1$s planınızı korumak için kartınızı güncelleyin.</string>
+    <string name="billing_late_card">Kartı güncelle</string>
     <string name="billing_member_status_active">Aktif</string>
     <string name="billing_member_renews_on">%1$s tarihinde yenilenir</string>
     <string name="billing_member_active_through">%1$s tarihine kadar aktif</string>

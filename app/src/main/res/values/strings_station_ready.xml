@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_ready_title">Ready to play</string>
+    <string name="station_ready_ahead">Download ahead</string>
+    <string name="station_ready_next">Next episode</string>
+    <string name="station_ready_about">About %1$s</string>
+    <string name="station_ready_off_plays">Nothing downloads ahead. Each episode is filtered once it starts, so words you mute and ads you skip may still play near the beginning.</string>
+    <string name="station_ready_off_waits">Nothing downloads ahead. Episodes may take a while to start, because they\'re filtered first.</string>
+    <string name="station_ready_next_about">While you listen, the next episode gets ready too.</string>
+    <plurals name="station_ready_hours_about">
+        <item quantity="one">Your next episode: %2$s, about %3$s. Downloads on Wi-Fi.</item>
+        <item quantity="many">Your next %1$d episodes: %2$s, about %3$s. Downloads on Wi-Fi.</item>
+        <item quantity="other">Your next %1$d episodes: %2$s, about %3$s. Downloads on Wi-Fi.</item>
+    </plurals>
+    <string name="station_ready_cloud_next">Uses your cloud hours as you listen.</string>
+    <string name="station_ready_cloud_hours">Uses up to %1$s of your cloud hours now, then only for new episodes.</string>
+    <string name="station_ready_unfiltered">If an episode isn\'t filtered yet</string>
+    <string name="station_ready_same">Same as the app</string>
+    <string name="station_ready_same_play">Same as the app: play anyway</string>
+    <string name="station_ready_same_wait">Same as the app: wait</string>
+    <string name="station_ready_play">Play anyway</string>
+    <string name="station_ready_wait">Wait</string>
+    <string name="station_ready_same_play_about">Right now the app plays them anyway. You can change that in Settings, under Filtering.</string>
+    <string name="station_ready_same_wait_about">Right now the app waits. You can change that in Settings, under Filtering.</string>
+    <string name="station_ready_play_about">It starts right away, so words you mute and ads you skip may still play near the beginning.</string>
+    <string name="station_ready_wait_about">Plays the next episode that\'s ready. If there isn\'t one, it waits until this one is filtered.</string>
+</resources>

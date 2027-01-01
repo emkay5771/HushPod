@@ -34,7 +34,6 @@
     .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block-end: 2.5rem; }
     .brand { display: inline-flex; align-items: center; gap: 0.6rem; text-decoration: none; color: inherit; font-weight: 800; font-size: 1.05rem; }
     .brand img { width: 32px; height: 32px; border-radius: 9px; display: block; }
-    .back { text-decoration: none; font-weight: 600; font-size: 0.9rem; }
     h1 { margin: 0 0 0.5rem; font-size: clamp(1.85rem, 1.4rem + 1.5vw, 2.6rem); letter-spacing: -0.03em; text-wrap: balance; }
     .meta { color: var(--on-surface-variant); font-size: 0.9rem; margin-block-end: 2rem; }
     h2 { margin: 2rem 0 0.6rem; font-size: 1.25rem; letter-spacing: -0.02em; }
@@ -47,13 +46,12 @@
 <body>
   <div class="wrap">
     <header class="top">
-      <a class="brand" href="../"><img src="../icon.svg" alt="">HushPod</a>
-      <a class="back" href="../">← Back to home</a>
+      <span class="brand"><img src="../icon.svg" alt="">HushPod</span>
     </header>
 
     <main>
       <h1>Terms of Service</h1>
-      <p class="meta">Effective November 30, 2026</p>
+      <p class="meta">Effective December 31, 2026</p>
 
       <h2>1. Open-Source License</h2>
       <p>HushPod is distributed under the GNU General Public License v3.0 (GPL-3.0). Your rights to use, inspect, modify, and redistribute the software are governed by that license.</p>
@@ -65,7 +63,7 @@
       <p>On-device and self-hosted AI word muting and sponsor skipping are automated best-effort tools. Speech recognition and ad detection are not 100% accurate — some words or ads may occasionally be missed, or non-ad speech may be skipped.</p>
 
       <h2>4. HushPod Cloud Subscriptions &amp; Top-Ups</h2>
-      <p>Optional HushPod Cloud plans (Lite, Plus, and Pro) are monthly auto-renewing subscriptions billed through Google Play (in the Play Store app) or Stripe (in direct/web builds). Subscriptions renew automatically unless cancelled at least 24 hours before the end of the current billing period via Google Play Subscriptions or your billing portal. Cancelled subscriptions remain active through the end of the paid period. One-time 10-hour top-up packs do not expire while your cloud account remains active. Cloud processing hours are measured by episode audio duration.</p>
+      <p>Optional HushPod Cloud plans (Lite, Standard, and Pro) are monthly auto-renewing subscriptions billed through the store or website where you bought your plan. They renew automatically every month until you cancel, and you can cancel at any time. Each card and each phone can be used for one free trial. If you bought your plan in Google Play, cancel it in your Google Play subscriptions. Otherwise, open your plan in the app and choose Manage subscription. If you can’t open the app, write to <a href="mailto:support@hushpod.app">support@hushpod.app</a> from the email address you used when you signed up, and we’ll cancel it for you. After you cancel, your plan stays active until the end of the period you’ve paid for. Top-up hours don’t expire, even if you cancel your plan. If you delete your HushPod Cloud account, any hours left are deleted with it. Cloud processing hours are measured by episode audio duration.</p>
 
       <h2>5. No Warranty</h2>
       <p>Consistent with GPL-3.0, HushPod is provided “as is”, without warranty of any kind, express or implied.</p>

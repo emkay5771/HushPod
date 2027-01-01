@@ -37,7 +37,6 @@
     .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block-end: 2.5rem; }
     .brand { display: inline-flex; align-items: center; gap: 0.6rem; text-decoration: none; color: inherit; font-weight: 800; font-size: 1.05rem; }
     .brand img { width: 32px; height: 32px; border-radius: 9px; display: block; }
-    .back { text-decoration: none; font-weight: 600; font-size: 0.9rem; }
     h1 { margin: 0 0 0.5rem; font-size: clamp(1.85rem, 1.4rem + 1.5vw, 2.6rem); letter-spacing: -0.03em; text-wrap: balance; }
     .meta { color: var(--on-surface-variant); font-size: 0.9rem; margin-block-end: 2rem; }
     .card { background: var(--surface-card); border: 1px solid var(--outline-variant); border-radius: 1.5rem; padding: 1.5rem; margin-block: 1.5rem; }
@@ -56,8 +55,7 @@
 <body>
   <div class="wrap">
     <header class="top">
-      <a class="brand" href="../"><img src="../icon.svg" alt="">HushPod</a>
-      <a class="back" href="../">← Back to home</a>
+      <span class="brand"><img src="../icon.svg" alt="">HushPod</span>
     </header>
 
     <main>
@@ -76,7 +74,8 @@
         <li>Your Google Play or Stripe purchase-token links and customer records stored on our gateway.</li>
         <li>All staged audio files, analysis bundles, and cloud job metadata associated with your account.</li>
       </ul>
-      <p><strong>If you have a plan:</strong> a plan bought in Google Play isn't canceled when you delete your account. Cancel it in Google Play Subscriptions too. A plan bought on our website is canceled for you and ends right away.</p>
+      <p><strong>If you have a plan:</strong> a plan bought in Google Play isn't canceled when you delete your account. Cancel it in Google Play Subscriptions too. A plan bought on our website is canceled for you and ends right away. Hours you haven’t used are deleted too.</p>
+      <p><strong>What stays:</strong> if you started a free trial on our website, Stripe keeps a code that stands for your card, so that each card gets one free trial. It isn’t your card number. If you started a free trial in the app, we also keep a scrambled code for your phone and the month of the trial for two years, without your account, so that each phone gets one free trial. If you switched between two plans, we keep a scrambled code for the earlier plan and its used hours until two months after that plan’s month ends, also without your account.</p>
 
       <div class="card">
         <form id="delete-form">

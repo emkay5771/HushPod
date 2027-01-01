@@ -50,7 +50,7 @@ data class HushStationSharePayload(
     // which match what an import created before (no downloads-only, keep 5 hours ready offline).
     @SerialName("downloaded_only")
     val downloadedOnly: Boolean = false,
-    /** Hours. Older versions read it as a number of episodes. */
+    /** Hours. 0 is only the next episode, null is off. Older versions read it as a number of episodes. */
     @SerialName("keep_offline_count")
     val keepOfflineCount: Int? = DEFAULT_KEEP_OFFLINE_COUNT,
     val fallback: String = StationFallback.KEEP_PLAYING.dbValue,
@@ -79,7 +79,9 @@ data class HushStationAudioDto(
     val adPolicy: String? = null,
     val speed: Float? = null,
     @SerialName("hold_until_clean")
-    val holdUntilClean: Boolean = false
+    val holdUntilClean: Boolean = false,
+    @SerialName("play_unfiltered")
+    val playUnfiltered: Boolean = false
 )
 
 @Serializable
@@ -261,7 +263,8 @@ object StationPortabilityManager {
             station.filterReligious != null ||
             station.adPolicy != null ||
             station.speed != null ||
-            station.holdUntilClean
+            station.holdUntilClean ||
+            station.playUnfiltered
 
         val payload = HushStationSharePayload(
             name = station.name,
@@ -291,7 +294,8 @@ object StationPortabilityManager {
                     filterReligious = station.filterReligious,
                     adPolicy = station.adPolicy,
                     speed = station.speed,
-                    holdUntilClean = station.holdUntilClean
+                    holdUntilClean = station.holdUntilClean,
+                    playUnfiltered = station.playUnfiltered
                 )
             } else null,
             shows = exportedShows
@@ -451,7 +455,7 @@ object StationPortabilityManager {
             dayStartHour = payload.dayStartHour.coerceIn(0, 23),
             downloadedOnly = payload.downloadedOnly,
             keepOfflineCount = payload.keepOfflineCount
-                ?.takeIf { it > 0 }
+                ?.takeIf { it >= StationModel.NEXT_EPISODE }
                 ?.coerceAtMost(HushStationSharePayload.MAX_KEEP_OFFLINE_COUNT),
             fallback = StationFallback.fromDb(payload.fallback).let {
                 if (it == StationFallback.ROLLOVER_STATION) StationFallback.KEEP_PLAYING else it
@@ -462,6 +466,7 @@ object StationPortabilityManager {
             adPolicy = audio?.adPolicy,
             speed = audio?.speed,
             holdUntilClean = audio?.holdUntilClean ?: false,
+            playUnfiltered = audio?.playUnfiltered ?: false,
             createdAt = nowMs,
             updatedAt = nowMs
         )

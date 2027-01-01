@@ -153,7 +153,8 @@ class PodcastDetailViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                refreshError = e.message ?: "Could not refresh podcast"
+                android.util.Log.w("PodcastDetail", "Refresh failed", e)
+                refreshError = context.getString(app.hushpod.R.string.error_podcast_refresh)
             } finally {
                 isRefreshing = false
             }

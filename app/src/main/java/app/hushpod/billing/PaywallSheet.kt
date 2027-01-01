@@ -4,9 +4,12 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.res.Resources
+import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -85,10 +88,23 @@ fun PaywallSheet(
 
     val entitlement by entitlementRepo.entitlementState.collectAsStateWithLifecycle()
     val storePlans by billingProvider.availablePlans.collectAsStateWithLifecycle()
-    val plans = remember(storePlans, entitlement.provider) {
-        storePlans.withoutUsedTrial(entitlement, playDecides = HushCastBillingGraph.managesSubscriptionsInPlay)
+    val phoneHadTrial by entitlementRepo.phoneHadTrial.collectAsStateWithLifecycle()
+    val plans = remember(storePlans, entitlement.provider, phoneHadTrial) {
+        storePlans.withoutUsedTrial(entitlement, HushCastBillingGraph.managesSubscriptionsInPlay, phoneHadTrial)
     }
     val catalogState by billingProvider.catalogState.collectAsStateWithLifecycle()
+
+    // On the free trial, a plan chosen here starts today instead of being switched later.
+    val startNow = rememberStartPlanNow(entitlement, loadPrices = false, onFinished = {
+        onPlanActivated(it)
+        onDismiss()
+    })
+    val outside = rememberOutsidePlan(entitlement)
+    // A plan on hold starts again with a new card. Buying another one now could leave two.
+    val plansBlocked = outside.blocksPlans || entitlement.onHoldPlanId != null
+    val offered = plans
+        .map { plan -> startNow.plans.firstOrNull { it.id == plan.id } ?: plan }
+        .filter { !plansBlocked || it.kind != BillingKind.SUBSCRIPTION }
 
     var selectedPlanId by remember(entitlement.planId, entitlement.isQuotaExhausted) {
         mutableStateOf(
@@ -106,7 +122,8 @@ fun PaywallSheet(
 
     LaunchedEffect(Unit) {
         billingProvider.refreshCatalog()
-        entitlementRepo.refreshEntitlement()
+        val now = entitlementRepo.refreshEntitlement().getOrNull()
+        if (now?.provider == "NONE") entitlementRepo.checkPhoneTrial()
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -124,7 +141,9 @@ fun PaywallSheet(
                 onPlanActivated(restored)
                 onDismiss()
             } else {
+                // The notice above the plans already says why a trial didn't start.
                 statusMessage = resources.getString(R.string.billing_not_seen_yet)
+                    .takeUnless { entitlementRepo.entitlementState.value.trialRefused }
             }
             busy = false
         }
@@ -201,10 +220,27 @@ fun PaywallSheet(
                 }
             }
 
+            if (!topUp) OutsidePlanNotice(outside, onTopUp = null)
+            if (!outside.blocksPlans) LatePaymentNotice(entitlement)
+            if (entitlement.trialRefused) {
+                NoticeCard(
+                    title = stringResource(R.string.trial_refused),
+                    text = stringResource(R.string.trial_refused_text)
+                )
+            } else if (phoneHadTrial && entitlement.provider == "NONE" && !outside.blocksPlans) {
+                NoticeCard(
+                    title = stringResource(R.string.trial_phone_used),
+                    text = stringResource(R.string.trial_phone_used_text)
+                )
+            }
+
+            val selectedPlan = offered.firstOrNull { it.id == selectedPlanId }
+                ?: offered.firstOrNull { it.kind == BillingKind.TOPUP }.takeIf { plansBlocked }
             PlanPicker(
-                plans = plans,
-                selectedPlanId = selectedPlanId,
+                plans = offered,
+                selectedPlanId = selectedPlan?.id ?: selectedPlanId,
                 currentPlanId = entitlement.planId,
+                currentLabel = stringResource(if (startNow.plans.isEmpty()) R.string.billing_current_badge else R.string.trial_your_trial),
                 showTopUpSection = topUp || entitlement.hasActiveCloudAccess || entitlement.isQuotaExhausted,
                 topUpFirst = topUp,
                 enabled = !busy,
@@ -230,13 +266,13 @@ fun PaywallSheet(
                 )
             }
 
-            val selectedPlan = plans.firstOrNull { it.id == selectedPlanId }
             val canPurchaseSelected = selectedPlan != null &&
                 (selectedPlan.kind == BillingKind.FREE_LOCAL ||
                     (catalogState == CatalogLoadState.READY && selectedPlan.isPriceLoaded))
+            val startsNow = selectedPlan != null && startNow.plans.any { it.id == selectedPlan.id }
             // With a plan from the website, changing it happens on the page where it's managed.
             val switchPlan = manageSubscription?.takeIf {
-                selectedPlan?.kind == BillingKind.SUBSCRIPTION && billingProvider.switchesOnManagePage(entitlement)
+                !startsNow && selectedPlan?.kind == BillingKind.SUBSCRIPTION && billingProvider.switchesOnManagePage(entitlement)
             }
 
             if (selectedPlan?.trialDays != null && selectedPlan.trialHours != null) {
@@ -245,9 +281,17 @@ fun PaywallSheet(
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
+            if (startsNow) {
+                Text(
+                    text = stringResource(R.string.trial_choose_text) + " " + startNowTerms(selectedPlan!!),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
 
-            Button(
-                enabled = !busy && canPurchaseSelected,
+            // A late plan is kept by updating the card, not by buying it again. The note above has that button.
+            val alreadyTheirs = entitlement.isLate && selectedPlan?.id == entitlement.planId
+            if (!alreadyTheirs) Button(
+                enabled = !busy && !startNow.busy && canPurchaseSelected,
                 onClick = {
                     val plan = selectedPlan ?: return@Button
                     errorMessage = null
@@ -255,6 +299,10 @@ fun PaywallSheet(
                     if (plan.kind == BillingKind.FREE_LOCAL) {
                         onSelectLocalFree()
                         onDismiss()
+                        return@Button
+                    }
+                    if (startsNow) {
+                        startNow.start(plan)
                         return@Button
                     }
                     if (switchPlan != null) {
@@ -288,16 +336,18 @@ fun PaywallSheet(
                             is PurchaseResult.Booked -> {
                                 val start = result.startsEpochSec
                                 statusMessage = if (start == null) {
-                                    resources.getString(R.string.billing_downgrade_booked_no_date, plan.title)
+                                    resources.getString(R.string.billing_downgrade_booked_no_date, plan.titleText(resources))
                                 } else {
-                                    resources.getString(R.string.billing_downgrade_booked, plan.title, formatEpochDate(context, start))
+                                    resources.getString(R.string.billing_downgrade_booked, plan.titleText(resources), formatEpochDate(context, start))
                                 }
                             }
                             PurchaseResult.Cancelled -> {
                                 statusMessage = resources.getString(R.string.billing_cancelled)
                             }
+                            PurchaseResult.Declined -> errorMessage = PurchaseProblem.NOT_FINISHED.text(resources)
                             is PurchaseResult.Failure -> {
-                                errorMessage = result.message
+                                Log.w("HushPodBilling", result.message, result.cause)
+                                errorMessage = result.problem.text(resources)
                             }
                         }
                         busy = false
@@ -315,23 +365,28 @@ fun PaywallSheet(
                         selectedPlan.kind == BillingKind.FREE_LOCAL -> stringResource(R.string.billing_cta_local_free)
                         selectedPlan.kind == BillingKind.TOPUP -> stringResource(
                             R.string.billing_cta_topup,
-                            selectedPlan.priceLabel
+                            selectedPlan.priceText(resources)
+                        )
+                        startsNow -> stringResource(
+                            R.string.trial_start_now_price,
+                            selectedPlan.titleText(resources),
+                            selectedPlan.priceToday
                         )
                         switchPlan != null -> stringResource(R.string.billing_change_plan)
                         selectedPlan.trialDays != null -> stringResource(
                             R.string.billing_cta_trial,
                             stringResource(R.string.billing_trial_days, selectedPlan.trialDays),
-                            selectedPlan.priceLabel
+                            selectedPlan.priceText(resources)
                         )
                         !selectedPlan.trialLabel.isNullOrBlank() -> stringResource(
                             R.string.billing_cta_trial,
                             selectedPlan.trialLabel,
-                            selectedPlan.priceLabel
+                            selectedPlan.priceText(resources)
                         )
                         else -> stringResource(
                             R.string.billing_cta_subscribe,
-                            selectedPlan.title,
-                            selectedPlan.priceLabel
+                            selectedPlan.titleText(resources),
+                            selectedPlan.priceText(resources)
                         )
                     }
                 )
@@ -376,19 +431,17 @@ fun PaywallSheet(
                         scope.launch {
                             billingProvider.restorePurchases().fold(
                                 onSuccess = { restored ->
-                                    if (restored.hasActiveCloudAccess) {
-                                        statusMessage = resources.getString(
-                                            R.string.billing_restored,
-                                            restored.planId,
-                                            formatCloudDuration(restored.remainingSeconds)
-                                        )
-                                        onPlanActivated(restored)
+                                    // A restored plan can have all its hours used.
+                                    if (restored.hasPlan) {
+                                        statusMessage = restoredText(resources, restored)
+                                        if (restored.hasActiveCloudAccess) onPlanActivated(restored)
                                     } else {
                                         statusMessage = resources.getString(R.string.billing_no_active_sub)
                                     }
                                 },
                                 onFailure = {
-                                    errorMessage = it.message ?: resources.getString(R.string.billing_restore_failed)
+                                    Log.w("HushPodBilling", "Restore failed", it)
+                                    errorMessage = resources.getString(R.string.billing_restore_failed)
                                 }
                             )
                             busy = false
@@ -584,6 +637,7 @@ fun PlanPicker(
     showTopUpSection: Boolean = true,
     topUpFirst: Boolean = false,
     enabled: Boolean = true,
+    currentLabel: String = stringResource(R.string.billing_current_badge),
     onSelect: (String) -> Unit
 ) {
     val subscriptions = plans.filter { it.kind == BillingKind.SUBSCRIPTION || it.kind == BillingKind.TRIAL }
@@ -597,6 +651,7 @@ fun PlanPicker(
                 plan = plan,
                 selected = plan.id == selectedPlanId,
                 isCurrent = false,
+                currentLabel = currentLabel,
                 enabled = enabled,
                 onSelect = onSelect
             )
@@ -615,6 +670,7 @@ fun PlanPicker(
                     plan = plan,
                     selected = plan.id == selectedPlanId,
                     isCurrent = plan.id == currentPlanId,
+                    currentLabel = currentLabel,
                     enabled = enabled,
                     onSelect = onSelect
                 )
@@ -642,9 +698,11 @@ private fun PlanOptionRow(
     plan: SubscriptionPlan,
     selected: Boolean,
     isCurrent: Boolean,
+    currentLabel: String,
     enabled: Boolean,
     onSelect: (String) -> Unit
 ) {
+    val resources = LocalResources.current
     Surface(
         onClick = { if (enabled) onSelect(plan.id) },
         enabled = enabled,
@@ -674,20 +732,21 @@ private fun PlanOptionRow(
                 enabled = enabled
             )
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                // With a large font, the label moves below the name instead of breaking in two.
+                FlowRow(
+                    itemVerticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = plan.title,
+                        text = plan.titleText(resources),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
                     val tag = when {
-                        isCurrent -> stringResource(R.string.billing_current_badge)
+                        isCurrent -> currentLabel
                         plan.trialDays != null -> stringResource(R.string.billing_trial_days, plan.trialDays)
                         !plan.trialLabel.isNullOrBlank() -> plan.trialLabel
-                        else -> plan.badge
+                        else -> plan.badgeText(resources)
                     }
                     if (!tag.isNullOrBlank()) {
                         Surface(
@@ -713,13 +772,13 @@ private fun PlanOptionRow(
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = if (plan.subtitle.isNotBlank()) "${plan.hoursLabel} · ${plan.subtitle}" else plan.hoursLabel,
+                    text = listOf(plan.hoursText(resources), plan.subtitleText(resources)).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Text(
-                text = plan.priceLabel,
+                text = plan.priceText(resources),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -767,13 +826,9 @@ fun CloudUsageMeterCard(
                         modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    val suffix = when {
-                        entitlement.isGrace -> stringResource(R.string.billing_grace_suffix)
-                        entitlement.isStale -> stringResource(R.string.billing_stale_suffix)
-                        else -> ""
-                    }
+                    val suffix = if (entitlement.isStale) stringResource(R.string.billing_stale_suffix) else ""
                     Text(
-                        text = planDisplayName(entitlement.planId) + suffix,
+                        text = listOf(planDisplayName(entitlement.planId), suffix.trim()).joinToString(" ").trim(),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -833,16 +888,31 @@ fun formatCloudDuration(seconds: Int): String {
     return if (remMins == 0) "${hours}h" else "${hours}h ${remMins}m"
 }
 
+@Composable
 private fun planDisplayName(planId: String): String = when (planId) {
     HushCastPlans.PLAN_LITE -> "HushPod Lite"
     HushCastPlans.PLAN_PLUS -> "HushPod Plus"
     HushCastPlans.PLAN_PRO -> "HushPod Pro"
-    HushCastPlans.PLAN_FREE -> "Free version"
+    HushCastPlans.PLAN_FREE -> stringResource(R.string.plan_free)
+    "topup" -> stringResource(R.string.plan_topup) // Only bought hours, without a plan.
     else -> planId.replaceFirstChar { it.uppercaseChar() }
 }
 
-fun openManageSubscription(context: Context): Result<Unit> {
-    val url = "https://play.google.com/store/account/subscriptions?package=${context.packageName}"
+internal fun restoredText(resources: Resources, restored: CloudEntitlementState): String {
+    val id = if (restored.planId == "topup") HushCastPlans.PLAN_TOPUP_10H else restored.planId
+    val name = HushCastPlans.defaultPlans.firstOrNull { it.id == id }?.titleText(resources) ?: "HushPod Plus"
+    return resources.getString(R.string.billing_restored, name, formatCloudDuration(restored.remainingSeconds))
+}
+
+internal fun manageSubscriptionUrl(packageName: String, planId: String?): String {
+    val product = HushCastPlans.defaultPlans.firstOrNull { it.id == planId && it.kind == BillingKind.SUBSCRIPTION }?.playProductId
+    val list = "https://play.google.com/store/account/subscriptions"
+    return if (product == null) "$list?package=$packageName" else "$list?sku=$product&package=$packageName"
+}
+
+/** Opens this plan's own page in Google Play. Without a plan it opens the list of all subscriptions. */
+fun openManageSubscription(context: Context, planId: String? = null): Result<Unit> {
+    val url = manageSubscriptionUrl(context.packageName, planId)
     val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
@@ -855,7 +925,7 @@ internal fun useCloudAfterPurchase(context: Context) {
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null

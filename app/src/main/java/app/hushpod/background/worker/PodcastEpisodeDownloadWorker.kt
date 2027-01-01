@@ -84,7 +84,7 @@ class PodcastEpisodeDownloadWorker(
                         setForeground(
                             createDownloadForegroundInfo(
                                 episodeId = episodeId,
-                                title = "Downloading episode…",
+                                title = applicationContext.getString(app.hushpod.R.string.background_downloading),
                                 sourceLabel = "Preparing download…",
                                 percent = 0,
                                 isAnalysis = isAnalysis
@@ -228,7 +228,7 @@ class PodcastEpisodeDownloadWorker(
     private fun createDownloadForegroundInfo(
         episodeId: String,
         title: String,
-        sourceLabel: String = "Downloading",
+        sourceLabel: String,
         percent: Int,
         isAnalysis: Boolean = true
     ): ForegroundInfo {
@@ -245,7 +245,7 @@ class PodcastEpisodeDownloadWorker(
                 )
             }
         val clamped = percent.coerceIn(0, 100)
-        val displayTitle = title.ifBlank { "Downloading episode" }
+        val displayTitle = title.ifBlank { applicationContext.getString(app.hushpod.R.string.background_downloading) }
         activeDownloads[episodeId] = ActiveDownloadState(
             title = displayTitle,
             sourceLabel = sourceLabel,
@@ -260,12 +260,13 @@ class PodcastEpisodeDownloadWorker(
         } else clamped
         val anyAnalysis = isAnalysis || snapshot.any { it.isAnalysis }
         val notifTitle = if (isConsolidated) {
-            if (anyAnalysis) applicationContext.resources.getQuantityString(app.hushpod.R.plurals.filter_notification_many, activeCount, activeCount) else "Downloading $activeCount episodes"
+            val many = if (anyAnalysis) app.hushpod.R.plurals.filter_notification_many else app.hushpod.R.plurals.background_downloading_many
+            applicationContext.resources.getQuantityString(many, activeCount, activeCount)
         } else {
             displayTitle
         }
         val notifText = if (isConsolidated) {
-            "$displayTitle · ${activeCount - 1} more active"
+            applicationContext.getString(app.hushpod.R.string.background_more_active, displayTitle, activeCount - 1)
         } else {
             app.hushpod.ui.hushcast.filterStepText(applicationContext, sourceLabel)
         }
@@ -275,7 +276,7 @@ class PodcastEpisodeDownloadWorker(
             )
         val chipText = when {
             effectivePercent > 0 -> "$effectivePercent%"
-            isQueued -> "Queue"
+            isQueued -> applicationContext.getString(app.hushpod.R.string.background_queue_chip)
             else -> "…"
         }
         val builder = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL_ID)
@@ -288,13 +289,9 @@ class PodcastEpisodeDownloadWorker(
             .setRequestPromotedOngoing(true)
             .setShortCriticalText(chipText)
             .setProgress(100, effectivePercent, effectivePercent == 0)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cancelIntent)
-        val subText = listOfNotNull(
-            if (effectivePercent > 0) "$effectivePercent%" else null,
-            if (isConsolidated) "$activeCount active" else null
-        ).joinToString(" · ")
-        if (subText.isNotEmpty()) {
-            builder.setSubText(subText)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, applicationContext.getString(app.hushpod.R.string.common_action_cancel), cancelIntent)
+        if (effectivePercent > 0) {
+            builder.setSubText("$effectivePercent%")
         }
         if (launchPendingIntent != null) {
             builder.setContentIntent(launchPendingIntent)
@@ -365,7 +362,7 @@ class PodcastEpisodeDownloadWorker(
 
         val statusText = when {
             outOfHours != null -> applicationContext.getString(outOfHoursNotice(outOfHours))
-            method == app.hushpod.automute.engine.DownloadAnalysisMethod.SKIP_ANALYSIS -> "Download complete"
+            method == app.hushpod.automute.engine.DownloadAnalysisMethod.SKIP_ANALYSIS -> applicationContext.getString(app.hushpod.R.string.background_download_complete)
             else -> {
                 val stage = runCatching {
                     app.hushpod.automute.storage.AutoMuteDatabase.getInstance(applicationContext)
@@ -376,7 +373,7 @@ class PodcastEpisodeDownloadWorker(
                 if (!stage.isNullOrBlank() && stage.startsWith("Ready", ignoreCase = true)) {
                     applicationContext.getString(app.hushpod.R.string.filter_notification_ready)
                 } else {
-                    "Download complete"
+                    applicationContext.getString(app.hushpod.R.string.background_download_complete)
                 }
             }
         }
@@ -393,7 +390,7 @@ class PodcastEpisodeDownloadWorker(
         }
 
         val builder = NotificationCompat.Builder(applicationContext, DOWNLOAD_COMPLETE_CHANNEL_ID)
-            .setContentTitle(title.ifBlank { "Episode ready" })
+            .setContentTitle(title.ifBlank { applicationContext.getString(app.hushpod.R.string.background_episode_ready) })
             .setContentText(statusText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(statusText))
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
@@ -435,7 +432,7 @@ class PodcastEpisodeDownloadWorker(
                         downloadChannel,
                         NotificationChannel(
                             DOWNLOAD_COMPLETE_CHANNEL_ID,
-                            "Completed Episode Downloads",
+                            context.getString(app.hushpod.R.string.background_channel_complete),
                             NotificationManager.IMPORTANCE_DEFAULT
                         )
                     )

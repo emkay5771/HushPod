@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_out_title">Deneme saatleriniz bitti</string>
+    <plurals name="trial_hours_start">
+        <item quantity="one">Aylık %1$d saatiniz, denemeniz bittiğinde (%2$s) başlar.</item>
+        <item quantity="other">Aylık %1$d saatiniz, denemeniz bittiğinde (%2$s) başlar.</item>
+    </plurals>
+    <string name="trial_canceled">İptal ettiniz, bu yüzden denemeniz %1$s tarihinde bitiyor.</string>
+    <string name="trial_no_wait">Beklemek istemiyor musunuz?</string>
+    <string name="trial_keep_going">Devam etmek ister misiniz?</string>
+    <plurals name="trial_offer">
+        <item quantity="one">%2$s planını bugün %3$s ödeyerek başlatın, %1$d saatiniz hemen gelsin. Ücretsiz denemeniz biter ve plan siz iptal edene kadar her ay yenilenir.</item>
+        <item quantity="other">%2$s planını bugün %3$s ödeyerek başlatın, %1$d saatiniz hemen gelsin. Ücretsiz denemeniz biter ve plan siz iptal edene kadar her ay yenilenir.</item>
+    </plurals>
+    <plurals name="trial_offer_play">
+        <item quantity="one">%2$s planını bugün %3$s ödeyerek başlatın, %1$d saatiniz hemen gelsin. Ücretsiz denemeniz biter ve plan siz Google Play\'de iptal edene kadar her ay yenilenir.</item>
+        <item quantity="other">%2$s planını bugün %3$s ödeyerek başlatın, %1$d saatiniz hemen gelsin. Ücretsiz denemeniz biter ve plan siz Google Play\'de iptal edene kadar her ay yenilenir.</item>
+    </plurals>
+    <string name="trial_start_now">%1$s planını şimdi başlat</string>
+    <string name="trial_start_now_price">%1$s planını şimdi başlat (%2$s)</string>
+    <plurals name="trial_start_now_desc">
+        <item quantity="one">%1$d saat için bugün %2$s, sonra her ay</item>
+        <item quantity="other">%1$d saat için bugün %2$s, sonra her ay</item>
+    </plurals>
+    <string name="trial_other_plan">Başka bir plan seç</string>
+    <string name="trial_choose_title">Bir plan seçin</string>
+    <string name="trial_choose_text">Bugün başlar ve ücretsiz denemeniz biter.</string>
+    <string name="trial_your_trial">Denemeniz</string>
+    <plurals name="trial_terms">
+        <item quantity="one">Bugün %2$s ödersiniz ve %1$d saat alırsınız. Siz iptal edene kadar her ay yenilenir.</item>
+        <item quantity="other">Bugün %2$s ödersiniz ve %1$d saat alırsınız. Siz iptal edene kadar her ay yenilenir.</item>
+    </plurals>
+    <plurals name="trial_terms_play">
+        <item quantity="one">Bugün %2$s ödersiniz ve %1$d saat alırsınız. Siz Google Play\'de iptal edene kadar her ay yenilenir.</item>
+        <item quantity="other">Bugün %2$s ödersiniz ve %1$d saat alırsınız. Siz Google Play\'de iptal edene kadar her ay yenilenir.</item>
+    </plurals>
+    <string name="trial_ask_title">%1$s şimdi başlatılsın mı?</string>
+    <plurals name="trial_ask_text">
+        <item quantity="one">Deneme için eklediğiniz karttan %2$s çekeceğiz. Bugün %1$d saat alırsınız ve ücretsiz denemeniz biter. Siz iptal edene kadar her ay yenilenir. Aboneliği yönet ile istediğiniz zaman iptal edebilirsiniz.</item>
+        <item quantity="other">Deneme için eklediğiniz karttan %2$s çekeceğiz. Bugün %1$d saat alırsınız ve ücretsiz denemeniz biter. Siz iptal edene kadar her ay yenilenir. Aboneliği yönet ile istediğiniz zaman iptal edebilirsiniz.</item>
+    </plurals>
+    <string name="trial_ask_pay">%1$s öde</string>
+    <string name="trial_declined_title">Ödeme gerçekleşmedi</string>
+    <string name="trial_declined_text">Sizden ücret alınmadı ve ücretsiz denemeniz devam ediyor.</string>
+    <string name="trial_declined_again">Tekrar dene</string>
+    <string name="trial_declined_card">Başka bir kart kullan</string>
+    <string name="trial_started_title">%1$s başladı</string>
+    <plurals name="trial_started_hours">
+        <item quantity="one">%1$d bulut saatiniz var.</item>
+        <item quantity="other">%1$d bulut saatiniz var.</item>
+    </plurals>
+    <plurals name="trial_started_waiting">
+        <item quantity="one">Bekleyen bölüm şimdi filtreleniyor.</item>
+        <item quantity="other">Bekleyen %1$d bölüm şimdi filtreleniyor.</item>
+    </plurals>
+    <string name="trial_not_started">Plan başlamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="trial_refused">Bu kartla daha önce ücretsiz deneme yapılmış</string>
+    <string name="trial_refused_text">Denemeniz başlamadı ve sizden ücret alınmadı. Yine de aşağıdan bir plan seçebilirsiniz.</string>
+    <string name="trial_phone_used">Bu telefonda daha önce ücretsiz deneme yapılmış</string>
+    <string name="trial_phone_used_text">Yine de aşağıdan bir plan seçebilirsiniz.</string>
+</resources>

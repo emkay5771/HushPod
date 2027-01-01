@@ -216,7 +216,7 @@ fun MediaPlayerSpeedBottomSheet(
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
             Text(
-                text = "Playback effects",
+                text = stringResource(R.string.player_text_speed_title),
                 style = Typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
@@ -234,36 +234,39 @@ fun MediaPlayerSpeedBottomSheet(
                     FilterChip(
                         selected = activeTier == app.hushpod.scanner.PolicySourceTier.GLOBAL,
                         onClick = { chooseTier(app.hushpod.scanner.PolicySourceTier.GLOBAL) },
-                        label = { Text("All podcasts") }
+                        label = { Text(stringResource(R.string.player_text_speed_all_podcasts)) }
                     )
                     if (!origin.isNullOrBlank()) {
                         FilterChip(
                             selected = activeTier == app.hushpod.scanner.PolicySourceTier.PODCAST,
                             onClick = { chooseTier(app.hushpod.scanner.PolicySourceTier.PODCAST) },
-                            label = { Text("This podcast") }
+                            label = { Text(stringResource(R.string.player_text_speed_this_podcast)) }
                         )
                     }
                     if (activeStation != null) {
                         FilterChip(
                             selected = activeTier == app.hushpod.scanner.PolicySourceTier.STATION,
                             onClick = { chooseTier(app.hushpod.scanner.PolicySourceTier.STATION) },
-                            label = { Text("Station: ${activeStation.station.name}") }
+                            label = { Text(stringResource(R.string.player_text_speed_station_named, activeStation.station.name)) }
                         )
                     }
                     if (episodeId.isNotBlank()) {
                         FilterChip(
                             selected = activeTier == app.hushpod.scanner.PolicySourceTier.EPISODE_ONE_OFF,
                             onClick = { chooseTier(app.hushpod.scanner.PolicySourceTier.EPISODE_ONE_OFF) },
-                            label = { Text("This episode") }
+                            label = { Text(stringResource(R.string.player_text_speed_this_episode)) }
                         )
                     }
                 }
                 Text(
                     text = when (activeTier) {
-                        app.hushpod.scanner.PolicySourceTier.EPISODE_ONE_OFF -> "Temporary override for this episode only."
-                        app.hushpod.scanner.PolicySourceTier.STATION -> "Overrides podcast & global speed while tuned to ${activeStation?.station?.name ?: "this station"}."
-                        app.hushpod.scanner.PolicySourceTier.PODCAST -> "This podcast plays at its own speed."
-                        app.hushpod.scanner.PolicySourceTier.GLOBAL -> "Used by every podcast without a station or podcast speed."
+                        app.hushpod.scanner.PolicySourceTier.EPISODE_ONE_OFF -> stringResource(R.string.filter_episode_only)
+                        app.hushpod.scanner.PolicySourceTier.STATION -> stringResource(
+                            R.string.player_text_speed_station_desc,
+                            activeStation?.station?.name ?: stringResource(R.string.player_text_speed_station_fallback)
+                        )
+                        app.hushpod.scanner.PolicySourceTier.PODCAST -> stringResource(R.string.player_text_speed_podcast_desc)
+                        app.hushpod.scanner.PolicySourceTier.GLOBAL -> stringResource(R.string.player_text_speed_all_desc)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -299,7 +302,7 @@ fun MediaPlayerSpeedBottomSheet(
                         },
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(Icons.Rounded.Remove, contentDescription = "Slower by 0.05x", modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.player_text_speed_slower), modifier = Modifier.size(20.dp))
                     }
                     Text(
                         text = formatPlaybackSpeed(speed),
@@ -314,7 +317,7 @@ fun MediaPlayerSpeedBottomSheet(
                         },
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Faster by 0.05x", modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.player_text_speed_faster), modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -383,11 +386,11 @@ fun MediaPlayerSpeedBottomSheet(
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "Trim silence",
+                            text = stringResource(R.string.player_text_speed_trim_silence),
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = "Skip silent gaps in speech",
+                            text = stringResource(R.string.player_text_speed_trim_silence_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -426,11 +429,11 @@ fun MediaPlayerSpeedBottomSheet(
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "Volume boost",
+                            text = stringResource(R.string.player_text_speed_volume_boost),
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = "Make quiet voices louder and clearer",
+                            text = stringResource(R.string.player_text_speed_volume_boost_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

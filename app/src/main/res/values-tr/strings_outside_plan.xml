@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outside_bought">Bu planı Google Play dışında satın aldınız.</string>
+    <string name="outside_renews">%1$s tarihinde yenilenir</string>
+    <string name="outside_off">Yenilemeyi kapat</string>
+    <string name="outside_off_desc">Planınız %1$s tarihine kadar sürer, sonra ödeme durur.</string>
+    <string name="outside_off_desc_no_date">Planınız ay sonuna kadar sürer, sonra ödeme durur.</string>
+    <string name="outside_off_ask">Yenileme kapatılsın mı?</string>
+    <string name="outside_off_ask_text">%1$s ve saatleriniz %2$s tarihine kadar sizde kalır ve sizden bir daha ücret alınmaz. Yenilemeyi bu uygulamada tekrar açamazsınız, ama sonrasında Google Play\'de yeni bir plan seçebilirsiniz.</string>
+    <string name="outside_off_ask_text_no_date">%1$s ve saatleriniz ay sonuna kadar sizde kalır ve sizden bir daha ücret alınmaz. Yenilemeyi bu uygulamada tekrar açamazsınız, ama sonrasında Google Play\'de yeni bir plan seçebilirsiniz.</string>
+    <string name="outside_off_yes">Kapat</string>
+    <string name="outside_off_no">Açık kalsın</string>
+    <string name="outside_ends">Planınız %1$s tarihinde bitiyor</string>
+    <string name="outside_off_done">Yenileme kapalı</string>
+    <string name="outside_ends_text">Sizden bir daha ücret alınmaz. O zamana kadar saatlerinizi kullanabilir, sonra buradan yeni bir plan seçebilirsiniz.</string>
+    <string name="outside_late">Son ödemeniz gerçekleşmedi</string>
+    <string name="outside_late_text">Bu planı Google Play dışında satın aldınız, bu yüzden kartı burada değiştiremezsiniz.</string>
+    <string name="outside_late_hold">Ödeme yapılana kadar aylık saatleriniz beklemede.</string>
+    <string name="outside_end">Bu planı bitir</string>
+    <string name="outside_end_after">Sonra Google Play\'de yeni bir plan seçebilirsiniz.</string>
+    <string name="outside_end_ask">Bu plan bitirilsin mi?</string>
+    <string name="outside_end_ask_text">Plan şimdi biter ve sizden bir daha ücret alınmaz. Sonradan eklediğiniz saatler kalır.</string>
+    <string name="outside_end_yes">Planı bitir</string>
+    <string name="outside_ended">Planınız sona erdi</string>
+    <string name="outside_two">İki plan için ödeme yapıyorsunuz</string>
+    <string name="outside_two_text">Google Play dışında satın aldığınız bir planınız daha var: %1$s.</string>
+    <string name="outside_two_renews">%1$s tarihinde yenilenir.</string>
+    <string name="outside_two_off">Onun yenilenmesini kapat</string>
+    <string name="outside_two_ask">Onun yenilenmesi kapatılsın mı?</string>
+    <string name="outside_two_ask_text">%1$s için sizden bir daha ücret alınmaz. Google Play\'deki %2$s planınız olduğu gibi kalır.</string>
+    <string name="outside_blocked">Google Play dışında satın aldığınız bir planınız var. Burada yenisini başlatabilmeniz için önce onun bitmesi gerekir.</string>
+    <string name="outside_error">Planınız değiştirilemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
+</resources>

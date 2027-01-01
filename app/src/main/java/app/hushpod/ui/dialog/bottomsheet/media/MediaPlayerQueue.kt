@@ -1,5 +1,6 @@
 package app.hushpod.ui.dialog.bottomsheet.media
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -175,14 +176,17 @@ internal fun UpNextQueueList(
         }
     }
 
+    val removedMessage = stringResource(R.string.lineup_undo_removed_from_up_next)
+    val undoLabel = stringResource(R.string.common_action_undo)
+
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
-            title = { Text("Clear Up Next?") },
-            text = { Text("Remove all ${localQueue.size} queued episodes? The currently playing episode will keep playing.") },
+            title = { Text(stringResource(R.string.lineup_clear_dialog_title)) },
+            text = { Text(pluralStringResource(R.plurals.lineup_clear_dialog_body, localQueue.size, localQueue.size)) },
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             },
             confirmButton = {
@@ -196,7 +200,7 @@ internal fun UpNextQueueList(
                         showClearDialog = false
                     }
                 ) {
-                    Text("Clear")
+                    Text(stringResource(R.string.lineup_action_clear))
                 }
             }
         )
@@ -219,12 +223,12 @@ internal fun UpNextQueueList(
                     ) {
                         Column {
                             Text(
-                                text = "Up Next",
+                                text = stringResource(R.string.scanner_channel_up_next),
                                 style = Typography.headlineMediumEmphasized
                             )
                             Text(
-                                text = if (vm.queueIndex.isEmpty()) "Queue is empty"
-                                else "${vm.queueIndex.size} ${if (vm.queueIndex.size == 1) "episode" else "episodes"} queued",
+                                text = if (vm.queueIndex.isEmpty()) stringResource(R.string.local_queue_empty)
+                                else pluralStringResource(R.plurals.player_text_queue_count, vm.queueIndex.size, vm.queueIndex.size),
                                 style = Typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -237,11 +241,11 @@ internal fun UpNextQueueList(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.ClearAll,
-                                    contentDescription = "Clear queue",
+                                    contentDescription = stringResource(R.string.lineup_action_clear_up_next),
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text("Clear")
+                                Text(stringResource(R.string.lineup_action_clear))
                             }
                         }
                     }
@@ -277,7 +281,7 @@ internal fun UpNextQueueList(
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "NOW PLAYING",
+                                    text = stringResource(R.string.player_text_queue_now_playing),
                                     style = Typography.labelSmallEmphasized
                                 )
                                 Text(
@@ -301,7 +305,7 @@ internal fun UpNextQueueList(
                             ) {
                                 Icon(
                                     imageVector = if (vm.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    contentDescription = if (vm.isPlaying) "Pause" else "Play"
+                                    contentDescription = if (vm.isPlaying) stringResource(R.string.common_action_pause) else stringResource(R.string.common_action_play)
                                 )
                             }
                         }
@@ -334,13 +338,13 @@ internal fun UpNextQueueList(
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = if (continues != null) stringResource(R.string.local_queue_empty) else "Nothing up next",
+                                text = if (continues != null) stringResource(R.string.local_queue_empty) else stringResource(R.string.player_text_queue_nothing_next),
                                 style = Typography.titleMediumEmphasized
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = continues?.let { stringResource(R.string.local_queue_next, it.book, it.part) }
-                                    ?: "Add episodes from any podcast or listing to build your queue.",
+                                    ?: stringResource(R.string.player_text_queue_add_hint),
                                 style = Typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -378,8 +382,8 @@ internal fun UpNextQueueList(
                                     scope.launch {
                                         snackbarHostState.currentSnackbarData?.dismiss()
                                         val result = snackbarHostState.showSnackbar(
-                                            message = "Removed from Up Next",
-                                            actionLabel = "Undo",
+                                            message = removedMessage,
+                                            actionLabel = undoLabel,
                                             duration = androidx.compose.material3.SnackbarDuration.Short
                                         )
                                         if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
@@ -423,7 +427,7 @@ internal fun UpNextQueueList(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Delete,
-                                        contentDescription = "Remove from queue",
+                                        contentDescription = stringResource(R.string.common_action_remove_from_queue),
                                         tint = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                 }

@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -873,19 +874,19 @@ private fun NotWithWallpaper() {
  * Your own color
  * ------------------------------------------------------------------------------------------- */
 
-private val SuggestedColors: List<Pair<String, Long>> = listOf(
-    "Red" to 0xFFE53935,
-    "Pink" to 0xFFD81B60,
-    "Purple" to 0xFF8E24AA,
-    "Violet" to 0xFF5E35B1,
-    "Indigo" to 0xFF3949AB,
-    "Blue" to 0xFF1E88E5,
-    "Cyan" to 0xFF00ACC1,
-    "Teal" to 0xFF00897B,
-    "Green" to 0xFF43A047,
-    "Lime" to 0xFF9E9D24,
-    "Amber" to 0xFFFFB300,
-    "Brown" to 0xFF6D4C41
+private val SuggestedColors: List<Pair<Int, Long>> = listOf(
+    R.string.settings_text_color_red to 0xFFE53935,
+    R.string.settings_text_color_pink to 0xFFD81B60,
+    R.string.look_color_purple to 0xFF8E24AA,
+    R.string.settings_text_color_violet to 0xFF5E35B1,
+    R.string.look_color_indigo to 0xFF3949AB,
+    R.string.settings_text_color_blue to 0xFF1E88E5,
+    R.string.settings_text_color_cyan to 0xFF00ACC1,
+    R.string.look_color_teal to 0xFF00897B,
+    R.string.settings_text_color_green to 0xFF43A047,
+    R.string.settings_text_color_lime to 0xFF9E9D24,
+    R.string.look_color_amber to 0xFFFFB300,
+    R.string.settings_text_color_brown to 0xFF6D4C41
 )
 
 private fun Long.toHex(): String = String.format(java.util.Locale.US, "%06X", this and 0xFFFFFF)
@@ -964,6 +965,7 @@ private fun CustomColorSheet(
 
             SheetLabel(stringResource(R.string.customize_hue))
             HueBar()
+            val hueDescription = pluralStringResource(R.plurals.settings_text_color_degrees, hue.toInt(), hue.toInt())
             Slider(
                 value = hue,
                 onValueChange = { h ->
@@ -973,7 +975,7 @@ private fun CustomColorSheet(
                     hexError = false
                 },
                 valueRange = 0f..359f,
-                modifier = Modifier.semantics { stateDescription = "${hue.toInt()} degrees" }
+                modifier = Modifier.semantics { stateDescription = hueDescription }
             )
 
             SheetLabel(stringResource(R.string.customize_suggested))
@@ -985,7 +987,8 @@ private fun CustomColorSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 maxItemsInEachRow = 6
             ) {
-                SuggestedColors.forEach { (name, argb) ->
+                SuggestedColors.forEach { (nameRes, argb) ->
+                    val name = stringResource(nameRes)
                     val selected = (draftSeed and 0xFFFFFF) == (argb and 0xFFFFFF)
                     Box(
                         Modifier

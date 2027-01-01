@@ -347,7 +347,7 @@ private fun SearchContent(
                     )
                     androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Add this feed",
+                            text = stringResource(R.string.library_text_add_this_podcast),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -364,6 +364,7 @@ private fun SearchContent(
         }
 
         if (desktopUrl.isNotBlank()) {
+            val noMoments = stringResource(R.string.library_text_library_search_no_moments)
             androidx.compose.material3.Surface(
                 modifier = Modifier
                     .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -372,7 +373,7 @@ private fun SearchContent(
             ) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
                     Text(
-                        text = "Search transcripts",
+                        text = stringResource(R.string.library_text_library_search_transcripts),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.semantics { heading() }
@@ -385,7 +386,7 @@ private fun SearchContent(
                         androidx.compose.material3.OutlinedTextField(
                             value = transcriptQuery,
                             onValueChange = { transcriptQuery = it },
-                            label = { Text("Search spoken topics…") },
+                            label = { Text(stringResource(R.string.library_text_library_search_topics)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
@@ -404,7 +405,7 @@ private fun SearchContent(
                                         )
                                         transcriptHits = resp.hits
                                         if (resp.hits.isEmpty()) {
-                                            transcriptError = "No matching moments found."
+                                            transcriptError = noMoments
                                         }
                                     } catch (t: Throwable) {
                                         transcriptError = t.message ?: t.javaClass.simpleName
@@ -414,7 +415,7 @@ private fun SearchContent(
                                 }
                             }
                         ) {
-                            Text(if (transcriptBusy) "…" else "Search")
+                            Text(if (transcriptBusy) "…" else stringResource(R.string.common_search))
                         }
                     }
                     transcriptError?.let { err ->

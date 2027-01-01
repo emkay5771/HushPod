@@ -1,5 +1,6 @@
 package app.hushpod.ui.dialog.bottomsheet.media
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,14 +59,15 @@ import app.hushpod.ui.vm.MediaPlayerViewModel
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+@Composable
 private fun formatTimerDuration(wallMs: Long): String {
     val totalMin = ((wallMs + 30_000L) / 60_000L).coerceAtLeast(1L)
     val h = totalMin / 60L
     val m = totalMin % 60L
     return when {
-        h > 0L && m > 0L -> "${h}h ${m}m"
-        h > 0L -> "${h}h"
-        else -> "${m}m"
+        h > 0L && m > 0L -> stringResource(R.string.car_duration_hours_minutes, h, m)
+        h > 0L -> stringResource(R.string.car_duration_hours, h)
+        else -> stringResource(R.string.car_duration_minutes, m)
     }
 }
 
@@ -170,7 +172,7 @@ fun MediaPlayerSleepTimerBottomSheet(
                         // Item 6: end of chapter/episode waits while paused instead of running down.
                         if (isSleepTimerEnabled && heldByPause) {
                             Text(
-                                text = "Paused · counts down while playing",
+                                text = stringResource(R.string.player_text_timer_paused_note),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -189,7 +191,7 @@ fun MediaPlayerSleepTimerBottomSheet(
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("5 min")
+                            Text(stringResource(R.string.template_min, 5))
                         }
                         OutlinedButton(
                             onClick = {
@@ -197,7 +199,7 @@ fun MediaPlayerSleepTimerBottomSheet(
                                 close()
                             }
                         ) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Turn off sleep timer", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.player_text_timer_turn_off), modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -218,9 +220,9 @@ fun MediaPlayerSleepTimerBottomSheet(
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
             ) {
                 listOf(
-                    15 to "15 minutes",
-                    30 to "30 minutes",
-                    60 to "1 hour"
+                    15 to pluralStringResource(R.plurals.player_text_timer_minutes, 15, 15),
+                    30 to pluralStringResource(R.plurals.player_text_timer_minutes, 30, 30),
+                    60 to pluralStringResource(R.plurals.player_text_timer_hours, 1, 1)
                 ).forEach { (mins, label) ->
                     val idx = rowIdx++
                     val key = "${mins}m"
@@ -238,7 +240,7 @@ fun MediaPlayerSleepTimerBottomSheet(
                             {
                                 Icon(
                                     androidx.compose.material.icons.Icons.Rounded.Check,
-                                    contentDescription = "Active",
+                                    contentDescription = stringResource(R.string.scanner_popover_active),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -263,13 +265,13 @@ fun MediaPlayerSleepTimerBottomSheet(
                             {
                                 Icon(
                                     androidx.compose.material.icons.Icons.Rounded.Check,
-                                    contentDescription = "Active",
+                                    contentDescription = stringResource(R.string.scanner_popover_active),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
                         } else null,
                         content = {
-                            Text("End of chapter · ${formatTimerDuration(endOfChapterWallMs!!)}")
+                            Text(stringResource(R.string.player_text_timer_end_of_chapter, formatTimerDuration(endOfChapterWallMs!!)))
                         }
                     )
                 }
@@ -290,13 +292,13 @@ fun MediaPlayerSleepTimerBottomSheet(
                             {
                                 Icon(
                                     androidx.compose.material.icons.Icons.Rounded.Check,
-                                    contentDescription = "Active",
+                                    contentDescription = stringResource(R.string.scanner_popover_active),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
                         } else null,
                         content = {
-                            Text("End of episode · ${formatTimerDuration(endOfEpisodeWallMs!!)}")
+                            Text(stringResource(R.string.player_text_timer_end_of_episode, formatTimerDuration(endOfEpisodeWallMs!!)))
                         }
                     )
                 }
@@ -310,13 +312,13 @@ fun MediaPlayerSleepTimerBottomSheet(
                     trailingContent = {
                         if (showCustom) {
                             Text(
-                                text = "${customMinutes.roundToInt()} min",
+                                text = stringResource(R.string.template_min, customMinutes.roundToInt()),
                                 color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.labelLarge
                             )
                         }
                     },
-                    content = { Text("Custom") }
+                    content = { Text(stringResource(R.string.player_text_timer_custom)) }
                 )
             }
 
@@ -361,7 +363,7 @@ fun MediaPlayerSleepTimerBottomSheet(
                                 close()
                             }
                         ) {
-                            Text("Start timer")
+                            Text(stringResource(R.string.player_text_timer_start))
                         }
                     }
                 }

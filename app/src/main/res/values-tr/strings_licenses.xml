@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="licenses_hushpod_title">HushPod açık kaynaklıdır</string>
+    <string name="licenses_hushpod_text">GPL-3.0 lisanslıdır ve Podium\'u temel alır. Kaynak kodu: github.com/emkay5771/HushPod.</string>
+</resources>

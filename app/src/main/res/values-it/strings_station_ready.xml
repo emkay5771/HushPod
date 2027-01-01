@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_ready_title">Pronto da ascoltare</string>
+    <string name="station_ready_ahead">Scarica in anticipo</string>
+    <string name="station_ready_next">Prossimo episodio</string>
+    <string name="station_ready_about">Circa %1$s</string>
+    <string name="station_ready_off_plays">Non viene scaricato nulla in anticipo. Ogni episodio viene filtrato quando parte, quindi all\'inizio potresti ancora sentire parole da silenziare e pubblicità.</string>
+    <string name="station_ready_off_waits">Non viene scaricato nulla in anticipo. Gli episodi possono metterci un po\' a partire, perché prima vengono filtrati.</string>
+    <string name="station_ready_next_about">Mentre ascolti, si prepara anche il prossimo episodio.</string>
+    <plurals name="station_ready_hours_about">
+        <item quantity="one">Il tuo prossimo episodio: %2$s, circa %3$s. Si scarica con il Wi-Fi.</item>
+        <item quantity="many">I tuoi prossimi %1$d episodi: %2$s, circa %3$s. Si scaricano con il Wi-Fi.</item>
+        <item quantity="other">I tuoi prossimi %1$d episodi: %2$s, circa %3$s. Si scaricano con il Wi-Fi.</item>
+    </plurals>
+    <string name="station_ready_cloud_next">Usa le tue ore cloud mentre ascolti.</string>
+    <string name="station_ready_cloud_hours">Ora usa fino a %1$s delle tue ore cloud, poi solo per i nuovi episodi.</string>
+    <string name="station_ready_unfiltered">Se un episodio non è ancora filtrato</string>
+    <string name="station_ready_same">Come nell\'app</string>
+    <string name="station_ready_same_play">Come nell\'app: riproduci comunque</string>
+    <string name="station_ready_same_wait">Come nell\'app: aspetta</string>
+    <string name="station_ready_play">Riproduci comunque</string>
+    <string name="station_ready_wait">Aspetta</string>
+    <string name="station_ready_same_play_about">Al momento l\'app li riproduce comunque. Puoi cambiarlo nelle impostazioni, in «Filtro».</string>
+    <string name="station_ready_same_wait_about">Al momento l\'app aspetta. Puoi cambiarlo nelle impostazioni, in «Filtro».</string>
+    <string name="station_ready_play_about">Parte subito, quindi all\'inizio potresti ancora sentire parole da silenziare e pubblicità.</string>
+    <string name="station_ready_wait_about">Riproduce il prossimo episodio pronto. Se non ce n\'è, aspetta che questo sia filtrato.</string>
+</resources>

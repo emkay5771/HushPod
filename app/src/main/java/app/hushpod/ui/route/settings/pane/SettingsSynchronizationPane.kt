@@ -536,12 +536,8 @@ fun SettingsSynchronizationPane(
                         item { Spacer(Modifier.height(8.dp)) }
 
                         item {
-                            val message =
-                                (syncVm.loginState.value as? LoginState.Failure)?.message
-                                    ?: stringResource(R.string.common_invalid_credentials)
-
                             Text(
-                                text = message,
+                                text = stringResource(R.string.error_sync_sign_in),
                                 color = MaterialTheme.colorScheme.error
                             )
                         }

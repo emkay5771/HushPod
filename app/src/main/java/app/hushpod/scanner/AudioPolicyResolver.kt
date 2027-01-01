@@ -1,6 +1,7 @@
 package app.hushpod.scanner
 
 import app.hushpod.api.db.model.StationModel
+import app.hushpod.api.db.model.StationWait
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.matcher.FilterSettings
 import app.hushpod.automute.matcher.ProfanityLevel
@@ -40,13 +41,20 @@ data class StationAudioProfile(
     val filterReligious: Boolean? = null,
     val adPolicy: AdPolicyMode? = null,
     val speed: Float? = null,
-    val holdUntilClean: Boolean = false
+    val wait: StationWait = StationWait.SAME_AS_APP
 ) {
     val isOriginalAudioPreset: Boolean
         get() = filterLevel == ProfanityLevel.OFF &&
             filterExplicit == false &&
             filterReligious == false &&
             adPolicy == AdPolicyMode.OFF
+
+    /** Nothing is filtered on a station of originals, so there's nothing to wait for. */
+    fun waitsForFiltering(appWaits: Boolean): Boolean = !isOriginalAudioPreset && when (wait) {
+        StationWait.WAIT -> true
+        StationWait.PLAY -> false
+        StationWait.SAME_AS_APP -> appWaits
+    }
 
     companion object {
         fun fromStation(station: StationModel): StationAudioProfile {
@@ -58,7 +66,7 @@ data class StationAudioProfile(
                 filterReligious = station.filterReligious,
                 adPolicy = station.adPolicy?.let { runCatching { AdPolicyMode.valueOf(it) }.getOrNull() },
                 speed = station.speed?.takeIf { !it.isNaN() && it > 0f },
-                holdUntilClean = station.holdUntilClean
+                wait = station.wait
             )
         }
     }
@@ -222,12 +230,8 @@ object AudioPolicyResolver {
             else -> PlaybackSpeedResolver.resolve(null, globalSpeed) to PolicySourceTier.GLOBAL
         }
 
-        // 4. hold_until_clean: respect global Wait for Filtering unless the station is Original audio
-        val resolvedHoldUntilClean = if (activeStation?.isOriginalAudioPreset == true) {
-            false
-        } else {
-            (activeStation?.holdUntilClean == true) || globalWaitForFiltering
-        }
+        // 4. Waiting for filtering: the station's own choice, then the app's
+        val resolvedHoldUntilClean = activeStation?.waitsForFiltering(globalWaitForFiltering) ?: globalWaitForFiltering
 
         return ResolvedAudioPolicy(
             wordMutingEnabled = resolvedWordMuting,
@@ -331,7 +335,7 @@ object AudioPolicyResolver {
 
     /**
      * Unified policy badges shared by the Scanner On Air card and the mini player's station rail, as data
-     * (the UI words them in the listener's language; [buildStationPolicyBadges] is the English version).
+     * (the UI words them in the listener's language).
      * Handles preset names, custom filter combinations, and explicit 1.0× speed locks when global speed != 1.0×.
      */
     fun stationPolicyBadges(
@@ -375,27 +379,8 @@ object AudioPolicyResolver {
             }
         }
         if (includeHoldAndOffline) {
-            if (station.holdUntilClean) add(StationPolicyBadge.WaitUntilChecked)
+            if (station.holdUntilClean) add(StationPolicyBadge.WaitsUntilFiltered)
             if (station.downloadedOnly) add(StationPolicyBadge.DownloadedOnly)
-        }
-    }
-
-    /** English badge words for [stationPolicyBadges] (logs and non-UI callers). */
-    fun buildStationPolicyBadges(
-        station: StationModel,
-        globalSpeed: Float = 1.0f,
-        includeProtectionPreset: Boolean = true,
-        includeHoldAndOffline: Boolean = true
-    ): List<String> = stationPolicyBadges(station, globalSpeed, includeProtectionPreset, includeHoldAndOffline).map {
-        when (it) {
-            StationPolicyBadge.FamilyFriendly -> "Family-friendly"
-            StationPolicyBadge.Balanced -> "Balanced"
-            StationPolicyBadge.AdsOnly -> "Ads only"
-            StationPolicyBadge.OriginalAudio -> "Original audio"
-            StationPolicyBadge.CustomFilter -> "Custom filter"
-            is StationPolicyBadge.Speed -> formatSpeed(it.speed)
-            StationPolicyBadge.WaitUntilChecked -> "Wait until checked"
-            StationPolicyBadge.DownloadedOnly -> "Offline only"
         }
     }
 }
@@ -408,7 +393,7 @@ sealed interface StationPolicyBadge {
     data object OriginalAudio : StationPolicyBadge
     data object CustomFilter : StationPolicyBadge
     data class Speed(val speed: Float) : StationPolicyBadge
-    data object WaitUntilChecked : StationPolicyBadge
+    data object WaitsUntilFiltered : StationPolicyBadge
     data object DownloadedOnly : StationPolicyBadge
 }
 

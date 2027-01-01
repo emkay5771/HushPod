@@ -133,7 +133,7 @@ fun AddPodcastView(
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Rounded.Language,
-                                contentDescription = stringResource(R.string.common_url)
+                                contentDescription = stringResource(R.string.library_text_add_podcast_link)
                             )
                         },
 
@@ -147,13 +147,13 @@ fun AddPodcastView(
                                     }
                                 }
                             ) {
-                                Text("Paste")
+                                Text(stringResource(R.string.library_text_add_paste))
                             }
                         },
 
                         label = {
                             Text(
-                                text = stringResource(R.string.common_url)
+                                text = stringResource(R.string.library_text_add_podcast_link)
                             )
                         },
 
@@ -191,7 +191,7 @@ fun AddPodcastView(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = onImportOpml
                         ) {
-                            Text("Import OPML file")
+                            Text(stringResource(R.string.route_import_ompl))
                         }
                     }
 
@@ -290,7 +290,7 @@ fun AddPodcastView(
                                 contentDescription = null
                             )
                             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text("Subscribe")
+                            Text(stringResource(R.string.common_action_subscribe))
                         }
                     }
                 }
@@ -339,13 +339,13 @@ fun AddPodcastView(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Couldn't load podcast feed",
+                    text = stringResource(R.string.library_text_add_failed_title),
                     style = Typography.titleMedium,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = state.reason.ifBlank { "Check the RSS URL and your network connection, then try again." },
+                    text = stringResource(R.string.library_text_add_failed_text),
                     style = Typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

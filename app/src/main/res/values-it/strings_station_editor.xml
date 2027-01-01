@@ -64,8 +64,6 @@
     <string name="station_editor_import_subtitle">Stazione Scanner condivisa · %1$s</string>
     <string name="station_editor_import_will_subscribe">Verrà sottoscritto e aggiunto</string>
     <string name="station_editor_imported_station_name">Stazione importata</string>
-    <string name="station_editor_keep_ready_offline_description">Scarica e filtra ciò che arriva dopo</string>
-    <string name="station_editor_keep_ready_offline_wifi">Tieni pronto offline con il Wi-Fi</string>
     <string name="station_editor_length_20_to_45">20–45 minuti</string>
     <string name="station_editor_length_any">Qualsiasi durata</string>
     <string name="station_editor_length_over_45">Più di 45 minuti</string>
@@ -104,7 +102,7 @@
     <string name="station_editor_preset_default">Usa predefinito</string>
     <string name="station_editor_preset_default_summary">Segue le tue impostazioni di HushPod e quelle di ogni podcast</string>
     <string name="station_editor_preset_family">Per la famiglia</string>
-    <string name="station_editor_preset_family_summary">Silenziamento rigoroso, salta contenuti espliciti e religiosi, salta la pubblicità e attende che gli episodi siano verificati</string>
+    <string name="station_editor_preset_family_summary">Silenziamento rigoroso, salta contenuti espliciti e religiosi, salta la pubblicità e attende che gli episodi siano filtrati</string>
     <string name="station_editor_preset_original">Audio originale</string>
     <string name="station_editor_preset_original_summary">Nessun silenziamento né salto degli sponsor su questa stazione</string>
     <string name="station_editor_preview_count_and_duration">%1$s · %2$s</string>
@@ -150,8 +148,7 @@
     <string name="station_editor_template_quick_listens">Ascolti veloci</string>
     <string name="station_editor_template_quick_listens_tile">Ascolti veloci (meno di 20 minuti)</string>
     <string name="station_editor_unlink">Scollega</string>
-    <string name="station_editor_wait_until_checked">Attendi la verifica</string>
-    <string name="station_editor_wait_until_checked_description">Non riproduce mai audio non verificato su questa stazione. Passa agli episodi pronti.</string>
+    <string name="station_editor_wait_until_checked">Attende il filtro</string>
     <string name="station_editor_when_fresh_episodes_finish">Quando finiscono gli episodi nuovi</string>
     <string name="station_editor_wizard_step1_subtitle">Parti da un modello rapido o scegli i podcast qui sotto.</string>
     <string name="station_editor_wizard_step1_title">Cosa deve riprodurre questa stazione?</string>

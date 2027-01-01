@@ -64,8 +64,6 @@
     <string name="station_editor_import_subtitle">Geteilter Scanner-Sender · %1$s</string>
     <string name="station_editor_import_will_subscribe">Wird abonniert und hinzugefügt</string>
     <string name="station_editor_imported_station_name">Importierter Sender</string>
-    <string name="station_editor_keep_ready_offline_description">Lädt und filtert, was als Nächstes kommt</string>
-    <string name="station_editor_keep_ready_offline_wifi">Über WLAN offline bereithalten</string>
     <string name="station_editor_length_20_to_45">20–45 Minuten</string>
     <string name="station_editor_length_any">Beliebige Länge</string>
     <string name="station_editor_length_over_45">Über 45 Minuten</string>
@@ -104,7 +102,7 @@
     <string name="station_editor_preset_default">Standard verwenden</string>
     <string name="station_editor_preset_default_summary">Folgt deinen HushPod-Einstellungen und den Einstellungen jedes Podcasts</string>
     <string name="station_editor_preset_family">Familienfreundlich</string>
-    <string name="station_editor_preset_family_summary">Strenge Wortstummschaltung, überspringt explizite und religiöse Inhalte sowie Werbung und wartet, bis Episoden geprüft sind</string>
+    <string name="station_editor_preset_family_summary">Strenge Wortstummschaltung, überspringt explizite und religiöse Inhalte, überspringt Werbung und wartet, bis Episoden gefiltert sind</string>
     <string name="station_editor_preset_original">Originalton</string>
     <string name="station_editor_preset_original_summary">Keine Stummschaltung und kein Überspringen von Sponsoren auf diesem Sender</string>
     <string name="station_editor_preview_count_and_duration">%1$s · %2$s</string>
@@ -150,8 +148,7 @@
     <string name="station_editor_template_quick_listens">Kurz gehört</string>
     <string name="station_editor_template_quick_listens_tile">Kurz gehört (unter 20 Minuten)</string>
     <string name="station_editor_unlink">Verknüpfung lösen</string>
-    <string name="station_editor_wait_until_checked">Warten, bis geprüft</string>
-    <string name="station_editor_wait_until_checked_description">Spielt auf diesem Sender nie ungeprüften Ton. Springt zu Episoden, die bereit sind.</string>
+    <string name="station_editor_wait_until_checked">Wartet aufs Filtern</string>
     <string name="station_editor_when_fresh_episodes_finish">Wenn die neuen Episoden zu Ende sind</string>
     <string name="station_editor_wizard_step1_subtitle">Beginne mit einer Vorlage oder wähle unten Podcasts aus.</string>
     <string name="station_editor_wizard_step1_title">Was soll dieser Sender spielen?</string>

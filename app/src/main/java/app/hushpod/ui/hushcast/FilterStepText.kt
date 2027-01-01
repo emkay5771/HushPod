@@ -14,7 +14,7 @@ private val Steps: List<Pair<String, Int>> = listOf(
     "Preparing download" to R.string.filter_step_preparing_download,
     "Downloading audio" to R.string.filter_step_downloading,
     "Finishing the download" to R.string.filter_step_finishing_download,
-    "Checking the audio" to R.string.filter_step_checking,
+    "Checking the audio" to R.string.filter_step_preparing,
     "Preparing audio" to R.string.filter_step_preparing,
     "Reading the audio" to R.string.filter_step_reading_audio,
     "Getting ready to listen" to R.string.filter_step_listening,

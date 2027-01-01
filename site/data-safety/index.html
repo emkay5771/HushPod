@@ -37,7 +37,6 @@
     .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block-end: 2.5rem; }
     .brand { display: inline-flex; align-items: center; gap: 0.6rem; text-decoration: none; color: inherit; font-weight: 800; font-size: 1.05rem; }
     .brand img { width: 32px; height: 32px; border-radius: 9px; display: block; }
-    .back { text-decoration: none; font-weight: 600; font-size: 0.9rem; }
     h1 { margin: 0 0 0.5rem; font-size: clamp(1.85rem, 1.4rem + 1.5vw, 2.6rem); letter-spacing: -0.03em; text-wrap: balance; }
     .meta { color: var(--on-surface-variant); font-size: 0.9rem; margin-block-end: 2rem; }
     .summary-stack { display: flex; flex-direction: column; gap: 4px; margin-block-end: 2rem; }
@@ -53,8 +52,7 @@
 <body>
   <div class="wrap">
     <header class="top">
-      <a class="brand" href="../"><img src="../icon.svg" alt="">HushPod</a>
-      <a class="back" href="../">← Back to home</a>
+      <span class="brand"><img src="../icon.svg" alt="">HushPod</span>
     </header>
 
     <main>
@@ -80,7 +78,7 @@
         </section>
         <section class="row">
           <h2>Optional HushPod Cloud (when opted in)</h2>
-          <p>If you choose HushPod Cloud, the app sends your episode audio URL, episode and podcast titles, feed URL, transcript search queries, an anonymous device/account ID, and Play/Stripe purchase tokens over HTTPS. The stored copy of an episode’s audio is deleted after your phone downloads it, or automatically after 7 days if the download never finishes. If Web Sync is on, the copy is kept for up to 7 days so your linked browsers can play it, and turning off Web Sync deletes it. Analysis results and account records can be erased anytime in Settings or at <a href="../delete-account">hushpod.app/delete-account</a>.</p>
+          <p>If you choose HushPod Cloud, the app sends your episode audio URL, episode and podcast titles, feed URL, transcript search queries, an anonymous device/account ID, and Play/Stripe purchase tokens over HTTPS. So that each phone gets one free trial, it also sends a scrambled code made from your phone’s Android ID when you look at the plans or start a trial. Once a trial has started, a scrambled copy is kept for two years, without your account. The stored copy of an episode’s audio is deleted after your phone downloads it, or automatically after 7 days if the download never finishes. If Web Sync is on, the copy is kept for up to 7 days so your linked browsers can play it, and turning off Web Sync deletes it. Analysis results and account records can be erased anytime in Settings or at <a href="../delete-account">hushpod.app/delete-account</a>.</p>
         </section>
         <section class="row">
           <h2>Optional HushPod Web Sync (when opted in)</h2>

@@ -190,13 +190,13 @@ fun ListEditBottomSheet(
                                 vm.edit(db, state.listId.intValue, isSystemList = isSystemList)
                             }
                         ) {
-                            Text("Save")
+                            Text(stringResource(R.string.common_action_save))
                         }
                     }
 
                     is ListEditBottomSheetUIState.Error -> {
                         ErrorLayout {
-                            Text(_state.reason)
+                            Text(stringResource(R.string.error_playlist_save))
                         }
                     }
                 }

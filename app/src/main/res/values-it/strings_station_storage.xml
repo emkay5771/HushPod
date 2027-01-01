@@ -1,30 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="station_keep_none">Non viene scaricato nulla in anticipo.</string>
-    <string name="station_keep_none_short">Nessun download in anticipo</string>
     <string name="station_keep_none_streams">Non viene scaricato nulla in anticipo. Gli episodi vanno in streaming quando li riproduci.</string>
     <plurals name="station_keep_hours">
         <item quantity="one">%1$d ora</item>
         <item quantity="many">%1$d ore</item>
         <item quantity="other">%1$d ore</item>
     </plurals>
-    <plurals name="station_keep_summary">
-        <item quantity="one">%1$d ora offline</item>
-        <item quantity="many">%1$d ore offline</item>
-        <item quantity="other">%1$d ore offline</item>
-    </plurals>
-    <plurals name="station_keep_next">
-        <item quantity="one">Il tuo prossimo episodio: %2$s, circa %3$s.</item>
-        <item quantity="many">I tuoi prossimi %1$d episodi: %2$s, circa %3$s.</item>
-        <item quantity="other">I tuoi prossimi %1$d episodi: %2$s, circa %3$s.</item>
-    </plurals>
     <string name="station_keep_nothing_coming">Al momento non c\'è nulla in arrivo su questa stazione.</string>
     <string name="station_keep_full">Per ora non ce ne stanno altri. Le stazioni condividono %1$s.</string>
     <string name="station_keep_full_change">Cambia il limite</string>
     <string name="station_keep_phone_full">Questo telefono è quasi pieno, quindi per ora non verrà scaricato altro.</string>
-    <string name="station_keep_cloud">Ora usa fino a %1$s delle tue ore cloud. Dopo, solo i nuovi episodi ne usano.</string>
-    <string name="station_keep_cloud_kept_phone">Questi li filtra questo telefono, perché le ultime ore cloud restano per ciò che scegli tu.</string>
-    <string name="station_keep_cloud_kept_play">Questi vengono filtrati quando li riproduci, perché le ultime ore cloud restano per ciò che scegli tu.</string>
+    <string name="station_keep_cloud_kept_phone">Le tue ultime ore cloud restano per ciò che scegli tu, quindi filtra questo telefono.</string>
+    <string name="station_keep_cloud_kept_play">Le tue ultime ore cloud restano per ciò che scegli tu, quindi gli episodi vengono filtrati quando li riproduci.</string>
     <string name="station_storage_title">Spazio per le stazioni</string>
     <string name="station_storage_used">%1$s usati su %2$s</string>
     <string name="station_storage_up_to">Fino a %1$s</string>

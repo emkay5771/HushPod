@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_download_channel">Téléchargement des fichiers de filtrage</string>
+    <string name="model_download_title">Téléchargement des fichiers de filtrage</string>
+    <string name="model_download_preparing">Préparation du téléchargement…</string>
+    <string name="model_download_words">Fichiers pour repérer les mots</string>
+    <string name="model_download_ads">Fichiers pour repérer les publicités</string>
+    <string name="model_download_cancel">Annuler</string>
+</resources>

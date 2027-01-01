@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_out_title">Vous avez utilisé toutes les heures de l\'essai</string>
+    <plurals name="trial_hours_start">
+        <item quantity="one">Votre %1$d heure mensuelle commence le %2$s, à la fin de l\'essai.</item>
+        <item quantity="many">Vos %1$d heures mensuelles commencent le %2$s, à la fin de l\'essai.</item>
+        <item quantity="other">Vos %1$d heures mensuelles commencent le %2$s, à la fin de l\'essai.</item>
+    </plurals>
+    <string name="trial_canceled">Vous avez résilié, votre essai se termine donc le %1$s.</string>
+    <string name="trial_no_wait">Vous ne voulez pas attendre ?</string>
+    <string name="trial_keep_going">Envie de continuer ?</string>
+    <plurals name="trial_offer">
+        <item quantity="one">Commencez %2$s aujourd\'hui pour %3$s et obtenez %1$d heure tout de suite. L\'essai gratuit se termine, et le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez.</item>
+        <item quantity="many">Commencez %2$s aujourd\'hui pour %3$s et obtenez %1$d heures tout de suite. L\'essai gratuit se termine, et le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez.</item>
+        <item quantity="other">Commencez %2$s aujourd\'hui pour %3$s et obtenez %1$d heures tout de suite. L\'essai gratuit se termine, et le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez.</item>
+    </plurals>
+    <plurals name="trial_offer_play">
+        <item quantity="one">Commencez %2$s aujourd\'hui pour %3$s et obtenez %1$d heure tout de suite. L\'essai gratuit se termine, et le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez dans Google Play.</item>
+        <item quantity="many">Commencez %2$s aujourd\'hui pour %3$s et obtenez %1$d heures tout de suite. L\'essai gratuit se termine, et le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez dans Google Play.</item>
+        <item quantity="other">Commencez %2$s aujourd\'hui pour %3$s et obtenez %1$d heures tout de suite. L\'essai gratuit se termine, et le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez dans Google Play.</item>
+    </plurals>
+    <string name="trial_start_now">Commencer %1$s maintenant</string>
+    <string name="trial_start_now_price">Commencer %1$s maintenant (%2$s)</string>
+    <plurals name="trial_start_now_desc">
+        <item quantity="one">%2$s aujourd\'hui pour %1$d heure, puis chaque mois</item>
+        <item quantity="many">%2$s aujourd\'hui pour %1$d heures, puis chaque mois</item>
+        <item quantity="other">%2$s aujourd\'hui pour %1$d heures, puis chaque mois</item>
+    </plurals>
+    <string name="trial_other_plan">Choisir un autre forfait</string>
+    <string name="trial_choose_title">Choisissez un forfait</string>
+    <string name="trial_choose_text">Il commence aujourd\'hui, et l\'essai gratuit se termine.</string>
+    <string name="trial_your_trial">Votre essai</string>
+    <plurals name="trial_terms">
+        <item quantity="one">Vous payez %2$s aujourd\'hui et obtenez %1$d heure. Le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez.</item>
+        <item quantity="many">Vous payez %2$s aujourd\'hui et obtenez %1$d heures. Le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez.</item>
+        <item quantity="other">Vous payez %2$s aujourd\'hui et obtenez %1$d heures. Le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez.</item>
+    </plurals>
+    <plurals name="trial_terms_play">
+        <item quantity="one">Vous payez %2$s aujourd\'hui et obtenez %1$d heure. Le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez dans Google Play.</item>
+        <item quantity="many">Vous payez %2$s aujourd\'hui et obtenez %1$d heures. Le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez dans Google Play.</item>
+        <item quantity="other">Vous payez %2$s aujourd\'hui et obtenez %1$d heures. Le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez dans Google Play.</item>
+    </plurals>
+    <string name="trial_ask_title">Commencer %1$s maintenant ?</string>
+    <plurals name="trial_ask_text">
+        <item quantity="one">Nous débiterons %2$s de la carte ajoutée pour l\'essai. Vous obtenez %1$d heure aujourd\'hui, et l\'essai gratuit se termine. Le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez. Vous pouvez résilier à tout moment avec Gérer l\'abonnement.</item>
+        <item quantity="many">Nous débiterons %2$s de la carte ajoutée pour l\'essai. Vous obtenez %1$d heures aujourd\'hui, et l\'essai gratuit se termine. Le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez. Vous pouvez résilier à tout moment avec Gérer l\'abonnement.</item>
+        <item quantity="other">Nous débiterons %2$s de la carte ajoutée pour l\'essai. Vous obtenez %1$d heures aujourd\'hui, et l\'essai gratuit se termine. Le forfait se renouvelle chaque mois jusqu\'à ce que vous résiliiez. Vous pouvez résilier à tout moment avec Gérer l\'abonnement.</item>
+    </plurals>
+    <string name="trial_ask_pay">Payer %1$s</string>
+    <string name="trial_declined_title">Le paiement n\'a pas abouti</string>
+    <string name="trial_declined_text">Vous n\'avez pas été débité, et l\'essai gratuit continue.</string>
+    <string name="trial_declined_again">Réessayer</string>
+    <string name="trial_declined_card">Utiliser une autre carte</string>
+    <string name="trial_started_title">%1$s a commencé</string>
+    <plurals name="trial_started_hours">
+        <item quantity="one">Vous avez %1$d heure cloud.</item>
+        <item quantity="many">Vous avez %1$d heures cloud.</item>
+        <item quantity="other">Vous avez %1$d heures cloud.</item>
+    </plurals>
+    <plurals name="trial_started_waiting">
+        <item quantity="one">%1$d épisode en attente est en cours de filtrage.</item>
+        <item quantity="many">Les %1$d épisodes en attente sont en cours de filtrage.</item>
+        <item quantity="other">Les %1$d épisodes en attente sont en cours de filtrage.</item>
+    </plurals>
+    <string name="trial_not_started">Le forfait n\'a pas commencé. Vérifiez votre connexion et réessayez.</string>
+    <string name="trial_refused">Cette carte a déjà servi pour un essai gratuit</string>
+    <string name="trial_refused_text">Votre essai n\'a pas commencé et vous n\'avez pas été débité. Vous pouvez quand même choisir un forfait ci-dessous.</string>
+    <string name="trial_phone_used">Ce téléphone a déjà eu un essai gratuit</string>
+    <string name="trial_phone_used_text">Vous pouvez quand même choisir un forfait ci-dessous.</string>
+</resources>

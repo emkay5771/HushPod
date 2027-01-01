@@ -216,11 +216,11 @@ fun SettingsBackgroundActivityPane(
                         icon = {
                             Icon(
                                 androidx.compose.material.icons.Icons.Rounded.Notifications,
-                                "New episode notifications"
+                                stringResource(R.string.settings_text_updates_new_episodes)
                             )
                         },
-                        label = "New episode notifications",
-                        description = "Notify when subscribed podcasts publish new episodes",
+                        label = stringResource(R.string.settings_text_updates_new_episodes),
+                        description = stringResource(R.string.settings_text_updates_new_episodes_desc),
                         index = pos.index,
                         count = pos.count
                     )

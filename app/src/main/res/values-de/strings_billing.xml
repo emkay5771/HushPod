@@ -4,7 +4,7 @@
     <string name="billing_cloud_subtitle">Höre am Computer, lass Podcast-Folgen schnell filtern, ohne den Handyakku zu belasten, und wähle jedes Symbol, jedes Design und jeden Ton.</string>
     <string name="billing_selected">Ausgewählt</string>
     <string name="billing_current_badge">Aktuell</string>
-    <string name="billing_grace_suffix"> (Kulanzfrist)</string>
+    <string name="billing_grace_suffix"> (Zahlung fehlgeschlagen)</string>
     <string name="billing_stale_suffix"> (Letzter Stand)</string>
     <string name="billing_hours_left">Noch %1$s</string>
     <string name="billing_quota_exhausted">Du hast alle Cloud-Stunden genutzt.</string>
@@ -25,14 +25,14 @@
     <string name="billing_manage_subscription">Abo verwalten</string>
     <string name="billing_privacy_policy">Datenschutz</string>
     <string name="billing_terms_of_service">Nutzungsbedingungen</string>
-    <string name="billing_auto_renew_disclosure">Abos verlängern sich monatlich automatisch, sofern sie nicht mindestens 24 Stunden vor dem Verlängerungsdatum in Google Play gekündigt werden. Zusatzstunden verfallen nicht, solange dein Konto aktiv ist.</string>
+    <string name="billing_auto_renew_disclosure">Abos verlängern sich jeden Monat, bis du kündigst. Das geht jederzeit in deinen Google Play-Abos. Zusatzstunden verfallen nicht, auch wenn du dein Abo kündigst.</string>
     <string name="billing_no_activity">Der Kauf ließ sich nicht öffnen. Versuche es noch einmal.</string>
     <string name="billing_active">HushPod Cloud ist aktiv!</string>
     <string name="billing_pending_external">Schließe den Kauf im Browser ab und komm dann hierher zurück.</string>
     <string name="billing_cancelled">Kauf abgebrochen.</string>
     <string name="billing_restored">%1$s wiederhergestellt (noch %2$s).</string>
     <string name="billing_no_active_sub">Kein aktives Cloud-Abo gefunden.</string>
-    <string name="billing_restore_failed">Wiederherstellung fehlgeschlagen</string>
+    <string name="billing_restore_failed">Deine Käufe ließen sich nicht wiederherstellen. Prüfe die Verbindung und versuche es noch einmal.</string>
     <string name="privacy_cloud_web_delete">Konto im Web löschen</string>
     <string name="privacy_cloud_web_delete_body">Einmalcode für hushpod.app/delete-account abrufen</string>
     <string name="privacy_cloud_web_delete_title">Dein Löschcode</string>
@@ -46,7 +46,7 @@
     <string name="hushcast_reprocess_cloud_title">In HushPod Cloud erneut filtern?</string>
     <string name="hushcast_reprocess_cloud_body">Die Folge wird noch einmal gefiltert. Das verbraucht Cloud-Stunden.</string>
     <string name="hushcast_reprocess_cloud_confirm">Erneut filtern</string>
-    <string name="billing_auto_renew_disclosure_web">Abos verlängern sich jeden Monat, bis du kündigst. Das geht jederzeit über „Abo verwalten“. Zusatzstunden verfallen nicht, solange dein Konto aktiv ist.</string>
+    <string name="billing_auto_renew_disclosure_web">Abos verlängern sich jeden Monat, bis du kündigst. Das geht jederzeit über „Abo verwalten“. Zusatzstunden verfallen nicht, auch wenn du dein Abo kündigst.</string>
     <string name="billing_section_monthly">Monatliche Tarife</string>
     <string name="billing_section_topup">Zusätzliche Stunden</string>
     <string name="billing_section_free">Oder selbst betreiben</string>
@@ -104,7 +104,10 @@
     <string name="billing_member_explore_subtitle">Am Computer hören, schnelles Filtern, Designs und Töne</string>
     <string name="billing_member_explore_cta">Entdecken</string>
     <string name="billing_member_status_trial">Testphase</string>
-    <string name="billing_member_status_grace">Kulanzfrist</string>
+    <string name="billing_member_status_grace">Zahlung fehlgeschlagen</string>
+    <string name="billing_late">Deine Zahlung hat nicht geklappt</string>
+    <string name="billing_late_text">Aktualisiere deine Karte, um deinen %1$s-Tarif zu behalten.</string>
+    <string name="billing_late_card">Karte aktualisieren</string>
     <string name="billing_member_status_active">Aktiv</string>
     <string name="billing_member_renews_on">Verlängert sich am %1$s</string>
     <string name="billing_member_active_through">Aktiv bis %1$s</string>

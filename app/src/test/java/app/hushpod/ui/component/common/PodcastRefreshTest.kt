@@ -26,15 +26,15 @@ class PodcastRefreshTest {
     @Test
     fun `reports a failure it watched happen, with the reason`() {
         val tracker = RefreshFailureTracker()
-        assertEquals(emptyList<String?>(), tracker.onUpdate(listOf(RefreshJob("1", RefreshJobState.ENQUEUED))))
-        assertEquals(emptyList<String?>(), tracker.onUpdate(listOf(RefreshJob("1", RefreshJobState.RUNNING))))
+        assertEquals(emptyList<RefreshJob>(), tracker.onUpdate(listOf(RefreshJob("1", RefreshJobState.ENQUEUED))))
+        assertEquals(emptyList<RefreshJob>(), tracker.onUpdate(listOf(RefreshJob("1", RefreshJobState.RUNNING))))
         assertEquals(
-            listOf("Refresh failed: Timeout"),
+            listOf(RefreshJob("1", RefreshJobState.FAILED, error = "Timeout")),
             tracker.onUpdate(listOf(RefreshJob("1", RefreshJobState.FAILED, error = "Timeout")))
         )
         // Only once.
         assertEquals(
-            emptyList<String?>(),
+            emptyList<RefreshJob>(),
             tracker.onUpdate(listOf(RefreshJob("1", RefreshJobState.FAILED, error = "Timeout")))
         )
     }
@@ -43,13 +43,13 @@ class PodcastRefreshTest {
     fun `a failure without a reason is still reported`() {
         val tracker = RefreshFailureTracker()
         tracker.onUpdate(listOf(RefreshJob("1", RefreshJobState.RUNNING)))
-        assertEquals(listOf("Refresh failed"), tracker.onUpdate(listOf(RefreshJob("1", RefreshJobState.FAILED, error = " "))))
+        assertEquals(listOf(RefreshJob("1", RefreshJobState.FAILED, error = " ")), tracker.onUpdate(listOf(RefreshJob("1", RefreshJobState.FAILED, error = " "))))
     }
 
     @Test
     fun `an old failure found on opening the screen is not reported`() {
         val tracker = RefreshFailureTracker()
-        assertEquals(emptyList<String?>(), tracker.onUpdate(listOf(RefreshJob("old", RefreshJobState.FAILED, error = "x"))))
+        assertEquals(emptyList<RefreshJob>(), tracker.onUpdate(listOf(RefreshJob("old", RefreshJobState.FAILED, error = "x"))))
     }
 
     @Test
@@ -57,8 +57,8 @@ class PodcastRefreshTest {
         val tracker = RefreshFailureTracker()
         tracker.onUpdate(listOf(RefreshJob("1", RefreshJobState.RUNNING)))
         val done = RefreshJob("1", RefreshJobState.SUCCEEDED, failedFeeds = 2, totalFeeds = 30)
-        assertEquals(listOf("Couldn't refresh 2 of 30 podcasts"), tracker.onUpdate(listOf(done)))
-        assertEquals(emptyList<String>(), tracker.onUpdate(listOf(done)))
+        assertEquals(listOf(done), tracker.onUpdate(listOf(done)))
+        assertEquals(emptyList<RefreshJob>(), tracker.onUpdate(listOf(done)))
     }
 
     @Test
@@ -71,14 +71,6 @@ class PodcastRefreshTest {
     fun `success is not reported`() {
         val tracker = RefreshFailureTracker()
         tracker.onUpdate(listOf(RefreshJob("1", RefreshJobState.RUNNING)))
-        assertEquals(emptyList<String?>(), tracker.onUpdate(listOf(RefreshJob("1", RefreshJobState.SUCCEEDED))))
-    }
-
-    @Test
-    fun `messages`() {
-        assertEquals("Refresh failed", refreshFailedMessage(null))
-        assertEquals("Refresh failed", refreshFailedMessage(""))
-        assertEquals("Refresh failed: No network", refreshFailedMessage("No network"))
-        assertEquals("You're offline. Pull to refresh when you're back online.", REFRESH_OFFLINE_MESSAGE)
+        assertEquals(emptyList<RefreshJob>(), tracker.onUpdate(listOf(RefreshJob("1", RefreshJobState.SUCCEEDED))))
     }
 }

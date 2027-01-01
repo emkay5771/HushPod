@@ -49,6 +49,9 @@ object StationPrewarmScheduler {
     internal const val KEY_ORIGIN = "podcast_origin"
     private val onePass = Mutex()
 
+    /** Episodes playing or waiting to play since the app started: their downloads are never stopped halfway. */
+    val askedToPlay: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     /**
      * @param onlyForOrigin skip the pass unless a station plays this show.
      * @param now don't wait for Wi-Fi: the pass can still make room, and checks the network before it downloads.
@@ -85,7 +88,7 @@ object StationPrewarmScheduler {
         val limit = StationDownloads.limitBytes(settingsRepository.behavior.stationStorageGb.first())
         val plan = plan(appCtx, db, settingsRepository, stations, limit)
         val online = isNetworkEligible(appCtx, settingsRepository.behavior.downloadMetered.first())
-        cleanUp(appCtx, db, plan, limit, makeRoom = online)
+        cleanUp(appCtx, db, plan, stations.filter { it.station.getsNextReady }, limit, makeRoom = online)
         if (!online || plan.shares.isEmpty()) return 0
         getReady(appCtx, db, settingsRepository, plan)
     }
@@ -209,13 +212,24 @@ object StationPrewarmScheduler {
                 wantedAtMs = bundle.download.wantedAt,
                 inUse = halfHeard || bundle.download.episodeId in kept,
                 pointless = bundle.download.state == PodcastEpisodeDownloadState.DOWNLOADING.value &&
+                    bundle.download.episodeId !in askedToPlay &&
                     DownloadStarter.stationId(bundle.download.startedBy) !in stationIds
             )
         }
     }
 
-    /** @param makeRoom also remove leftovers that are in the way of what's about to download. */
-    private suspend fun cleanUp(context: Context, db: AppDatabase, plan: Plan, limitBytes: Long?, makeRoom: Boolean) {
+    /**
+     * @param downloading the stations that get episodes ready. What the others were still downloading stops.
+     * @param makeRoom also remove leftovers that are in the way of what's about to download.
+     */
+    private suspend fun cleanUp(
+        context: Context,
+        db: AppDatabase,
+        plan: Plan,
+        downloading: List<StationWithDetails>,
+        limitBytes: Long?,
+        makeRoom: Boolean
+    ) {
         val downloads = db.podcastEpisodeDownloads()
         val now = System.currentTimeMillis()
         val wanted = plan.wantedIds
@@ -225,7 +239,7 @@ object StationPrewarmScheduler {
             .filter { !it.saved && !it.notOurs }
             .sumOf { it.bytes }
         val remove = StationDownloads.toRemove(
-            savedByStations(db, plan.stations), wanted, limitBytes, now, newBytes = if (makeRoom) newBytes else 0L
+            savedByStations(db, downloading), wanted, limitBytes, now, newBytes = if (makeRoom) newBytes else 0L
         )
         for (id in remove) {
             val episode = db.podcastEpisodes().getSyncNullable(id)?.episode

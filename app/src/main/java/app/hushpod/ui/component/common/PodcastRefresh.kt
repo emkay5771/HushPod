@@ -1,6 +1,8 @@
 package app.hushpod.ui.component.common
 
 import android.content.Context
+import app.hushpod.background.work.RefreshSummary
+import android.content.res.Resources
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.compose.material3.SnackbarHostState
@@ -14,8 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import app.hushpod.R
 import app.hushpod.background.worker.PeriodicPodcastUpdateWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -59,40 +63,45 @@ class RefreshFailureTracker {
     private val reported = HashSet<String>()
 
     /**
-     * Feed every new list of jobs.  Returns one message per job this screen watched end badly:
-     * FAILED (with its reason, if any), or SUCCEEDED with some feeds unreadable.
+     * Feed every new list of jobs.  Returns each job this screen watched end badly:
+     * FAILED, or SUCCEEDED with some feeds unreadable.  [refreshProblemText] puts it in words.
      */
-    fun onUpdate(jobs: List<RefreshJob>): List<String> {
-        val messages = ArrayList<String>()
+    fun onUpdate(jobs: List<RefreshJob>): List<RefreshJob> {
+        val problems = ArrayList<RefreshJob>()
         for (job in jobs) {
             if (!job.state.isFinished()) {
                 seenUnfinished += job.id
             } else if (job.id in seenUnfinished && job.id !in reported) {
-                val message = when {
-                    job.state == RefreshJobState.FAILED -> refreshFailedMessage(job.error)
-                    job.state == RefreshJobState.SUCCEEDED && job.failedFeeds > 0 ->
-                        refreshPartlyFailedMessage(job.failedFeeds, job.totalFeeds)
-                    else -> null
-                }
-                if (message != null) {
+                val endedBadly = job.state == RefreshJobState.FAILED ||
+                    (job.state == RefreshJobState.SUCCEEDED && job.failedFeeds > 0)
+                if (endedBadly) {
                     reported += job.id
-                    messages += message
+                    problems += job
                 }
             }
         }
-        return messages
+        return problems
     }
 }
 
-fun refreshFailedMessage(reason: String?): String =
-    if (reason.isNullOrBlank()) REFRESH_FAILED_MESSAGE else "$REFRESH_FAILED_MESSAGE: $reason"
-
-fun refreshPartlyFailedMessage(failedFeeds: Int, totalFeeds: Int): String =
-    if (totalFeeds > 0) "Couldn't refresh $failedFeeds of $totalFeeds podcasts"
-    else if (failedFeeds == 1) "Couldn't refresh 1 podcast" else "Couldn't refresh $failedFeeds podcasts"
-
-const val REFRESH_FAILED_MESSAGE = "Refresh failed"
-const val REFRESH_OFFLINE_MESSAGE = "You're offline. Pull to refresh when you're back online."
+/** What the snackbar says about a job from [RefreshFailureTracker.onUpdate]. */
+private fun refreshProblemText(resources: Resources, job: RefreshJob): String = when {
+    job.state == RefreshJobState.FAILED ->
+        resources.getString(
+            if (job.error == RefreshSummary.OFFLINE) R.string.error_feeds_offline else R.string.error_feeds
+        )
+    job.totalFeeds > 0 -> resources.getQuantityString(
+        R.plurals.library_text_refresh_failed_count_of,
+        job.totalFeeds,
+        job.failedFeeds,
+        job.totalFeeds
+    )
+    else -> resources.getQuantityString(
+        R.plurals.library_text_refresh_failed_count,
+        job.failedFeeds,
+        job.failedFeeds
+    )
+}
 
 /** Output-data key the update worker sets with a reason when it fails. */
 const val REFRESH_ERROR_KEY = PeriodicPodcastUpdateWorker.KEY_ERROR
@@ -128,6 +137,7 @@ private fun WorkInfo.toRefreshJob(): RefreshJob = RefreshJob(
 @Stable
 class PodcastRefreshState internal constructor(
     private val context: Context,
+    private val resources: Resources,
     private val scope: CoroutineScope,
     private val snackbarHostState: SnackbarHostState
 ) {
@@ -144,7 +154,7 @@ class PodcastRefreshState internal constructor(
             // Don't enqueue: the work would wait for a network and the spinner would never stop.
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(REFRESH_OFFLINE_MESSAGE)
+                snackbarHostState.showSnackbar(resources.getString(R.string.library_text_refresh_offline))
             }
             return
         }
@@ -160,9 +170,10 @@ class PodcastRefreshState internal constructor(
 @Composable
 fun rememberPodcastRefreshState(snackbarHostState: SnackbarHostState): PodcastRefreshState {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val state = remember(context, snackbarHostState) {
-        PodcastRefreshState(context.applicationContext, scope, snackbarHostState)
+    val state = remember(context, resources, snackbarHostState) {
+        PodcastRefreshState(context.applicationContext, resources, scope, snackbarHostState)
     }
     val tracker = remember { RefreshFailureTracker() }
 
@@ -182,7 +193,7 @@ fun rememberPodcastRefreshState(snackbarHostState: SnackbarHostState): PodcastRe
             // In the screen's scope, so the next WorkInfo update doesn't cancel the message.
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(problems.last())
+                snackbarHostState.showSnackbar(refreshProblemText(resources, problems.last()))
             }
         }
     }

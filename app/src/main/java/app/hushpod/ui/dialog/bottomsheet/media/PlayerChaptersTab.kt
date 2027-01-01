@@ -1,5 +1,8 @@
 package app.hushpod.ui.dialog.bottomsheet.media
 
+import app.hushpod.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -131,9 +134,13 @@ fun PlayerChaptersTab(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val summaryText = if (skippedCount > 0) {
-                    "${chapters.size} chapters • $skippedCount skipped"
+                    stringResource(
+                        R.string.lineup_meta_join,
+                        pluralStringResource(R.plurals.player_text_chapters_count, chapters.size, chapters.size),
+                        pluralStringResource(R.plurals.player_text_chapters_skipped, skippedCount, skippedCount)
+                    )
                 } else {
-                    "${chapters.size} chapters"
+                    pluralStringResource(R.plurals.player_text_chapters_count, chapters.size, chapters.size)
                 }
                 Text(
                     text = summaryText,
@@ -150,7 +157,7 @@ fun PlayerChaptersTab(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text(if (editSkipsMode) "Done" else "Edit skips")
+                    Text(if (editSkipsMode) stringResource(R.string.common_done) else stringResource(R.string.player_text_chapters_edit_skips))
                 }
             }
         }
@@ -256,7 +263,7 @@ fun PlayerChaptersTab(
                         )
                         if (isSkipped) {
                             Text(
-                                text = "Skipped",
+                                text = stringResource(R.string.scanner_undo_skipped),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -270,7 +277,7 @@ fun PlayerChaptersTab(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                contentDescription = "Open chapter link",
+                                contentDescription = stringResource(R.string.player_text_chapter_open_link),
                                 modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )

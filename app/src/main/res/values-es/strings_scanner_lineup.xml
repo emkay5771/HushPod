@@ -43,7 +43,7 @@
     <string name="lineup_chip_new_today_hours_ago">Nuevo hoy · hace %1$d h</string>
     <string name="lineup_chip_new_around">Nuevo hacia las %1$s · Omite este para esperarlo</string>
     <string name="lineup_chip_waiting_for_wifi">Esperando wifi para descargar</string>
-    <string name="lineup_chip_checking_before_play">Comprobando el audio antes de reproducir</string>
+    <string name="lineup_chip_checking_before_play">Se filtra antes de reproducirse</string>
     <string name="lineup_meta_next_in_series">Siguiente de la serie</string>
 
     <string name="lineup_time_minutes">%1$d min</string>
@@ -66,7 +66,7 @@
     <string name="lineup_action_restore">Restaurar</string>
     <string name="lineup_action_restore_named">Restaurar %1$s</string>
     <string name="lineup_action_episode_info">Información del episodio</string>
-    <string name="lineup_action_check_audio">Comprobar audio</string>
+    <string name="lineup_action_check_audio">Filtrar este episodio</string>
     <string name="lineup_action_more_options">Más opciones</string>
     <string name="lineup_action_move_up">Subir</string>
     <string name="lineup_action_move_down">Bajar</string>
@@ -80,16 +80,16 @@
     <string name="lineup_undo_removed_from_queue">Quitado de \"En cola\"</string>
     <string name="lineup_nothing_to_skip">No hay nada a lo que pasar</string>
 
-    <string name="lineup_shield_not_checked">Audio sin comprobar</string>
-    <string name="lineup_shield_failed">Falló la comprobación del audio</string>
-    <string name="lineup_shield_word_mute">Palabras comprobadas</string>
+    <string name="lineup_shield_not_checked">Aún sin filtrar</string>
+    <string name="lineup_shield_failed">No se pudo filtrar</string>
+    <string name="lineup_shield_word_mute">Palabras listas</string>
     <string name="lineup_shield_queued">En cola</string>
     <string name="lineup_shield_checking">Filtrando</string>
     <string name="lineup_shield_checking_percent">Filtrando, %1$d %%</string>
     <string name="lineup_shield_ready">Filtrado</string>
     <string name="lineup_check_sent_to_worker">Enviado para filtrar</string>
-    <string name="lineup_check_started_on_device">Comprobando el audio en este teléfono</string>
-    <string name="lineup_check_waiting_for_charger">El audio se comprobará cuando el teléfono esté cargando</string>
+    <string name="lineup_check_started_on_device">Se está filtrando en este teléfono</string>
+    <string name="lineup_check_waiting_for_charger">Se filtrará cuando el teléfono esté cargando</string>
 
     <string name="lineup_empty_station_title">Todo escuchado por hoy</string>
     <string name="lineup_empty_station_body">Los episodios nuevos de %1$s aparecerán aquí.</string>
@@ -103,7 +103,7 @@
 
     <string name="lineup_item_reorder">Reordenar episodio</string>
     <string name="lineup_item_badge_hushed">Filtrado</string>
-    <string name="lineup_item_badge_word_mute">Palabras comprobadas</string>
+    <string name="lineup_item_badge_word_mute">Palabras listas</string>
     <string name="lineup_item_badge_queued">En cola</string>
     <string name="lineup_item_badge_processing">Filtrando</string>
     <string name="lineup_item_queued_for_worker">En espera de filtrarse</string>

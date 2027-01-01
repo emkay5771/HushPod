@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="licenses_hushpod_title">HushPod ist Open Source</string>
+    <string name="licenses_hushpod_text">Es steht unter der GPL-3.0 und basiert auf Podium. Den Quellcode findest du unter github.com/emkay5771/HushPod.</string>
+</resources>

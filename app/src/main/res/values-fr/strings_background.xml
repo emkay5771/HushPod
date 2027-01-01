@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="background_downloading">Téléchargement de l’épisode</string>
+    <string name="background_more_active">%1$s et %2$d de plus</string>
+    <string name="background_queue_chip">En attente</string>
+    <string name="background_download_complete">Téléchargement terminé</string>
+    <string name="background_episode_ready">Épisode prêt</string>
+    <string name="background_channel_complete">Téléchargements terminés</string>
+    <string name="error_feeds_offline">Impossible d’accéder à vos podcasts. Vérifiez votre connexion.</string>
+    <string name="error_feeds">Impossible de mettre à jour vos podcasts. Réessayez dans un moment.</string>
+    <string name="error_podcast_refresh">Impossible de mettre à jour ce podcast. Vérifiez votre connexion et réessayez.</string>
+    <string name="error_load">Chargement impossible. Vérifiez votre connexion et réessayez.</string>
+    <string name="error_search">Un problème est survenu pendant la recherche. Réessayez.</string>
+    <string name="error_search_offline">Vérifiez votre connexion et réessayez.</string>
+    <string name="error_playlist_save">Impossible d’enregistrer cette playlist. Réessayez.</string>
+    <string name="error_sync_sign_in">Connexion impossible. Vérifiez l’adresse du serveur, votre nom et votre mot de passe.</string>
+    <string name="error_restore">HushPod n’a pas pu restaurer cette sauvegarde.</string>
+    <plurals name="background_downloading_many">
+        <item quantity="one">Téléchargement de %d épisode</item>
+        <item quantity="other">Téléchargement de %d épisodes</item>
+    </plurals>
+</resources>

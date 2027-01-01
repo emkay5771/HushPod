@@ -16,7 +16,7 @@ const MIN_LEFTOVER_FRAMES = 20;
 const BRIDGE_MS = 1500;
 /** Below this share of the phone's copy, the two files aren't treated as the same episode. */
 export const MIN_COVERAGE = 0.5;
-export const UNCHECKED_LABEL = "a part your phone hasn't checked";
+export const UNCHECKED_LABEL = "a part your phone hasn't filtered";
 
 function bitCount16(x) {
   x -= (x >>> 1) & 0x5555;

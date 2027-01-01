@@ -364,7 +364,7 @@ internal fun HomeThemePreview(modifier: Modifier = Modifier, slim: Boolean = fal
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Podcasts",
+                text = stringResource(R.string.car_tab_podcasts),
                 style = MaterialTheme.typography.titleSmall,
                 color = cs.onBackground,
                 modifier = Modifier.weight(1f)

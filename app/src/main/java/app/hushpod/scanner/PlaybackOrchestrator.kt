@@ -796,7 +796,7 @@ object PlaybackOrchestrator {
                 // 4-part hold_until_clean station candidate check:
                 // Skip unready/errored leading candidates to the first ready candidate; if 0 are ready, hold on index 0
                 // and kick off urgent download/analysis so "On air · Checking audio…" resolves automatically.
-                if ((details.station.holdUntilClean || globalWait) && !stationProfile.isOriginalAudioPreset && specificStartEpisodeId == null) {
+                if (stationProfile.waitsForFiltering(globalWait) && specificStartEpisodeId == null) {
                     val autoMuteDao = AutoMuteDatabase.getInstance(appCtx).dao()
                     val podcastAdPolicies = autoMuteDao.getAllPodcastAdPolicies().associateBy { it.podcastOrigin }
                     val candidateReadinessMap = if (needsPreLineupReadiness) {
@@ -844,7 +844,11 @@ object PlaybackOrchestrator {
                         chosenStartIndex = 0
                         holdingAllUnchecked = true
                     }
-                    unreadyToKickOff = if (readyIdx > 0) pagedCandidates.take(readyIdx) else pagedCandidates.take(2)
+                    unreadyToKickOff = when {
+                        !details.station.getsNextReady -> pagedCandidates.take(if (readyIdx == 0) 0 else 1)
+                        readyIdx > 0 -> pagedCandidates.take(readyIdx)
+                        else -> pagedCandidates.take(2)
+                    }
                 }
 
                 // Reorder so chosenStartIndex plays first, followed by remaining ready & deferred candidates
@@ -877,7 +881,7 @@ object PlaybackOrchestrator {
                         if (unreadyToKickOff.isNotEmpty()) {
                             val muteMode = settingsRepository.hushCast.muteActionMode.first()
                             for (unready in unreadyToKickOff) {
-                                kickOffUrgentCleanAudio(appCtx, db, unready, muteMode)
+                                kickOffUrgentCleanAudio(appCtx, db, unready, muteMode, stationId = details.station.id)
                             }
                         }
                     }
@@ -922,12 +926,15 @@ object PlaybackOrchestrator {
         context: Context,
         db: AppDatabase,
         bundle: PodcastEpisodeBundle,
-        actionMode: app.hushpod.automute.dsp.MuteActionMode
+        actionMode: app.hushpod.automute.dsp.MuteActionMode,
+        /** The station it plays on, which cleans the download up later. */
+        stationId: String? = null
     ) {
         if (app.hushpod.local.LocalAudio.isLocal(bundle.episode.origin)) {
             app.hushpod.local.LocalFilter.sync(context)
             return
         }
+        StationPrewarmScheduler.askedToPlay += bundle.episode.id
         val localFile = bundle.episode.craftDownloadFile(context, createDir = false)
         val isDownloaded = bundle.download?.state == PodcastEpisodeDownloadState.DOWNLOADED.value &&
             localFile.exists() && localFile.length() > 0L
@@ -940,7 +947,8 @@ object PlaybackOrchestrator {
                     db = db,
                     episodeId = bundle.episode.id,
                     auto = false,
-                    startedBy = DownloadStarter.QUEUE
+                    startedBy = DownloadStarter.QUEUE,
+                    owner = DownloadStarter.stationOr(stationId, DownloadStarter.QUEUE)
                 )
             }
             return
@@ -952,7 +960,11 @@ object PlaybackOrchestrator {
         if (EpisodeAnalysisWorker.isHeldByUserCancel(status)) return
         if (app.hushpod.manager.PlaybackAutoPrepare.needsCloud(context)) {
             runCatching {
-                DownloadManager.downloadEpisode(context, db, bundle.episode.id, startedBy = DownloadStarter.QUEUE)
+                DownloadManager.downloadEpisode(
+                    context, db, bundle.episode.id,
+                    startedBy = DownloadStarter.QUEUE,
+                    owner = DownloadStarter.stationOr(stationId, DownloadStarter.QUEUE)
+                )
             }
             return
         }

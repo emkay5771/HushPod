@@ -9,7 +9,6 @@
     <string name="filter_step_preparing_download">Preparing the download</string>
     <string name="filter_step_downloading">Downloading audio</string>
     <string name="filter_step_finishing_download">Finishing the download</string>
-    <string name="filter_step_checking">Checking the audio</string>
     <string name="filter_step_preparing">Preparing audio</string>
     <string name="filter_step_reading_audio">Reading the audio</string>
     <string name="filter_step_listening">Getting ready to listen</string>
@@ -146,7 +145,7 @@
     <string name="filter_files_update">Update (Wi-Fi)</string>
     <string name="filter_files_check">Check files</string>
     <string name="filter_files_delete">Delete files</string>
-    <string name="filter_wait_desc">Waits until the part you\'re about to hear is filtered.</string>
+    <string name="filter_wait_desc">Episodes start once they\'re filtered. With ad skipping on, that means the whole episode.</string>
     <string name="podcast_speed_desc">Use a different speed for this podcast</string>
     <string name="podcast_speed_default">Same as others (%1$s)</string>
     <string name="podcast_mute_desc">Choose whether words are muted in this podcast</string>

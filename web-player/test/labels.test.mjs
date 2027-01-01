@@ -10,7 +10,7 @@ test("the scan's internal names never reach the listener", () => {
     assert.equal(skippedText(skip(label)), "Skipped a sponsor (1:00)");
   }
   assert.equal(skippedText(skip("Membership Pitch", 95)), "Skipped a membership pitch (1:35)");
-  assert.equal(skippedText(skip("DAI Ad Break", 30, { unchecked: true })), "Skipped a part your phone hasn't checked (0:30)");
+  assert.equal(skippedText(skip("DAI Ad Break", 30, { unchecked: true })), "Skipped a part your phone hasn't filtered (0:30)");
   assert.equal(segmentName(skip("House Promo")), "Show promo, skipped");
 });
 

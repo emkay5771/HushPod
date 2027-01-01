@@ -45,13 +45,13 @@
     <string name="common_downloading">Descargando…</string>
     <string name="common_duration">Duración</string>
     <string name="common_episodes">Episodios</string>
-    <string name="common_guid">Id (Guid)</string>
+    <string name="common_guid">ID del episodio</string>
     <string name="common_info">Información</string>
     <string name="common_language_code">Código de lenguaje</string>
     <string name="common_new_uppercase">NUEVO</string>
     <string name="common_playback_speed">Velocidad</string>
     <string name="common_queue">Cola de reproducción</string>
-    <string name="common_rss_feed">Origen (fuente rss)</string>
+    <string name="common_rss_feed">Feed del podcast</string>
     <string name="common_saved">Guardado</string>
     <string name="common_search">Buscar</string>
     <string name="common_size">Tamaño</string>
@@ -61,7 +61,6 @@
     <string name="common_state">Estado</string>
     <string name="common_state_played">Reproducido</string>
     <string name="common_streaming">Transmitiendo</string>
-    <string name="common_url">URL</string>
     <string name="common_waiting">Esperando</string>
 
     <string name="dialog_artwork_not_analyzed_yet_text">Este podcast usará los colores de HushPod.</string>
@@ -69,7 +68,7 @@
     <string name="dialog_create_new_list_title">Crear nueva lista</string>
     <string name="dialog_delete_confirmation_all_data_will_be_lost">Se perderán todos los datos.</string>
     <string name="dialog_delete_confirmation_podcast">Se perderán todos los datos incluyendo el estado de la reproducción, historial y estadísticas.</string>
-    <string name="dialog_delete_confirmation_text">¿Estás seguro de que quieres eliminar » %1$s «?</string>
+    <string name="dialog_delete_confirmation_text">¿Estás seguro de que quieres eliminar «%1$s»?</string>
     <string name="dialog_edit_list_title">Editar lista</string>
 
     <string name="form_description">Descripción</string>
@@ -88,14 +87,14 @@
 
     <string name="notifications_new_podcast_episodes_channel_description">Recibir una notificación cuando un podcast al que estés suscrito publique un episodio nuevo</string>
     <string name="notifications_new_podcast_episodes_channel_name">Nuevos Episodios del Podcast</string>
-    <string name="notifications_new_podcast_episodes_title">Nuevo Episodio en » %1$s «</string>
+    <string name="notifications_new_podcast_episodes_title">Nuevo Episodio en «%1$s»</string>
 
     <string name="route_add_podcast">Agregar podcast</string>
     <string name="route_continue_playing">Continuar reproduciendo</string>
     <string name="route_continue_playing_empty_text">No hay más episodios ahora mismo. Haz finalizado todo lo que empezaste — ¡hora de buscar tu siguiente obsesión!</string>
     <string name="route_continue_playing_empty_title">Estás al día</string>
     <string name="route_discover">Descubrir</string>
-    <string name="route_discover_search_empty_text">Sin resultados para esta búsqueda. Puedes agregar cualquier podcast manualmente usando su enlace a la fuente RSS.</string>
+    <string name="route_discover_search_empty_text">Sin resultados. También puedes añadir un podcast con su enlace.</string>
     <string name="route_discover_search_empty_title">Fin del camino</string>
     <string name="route_discover_search_text">Busca un pódcast por nombre o tema.</string>
     <string name="route_discover_search_title">¿Listo para explorar?</string>
@@ -111,7 +110,7 @@
     <string name="route_history_this_year">Este año</string>
     <string name="route_history_today">Hoy</string>
     <string name="route_home">Inicio</string>
-    <string name="route_home_empty_text">Agrega un podcast via RSS o descubre podcasts en la página Descubrir.</string>
+    <string name="route_home_empty_text">Añade un podcast con su enlace o explora en Descubrir.</string>
     <string name="route_home_empty_title">Tu librería está vacía</string>
     <string name="route_import_invalid_file">Archivo inválido</string>
     <string name="route_import_invalid_file_text_opml">Ese no es un archivo OPML.</string>
@@ -149,8 +148,8 @@
     <string name="route_settings_appearance">Apariencia</string>
     <string name="route_settings_appearance_enable_artwork_colors">Habilitar colores de portada</string>
     <string name="route_settings_appearance_enable_artwork_colors_description">Utilizar un tema dinámico en base a los colores de la portada en el reproductor multimedia y en las páginas de detalles del podcast</string>
-    <string name="route_settings_appearance_use_alternative_branding">Usar » Podcasts « como identidad</string>
-    <string name="route_settings_appearance_use_alternative_branding_description">HushPod será llamado » Podcasts « en su lugar</string>
+    <string name="route_settings_appearance_use_alternative_branding">Usar «Podcasts» como identidad</string>
+    <string name="route_settings_appearance_use_alternative_branding_description">HushPod será llamado «Podcasts» en su lugar</string>
     <string name="route_settings_background_activity">Actividad en segundo plano</string>
     <string name="route_settings_background_activity_allow_update_while_roaming">Permitir actualizar podcasts mientras utilizas roaming</string>
     <string name="route_settings_background_activity_allow_update_while_roaming_description">Utilizar datos en redes foraneas puede resultar en cargos significativos por roaming por parte de tu operador</string>
@@ -177,7 +176,7 @@
     <string name="route_settings_downloads_and_storage_delete_downloads_after_value_never">Nunca</string>
     <string name="route_settings_downloads_and_storage_delete_downloads_after_value_three_days">Tres días</string>
     <string name="route_settings_downloads_and_storage_delete_downloads_after_value_week">Una semana</string>
-    <string name="route_settings_downloads_and_storage_delete_played_downloads">Eliminar descargas que han sido marcadas como » reproducido «</string>
+    <string name="route_settings_downloads_and_storage_delete_played_downloads">Eliminar descargas que han sido marcadas como «reproducido»</string>
     <string name="route_settings_downloads_and_storage_delete_played_downloads_description">Eliminar descargas automáticamente después de reproducirlas para ahorrar almacenamiento</string>
     <string name="route_settings_downloads_and_storage_include_automatic_downloads">Incluir descargas automáticas</string>
     <string name="route_settings_downloads_and_storage_include_automatic_downloads_description">Por defecto, las configuraciones anteriores solo aplican para las descargas manuales. Las descargas automáticas se procesarán mediante Wi-Fi si esta opción está deshabilitada.</string>
@@ -249,7 +248,6 @@
     <string name="common_descending">Descendente</string>
     <string name="common_experimental">Experimental</string>
     <string name="common_filter">Filtro</string>
-    <string name="common_invalid_credentials">Credenciales no válidas</string>
     <string name="common_negative">Negativo</string>
     <string name="common_order_by">Ordenar por</string>
     <string name="common_password">Contraseña</string>
@@ -282,12 +280,12 @@
     <string name="route_settings_synchronization_last_synced">Última sincronización: %1$s</string>
     <string name="route_settings_synchronization_synchronize_now">Sincronizar ahora</string>
     <string name="route_up_next">A continuación</string>
-    <string name="snackbar_added_to_hear_later">Añadido a » Escuchar más tarde «</string>
+    <string name="snackbar_added_to_hear_later">Añadido a «Escuchar más tarde»</string>
     <string name="snackbar_element_deleted">Elemento eliminado</string>
     <string name="snackbar_marked_as_played">Marcado como reproducido</string>
     <string name="snackbar_marked_as_seen">Marcado como visto</string>
     <string name="snackbar_marked_as_unplayed">Marcado como no reproducido</string>
-    <string name="snackbar_removed_from_hear_later">Eliminado de » Escuchar más tarde «</string>
+    <string name="snackbar_removed_from_hear_later">Eliminado de «Escuchar más tarde»</string>
     <string name="snackbar_reset_progress">Progreso restablecido</string>
     <string name="common_error">Error</string>
     <string name="common_support">Apoyar</string>

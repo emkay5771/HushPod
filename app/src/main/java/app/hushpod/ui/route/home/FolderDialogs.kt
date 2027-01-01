@@ -21,10 +21,14 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import app.hushpod.R
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,21 +85,22 @@ fun CreateFolderDialog(
     val context = LocalContext.current
     var name by remember { mutableStateOf("") }
     val selectedOrigins = remember { mutableStateListOf<String>() }
+    val unnamedFolder = stringResource(R.string.local_info_folder)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New folder") },
+        title = { Text(stringResource(R.string.library_text_folder_new)) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Folder name") },
+                    label = { Text(stringResource(R.string.library_text_folder_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(12.dp))
-                Text("Select podcasts", style = Typography.labelLarge)
+                Text(stringResource(R.string.library_text_folder_select_podcasts), style = Typography.labelLarge)
                 Spacer(Modifier.height(6.dp))
                 LazyColumn(
                     modifier = Modifier
@@ -148,19 +153,19 @@ fun CreateFolderDialog(
                 onClick = {
                     val created = PodcastGridOrganization.createFolder(
                         context = context,
-                        name = name.ifBlank { "Folder" },
+                        name = name.ifBlank { unnamedFolder },
                         colorIndex = (System.currentTimeMillis() % 6).toInt(),
                         initialOrigins = selectedOrigins.toList()
                     )
                     onCreated(created)
                 }
             ) {
-                Text("Create")
+                Text(stringResource(R.string.common_action_create))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.common_action_cancel))
             }
         }
     )
@@ -177,6 +182,7 @@ fun FolderBottomSheet(
     onClickPodcast: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val haptic = LocalHapticFeedback.current
     val db = LocalDatabase.current
     val settingsRepository = LocalSettingsRepository.current
@@ -208,31 +214,31 @@ fun FolderBottomSheet(
                 )
                 if (folderSubscriptions.isNotEmpty()) {
                     TextButton(onClick = { isEditing = !isEditing }) {
-                        Text(if (isEditing) "Done" else "Edit")
+                        Text(if (isEditing) stringResource(R.string.common_done) else stringResource(R.string.common_action_edit))
                     }
                 }
                 if (scannerEnabled && folderSubscriptions.isNotEmpty()) {
                     IconButton(onClick = { showMakeStationWizard = true }) {
-                        Icon(Icons.Rounded.Radio, contentDescription = "Make station")
+                        Icon(Icons.Rounded.Radio, contentDescription = stringResource(R.string.library_text_folder_make_station))
                     }
                 }
                 IconButton(onClick = { showAddPodcastsDialog = true }) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Add podcasts")
+                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.library_text_folder_add_podcasts))
                 }
                 IconButton(onClick = { showRenameDialog = true }) {
-                    Icon(Icons.Rounded.Edit, contentDescription = "Rename folder")
+                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.library_text_folder_rename))
                 }
                 IconButton(onClick = {
                     PodcastGridOrganization.deleteFolder(context, folder.id)
                     onDismiss()
                 }) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "Delete folder")
+                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.library_text_folder_delete))
                 }
             }
 
             if (folderSubscriptions.isEmpty()) {
                 Text(
-                    text = "Folder is empty. Tap + to add podcasts.",
+                    text = stringResource(R.string.library_text_folder_empty),
                     style = Typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 24.dp)
@@ -265,6 +271,8 @@ fun FolderBottomSheet(
                     items(ordered.size, key = { ordered[it].podcast.origin }) { idx ->
                         val bundle = ordered[idx]
                         val title = bundle.podcast.fetchTitle()
+                        val moveUp = stringResource(R.string.station_editor_move_up, title)
+                        val moveDown = stringResource(R.string.station_editor_move_down, title)
                         ReorderableItem(reorderState, key = bundle.podcast.origin) { isDragging ->
                             val elevation by animateDpAsState(
                         targetValue = if (isDragging) 6.dp else 0.dp,
@@ -280,11 +288,11 @@ fun FolderBottomSheet(
                                     .semantics {
                                         // Dragging needs a gesture; TalkBack gets move actions.
                                         customActions = buildList {
-                                            if (idx > 0) add(CustomAccessibilityAction("Move $title up") {
+                                            if (idx > 0) add(CustomAccessibilityAction(moveUp) {
                                                 PodcastGridOrganization.moveFolderPodcast(context, folder.id, bundle.podcast.origin, -1)
                                                 true
                                             })
-                                            if (idx < ordered.lastIndex) add(CustomAccessibilityAction("Move $title down") {
+                                            if (idx < ordered.lastIndex) add(CustomAccessibilityAction(moveDown) {
                                                 PodcastGridOrganization.moveFolderPodcast(context, folder.id, bundle.podcast.origin, 1)
                                                 true
                                             })
@@ -325,12 +333,12 @@ fun FolderBottomSheet(
                                     ) {
                                         Icon(
                                             Icons.Rounded.RemoveCircleOutline,
-                                            contentDescription = "Remove $title from folder"
+                                            contentDescription = stringResource(R.string.library_text_folder_remove_podcast, title)
                                         )
                                     }
                                     Icon(
                                         Icons.Rounded.DragHandle,
-                                        contentDescription = "Drag to reorder $title",
+                                        contentDescription = stringResource(R.string.library_text_folder_drag, title),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier
                                             .size(48.dp)
@@ -381,7 +389,7 @@ fun FolderBottomSheet(
         var newName by remember { mutableStateOf(folder.name) }
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            title = { Text("Rename folder") },
+            title = { Text(stringResource(R.string.library_text_folder_rename)) },
             text = {
                 OutlinedTextField(
                     value = newName,
@@ -394,10 +402,10 @@ fun FolderBottomSheet(
                 TextButton(onClick = {
                     PodcastGridOrganization.renameFolder(context, folder.id, newName)
                     showRenameDialog = false
-                }) { Text("Save") }
+                }) { Text(stringResource(R.string.common_action_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showRenameDialog = false }) { Text(stringResource(R.string.common_action_cancel)) }
             }
         )
     }
@@ -407,7 +415,7 @@ fun FolderBottomSheet(
         val available = allSubscriptions.filterNot { it.podcast.origin in currentOrigins }
         AlertDialog(
             onDismissRequest = { showAddPodcastsDialog = false },
-            title = { Text("Add to ${folder.name}") },
+            title = { Text(stringResource(R.string.library_text_folder_add_to, folder.name)) },
             text = {
                 LazyColumn(
                     modifier = Modifier
@@ -449,7 +457,7 @@ fun FolderBottomSheet(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAddPodcastsDialog = false }) { Text("Done") }
+                TextButton(onClick = { showAddPodcastsDialog = false }) { Text(stringResource(R.string.common_done)) }
             }
         )
     }
@@ -464,9 +472,9 @@ fun FolderBottomSheet(
                 android.widget.Toast.makeText(
                     context,
                     if (created.sourceFolderId == folder.id) {
-                        "Created station “${created.name}” linked to ${folder.name}"
+                        resources.getString(R.string.library_text_folder_station_created_linked, created.name, folder.name)
                     } else {
-                        "Created station “${created.name}”"
+                        resources.getString(R.string.library_text_folder_station_created, created.name)
                     },
                     android.widget.Toast.LENGTH_SHORT
                 ).show()
@@ -491,7 +499,7 @@ fun MoveToFolderDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Move \"$podcastTitle\"",
+                text = stringResource(R.string.library_text_folder_move_title, podcastTitle),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -510,7 +518,7 @@ fun MoveToFolderDialog(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Remove from \"${currentFolder.name}\"")
+                        Text(stringResource(R.string.library_text_folder_remove_from, currentFolder.name))
                     }
                 }
                 if (folders.isNotEmpty()) {
@@ -543,7 +551,7 @@ fun MoveToFolderDialog(
                                 )
                                 if (isHere) {
                                     Text(
-                                        text = "Current",
+                                        text = stringResource(R.string.billing_current_badge),
                                         style = Typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -560,7 +568,7 @@ fun MoveToFolderDialog(
                     OutlinedTextField(
                         value = newFolderName,
                         onValueChange = { newFolderName = it },
-                        label = { Text("New folder") },
+                        label = { Text(stringResource(R.string.library_text_folder_new)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -577,13 +585,13 @@ fun MoveToFolderDialog(
                             onDismiss()
                         }
                     ) {
-                        Text("Create")
+                        Text(stringResource(R.string.common_action_create))
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.hours_close)) }
         }
     )
 }
@@ -599,18 +607,18 @@ fun OrganizeFoldersDialog(
     val haptic = LocalHapticFeedback.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Organize folders") },
+        title = { Text(stringResource(R.string.library_text_folder_organize)) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 if (folders.isEmpty()) {
                     Text(
-                        text = "No folders yet. Create a folder to group your podcasts.",
+                        text = stringResource(R.string.library_text_folder_none),
                         style = Typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
                     Text(
-                        text = "Drag the handles to reorder folders.",
+                        text = stringResource(R.string.library_text_folder_drag_hint),
                         style = Typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -637,6 +645,8 @@ fun OrganizeFoldersDialog(
                     ) {
                         items(ordered.size, key = { ordered[it].id }) { idx ->
                             val folder = ordered[idx]
+                            val moveUp = stringResource(R.string.station_editor_move_up, folder.name)
+                            val moveDown = stringResource(R.string.station_editor_move_down, folder.name)
                             ReorderableItem(reorderState, key = folder.id) { isDragging ->
                                 val elevation by animateDpAsState(
                             targetValue = if (isDragging) 6.dp else 0.dp,
@@ -652,11 +662,11 @@ fun OrganizeFoldersDialog(
                                         .semantics {
                                             // Dragging needs a gesture; TalkBack gets move actions.
                                             customActions = buildList {
-                                                if (idx > 0) add(CustomAccessibilityAction("Move ${folder.name} up") {
+                                                if (idx > 0) add(CustomAccessibilityAction(moveUp) {
                                                     PodcastGridOrganization.moveFolder(context, folder.id, -1)
                                                     true
                                                 })
-                                                if (idx < ordered.lastIndex) add(CustomAccessibilityAction("Move ${folder.name} down") {
+                                                if (idx < ordered.lastIndex) add(CustomAccessibilityAction(moveDown) {
                                                     PodcastGridOrganization.moveFolder(context, folder.id, 1)
                                                     true
                                                 })
@@ -671,7 +681,7 @@ fun OrganizeFoldersDialog(
                                     ) {
                                         Icon(
                                             Icons.Rounded.DragHandle,
-                                            contentDescription = "Drag to reorder ${folder.name}",
+                                            contentDescription = stringResource(R.string.library_text_folder_drag, folder.name),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier
                                                 .size(48.dp)
@@ -693,7 +703,11 @@ fun OrganizeFoldersDialog(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                text = "${folder.origins.size} podcast${if (folder.origins.size == 1) "" else "s"}",
+                                                text = pluralStringResource(
+                                                    R.plurals.card_station_podcasts,
+                                                    folder.origins.size,
+                                                    folder.origins.size
+                                                ),
                                                 style = Typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -701,7 +715,7 @@ fun OrganizeFoldersDialog(
                                         IconButton(
                                             onClick = { PodcastGridOrganization.deleteFolder(context, folder.id) }
                                         ) {
-                                            Icon(Icons.Rounded.Delete, contentDescription = "Delete folder ${folder.name}")
+                                            Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.library_text_folder_delete_named, folder.name))
                                         }
                                     }
                                 }
@@ -712,7 +726,7 @@ fun OrganizeFoldersDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_done)) }
         },
         dismissButton = {
             TextButton(
@@ -721,7 +735,7 @@ fun OrganizeFoldersDialog(
                     onCreateNewFolder()
                 }
             ) {
-                Text("New folder")
+                Text(stringResource(R.string.library_text_folder_new))
             }
         }
     )

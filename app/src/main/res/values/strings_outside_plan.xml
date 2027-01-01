@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outside_bought">You bought this plan outside Google Play.</string>
+    <string name="outside_renews">Renews on %1$s</string>
+    <string name="outside_off">Turn off renewal</string>
+    <string name="outside_off_desc">Keep your plan until %1$s, then stop paying.</string>
+    <string name="outside_off_desc_no_date">Keep your plan until the month ends, then stop paying.</string>
+    <string name="outside_off_ask">Turn off renewal?</string>
+    <string name="outside_off_ask_text">You keep %1$s and your hours until %2$s, and you won\'t be charged again. You can\'t turn it back on in this app, but you can choose a new plan in Google Play after that.</string>
+    <string name="outside_off_ask_text_no_date">You keep %1$s and your hours until the month ends, and you won\'t be charged again. You can\'t turn it back on in this app, but you can choose a new plan in Google Play after that.</string>
+    <string name="outside_off_yes">Turn off</string>
+    <string name="outside_off_no">Keep it on</string>
+    <string name="outside_ends">Your plan ends on %1$s</string>
+    <string name="outside_off_done">Renewal is off</string>
+    <string name="outside_ends_text">You won\'t be charged again. You can use your hours until then, and choose a new plan here afterwards.</string>
+    <string name="outside_late">Your last payment didn\'t go through</string>
+    <string name="outside_late_text">You bought this plan outside Google Play, so you can\'t change the card here.</string>
+    <string name="outside_late_hold">Your monthly hours are on hold until it\'s paid.</string>
+    <string name="outside_end">End this plan</string>
+    <string name="outside_end_after">You can then choose a new one in Google Play.</string>
+    <string name="outside_end_ask">End this plan?</string>
+    <string name="outside_end_ask_text">It ends now, and you won\'t be charged again. Hours you added with a top-up stay.</string>
+    <string name="outside_end_yes">End plan</string>
+    <string name="outside_ended">Your plan has ended</string>
+    <string name="outside_two">You\'re paying for two plans</string>
+    <string name="outside_two_text">You also have a %1$s plan that you bought outside Google Play.</string>
+    <string name="outside_two_renews">It renews on %1$s.</string>
+    <string name="outside_two_off">Turn off its renewal</string>
+    <string name="outside_two_ask">Turn off its renewal?</string>
+    <string name="outside_two_ask_text">You won\'t be charged for %1$s again. Your %2$s plan from Google Play stays as it is.</string>
+    <string name="outside_blocked">You already have a plan that you bought outside Google Play. It has to end before you can start another one here.</string>
+    <string name="outside_error">Couldn\'t change your plan. Check your connection and try again.</string>
+</resources>

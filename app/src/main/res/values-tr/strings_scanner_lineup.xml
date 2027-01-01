@@ -41,7 +41,7 @@
     <string name="lineup_chip_new_today_hours_ago">Bugün yeni · %1$d sa önce</string>
     <string name="lineup_chip_new_around">Yeni bölüm %1$s civarı · Beklemek için bunu atlayın</string>
     <string name="lineup_chip_waiting_for_wifi">İndirmek için Wi-Fi bekleniyor</string>
-    <string name="lineup_chip_checking_before_play">Çalmadan önce ses kontrol ediliyor</string>
+    <string name="lineup_chip_checking_before_play">Çalmadan önce filtreleniyor</string>
     <string name="lineup_meta_next_in_series">Serinin sonraki bölümü</string>
 
     <string name="lineup_time_minutes">%1$d dk</string>
@@ -64,7 +64,7 @@
     <string name="lineup_action_restore">Geri yükle</string>
     <string name="lineup_action_restore_named">Geri yükle: %1$s</string>
     <string name="lineup_action_episode_info">Bölüm bilgisi</string>
-    <string name="lineup_action_check_audio">Sesi kontrol et</string>
+    <string name="lineup_action_check_audio">Bu bölümü filtrele</string>
     <string name="lineup_action_more_options">Diğer seçenekler</string>
     <string name="lineup_action_move_up">Yukarı taşı</string>
     <string name="lineup_action_move_down">Aşağı taşı</string>
@@ -78,16 +78,16 @@
     <string name="lineup_undo_removed_from_queue">Sıraya eklenenlerden çıkarıldı</string>
     <string name="lineup_nothing_to_skip">Atlanacak bir şey yok</string>
 
-    <string name="lineup_shield_not_checked">Ses kontrol edilmedi</string>
-    <string name="lineup_shield_failed">Ses kontrolü başarısız oldu</string>
-    <string name="lineup_shield_word_mute">Kelimeler kontrol edildi</string>
+    <string name="lineup_shield_not_checked">Henüz filtrelenmedi</string>
+    <string name="lineup_shield_failed">Filtrelenemedi</string>
+    <string name="lineup_shield_word_mute">Kelimeler hazır</string>
     <string name="lineup_shield_queued">Sırada</string>
     <string name="lineup_shield_checking">Filtreleniyor</string>
     <string name="lineup_shield_checking_percent">Filtreleniyor, %%%1$d</string>
     <string name="lineup_shield_ready">Filtrelendi</string>
     <string name="lineup_check_sent_to_worker">Filtrelenmek üzere gönderildi</string>
-    <string name="lineup_check_started_on_device">Ses bu telefonda kontrol ediliyor</string>
-    <string name="lineup_check_waiting_for_charger">Telefon şarj olurken ses kontrol edilecek</string>
+    <string name="lineup_check_started_on_device">Bu telefonda filtreleniyor</string>
+    <string name="lineup_check_waiting_for_charger">Telefon şarj olurken filtrelenecek</string>
 
     <string name="lineup_empty_station_title">Bugünlük hepsi dinlendi</string>
     <string name="lineup_empty_station_body">%1$s için yeni bölümler burada görünecek.</string>
@@ -101,7 +101,7 @@
 
     <string name="lineup_item_reorder">Bölümü yeniden sırala</string>
     <string name="lineup_item_badge_hushed">Filtrelendi</string>
-    <string name="lineup_item_badge_word_mute">Kelimeler kontrol edildi</string>
+    <string name="lineup_item_badge_word_mute">Kelimeler hazır</string>
     <string name="lineup_item_badge_queued">Sırada</string>
     <string name="lineup_item_badge_processing">Filtreleniyor</string>
     <string name="lineup_item_queued_for_worker">Filtrelenmeyi bekliyor</string>

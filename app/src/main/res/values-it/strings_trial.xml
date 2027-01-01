@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_out_title">Hai finito le ore di prova</string>
+    <plurals name="trial_hours_start">
+        <item quantity="one">La tua %1$d ora al mese inizia il %2$s, quando finisce la prova.</item>
+        <item quantity="many">Le tue %1$d ore al mese iniziano il %2$s, quando finisce la prova.</item>
+        <item quantity="other">Le tue %1$d ore al mese iniziano il %2$s, quando finisce la prova.</item>
+    </plurals>
+    <string name="trial_canceled">Hai annullato, quindi la prova finisce il %1$s.</string>
+    <string name="trial_no_wait">Non vuoi aspettare?</string>
+    <string name="trial_keep_going">Vuoi continuare?</string>
+    <plurals name="trial_offer">
+        <item quantity="one">Inizia %2$s oggi per %3$s e ricevi subito %1$d ora. La prova gratuita finisce e il piano si rinnova ogni mese finché non annulli.</item>
+        <item quantity="many">Inizia %2$s oggi per %3$s e ricevi subito %1$d ore. La prova gratuita finisce e il piano si rinnova ogni mese finché non annulli.</item>
+        <item quantity="other">Inizia %2$s oggi per %3$s e ricevi subito %1$d ore. La prova gratuita finisce e il piano si rinnova ogni mese finché non annulli.</item>
+    </plurals>
+    <plurals name="trial_offer_play">
+        <item quantity="one">Inizia %2$s oggi per %3$s e ricevi subito %1$d ora. La prova gratuita finisce e il piano si rinnova ogni mese finché non annulli in Google Play.</item>
+        <item quantity="many">Inizia %2$s oggi per %3$s e ricevi subito %1$d ore. La prova gratuita finisce e il piano si rinnova ogni mese finché non annulli in Google Play.</item>
+        <item quantity="other">Inizia %2$s oggi per %3$s e ricevi subito %1$d ore. La prova gratuita finisce e il piano si rinnova ogni mese finché non annulli in Google Play.</item>
+    </plurals>
+    <string name="trial_start_now">Inizia %1$s ora</string>
+    <string name="trial_start_now_price">Inizia %1$s ora (%2$s)</string>
+    <plurals name="trial_start_now_desc">
+        <item quantity="one">%2$s oggi per %1$d ora, poi ogni mese</item>
+        <item quantity="many">%2$s oggi per %1$d ore, poi ogni mese</item>
+        <item quantity="other">%2$s oggi per %1$d ore, poi ogni mese</item>
+    </plurals>
+    <string name="trial_other_plan">Scegli un altro piano</string>
+    <string name="trial_choose_title">Scegli un piano</string>
+    <string name="trial_choose_text">Inizia oggi e la prova gratuita finisce.</string>
+    <string name="trial_your_trial">La tua prova</string>
+    <plurals name="trial_terms">
+        <item quantity="one">Paghi %2$s oggi e ricevi %1$d ora. Si rinnova ogni mese finché non annulli.</item>
+        <item quantity="many">Paghi %2$s oggi e ricevi %1$d ore. Si rinnova ogni mese finché non annulli.</item>
+        <item quantity="other">Paghi %2$s oggi e ricevi %1$d ore. Si rinnova ogni mese finché non annulli.</item>
+    </plurals>
+    <plurals name="trial_terms_play">
+        <item quantity="one">Paghi %2$s oggi e ricevi %1$d ora. Si rinnova ogni mese finché non annulli in Google Play.</item>
+        <item quantity="many">Paghi %2$s oggi e ricevi %1$d ore. Si rinnova ogni mese finché non annulli in Google Play.</item>
+        <item quantity="other">Paghi %2$s oggi e ricevi %1$d ore. Si rinnova ogni mese finché non annulli in Google Play.</item>
+    </plurals>
+    <string name="trial_ask_title">Iniziare %1$s ora?</string>
+    <plurals name="trial_ask_text">
+        <item quantity="one">Addebiteremo %2$s sulla carta che hai aggiunto per la prova. Ricevi %1$d ora oggi e la prova gratuita finisce. Si rinnova ogni mese finché non annulli. Puoi annullare in qualsiasi momento con Gestisci abbonamento.</item>
+        <item quantity="many">Addebiteremo %2$s sulla carta che hai aggiunto per la prova. Ricevi %1$d ore oggi e la prova gratuita finisce. Si rinnova ogni mese finché non annulli. Puoi annullare in qualsiasi momento con Gestisci abbonamento.</item>
+        <item quantity="other">Addebiteremo %2$s sulla carta che hai aggiunto per la prova. Ricevi %1$d ore oggi e la prova gratuita finisce. Si rinnova ogni mese finché non annulli. Puoi annullare in qualsiasi momento con Gestisci abbonamento.</item>
+    </plurals>
+    <string name="trial_ask_pay">Paga %1$s</string>
+    <string name="trial_declined_title">Il pagamento non è riuscito</string>
+    <string name="trial_declined_text">Non ti è stato addebitato nulla e la prova gratuita continua.</string>
+    <string name="trial_declined_again">Riprova</string>
+    <string name="trial_declined_card">Usa un\'altra carta</string>
+    <string name="trial_started_title">%1$s è iniziato</string>
+    <plurals name="trial_started_hours">
+        <item quantity="one">Hai %1$d ora cloud.</item>
+        <item quantity="many">Hai %1$d ore cloud.</item>
+        <item quantity="other">Hai %1$d ore cloud.</item>
+    </plurals>
+    <plurals name="trial_started_waiting">
+        <item quantity="one">L\'episodio in attesa viene filtrato ora.</item>
+        <item quantity="many">I %1$d episodi in attesa vengono filtrati ora.</item>
+        <item quantity="other">I %1$d episodi in attesa vengono filtrati ora.</item>
+    </plurals>
+    <string name="trial_not_started">Il piano non è iniziato. Controlla la connessione e riprova.</string>
+    <string name="trial_refused">Questa carta è già stata usata per una prova gratuita</string>
+    <string name="trial_refused_text">La prova non è iniziata e non ti è stato addebitato nulla. Puoi comunque scegliere un piano qui sotto.</string>
+    <string name="trial_phone_used">Su questo telefono è già stata fatta una prova gratuita</string>
+    <string name="trial_phone_used_text">Puoi comunque scegliere un piano qui sotto.</string>
+</resources>

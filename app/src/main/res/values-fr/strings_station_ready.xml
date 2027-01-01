@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_ready_title">Prêt à écouter</string>
+    <string name="station_ready_ahead">Télécharger à l\'avance</string>
+    <string name="station_ready_next">Épisode suivant</string>
+    <string name="station_ready_about">Environ %1$s</string>
+    <string name="station_ready_off_plays">Rien n\'est téléchargé à l\'avance. Chaque épisode est filtré une fois lancé. Vous pouvez donc encore entendre des mots à masquer et des publicités au début.</string>
+    <string name="station_ready_off_waits">Rien n\'est téléchargé à l\'avance. Les épisodes peuvent mettre du temps à démarrer, car ils sont d\'abord filtrés.</string>
+    <string name="station_ready_next_about">Pendant votre écoute, l\'épisode suivant se prépare aussi.</string>
+    <plurals name="station_ready_hours_about">
+        <item quantity="one">Votre prochain épisode : %2$s, environ %3$s. Téléchargement en Wi-Fi.</item>
+        <item quantity="many">Vos %1$d prochains épisodes : %2$s, environ %3$s. Téléchargement en Wi-Fi.</item>
+        <item quantity="other">Vos %1$d prochains épisodes : %2$s, environ %3$s. Téléchargement en Wi-Fi.</item>
+    </plurals>
+    <string name="station_ready_cloud_next">Utilise vos heures cloud au fil de l\'écoute.</string>
+    <string name="station_ready_cloud_hours">Utilise jusqu\'à %1$s de vos heures cloud maintenant, puis seulement pour les nouveaux épisodes.</string>
+    <string name="station_ready_unfiltered">Si un épisode n\'est pas encore filtré</string>
+    <string name="station_ready_same">Comme dans l\'appli</string>
+    <string name="station_ready_same_play">Comme dans l\'appli : lire quand même</string>
+    <string name="station_ready_same_wait">Comme dans l\'appli : attendre</string>
+    <string name="station_ready_play">Lire quand même</string>
+    <string name="station_ready_wait">Attendre</string>
+    <string name="station_ready_same_play_about">Pour l\'instant, l\'appli les lit quand même. Vous pouvez changer cela dans les paramètres, sous « Filtrage ».</string>
+    <string name="station_ready_same_wait_about">Pour l\'instant, l\'appli attend. Vous pouvez changer cela dans les paramètres, sous « Filtrage ».</string>
+    <string name="station_ready_play_about">Il démarre tout de suite. Vous pouvez donc encore entendre des mots à masquer et des publicités au début.</string>
+    <string name="station_ready_wait_about">Lit le prochain épisode prêt. S\'il n\'y en a pas, attend que celui-ci soit filtré.</string>
+</resources>

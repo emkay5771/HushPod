@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="background_downloading">Download dell’episodio</string>
+    <string name="background_more_active">%1$s e altri %2$d</string>
+    <string name="background_queue_chip">In coda</string>
+    <string name="background_download_complete">Download completato</string>
+    <string name="background_episode_ready">Episodio pronto</string>
+    <string name="background_channel_complete">Download completati</string>
+    <string name="error_feeds_offline">Impossibile raggiungere i tuoi podcast. Controlla la connessione.</string>
+    <string name="error_feeds">Impossibile aggiornare i tuoi podcast. Riprova tra poco.</string>
+    <string name="error_podcast_refresh">Impossibile aggiornare questo podcast. Controlla la connessione e riprova.</string>
+    <string name="error_load">Impossibile caricare. Controlla la connessione e riprova.</string>
+    <string name="error_search">Qualcosa è andato storto con questa ricerca. Riprova.</string>
+    <string name="error_search_offline">Controlla la connessione e riprova.</string>
+    <string name="error_playlist_save">Impossibile salvare questa playlist. Riprova.</string>
+    <string name="error_sync_sign_in">Accesso non riuscito. Controlla l’indirizzo del server, il nome e la password.</string>
+    <string name="error_restore">HushPod non è riuscito a ripristinare questo backup.</string>
+    <plurals name="background_downloading_many">
+        <item quantity="one">Download di %d episodio</item>
+        <item quantity="other">Download di %d episodi</item>
+    </plurals>
+</resources>

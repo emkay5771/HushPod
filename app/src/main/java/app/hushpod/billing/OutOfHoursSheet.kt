@@ -62,6 +62,7 @@ fun OutOfHoursChoice(quiet: Boolean) {
     val nothingOpen = quiet && LocalWindowInfo.current.isWindowFocused
     var showing by remember { mutableStateOf(false) }
     var toppingUp by remember { mutableStateOf(false) }
+    val startNow = rememberStartPlanNow(plan, loadPrices = state.open)
 
     LaunchedEffect(state.open, nothingOpen) {
         if (!state.open) {
@@ -73,7 +74,7 @@ fun OutOfHoursChoice(quiet: Boolean) {
         }
     }
 
-    if (showing) {
+    if (showing && !startNow.choosing) {
         val title by produceState<String?>(null, state.waiting) {
             value = state.waiting.singleOrNull()?.let { id ->
                 withContext(Dispatchers.IO) {
@@ -87,6 +88,7 @@ fun OutOfHoursChoice(quiet: Boolean) {
             episodeTitle = title,
             keepsFiltering = state.keepsFiltering,
             phoneReady = remember { ModelManager(context).areWordMuteModelsReady() },
+            startNow = startNow,
             onTopUp = {
                 OutOfHours.close(context)
                 toppingUp = true
@@ -108,6 +110,7 @@ private fun OutOfHoursSheet(
     episodeTitle: String?,
     keepsFiltering: Boolean,
     phoneReady: Boolean,
+    startNow: StartPlanNow,
     onTopUp: () -> Unit,
     onUsePhone: () -> Unit,
     onNotNow: () -> Unit,
@@ -123,6 +126,7 @@ private fun OutOfHoursSheet(
             onTopUp = { slideAway(onTopUp) },
             onUsePhone = { slideAway(onUsePhone) },
             onNotNow = { slideAway(onNotNow) },
+            startNow = startNow,
         )
     }
 }
@@ -137,6 +141,7 @@ internal fun OutOfHoursContent(
     onTopUp: () -> Unit,
     onUsePhone: () -> Unit,
     onNotNow: () -> Unit,
+    startNow: StartPlanNow? = null,
 ) {
     Column(
         modifier = Modifier
@@ -146,7 +151,13 @@ internal fun OutOfHoursContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = stringResource(if (plan.remainingSeconds > 0) R.string.hours_out_title_short else R.string.hours_out_title),
+            text = stringResource(
+                when {
+                    plan.remainingSeconds > 0 -> R.string.hours_out_title_short
+                    plan.isTrial -> R.string.trial_out_title
+                    else -> R.string.hours_out_title
+                }
+            ),
             style = MaterialTheme.typography.headlineSmall,
         )
         val happened = when {
@@ -160,10 +171,20 @@ internal fun OutOfHoursContent(
             null
         }
         Text(
-            text = listOfNotNull(happened, left, hoursRenewText(plan)).joinToString(" "),
+            text = listOfNotNull(happened, left, hoursRenewText(plan) ?: trialEndsText(plan)).joinToString(" "),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        LatePaymentNotice(plan)
+        startNow?.trialPlan?.let {
+            StartNowCard(
+                plan = it,
+                canceled = !plan.autoRenewing,
+                busy = startNow.busy,
+                onStart = { startNow.start(it) },
+                onOther = startNow::choosePlan,
+            )
+        }
         if (!keepsFiltering) {
             HoursOption(
                 icon = Icons.Rounded.Smartphone,
@@ -185,7 +206,7 @@ internal fun OutOfHoursContent(
 }
 
 @Composable
-private fun HoursOption(icon: ImageVector, title: String, description: String, onClick: () -> Unit) {
+internal fun HoursOption(icon: ImageVector, title: String, description: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
@@ -220,10 +241,20 @@ private fun HoursOption(icon: ImageVector, title: String, description: String, o
 @Composable
 internal fun hoursRenewText(plan: CloudEntitlementState): String? {
     val context = LocalContext.current
-    return renewalDate(context, plan)?.let { stringResource(R.string.hours_renew, it) }
+    val date = renewalDate(context, plan) ?: return null
+    if (!plan.isTrial) return stringResource(R.string.hours_renew, date)
+    val hours = HushCastPlans.defaultPlans.firstOrNull { it.id == plan.planId }?.monthlyHours ?: return null
+    return pluralStringResource(R.plurals.trial_hours_start, hours, hours, date)
+}
+
+/** After canceling a trial, nothing starts when it ends. */
+@Composable
+private fun trialEndsText(plan: CloudEntitlementState): String? {
+    val end = plan.periodEndEpochSec?.takeIf { plan.isTrial && !plan.autoRenewing } ?: return null
+    return stringResource(R.string.trial_canceled, formatEpochDate(LocalContext.current, end))
 }
 
 internal fun renewalDate(context: Context, plan: CloudEntitlementState): String? =
     plan.periodEndEpochSec
-        ?.takeIf { it > System.currentTimeMillis() / 1000L && plan.autoRenewing }
+        ?.takeIf { it > System.currentTimeMillis() / 1000L && plan.autoRenewing && !plan.isLate }
         ?.let { formatEpochDate(context, it) }

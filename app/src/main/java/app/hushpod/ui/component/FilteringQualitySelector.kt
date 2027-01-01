@@ -211,8 +211,8 @@ fun FilteringQualitySelector(
                                     )
                                 } else {
                                     when {
-                                        isSelected && tierReady(tier) -> "Active"
-                                        tierReady(tier) -> "Downloaded"
+                                        isSelected && tierReady(tier) -> stringResource(R.string.scanner_popover_active)
+                                        tierReady(tier) -> stringResource(R.string.common_downloaded)
                                         else -> OobeDownloadGate.formatMb(tier.modelSizeBytes)
                                     }
                                 }

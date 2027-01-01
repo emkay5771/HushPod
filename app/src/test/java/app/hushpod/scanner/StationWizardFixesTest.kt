@@ -2,6 +2,7 @@ package app.hushpod.scanner
 
 import app.hushpod.api.db.model.PodcastModel
 import app.hushpod.api.db.model.StationFallback
+import app.hushpod.api.db.model.StationModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -19,6 +20,14 @@ class StationWizardFixesTest {
             ScannerPalette.EXTENDED_HEX_SWATCHES +
             listOf("#3366FF", "#00AA00", "#A7F3D0", "#98FF98"))
             .distinct()
+
+    @Test
+    fun everyColorYouCanPickHasItsOwnName() {
+        val colors = ScannerPalette.PRESETS.map { it.accentHex } + ScannerPalette.EXTENDED_HEX_SWATCHES
+        val names = colors.map { app.hushpod.ui.scanner.stationColorName(it) }
+        assertEquals(colors.size, names.toSet().size)
+        assertFalse(app.hushpod.R.string.station_editor_custom_color in names)
+    }
 
     private fun argb(hex: String): Int = (0xFF000000 or hex.removePrefix("#").toLong(16)).toInt()
 
@@ -108,7 +117,7 @@ class StationWizardFixesTest {
 
     @Test
     fun sharePayload_roundTripsDownloadedOnlyAndKeepOfflineCount() {
-        for (keep in listOf(null, 3, 5, 10)) {
+        for (keep in listOf(null, 0, 3, 5, 10)) {
             val payload = HushStationSharePayload(name = "Offline", downloadedOnly = true, keepOfflineCount = keep)
             val decoded = StationPortabilityManager.decodePayload(
                 StationPortabilityManager.WEB_SHARE_PREFIX + StationPortabilityManager.encodeUrlFragment(payload)
@@ -134,13 +143,15 @@ class StationWizardFixesTest {
         assertEquals(5, station.keepOfflineCount)
         assertEquals(StationFallback.STOP.dbValue, station.fallback)
 
-        // An out-of-range count is clamped, a zero/negative one means off.
+        // Too many hours are clamped, zero is only the next episode and a negative number is off.
         val big = StationPortabilityManager.decodePayload(
             """{"name":"Big","keep_offline_count":99,"downloaded_only":true}"""
         )!!
         assertEquals(10, StationPortabilityManager.toStationEntities(big, emptyList(), 0).first.keepOfflineCount)
         val zero = StationPortabilityManager.decodePayload("""{"name":"Zero","keep_offline_count":0}""")!!
-        assertNull(StationPortabilityManager.toStationEntities(zero, emptyList(), 0).first.keepOfflineCount)
+        assertEquals(StationModel.NEXT_EPISODE, StationPortabilityManager.toStationEntities(zero, emptyList(), 0).first.keepOfflineCount)
+        val negative = StationPortabilityManager.decodePayload("""{"name":"Negative","keep_offline_count":-1}""")!!
+        assertNull(StationPortabilityManager.toStationEntities(negative, emptyList(), 0).first.keepOfflineCount)
     }
 
     // ---- Family Carpool never includes explicit shows ----

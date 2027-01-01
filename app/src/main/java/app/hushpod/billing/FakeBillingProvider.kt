@@ -28,6 +28,8 @@ class FakeBillingProvider(
     var restoreStateOverride: CloudEntitlementState? = null
     val purchasedPlanIds = mutableListOf<String>()
 
+    override val store = "PLAY"
+
     override suspend fun launchPurchase(activity: Activity, planId: String): PurchaseResult {
         return purchasePlan(planId)
     }

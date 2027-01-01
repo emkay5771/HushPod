@@ -204,7 +204,7 @@ private fun HoursLeftBar(plan: CloudEntitlementState) {
 fun CloudHoursSetting(plan: CloudEntitlementState, index: Int, count: Int) {
     val context = LocalContext.current
     val suffix = when {
-        plan.isGrace -> stringResource(R.string.billing_grace_suffix)
+        plan.isLate -> stringResource(R.string.billing_grace_suffix)
         plan.isStale -> stringResource(R.string.billing_stale_suffix)
         else -> null
     }

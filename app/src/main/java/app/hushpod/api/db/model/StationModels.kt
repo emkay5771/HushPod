@@ -112,6 +112,9 @@ enum class PodcastShowTypeOverride(val dbValue: String, val label: String) {
     }
 }
 
+/** What a station does with an episode that isn't filtered yet. */
+enum class StationWait { SAME_AS_APP, PLAY, WAIT }
+
 @Entity(
     tableName = "station",
     indices = [
@@ -143,9 +146,12 @@ data class StationModel(
     val dayStartHour: Int = 0,
     @ColumnInfo(name = "downloaded_only", defaultValue = "0")
     val downloadedOnly: Boolean = false,
-    /** Hours to keep ready offline. It used to be a number of episodes, hence the name. */
+    /**
+     * "Download ahead", in hours. Null is Off and [NEXT_EPISODE] is only the next episode, while the station plays.
+     * It used to be a number of episodes, hence the name.
+     */
     @ColumnInfo(name = "keep_offline_count")
-    val keepOfflineCount: Int? = 5,
+    val keepOfflineCount: Int? = DEFAULT_HOURS_AHEAD,
     @ColumnInfo(name = "fallback")
     val fallback: String = StationFallback.KEEP_PLAYING.dbValue,
     @ColumnInfo(name = "rollover_station_id")
@@ -162,6 +168,9 @@ data class StationModel(
     val speed: Float? = null,
     @ColumnInfo(name = "hold_until_clean", defaultValue = "0")
     val holdUntilClean: Boolean = false,
+    /** Plays unfiltered episodes even when the app's own setting is to wait. See [wait]. */
+    @ColumnInfo(name = "play_unfiltered", defaultValue = "0")
+    val playUnfiltered: Boolean = false,
     @ColumnInfo(name = "source_folder_id")
     val sourceFolderId: String? = null,
     @ColumnInfo(name = "resume_episode_id")
@@ -178,6 +187,21 @@ data class StationModel(
     val durationFilterEnum: StationDurationFilter get() = StationDurationFilter.fromDb(durationFilter)
     val recencyFilterEnum: StationRecencyFilter get() = StationRecencyFilter.fromDb(recencyFilter)
     val fallbackEnum: StationFallback get() = StationFallback.fromDb(fallback)
+
+    val wait: StationWait
+        get() = when {
+            holdUntilClean -> StationWait.WAIT
+            playUnfiltered -> StationWait.PLAY
+            else -> StationWait.SAME_AS_APP
+        }
+
+    /** The next episode gets ready while this station plays. With hours chosen it's usually there already. */
+    val getsNextReady: Boolean get() = keepOfflineCount != null
+
+    companion object {
+        const val DEFAULT_HOURS_AHEAD = 3
+        const val NEXT_EPISODE = 0
+    }
 }
 
 @Entity(

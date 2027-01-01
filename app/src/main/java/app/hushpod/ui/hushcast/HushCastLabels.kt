@@ -1,5 +1,8 @@
 package app.hushpod.ui.hushcast
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import app.hushpod.R
 import app.hushpod.SoundChoice
 import app.hushpod.automute.dsp.MuteActionMode
 
@@ -18,18 +21,20 @@ object HushCastLabels {
         MuteActionMode.SAMPLE_DROP_MICRO_SKIP
     )
 
+    @Composable
     fun modeLabel(mode: MuteActionMode): String = when (mode) {
-        MuteActionMode.HARD_SILENCE -> "Silence"
-        MuteActionMode.VOLUME_DUCK -> "Duck"
-        MuteActionMode.SAMPLE_DROP_MICRO_SKIP -> "Skip"
-        MuteActionMode.BEEP, MuteActionMode.CUSTOM_SOUND -> "Sound"
+        MuteActionMode.HARD_SILENCE -> stringResource(R.string.oobe_mute_silence)
+        MuteActionMode.VOLUME_DUCK -> stringResource(R.string.oobe_mute_duck)
+        MuteActionMode.SAMPLE_DROP_MICRO_SKIP -> stringResource(R.string.oobe_mute_skip)
+        MuteActionMode.BEEP, MuteActionMode.CUSTOM_SOUND -> stringResource(R.string.settings_text_muting_mode_sound)
     }
 
+    @Composable
     fun modeDescription(mode: MuteActionMode): String = when (mode) {
-        MuteActionMode.HARD_SILENCE -> "The word is replaced by silence"
-        MuteActionMode.VOLUME_DUCK -> "The word plays at 10% volume"
-        MuteActionMode.SAMPLE_DROP_MICRO_SKIP -> "The word is cut out of the audio"
-        MuteActionMode.BEEP, MuteActionMode.CUSTOM_SOUND -> "The word is covered by your mute sound"
+        MuteActionMode.HARD_SILENCE -> stringResource(R.string.settings_text_muting_mode_silence_desc)
+        MuteActionMode.VOLUME_DUCK -> stringResource(R.string.settings_text_muting_mode_lower_desc)
+        MuteActionMode.SAMPLE_DROP_MICRO_SKIP -> stringResource(R.string.settings_text_muting_mode_skip_desc)
+        MuteActionMode.BEEP, MuteActionMode.CUSTOM_SOUND -> stringResource(R.string.settings_text_muting_mode_sound_desc)
     }
 
     /** True when [selected] is shown as the same choice as [mode] ("Sound" covers both sound modes). */

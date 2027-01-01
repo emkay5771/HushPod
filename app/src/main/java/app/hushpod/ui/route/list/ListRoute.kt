@@ -1,5 +1,6 @@
 package app.hushpod.ui.route.list
 
+import androidx.compose.ui.res.pluralStringResource
 import app.hushpod.ui.theme.expressiveMenuShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,6 +121,7 @@ fun ListRoute(
             val startupDest = settingsRepo.appearance.startupDestination.collectAsState("HOME")
             val isStartup = startupDest.value == "LIST:$listId"
             val context = androidx.compose.ui.platform.LocalContext.current
+            val resources = androidx.compose.ui.platform.LocalResources.current
             val playerVm = androidx.lifecycle.viewmodel.compose.viewModel<app.hushpod.ui.vm.MediaPlayerViewModel>()
             var showOverflowMenu by remember { mutableStateOf(false) }
 
@@ -142,9 +144,13 @@ fun ListRoute(
                 },
                 subtitle = {
                     if (items.itemCount > 0 || onScannerActive) {
-                        val countLabel = "${items.itemCount} ${if (items.itemCount == 1) "item" else "items"}"
+                        val countLabel = pluralStringResource(
+                            R.plurals.library_text_list_items,
+                            items.itemCount,
+                            items.itemCount
+                        )
                         Text(
-                            text = if (onScannerActive) "$countLabel · On Scanner" else countLabel,
+                            text = if (onScannerActive) "$countLabel · ${stringResource(R.string.library_text_list_on_scanner)}" else countLabel,
                             maxLines = 1
                         )
                     }
@@ -153,7 +159,7 @@ fun ListRoute(
                     if(items.itemCount > 0) {
                         BubbleButton(
                             icon = Icons.Rounded.PlayArrow,
-                            contentDescription = "Play all"
+                            contentDescription = stringResource(R.string.library_text_list_play_all)
                         ) {
                             if (scannerEnabled) {
                                 playerVm.tuneSource("list:$listId", autoPlay = true)
@@ -170,7 +176,7 @@ fun ListRoute(
                     }
                     Box {
                         IconButton(onClick = { showOverflowMenu = true }) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = "More actions")
+                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.library_text_list_more_actions))
                         }
                         DropdownMenu(
                             shape = expressiveMenuShape,
@@ -179,7 +185,7 @@ fun ListRoute(
                         ) {
                             if (items.itemCount > 0) {
                                 DropdownMenuItem(
-                                    text = { Text("Add all to Up Next") },
+                                    text = { Text(stringResource(R.string.library_text_list_add_all)) },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null) },
                                     onClick = {
                                         showOverflowMenu = false
@@ -194,21 +200,22 @@ fun ListRoute(
                             if (scannerEnabled) {
                                 val shownOnDial = list.value?.showOnScanner == true
                                 DropdownMenuItem(
-                                    text = { Text(if (shownOnDial) "Hide from Scanner" else "Show on Scanner") },
+                                    text = { Text(if (shownOnDial) stringResource(R.string.library_text_list_hide_from_scanner) else stringResource(R.string.library_text_list_show_on_scanner)) },
                                     leadingIcon = { Icon(Icons.Rounded.Radio, contentDescription = null) },
                                     onClick = {
                                         showOverflowMenu = false
                                         scope.launch {
                                             db.lists().setShowOnScanner(listId, !shownOnDial)
                                             snackbarHostState.showSnackbar(
-                                                if (!shownOnDial) "Added to Scanner dial" else "Removed from Scanner dial"
+                                                if (!shownOnDial) resources.getString(R.string.library_text_list_added_to_scanner)
+                                                else resources.getString(R.string.library_text_list_removed_from_scanner)
                                             )
                                         }
                                     }
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text(if (isStartup) "Don't open at startup" else "Open at startup") },
+                                text = { Text(if (isStartup) stringResource(R.string.library_text_list_dont_open_at_startup) else stringResource(R.string.library_text_list_open_at_startup)) },
                                 leadingIcon = {
                                     Icon(
                                         if (isStartup) Icons.Rounded.Home else Icons.Outlined.Home,
@@ -221,14 +228,15 @@ fun ListRoute(
                                         val next = if (isStartup) "HOME" else "LIST:$listId"
                                         settingsRepo.appearance.setStartupDestination(next)
                                         snackbarHostState.showSnackbar(
-                                            if (isStartup) "The app now opens on Home" else "The app now opens on this list"
+                                            if (isStartup) resources.getString(R.string.library_text_list_opens_home)
+                                            else resources.getString(R.string.library_text_list_opens_list)
                                         )
                                     }
                                 }
                             )
                             if(list.value?.isSystemList == false) {
                                 DropdownMenuItem(
-                                    text = { Text("Edit list") },
+                                    text = { Text(stringResource(R.string.dialog_edit_list_title)) },
                                     leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
                                     onClick = {
                                         showOverflowMenu = false
@@ -236,7 +244,7 @@ fun ListRoute(
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Delete list") },
+                                    text = { Text(stringResource(R.string.library_text_list_delete)) },
                                     leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
                                     onClick = {
                                         showOverflowMenu = false
@@ -245,7 +253,7 @@ fun ListRoute(
                                 )
                             } else if (scannerEnabled && list.value != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Scanner appearance…") },
+                                    text = { Text(stringResource(R.string.library_text_list_scanner_appearance)) },
                                     leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
                                     onClick = {
                                         showOverflowMenu = false
@@ -321,7 +329,7 @@ fun ListRoute(
                                 )
                                 .longPressDraggableHandle(),
                             shape = episodeRowShape(index, items.itemCount),
-                            endAction = SwipeableItemActions.DeleteAction(label = "Remove from list") {
+                            endAction = SwipeableItemActions.DeleteAction(label = stringResource(R.string.library_text_list_remove)) {
                                 vm.delete(item)
 
                                 SwipeableItemActionResult(
@@ -368,7 +376,7 @@ fun ListRoute(
         onDismiss = {
             vm.showDeleteDialog.value = false
         },
-        title = "Delete list?",
+        title = stringResource(R.string.library_text_list_delete_title),
         itemName = list.value?.name ?: "",
         additionalText = stringResource(R.string.dialog_delete_confirmation_all_data_will_be_lost),
         onConfirm = {

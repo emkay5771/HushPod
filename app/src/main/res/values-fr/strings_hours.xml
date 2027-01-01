@@ -2,7 +2,7 @@
 <resources>
     <string name="hours_none_left">Plus d\'heures</string>
     <string name="hours_top_up">Recharger</string>
-    <string name="hours_top_up_subtitle">Les heures de recharge n\'expirent pas tant que votre compte est actif.</string>
+    <string name="hours_top_up_subtitle">Les heures de recharge n\'expirent pas, même si vous résiliez votre forfait.</string>
     <string name="hours_out_card">Vous pouvez toujours filtrer sur ce téléphone.</string>
     <string name="hours_out_title">Vous n\'avez plus d\'heures cloud</string>
     <string name="hours_out_title_short">Pas assez d\'heures cloud</string>
@@ -13,7 +13,7 @@
     <string name="hours_out_phone">Utiliser ce téléphone pour l\'instant</string>
     <string name="hours_out_phone_desc">C\'est gratuit, mais plus lent, et cela utilise un peu de batterie. HushPod repassera au cloud quand vous aurez de nouveau des heures.</string>
     <string name="hours_out_phone_desc_files">C\'est gratuit, mais plus lent. HushPod télécharge d\'abord les fichiers de filtrage en Wi-Fi (environ 520 Mo, une seule fois).</string>
-    <string name="hours_out_top_up_desc">Ajoutez 10 heures. Elles n\'expirent pas tant que votre compte est actif.</string>
+    <string name="hours_out_top_up_desc">Ajoutez 10 heures. Elles n\'expirent pas, même si vous résiliez votre forfait.</string>
     <string name="hours_out_error">Pas assez d\'heures cloud</string>
     <string name="hours_out_note_phone">Filtrage sur ce téléphone. Pas assez d\'heures cloud.</string>
     <string name="hours_out_notice_phone">Téléchargé. Il ne restait pas assez d\'heures cloud, donc ce téléphone le filtre.</string>

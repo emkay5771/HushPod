@@ -13,6 +13,7 @@ with `split_sentences()` and `ForcedAligner` (MMS_FA).
 
 from __future__ import annotations
 
+import gc
 import logging
 import os
 import platform
@@ -353,6 +354,11 @@ class ParakeetTranscriber:
     def is_available(self) -> bool:
         return detect_parakeet_runtime(self._accelerator) is not None
 
+    def release(self) -> None:
+        """Drops the loaded model so its GPU memory can be used by the next stage."""
+        self._model = None
+        gc.collect()
+
     def _ensure_loaded(self) -> None:
         if self._model is not None:
             return
@@ -419,7 +425,9 @@ class ParakeetTranscriber:
 
                 model_id = os.environ.get("HUSHCAST_PARAKEET_MODEL", "").strip() or DEFAULT_ONNX_MODEL
                 use_cuda = self._accelerator == "cuda"
-                providers = ["CUDAExecutionProvider", "CPUExecutionProvider"] if use_cuda else ["CPUExecutionProvider"]
+                # Grow GPU memory by what is needed; the default doubles it and held about 8 GB unused.
+                cuda = ("CUDAExecutionProvider", {"arena_extend_strategy": "kSameAsRequested"})
+                providers = [cuda, "CPUExecutionProvider"] if use_cuda else ["CPUExecutionProvider"]
                 quant = os.environ.get("HUSHCAST_PARAKEET_QUANT", "").strip() or (None if use_cuda else "int8")
                 kwargs: dict[str, object] = {"providers": providers}
                 if quant:
@@ -440,7 +448,7 @@ class ParakeetTranscriber:
                 logger.info(
                     "Loaded Parakeet ONNX (%s, providers=%s, quant=%s) in %.2fs",
                     model_id,
-                    providers[0],
+                    "CUDAExecutionProvider" if use_cuda else "CPUExecutionProvider",
                     quant or "fp32",
                     time.monotonic() - t0,
                 )

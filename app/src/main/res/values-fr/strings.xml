@@ -51,9 +51,8 @@
     <string name="common_episodes">Épisodes</string>
     <string name="common_experimental">Expérimental</string>
     <string name="common_filter">Filtrer</string>
-    <string name="common_guid">ID (GUID)</string>
+    <string name="common_guid">ID de l\'épisode</string>
     <string name="common_info">Info</string>
-    <string name="common_invalid_credentials">Identifiants invalides</string>
     <string name="common_language_code">Code de la langue</string>
     <string name="common_negative">Négatif</string>
     <string name="common_new_uppercase">NOUVEAU</string>
@@ -61,7 +60,7 @@
     <string name="common_password">Mot de passe</string>
     <string name="common_playback_speed">Vitesse</string>
     <string name="common_queue">File d\'attente</string>
-    <string name="common_rss_feed">Origine (flux RSS)</string>
+    <string name="common_rss_feed">Flux du podcast</string>
     <string name="common_saved">Sauvegardé</string>
     <string name="common_search">Recherche</string>
     <string name="common_size">Taille</string>
@@ -71,7 +70,6 @@
     <string name="common_state">Statut</string>
     <string name="common_state_played">Écouté</string>
     <string name="common_streaming">Streaming</string>
-    <string name="common_url">URL</string>
     <string name="common_username">Nom d\'utilisateur</string>
     <string name="common_waiting">En attente</string>
     <string name="dialog_artwork_not_analyzed_yet_text">Ce podcast utilisera les couleurs de HushPod.</string>
@@ -79,7 +77,7 @@
     <string name="dialog_create_new_list_title">Créer une nouvelle liste</string>
     <string name="dialog_delete_confirmation_all_data_will_be_lost">Toutes les données seront perdues.</string>
     <string name="dialog_delete_confirmation_podcast">Toutes les données, incluant l\'état de lecture, l\'historique et les statistiques, seront perdues.</string>
-    <string name="dialog_delete_confirmation_text">Voulez-vous vraiment supprimer » %1$s « ?</string>
+    <string name="dialog_delete_confirmation_text">Voulez-vous vraiment supprimer « %1$s » ?</string>
     <string name="dialog_edit_list_title">Modifier la liste</string>
     <string name="filter_downloaded">Téléchargés</string>
     <string name="filter_downloaded_inverted">Pas téléchargés</string>
@@ -104,7 +102,7 @@
     <string name="layout_error_title">Une erreur s\'est produite</string>
     <string name="notifications_new_podcast_episodes_channel_description">Recevoir une notification à la publication d\'un nouveau podcast auquel je suis abonné</string>
     <string name="notifications_new_podcast_episodes_channel_name">Nouvel épisode du podcast</string>
-    <string name="notifications_new_podcast_episodes_title">Nouvel épisode sur » %1$s «</string>
+    <string name="notifications_new_podcast_episodes_title">Nouvel épisode sur « %1$s »</string>
     <string name="orderby_date">Date</string>
     <string name="orderby_duration">Durée</string>
     <string name="orderby_title">Titre</string>
@@ -124,11 +122,11 @@
     <string name="route_settings_synchronization_last_synced">Dernière synchronisation: %1$s</string>
     <string name="route_settings_synchronization_synchronize_now">Synchroniser</string>
     <string name="route_subscriptions">Abonnements</string>
-    <string name="snackbar_added_to_hear_later">Ajouté à » Écouter plus tard «</string>
+    <string name="snackbar_added_to_hear_later">Ajouté à « Écouter plus tard »</string>
     <string name="snackbar_element_deleted">Élement supprimé</string>
     <string name="snackbar_marked_as_played">Marquer comme lu</string>
     <string name="snackbar_marked_as_seen">Marquer comme vu</string>
-    <string name="snackbar_removed_from_hear_later">Retiré de » Écouter plus tard «</string>
+    <string name="snackbar_removed_from_hear_later">Retiré de « Écouter plus tard »</string>
     <string name="snackbar_reset_progress">Réinitaliser la progression</string>
     <string name="system_lists_favorites_label">Favoris</string>
     <string name="system_lists_hear_later_label">Écouter plus tard</string>
@@ -167,7 +165,7 @@
     <string name="view_podcast_settings_details_override_title_description">Remplacer le nom d\'affichage du podast</string>
     <string name="view_podcast_settings_subscription_enable_notifications">Activer les notifications</string>
     <string name="view_podcast_settings_subscription_enable_notifications_description">Recevoir des notifications lorsque de nouveaux épisodes sont publiés</string>
-    <string name="route_discover_search_empty_text">Aucun résultat pour cette recherche. Vous pouvez toujours ajouter des podcasts manuellement via le lien de leur flux RSS.</string>
+    <string name="route_discover_search_empty_text">Aucun résultat. Vous pouvez toujours ajouter un podcast avec son lien.</string>
     <string name="route_discover_search_empty_title">Fin de la route</string>
     <string name="route_discover_search_text">Cherchez un podcast par nom ou par sujet.</string>
     <string name="route_discover_search_title">Prêt à explorer ?</string>
@@ -183,7 +181,7 @@
     <string name="route_history_this_year">Cette année</string>
     <string name="route_history_today">Aujourd\'hui</string>
     <string name="route_home">Accueil</string>
-    <string name="route_home_empty_text">Ajoutez un podcast via son flux RSS ou découvrez des podcasts sur la page \"Découvrir\"</string>
+    <string name="route_home_empty_text">Ajoutez un podcast par lien ou parcourez Découvrir.</string>
     <string name="route_home_empty_title">Votre bibliothèque est muette</string>
     <string name="route_import_invalid_file">Fichier invalide</string>
     <string name="route_import_invalid_file_text_opml">Ce n\'est pas un fichier OPML.</string>
@@ -227,8 +225,8 @@
     <string name="route_settings_appearance">Apparence</string>
     <string name="route_settings_appearance_enable_artwork_colors">Activer les couleurs des illustrations</string>
     <string name="route_settings_appearance_enable_artwork_colors_description">Utiliser un thème dynamique basé sur l\'illustration dans le lecteur et sur la page de détails du podcast</string>
-    <string name="route_settings_appearance_use_alternative_branding">Utiliser le branding » Podcasts «</string>
-    <string name="route_settings_appearance_use_alternative_branding_description">HushPod sera nommé » Podcasts « à la place</string>
+    <string name="route_settings_appearance_use_alternative_branding">Utiliser le branding « Podcasts »</string>
+    <string name="route_settings_appearance_use_alternative_branding_description">HushPod sera nommé « Podcasts » à la place</string>
     <string name="route_settings_background_activity">Activité en arrière-plan</string>
     <string name="route_settings_background_activity_allow_update_while_roaming">Autoriser la mise-à-jour des podcasts en itinérance</string>
     <string name="route_settings_background_activity_allow_update_while_roaming_description">Utiliser les données mobiles sur un réseau étranger peut entraîner des frais importants de la part de votre fournisseur.</string>
@@ -256,7 +254,7 @@
     <string name="route_settings_downloads_and_storage_delete_downloads_after_value_never">Jamais</string>
     <string name="route_settings_downloads_and_storage_delete_downloads_after_value_three_days">Trois jours</string>
     <string name="route_settings_downloads_and_storage_delete_downloads_after_value_week">Une semaine</string>
-    <string name="route_settings_downloads_and_storage_delete_played_downloads">Supprimer les téléchargements marqués comme » lu «</string>
+    <string name="route_settings_downloads_and_storage_delete_played_downloads">Supprimer les téléchargements marqués comme « lu »</string>
     <string name="route_settings_downloads_and_storage_delete_played_downloads_description">Supprimer automatiquement les téléchargements après la lecture pour libérer du stockage</string>
     <string name="route_settings_downloads_and_storage_include_automatic_downloads">Inclure les téléchargements automatiques</string>
     <string name="route_settings_downloads_and_storage_include_automatic_downloads_description">Par défaut, les paramètres ci-dessus ne s\'appliquent qu\'aux téléchargements manuels. Si cette option est désactivée, les téléchargements seront effectués via la Wi-Fi</string>

@@ -1,5 +1,7 @@
 package app.hushpod.ui.dialog.bottomsheet.media
 
+import app.hushpod.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -112,16 +114,17 @@ object PlayerToolbarOrder {
 }
 
 /** Sentence-case names for toolbar actions, matching the copy rules ("Mark as played"). */
+@Composable
 internal fun PlayerToolbarAction.uiLabel(): String = when (this) {
     PlayerToolbarAction.HUSHCAST, PlayerToolbarAction.ANALYZE -> "HushPod"
-    PlayerToolbarAction.SPEED -> "Speed"
-    PlayerToolbarAction.SLEEP -> "Sleep timer"
-    PlayerToolbarAction.TRANSCRIPT -> "Transcript"
-    PlayerToolbarAction.FAVORITE -> "Favorite"
-    PlayerToolbarAction.DOWNLOAD -> "Download"
-    PlayerToolbarAction.GO_TO_PODCAST -> "Go to podcast"
-    PlayerToolbarAction.EPISODE_DETAILS -> "Episode details"
-    PlayerToolbarAction.MARK_PLAYED -> "Mark as played"
+    PlayerToolbarAction.SPEED -> stringResource(R.string.player_text_action_speed)
+    PlayerToolbarAction.SLEEP -> stringResource(R.string.player_text_action_sleep)
+    PlayerToolbarAction.TRANSCRIPT -> stringResource(R.string.player_text_transcript_title)
+    PlayerToolbarAction.FAVORITE -> stringResource(R.string.player_text_action_favorite)
+    PlayerToolbarAction.DOWNLOAD -> stringResource(R.string.common_action_download)
+    PlayerToolbarAction.GO_TO_PODCAST -> stringResource(R.string.player_text_action_go_to_podcast)
+    PlayerToolbarAction.EPISODE_DETAILS -> stringResource(R.string.player_text_action_episode_details)
+    PlayerToolbarAction.MARK_PLAYED -> stringResource(R.string.common_action_mark_as_played)
 }
 
 /** The plain (idle-state) icon for an action, used by the Customize preview. */
@@ -138,10 +141,11 @@ internal fun PlayerToolbarAction.previewIcon(): ImageVector = when (this) {
 }
 
 /** Tab names exactly as the player's tab row shows them. */
+@Composable
 internal fun playerTabLabel(id: String): String = when (id) {
-    "PLAYER" -> "Playing"
-    "NOTES" -> "Details"
-    "CHAPTERS" -> "Chapters"
+    "PLAYER" -> stringResource(R.string.lineup_header_playing)
+    "NOTES" -> stringResource(R.string.view_podcast_settings_details)
+    "CHAPTERS" -> stringResource(R.string.player_text_chapters_title)
     else -> id
 }
 
@@ -202,7 +206,7 @@ fun PlayerCustomizeSheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Customize player",
+                    text = stringResource(R.string.player_text_customize_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
@@ -220,7 +224,7 @@ fun PlayerCustomizeSheet(
                 ) {
                     Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Reset to default")
+                    Text(stringResource(R.string.player_text_reset_default))
                 }
             }
 
@@ -234,9 +238,9 @@ fun PlayerCustomizeSheet(
 
             Spacer(Modifier.height(16.dp))
 
-            SectionLabel("Tabs")
+            SectionLabel(stringResource(R.string.player_text_customize_tabs))
             Text(
-                text = "Drag to reorder. Playing always comes first.",
+                text = stringResource(R.string.player_text_customize_tabs_desc),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -245,7 +249,7 @@ fun PlayerCustomizeSheet(
             // Playing: pinned first, can't be hidden.
             CustomizeRow(
                 label = playerTabLabel("PLAYER"),
-                supporting = "Always shown",
+                supporting = stringResource(R.string.player_text_customize_always_shown),
                 leading = {
                     Icon(
                         Icons.Rounded.PushPin,
@@ -269,7 +273,7 @@ fun PlayerCustomizeSheet(
                         val label = playerTabLabel(tab.id)
                         CustomizeRow(
                             label = label,
-                            supporting = if (tab.visible) "Shown" else "Hidden",
+                            supporting = if (tab.visible) stringResource(R.string.player_text_customize_shown) else stringResource(R.string.player_text_customize_hidden),
                             dragging = isDragging,
                             modifier = Modifier.toggleable(
                                 value = tab.visible,
@@ -281,7 +285,7 @@ fun PlayerCustomizeSheet(
                             ),
                             leading = {
                                 DragHandleIcon(
-                                    description = "Reorder $label",
+                                    description = stringResource(R.string.station_editor_reorder_show, label),
                                     modifier = Modifier.draggableHandle(
                                         onDragStarted = {
                                             haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
@@ -303,14 +307,14 @@ fun PlayerCustomizeSheet(
             Spacer(Modifier.height(12.dp))
 
             // R17: choose how many actions show in the toolbar before the ⋯ menu.
-            SectionLabel("Toolbar")
+            SectionLabel(stringResource(R.string.player_text_customize_toolbar))
             Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Visible icons",
+                    text = stringResource(R.string.player_text_customize_visible_icons),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f)
                 )
@@ -326,7 +330,7 @@ fun PlayerCustomizeSheet(
                 }
             }
             Text(
-                text = "Drag to reorder. The rest are in the ⋯ menu.",
+                text = stringResource(R.string.player_text_customize_toolbar_desc),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -345,12 +349,12 @@ fun PlayerCustomizeSheet(
                         val inToolbar = idx < visibleCount
                         CustomizeRow(
                             label = action.uiLabel(),
-                            supporting = if (inToolbar) "In the toolbar" else "In the ⋯ menu",
+                            supporting = if (inToolbar) stringResource(R.string.player_text_customize_in_toolbar) else stringResource(R.string.player_text_customize_in_menu),
                             supportingHighlighted = inToolbar,
                             dragging = isDragging,
                             leading = {
                                 DragHandleIcon(
-                                    description = "Reorder ${action.uiLabel()}",
+                                    description = stringResource(R.string.station_editor_reorder_show, action.uiLabel()),
                                     modifier = Modifier.draggableHandle(
                                         onDragStarted = {
                                             haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
@@ -445,8 +449,9 @@ private fun CustomizeRow(
 /** A small, non-interactive copy of the toolbar as it will look (I9). */
 @Composable
 private fun ToolbarPreview(visible: List<PlayerToolbarAction>, hasOverflow: Boolean) {
-    val description = "Toolbar preview: " + visible.joinToString(", ") { it.uiLabel() } +
-        if (hasOverflow) ", then More" else ""
+    val names = visible.map { it.uiLabel() }.joinToString(", ")
+    val description = if (hasOverflow) stringResource(R.string.player_text_customize_preview_more, names)
+        else stringResource(R.string.player_text_customize_preview, names)
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,

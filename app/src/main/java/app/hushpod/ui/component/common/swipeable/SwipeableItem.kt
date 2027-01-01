@@ -150,27 +150,31 @@ fun SwipeableItem(
     val startSecondaryLabel = secondaryStartAction?.label?.invoke()
     val endPrimaryLabel = endAction?.label?.invoke()
     val endSecondaryLabel = secondaryEndAction?.label?.invoke()
+    val startPrimaryFallback = stringResource(R.string.library_text_swipe_right)
+    val startSecondaryFallback = stringResource(R.string.library_text_swipe_right_second)
+    val endPrimaryFallback = stringResource(R.string.library_text_swipe_left)
+    val endSecondaryFallback = stringResource(R.string.library_text_swipe_left_second)
     val a11yActions = buildList {
         if (startPrimaryHandler != null) {
-            add(CustomAccessibilityAction(startPrimaryLabel.orIfBlank("Swipe right action")) {
+            add(CustomAccessibilityAction(startPrimaryLabel.orIfBlank(startPrimaryFallback)) {
                 executeAction(startPrimaryHandler)
                 true
             })
         }
         if (startSecondaryHandler != null) {
-            add(CustomAccessibilityAction(startSecondaryLabel.orIfBlank("Second swipe right action")) {
+            add(CustomAccessibilityAction(startSecondaryLabel.orIfBlank(startSecondaryFallback)) {
                 executeAction(startSecondaryHandler)
                 true
             })
         }
         if (endPrimaryHandler != null) {
-            add(CustomAccessibilityAction(endPrimaryLabel.orIfBlank("Swipe left action")) {
+            add(CustomAccessibilityAction(endPrimaryLabel.orIfBlank(endPrimaryFallback)) {
                 executeAction(endPrimaryHandler)
                 true
             })
         }
         if (endSecondaryHandler != null) {
-            add(CustomAccessibilityAction(endSecondaryLabel.orIfBlank("Second swipe left action")) {
+            add(CustomAccessibilityAction(endSecondaryLabel.orIfBlank(endSecondaryFallback)) {
                 executeAction(endSecondaryHandler)
                 true
             })

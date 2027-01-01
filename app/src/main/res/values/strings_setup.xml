@@ -143,7 +143,7 @@
     <string name="privacy_cloud_delete">Delete cloud account</string>
     <string name="privacy_cloud_delete_body">Ask HushPod Cloud to erase your anonymous account and usage</string>
     <string name="privacy_cloud_delete_title">Delete your cloud account?</string>
-    <string name="privacy_cloud_delete_text">This asks HushPod Cloud to delete your anonymous account and its usage history. Your podcasts, downloads and settings on this phone stay. If you subscribed in Google Play, cancel the subscription there too. Any other plan ends right away.</string>
+    <string name="privacy_cloud_delete_text">This asks HushPod Cloud to delete your anonymous account and its usage history. Your podcasts, downloads and settings on this phone stay. If you subscribed in Google Play, cancel the subscription there too. Any other plan ends right away. Hours you haven\'t used are deleted too.</string>
     <string name="privacy_cloud_delete_confirm">Delete</string>
     <string name="privacy_cloud_deleting">Deleting…</string>
     <string name="privacy_cloud_deleted">Cloud account deleted.</string>

@@ -290,7 +290,7 @@ class ScannerDomainAndPortabilityTest {
             filterReligious = true,
             adPolicy = AdPolicyMode.AUTO_SKIP,
             speed = 1.0f,
-            holdUntilClean = true
+            wait = app.hushpod.api.db.model.StationWait.WAIT
         )
 
         // Tier 2 (Station) overrides Tier 3 (Podcast) and Tier 4 (Global)

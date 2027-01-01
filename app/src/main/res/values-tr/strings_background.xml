@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="background_downloading">Bölüm indiriliyor</string>
+    <string name="background_more_active">%1$s ve %2$d bölüm daha</string>
+    <string name="background_queue_chip">Sırada</string>
+    <string name="background_download_complete">İndirme tamamlandı</string>
+    <string name="background_episode_ready">Bölüm hazır</string>
+    <string name="background_channel_complete">Tamamlanan indirmeler</string>
+    <string name="error_feeds_offline">Podcast’lerine ulaşılamadı. Bağlantını kontrol et.</string>
+    <string name="error_feeds">Podcast’lerin güncellenemedi. Biraz sonra yeniden dene.</string>
+    <string name="error_podcast_refresh">Bu podcast güncellenemedi. Bağlantını kontrol edip yeniden dene.</string>
+    <string name="error_load">Yüklenemedi. Bağlantını kontrol edip yeniden dene.</string>
+    <string name="error_search">Bu aramada bir sorun oldu. Yeniden dene.</string>
+    <string name="error_search_offline">Bağlantını kontrol edip yeniden dene.</string>
+    <string name="error_playlist_save">Bu çalma listesi kaydedilemedi. Yeniden dene.</string>
+    <string name="error_sync_sign_in">Giriş yapılamadı. Sunucu adresini, adını ve parolanı kontrol et.</string>
+    <string name="error_restore">HushPod bu yedeği geri yükleyemedi.</string>
+    <plurals name="background_downloading_many">
+        <item quantity="one">%d bölüm indiriliyor</item>
+        <item quantity="other">%d bölüm indiriliyor</item>
+    </plurals>
+</resources>

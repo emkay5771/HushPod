@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_ready_title">Çalmaya hazır</string>
+    <string name="station_ready_ahead">Önceden indir</string>
+    <string name="station_ready_next">Sonraki bölüm</string>
+    <string name="station_ready_about">Yaklaşık %1$s</string>
+    <string name="station_ready_off_plays">Önceden hiçbir şey indirilmez. Her bölüm başlayınca filtrelenir, bu yüzden başında susturduğunuz kelimeleri ve reklamları duyabilirsiniz.</string>
+    <string name="station_ready_off_waits">Önceden hiçbir şey indirilmez. Bölümler önce filtrelendiği için başlamaları zaman alabilir.</string>
+    <string name="station_ready_next_about">Siz dinlerken sonraki bölüm de hazırlanır.</string>
+    <plurals name="station_ready_hours_about">
+        <item quantity="one">Sıradaki bölümünüz: %2$s, yaklaşık %3$s. Wi-Fi ile indirilir.</item>
+        <item quantity="other">Sıradaki %1$d bölümünüz: %2$s, yaklaşık %3$s. Wi-Fi ile indirilir.</item>
+    </plurals>
+    <string name="station_ready_cloud_next">Siz dinledikçe bulut saatlerinizi kullanır.</string>
+    <string name="station_ready_cloud_hours">Şimdi bulut saatlerinizden en fazla %1$s, sonra yalnızca yeni bölümler için kullanır.</string>
+    <string name="station_ready_unfiltered">Bölüm henüz filtrelenmediyse</string>
+    <string name="station_ready_same">Uygulamayla aynı</string>
+    <string name="station_ready_same_play">Uygulamayla aynı: yine de çal</string>
+    <string name="station_ready_same_wait">Uygulamayla aynı: bekle</string>
+    <string name="station_ready_play">Yine de çal</string>
+    <string name="station_ready_wait">Bekle</string>
+    <string name="station_ready_same_play_about">Şu anda uygulama onları yine de çalıyor. Bunu Ayarlar\'daki “Filtreleme” bölümünde değiştirebilirsiniz.</string>
+    <string name="station_ready_same_wait_about">Şu anda uygulama bekliyor. Bunu Ayarlar\'daki “Filtreleme” bölümünde değiştirebilirsiniz.</string>
+    <string name="station_ready_play_about">Hemen başlar, bu yüzden başında susturduğunuz kelimeleri ve reklamları duyabilirsiniz.</string>
+    <string name="station_ready_wait_about">Hazır olan sonraki bölümü çalar. Yoksa bu bölüm filtrelenene kadar bekler.</string>
+</resources>

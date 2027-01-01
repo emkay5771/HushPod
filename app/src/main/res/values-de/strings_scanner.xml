@@ -10,13 +10,13 @@
     <string name="scanner_undo_skipped_until_time_tomorrow">Bis morgen um %1$s übersprungen</string>
     <string name="scanner_undo_skipped_new_around">Übersprungen · Neue Episode gegen %1$s</string>
     <string name="scanner_undo_skipped">Übersprungen</string>
-    <string name="scanner_status_checking_audio">Auf Sendung · Audio wird geprüft…</string>
+    <string name="scanner_status_checking_audio">Auf Sendung · Audio wird gefiltert…</string>
     <string name="scanner_status_waiting_for_wifi">Auf Sendung · Wartet auf WLAN…</string>
     <string name="scanner_channel_up_next">Nächste Titel</string>
     <string name="scanner_previous_channel">Vorheriger Kanal</string>
     <string name="scanner_next_channel">Nächster Kanal</string>
-    <string name="scanner_rail_audio_check_failed">%1$s · Audioprüfung fehlgeschlagen</string>
-    <string name="scanner_rail_checking_audio">%1$s · Audio wird geprüft…</string>
+    <string name="scanner_rail_audio_check_failed">%1$s · Filtern fehlgeschlagen</string>
+    <string name="scanner_rail_checking_audio">%1$s · Audio wird gefiltert…</string>
     <string name="scanner_rail_waiting_for_wifi">%1$s · Wartet auf WLAN…</string>
     <string name="scanner_turned_off">Scanner ausgeschaltet</string>
     <string name="scanner_a11y_tuner">Kanal-Wählrad, %1$s</string>
@@ -32,7 +32,7 @@
     <string name="scanner_popover_playlist_sub">Playlist</string>
     <string name="scanner_action_skip_episode">Episode überspringen</string>
     <string name="scanner_a11y_skip_playlist_episode">%1$s überspringen</string>
-    <string name="scanner_status_check_failed">Pausiert · Audioprüfung fehlgeschlagen</string>
+    <string name="scanner_status_check_failed">Pausiert · Filtern fehlgeschlagen</string>
     <string name="scanner_status_on_air_original">Auf Sendung · Originalton</string>
     <string name="scanner_status_paused_original">Pausiert · Originalton</string>
     <string name="scanner_status_on_air_clean">Auf Sendung · Bereinigt &amp; bereit</string>
@@ -121,8 +121,8 @@
         <item quantity="one">vor %1$d Woche</item>
         <item quantity="other">vor %1$d Wochen</item>
     </plurals>
-    <string name="scanner_check_downloading_first">Wird heruntergeladen, danach wird das Audio geprüft</string>
-    <string name="scanner_check_waiting_for_charger">Das Audio wird geprüft, sobald das Handy lädt. Überspring die Episode, um weiterzuhören.</string>
+    <string name="scanner_check_downloading_first">Wird heruntergeladen und danach gefiltert</string>
+    <string name="scanner_check_waiting_for_charger">Wird gefiltert, sobald das Handy lädt. Überspring die Episode, um weiterzuhören.</string>
 
     <!-- Now Playing station switcher -->
     <string name="scanner_popover_title">SENDER WECHSELN</string>

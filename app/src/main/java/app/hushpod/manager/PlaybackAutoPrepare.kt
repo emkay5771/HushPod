@@ -3,6 +3,7 @@ package app.hushpod.manager
 import android.content.Context
 import app.hushpod.SettingsRepository
 import app.hushpod.api.db.AppDatabase
+import app.hushpod.api.db.model.DownloadStarter
 import app.hushpod.api.db.model.PodcastEpisodeDownloadState
 import app.hushpod.api.download.FeedTranscriptFetcher
 import app.hushpod.api.db.model.PodcastEpisodeBundle
@@ -13,6 +14,7 @@ import app.hushpod.automute.engine.ModelManager
 import app.hushpod.automute.engine.WorkerMode
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.worker.EpisodeAnalysisWorker
+import app.hushpod.billing.CloudHours
 import app.hushpod.billing.HushCastBillingGraph
 import kotlinx.coroutines.flow.first
 
@@ -26,6 +28,9 @@ import kotlinx.coroutines.flow.first
  * Nothing is repeated: an episode already downloading, checked, being checked, or whose check you cancelled
  * is left alone. A download whose file is gone counts as not downloaded.
  *
+ * @param stationId the station it plays or comes next on. That station removes the download later.
+ * @param comesNext it's a station's next episode, and the station gets that ready: always download it, and leave the last
+ *   cloud hours alone.
  * @param protectionActive whether Clean Audio applies to this episode where it plays (word muting or ad
  *   skipping on), so a station set to Original audio never starts a check.
  */
@@ -45,7 +50,9 @@ object PlaybackAutoPrepare {
         context: Context,
         db: AppDatabase,
         bundle: PodcastEpisodeBundle,
-        protectionActive: Boolean
+        protectionActive: Boolean,
+        stationId: String? = null,
+        comesNext: Boolean = false
     ) {
         if (app.hushpod.local.LocalAudio.isLocal(bundle.episode.origin)) return
         val appCtx = context.applicationContext
@@ -59,9 +66,15 @@ object PlaybackAutoPrepare {
         val queueAutoDl = repo.behavior.autoDownloadQueue.first()
         val hushAutoDl = repo.hushCast.autoDownloadUpNext.first() && protectionActive
 
-        if (!isDownloaded && (queueAutoDl || hushAutoDl)) {
+        val owner = DownloadStarter.stationOr(stationId, DownloadStarter.QUEUE)
+        val startedBy = if (comesNext) owner else DownloadStarter.QUEUE
+        suspend fun download() = DownloadManager.downloadEpisode(
+            context = appCtx, db = db, episodeId = bundle.episode.id, auto = true, startedBy = startedBy, owner = owner
+        )
+
+        if (!isDownloaded && (queueAutoDl || hushAutoDl || comesNext)) {
             if (!isDownloading) {
-                DownloadManager.downloadEpisode(context = appCtx, db = db, episodeId = bundle.episode.id, auto = true)
+                download()
             }
             return
         }
@@ -80,7 +93,8 @@ object PlaybackAutoPrepare {
 
         val localPath = if (isDownloaded) localFile.absolutePath else null
         if (localPath != null && needsCloud(appCtx)) {
-            DownloadManager.downloadEpisode(context = appCtx, db = db, episodeId = bundle.episode.id, auto = true)
+            // Asking again would only find the hours kept once more.
+            if (!comesNext || !CloudHours.keepsLastHours(appCtx)) download()
         } else if (localPath != null) {
             val feedTranscript = FeedTranscriptFetcher.fetchBestForAnalysis(bundle.episode)
             EpisodeAnalysisWorker.enqueueAnalyzeNow(
@@ -93,7 +107,7 @@ object PlaybackAutoPrepare {
                 feedTranscriptMime = feedTranscript?.mime ?: bundle.episode.transcriptType
             )
         } else if (HushCastPrefs.isWorkerActive(appCtx) && !isDownloading) {
-            DownloadManager.downloadEpisode(context = appCtx, db = db, episodeId = bundle.episode.id, auto = true)
+            download()
         }
     }
 }

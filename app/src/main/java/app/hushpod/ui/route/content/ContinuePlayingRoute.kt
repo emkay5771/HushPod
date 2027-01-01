@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalResources
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -66,6 +67,7 @@ fun ContinuePlayingRoute(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
 
     val db = LocalDatabase.current
     val vm = viewModel { ContinuePlayingViewModel(db) }
@@ -105,7 +107,7 @@ fun ContinuePlayingRoute(
                     if(continuePlaying.itemCount > 0) {
                         app.hushpod.ui.component.common.BubbleButton(
                             icon = androidx.compose.material.icons.Icons.Rounded.PlayArrow,
-                            contentDescription = "Play all"
+                            contentDescription = stringResource(R.string.library_text_list_play_all)
                         ) {
                             if (scannerEnabled && shownOnScanner) {
                                 rowPlayerVm.tuneSource("list:${SystemLists.CONTINUE_PLAYING.id}", autoPlay = true)
@@ -121,7 +123,7 @@ fun ContinuePlayingRoute(
                     if (continuePlaying.itemCount > 0 || scannerEnabled) {
                         androidx.compose.foundation.layout.Box {
                             IconButton(onClick = { showOverflowMenu = true }) {
-                                Icon(Icons.Rounded.MoreVert, contentDescription = "More actions")
+                                Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.library_text_list_more_actions))
                             }
                             DropdownMenu(
                                 shape = expressiveMenuShape,
@@ -130,7 +132,7 @@ fun ContinuePlayingRoute(
                             ) {
                                 if (continuePlaying.itemCount > 0) {
                                     DropdownMenuItem(
-                                        text = { Text("Add all to Up Next") },
+                                        text = { Text(stringResource(R.string.library_text_list_add_all)) },
                                         leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null) },
                                         onClick = {
                                             showOverflowMenu = false
@@ -142,7 +144,7 @@ fun ContinuePlayingRoute(
                                 }
                                 if (scannerEnabled) {
                                     DropdownMenuItem(
-                                        text = { Text(if (shownOnScanner) "Hide from Scanner" else "Show on Scanner") },
+                                        text = { Text(if (shownOnScanner) stringResource(R.string.library_text_list_hide_from_scanner) else stringResource(R.string.library_text_list_show_on_scanner)) },
                                         leadingIcon = { Icon(Icons.Rounded.Radio, contentDescription = null) },
                                         onClick = {
                                             showOverflowMenu = false
@@ -156,7 +158,8 @@ fun ContinuePlayingRoute(
                                                     showOnScanner = !shownOnScanner
                                                 )
                                                 snackbarHostState.showSnackbar(
-                                                    if (!shownOnScanner) "Added to Scanner dial" else "Removed from Scanner dial"
+                                                    if (!shownOnScanner) resources.getString(R.string.library_text_list_added_to_scanner)
+                                                    else resources.getString(R.string.library_text_list_removed_from_scanner)
                                                 )
                                             }
                                         }

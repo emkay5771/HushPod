@@ -4,7 +4,7 @@
     <string name="billing_cloud_subtitle">Escucha en tu ordenador, filtra episodios de pódcast rápido sin gastar la batería del teléfono y elige cualquier icono, tema o sonido.</string>
     <string name="billing_selected">Seleccionado</string>
     <string name="billing_current_badge">Actual</string>
-    <string name="billing_grace_suffix"> (Gracia)</string>
+    <string name="billing_grace_suffix"> (pago fallido)</string>
     <string name="billing_stale_suffix"> (Último dato)</string>
     <string name="billing_hours_left">Quedan %1$s</string>
     <string name="billing_quota_exhausted">Has usado todas tus horas en la nube.</string>
@@ -25,14 +25,14 @@
     <string name="billing_manage_subscription">Gestionar suscripción</string>
     <string name="billing_privacy_policy">Política de privacidad</string>
     <string name="billing_terms_of_service">Términos del servicio</string>
-    <string name="billing_auto_renew_disclosure">Las suscripciones se renuevan automáticamente cada mes salvo que se cancelen al menos 24 horas antes de la fecha de renovación en Google Play. Las horas de recarga no caducan mientras tu cuenta siga activa.</string>
+    <string name="billing_auto_renew_disclosure">Las suscripciones se renuevan cada mes hasta que las canceles. Puedes cancelar cuando quieras en tus suscripciones de Google Play. Las horas adicionales no caducan, aunque canceles tu plan.</string>
     <string name="billing_no_activity">No se pudo abrir la compra. Inténtalo de nuevo.</string>
     <string name="billing_active">¡HushPod Cloud está activo!</string>
     <string name="billing_pending_external">Termina en tu navegador y luego vuelve aquí.</string>
     <string name="billing_cancelled">Compra cancelada.</string>
     <string name="billing_restored">Plan %1$s restaurado (quedan %2$s).</string>
     <string name="billing_no_active_sub">No se encontró ninguna suscripción activa.</string>
-    <string name="billing_restore_failed">Error al restaurar</string>
+    <string name="billing_restore_failed">No se pudieron restaurar tus compras. Comprueba la conexión e inténtalo de nuevo.</string>
     <string name="privacy_cloud_web_delete">Eliminar tu cuenta en la web</string>
     <string name="privacy_cloud_web_delete_body">Obtén un código de un solo uso para hushpod.app/delete-account</string>
     <string name="privacy_cloud_web_delete_title">Tu código de eliminación</string>
@@ -46,7 +46,7 @@
     <string name="hushcast_reprocess_cloud_title">¿Volver a filtrar en HushPod Cloud?</string>
     <string name="hushcast_reprocess_cloud_body">Esto vuelve a filtrar el episodio y consume horas en la nube.</string>
     <string name="hushcast_reprocess_cloud_confirm">Volver a filtrar</string>
-    <string name="billing_auto_renew_disclosure_web">Las suscripciones se renuevan cada mes hasta que las canceles. Puedes cancelar cuando quieras en Gestionar suscripción. Las horas adicionales no caducan mientras tu cuenta esté activa.</string>
+    <string name="billing_auto_renew_disclosure_web">Las suscripciones se renuevan cada mes hasta que las canceles. Puedes cancelar cuando quieras en Gestionar suscripción. Las horas adicionales no caducan, aunque canceles tu plan.</string>
     <string name="billing_section_monthly">Planes mensuales</string>
     <string name="billing_section_topup">Horas adicionales</string>
     <string name="billing_section_free">O ejecútalo por tu cuenta</string>
@@ -104,7 +104,10 @@
     <string name="billing_member_explore_subtitle">Escucha en tu ordenador, filtrado rápido, temas y sonidos</string>
     <string name="billing_member_explore_cta">Explorar</string>
     <string name="billing_member_status_trial">Prueba</string>
-    <string name="billing_member_status_grace">Periodo de gracia</string>
+    <string name="billing_member_status_grace">Pago fallido</string>
+    <string name="billing_late">Tu pago no se ha completado</string>
+    <string name="billing_late_text">Actualiza tu tarjeta para conservar tu plan %1$s.</string>
+    <string name="billing_late_card">Actualizar tarjeta</string>
     <string name="billing_member_status_active">Activo</string>
     <string name="billing_member_renews_on">Se renueva el %1$s</string>
     <string name="billing_member_active_through">Activo hasta el %1$s</string>

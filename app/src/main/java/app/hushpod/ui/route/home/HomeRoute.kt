@@ -59,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -137,6 +138,7 @@ fun HomeRoute(
     val unplayedCounts by subscriptionsVm.unplayedCountsState.collectAsStateWithLifecycle()
 
     val context = androidx.compose.ui.platform.LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     androidx.compose.runtime.LaunchedEffect(Unit) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             app.hushpod.PodcastGridOrganization.init(context)
@@ -269,7 +271,7 @@ fun HomeRoute(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Open podcast", modifier = Modifier.fillMaxWidth())
+                        Text(stringResource(R.string.library_text_home_open_podcast), modifier = Modifier.fillMaxWidth())
                     }
                     // I15: the podcast's own settings, the same sheet as on its page.
                     androidx.compose.material3.TextButton(
@@ -279,7 +281,7 @@ fun HomeRoute(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Settings", modifier = Modifier.fillMaxWidth())
+                        Text(stringResource(R.string.route_settings), modifier = Modifier.fillMaxWidth())
                     }
                     androidx.compose.material3.TextButton(
                         onClick = {
@@ -288,7 +290,7 @@ fun HomeRoute(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Mark all as played", modifier = Modifier.fillMaxWidth())
+                        Text(stringResource(R.string.library_text_mark_all), modifier = Modifier.fillMaxWidth())
                     }
                     androidx.compose.material3.TextButton(
                         onClick = {
@@ -297,7 +299,7 @@ fun HomeRoute(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Move to folder", modifier = Modifier.fillMaxWidth())
+                        Text(stringResource(R.string.library_text_home_move_to_folder), modifier = Modifier.fillMaxWidth())
                     }
                     androidx.compose.material3.TextButton(
                         onClick = {
@@ -316,7 +318,7 @@ fun HomeRoute(
             },
             confirmButton = {
                 TextButton(onClick = { contextMenuTarget = null }) {
-                    Text("Close")
+                    Text(stringResource(R.string.hours_close))
                 }
             }
         )
@@ -327,17 +329,17 @@ fun HomeRoute(
         val title = target.podcast.fetchTitle()
         val count = unplayedCounts[target.podcast.origin] ?: target.subscription.newEpisodes
         HomeConfirmDialog(
-            title = "Mark all as played?",
+            title = stringResource(R.string.library_text_mark_all_title),
             text = markAllPlayedConfirmText(title, count),
-            confirmLabel = "Mark as played",
+            confirmLabel = stringResource(R.string.common_action_mark_as_played),
             onDismiss = { markAllPlayedTarget = null },
             onConfirm = {
                 markAllPlayedTarget = null
                 scope.launch {
                     db.podcastEpisodePlayStates().markAllPlayedForOrigin(target.podcast.origin)
                     snackbarHostState.showSnackbar(
-                        if (count > 0) "Marked $count ${pluralEpisodes(count)} as played"
-                        else "Marked all episodes as played"
+                        if (count > 0) resources.getQuantityString(R.plurals.library_text_marked_count, count, count)
+                        else resources.getString(R.string.library_text_marked_all)
                     )
                 }
             }
@@ -348,7 +350,7 @@ fun HomeRoute(
         val title = target.podcast.fetchTitle()
         val count = unplayedCounts[target.podcast.origin] ?: target.subscription.newEpisodes
         HomeConfirmDialog(
-            title = "Unsubscribe from $title?",
+            title = stringResource(R.string.library_text_home_unsubscribe_title, title),
             text = unsubscribeConfirmText(count),
             confirmLabel = stringResource(R.string.common_action_unsubscribe),
             destructive = true,
@@ -358,7 +360,7 @@ fun HomeRoute(
                 scope.launch {
                     app.hushpod.manager.SubscriptionManager(db)
                         .unsubscribe(target.podcast.origin)
-                    snackbarHostState.showSnackbar("Unsubscribed from $title")
+                    snackbarHostState.showSnackbar(resources.getString(R.string.library_text_home_unsubscribed, title))
                 }
             }
         )
@@ -439,10 +441,10 @@ fun HomeRoute(
                 subtitle = { },
                 actions = {
                     IconButton(onClick = onClickSearch) {
-                        Icon(Icons.Rounded.Search, contentDescription = "Search")
+                        Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.common_search))
                     }
                     IconButton(onClick = { showOptionsSheet = true }) {
-                        Icon(Icons.Rounded.Tune, contentDescription = "Podcast options")
+                        Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.library_text_podcast_options))
                     }
                     FilledIconButton(
                         shapes = IconButtonDefaults.shapes(),
@@ -478,12 +480,12 @@ fun HomeRoute(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "Drag to reorder podcasts",
+                            stringResource(R.string.library_text_home_drag_podcasts),
                             style = Typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         TextButton(onClick = { reorderMode = false }) {
-                            Text("Done")
+                            Text(stringResource(R.string.common_done))
                         }
                     }
                 }
@@ -528,7 +530,7 @@ fun HomeRoute(
                                 modifier = Modifier.size(ButtonDefaults.IconSize),
                             )
                             Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                            Text("Add by RSS URL or OPML")
+                            Text(stringResource(R.string.library_text_home_add_or_import))
                         }
                     }
                 )
@@ -564,6 +566,7 @@ fun HomeRoute(
                                 val isExpanded = folder.id in expandedFolderIds
                                 val totalUnread = folderSubs.sumOf { unplayedCounts[it.podcast.origin] ?: it.subscription.newEpisodes }
                                 item(key = "list_folder:${folder.id}", contentType = "folder_row") {
+                                    val expandState = if (isExpanded) stringResource(R.string.scanner_a11y_expanded) else stringResource(R.string.scanner_a11y_collapsed)
                                     Surface(
                                         onClick = {
                                             expandedFolderIds = if (isExpanded) expandedFolderIds - folder.id else expandedFolderIds + folder.id
@@ -571,7 +574,7 @@ fun HomeRoute(
                                         shape = RoundedCornerShape(14.dp),
                                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         modifier = Modifier.semantics {
-                                            stateDescription = if (isExpanded) "Expanded" else "Collapsed"
+                                            stateDescription = expandState
                                         }
                                     ) {
                                         Row(
@@ -595,7 +598,11 @@ fun HomeRoute(
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                                 Text(
-                                                    text = "${folderSubs.size} ${if (folderSubs.size == 1) "podcast" else "podcasts"}",
+                                                    text = pluralStringResource(
+                                                        R.plurals.card_station_podcasts,
+                                                        folderSubs.size,
+                                                        folderSubs.size
+                                                    ),
                                                     style = Typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -676,7 +683,7 @@ fun HomeRoute(
                                                     IconButton(onClick = { contextMenuTarget = bundle }) {
                                                         Icon(
                                                             imageVector = Icons.Rounded.MoreVert,
-                                                            contentDescription = "Podcast options",
+                                                            contentDescription = stringResource(R.string.library_text_podcast_options),
                                                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                                                         )
                                                     }
@@ -744,7 +751,7 @@ fun HomeRoute(
                                             ) {
                                                 Icon(
                                                     imageVector = androidx.compose.material.icons.Icons.Rounded.MoreVert,
-                                                    contentDescription = "Podcast options",
+                                                    contentDescription = stringResource(R.string.library_text_podcast_options),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
@@ -935,26 +942,27 @@ private fun HomeConfirmDialog(
             ) { Text(confirmLabel) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_action_cancel)) }
         }
     )
 }
 
-internal fun pluralEpisodes(count: Int): String = if (count == 1) "episode" else "episodes"
-
 /** I12: the "Mark all as played?" body, with the number of episodes it changes. */
-internal fun markAllPlayedConfirmText(podcastTitle: String, unplayedCount: Int): String =
+@Composable
+private fun markAllPlayedConfirmText(podcastTitle: String, unplayedCount: Int): String =
     if (unplayedCount > 0) {
-        "This marks $unplayedCount unplayed ${pluralEpisodes(unplayedCount)} of $podcastTitle as played."
+        pluralStringResource(R.plurals.library_text_mark_all_count_text, unplayedCount, unplayedCount, podcastTitle)
     } else {
-        "This marks every episode of $podcastTitle as played."
+        stringResource(R.string.library_text_mark_all_every_text, podcastTitle)
     }
 
 /** I15: the "Unsubscribe from …?" body, with the number of unplayed episodes. */
-internal fun unsubscribeConfirmText(unplayedCount: Int): String {
-    val unplayed = when (unplayedCount) {
-        0 -> "You have no unplayed episodes of this podcast."
-        else -> "You have $unplayedCount unplayed ${pluralEpisodes(unplayedCount)} of this podcast."
+@Composable
+private fun unsubscribeConfirmText(unplayedCount: Int): String {
+    val unplayed = if (unplayedCount == 0) {
+        stringResource(R.string.library_text_home_unsubscribe_none_unplayed)
+    } else {
+        pluralStringResource(R.plurals.library_text_home_unsubscribe_unplayed, unplayedCount, unplayedCount)
     }
-    return "$unplayed New episodes will stop arriving. Downloads and history are kept."
+    return "$unplayed ${stringResource(R.string.library_text_home_unsubscribe_after)}"
 }

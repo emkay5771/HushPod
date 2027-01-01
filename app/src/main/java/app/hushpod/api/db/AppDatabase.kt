@@ -61,7 +61,7 @@ import java.util.UUID
 
         app.hushpod.api.db.model.LocalShowModel::class,
         app.hushpod.api.db.model.LocalFileModel::class
-    ], version = 27, exportSchema = true
+    ], version = 28, exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun podcasts(): PodcastDao
@@ -621,6 +621,13 @@ val MIGRATION_26_27 = object : Migration(26, 27) {
     }
 }
 
+/** A station can play unfiltered episodes although the app waits. Those already there keep following the app. */
+val MIGRATION_27_28 = object : Migration(27, 28) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `station` ADD COLUMN `play_unfiltered` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 val ALL_MIGRATIONS = arrayOf(
     MIGRATION_1_2,
     MIGRATION_2_3,
@@ -647,5 +654,6 @@ val ALL_MIGRATIONS = arrayOf(
     MIGRATION_23_24,
     MIGRATION_24_25,
     MIGRATION_25_26,
-    MIGRATION_26_27
+    MIGRATION_26_27,
+    MIGRATION_27_28
 )

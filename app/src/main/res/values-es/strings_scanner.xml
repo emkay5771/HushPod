@@ -10,13 +10,13 @@
     <string name="scanner_undo_skipped_until_time_tomorrow">Omitido hasta mañana a las %1$s</string>
     <string name="scanner_undo_skipped_new_around">Omitido · Nuevo episodio hacia las %1$s</string>
     <string name="scanner_undo_skipped">Omitido</string>
-    <string name="scanner_status_checking_audio">En el aire · Comprobando el audio…</string>
+    <string name="scanner_status_checking_audio">En el aire · Filtrando el audio…</string>
     <string name="scanner_status_waiting_for_wifi">En el aire · Esperando wifi…</string>
     <string name="scanner_channel_up_next">A continuación</string>
     <string name="scanner_previous_channel">Canal anterior</string>
     <string name="scanner_next_channel">Canal siguiente</string>
-    <string name="scanner_rail_audio_check_failed">%1$s · Falló la comprobación del audio</string>
-    <string name="scanner_rail_checking_audio">%1$s · Comprobando el audio…</string>
+    <string name="scanner_rail_audio_check_failed">%1$s · No se pudo filtrar</string>
+    <string name="scanner_rail_checking_audio">%1$s · Filtrando el audio…</string>
     <string name="scanner_rail_waiting_for_wifi">%1$s · Esperando wifi…</string>
     <string name="scanner_turned_off">Scanner desactivado</string>
     <string name="scanner_a11y_tuner">Dial de canales, %1$s</string>
@@ -32,7 +32,7 @@
     <string name="scanner_popover_playlist_sub">Lista</string>
     <string name="scanner_action_skip_episode">Omitir episodio</string>
     <string name="scanner_a11y_skip_playlist_episode">Omitir %1$s</string>
-    <string name="scanner_status_check_failed">En pausa · Falló la comprobación del audio</string>
+    <string name="scanner_status_check_failed">En pausa · No se pudo filtrar</string>
     <string name="scanner_status_on_air_original">En el aire · Audio original</string>
     <string name="scanner_status_paused_original">En pausa · Audio original</string>
     <string name="scanner_status_on_air_clean">En el aire · Limpio y listo</string>
@@ -125,8 +125,8 @@
         <item quantity="many">hace %1$d semanas</item>
         <item quantity="other">hace %1$d semanas</item>
     </plurals>
-    <string name="scanner_check_downloading_first">Descargando; después se comprobará el audio</string>
-    <string name="scanner_check_waiting_for_charger">Se comprobará el audio cuando el teléfono esté cargando. Omite el episodio para continuar.</string>
+    <string name="scanner_check_downloading_first">Descargando; después se filtrará</string>
+    <string name="scanner_check_waiting_for_charger">Se filtrará cuando el teléfono esté cargando. Omite el episodio para continuar.</string>
 
     <!-- Now Playing station switcher -->
     <string name="scanner_popover_title">CAMBIAR DE EMISORA</string>

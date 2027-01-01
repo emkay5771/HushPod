@@ -334,7 +334,7 @@ fun PodcastEpisodeDetailView(
                         IconButton(onClick = { showMoreMenu = true }) {
                             Icon(
                                 androidx.compose.material.icons.Icons.Rounded.MoreVert,
-                                contentDescription = "More episode actions"
+                                contentDescription = stringResource(R.string.library_text_episode_more_actions)
                             )
                         }
                         DropdownMenu(
@@ -343,28 +343,28 @@ fun PodcastEpisodeDetailView(
                             onDismissRequest = { showMoreMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Play next") },
+                                text = { Text(stringResource(R.string.scanner_play_next)) },
                                 onClick = {
                                     showMoreMenu = false
                                     detailMediaVm.playNext(downloadContext, bundle)
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Play last") },
+                                text = { Text(stringResource(R.string.scanner_play_last)) },
                                 onClick = {
                                     showMoreMenu = false
                                     detailMediaVm.enqueue(downloadContext, bundle)
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Save to list") },
+                                text = { Text(stringResource(R.string.library_text_episode_save_to_list)) },
                                 onClick = {
                                     showMoreMenu = false
                                     showSaveToList = true
                                 }
                             )
                             if (!isLocal) DropdownMenuItem(
-                                text = { Text("Share") },
+                                text = { Text(stringResource(R.string.card_share)) },
                                 onClick = {
                                     showMoreMenu = false
                                     val link = episode.link.ifBlank { episode.audioUrl }
@@ -378,7 +378,7 @@ fun PodcastEpisodeDetailView(
                                     }
                                     runCatching {
                                         downloadContext.startActivity(
-                                            android.content.Intent.createChooser(shareIntent, "Share episode")
+                                            android.content.Intent.createChooser(shareIntent, resources.getString(R.string.library_text_episode_share))
                                         )
                                     }
                                 }
@@ -550,7 +550,7 @@ fun PodcastEpisodeDetailView(
                     },
                     dismissButton = {
                         androidx.compose.material3.TextButton(onClick = { showNeedsDownloadDialog = false }) {
-                            Text("Cancel")
+                            Text(stringResource(R.string.common_action_cancel))
                         }
                     }
                 )
@@ -680,7 +680,7 @@ fun PodcastEpisodeDetailView(
                         onClick = { showDetailTranscriptSheet = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("View transcript")
+                        Text(stringResource(R.string.library_text_episode_view_transcript))
                     }
                 }
 
@@ -699,7 +699,7 @@ fun PodcastEpisodeDetailView(
                     ) {
                         Column(Modifier.padding(16.dp)) {
                             Text(
-                                text = "Chapters (${detailChapters.size})",
+                                text = stringResource(R.string.library_text_episode_chapters, detailChapters.size),
                                 style = Typography.titleSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )

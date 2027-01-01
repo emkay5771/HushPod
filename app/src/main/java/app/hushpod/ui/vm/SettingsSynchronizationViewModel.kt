@@ -66,6 +66,7 @@ class SettingsSynchronizationViewModel(
 
                 FullSynchronizationWorker.enqueue(context)
             } catch(e: Exception) {
+                e.printStackTrace()
                 loginState.value = LoginState.Failure(e.toString())
             }
         }

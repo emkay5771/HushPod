@@ -2,7 +2,7 @@
 <resources>
     <string name="hours_none_left">No hours left</string>
     <string name="hours_top_up">Top up</string>
-    <string name="hours_top_up_subtitle">Top-up hours don\'t expire while your account is active.</string>
+    <string name="hours_top_up_subtitle">Top-up hours don\'t expire, even if you cancel your plan.</string>
     <string name="hours_out_card">You can still filter on this phone.</string>
     <string name="hours_out_title">You\'re out of cloud hours</string>
     <string name="hours_out_title_short">Not enough cloud hours</string>
@@ -13,7 +13,7 @@
     <string name="hours_out_phone">Use this phone for now</string>
     <string name="hours_out_phone_desc">It\'s free, but slower, and it uses some battery. HushPod goes back to the cloud when you have hours again.</string>
     <string name="hours_out_phone_desc_files">It\'s free, but slower. HushPod first downloads its filter files over Wi-Fi (about 520 MB, once).</string>
-    <string name="hours_out_top_up_desc">Add 10 hours. They don\'t expire while your account is active.</string>
+    <string name="hours_out_top_up_desc">Add 10 hours. They don\'t expire, even if you cancel your plan.</string>
     <string name="hours_out_error">Not enough cloud hours</string>
     <string name="hours_out_note_phone">Filtering on this phone. Not enough cloud hours left.</string>
     <string name="hours_out_notice_phone">Downloaded. There weren\'t enough cloud hours left, so this phone is filtering it.</string>

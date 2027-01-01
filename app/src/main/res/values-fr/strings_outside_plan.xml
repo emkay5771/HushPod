@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outside_bought">Vous avez acheté ce forfait en dehors de Google Play.</string>
+    <string name="outside_renews">Renouvellement le %1$s</string>
+    <string name="outside_off">Désactiver le renouvellement</string>
+    <string name="outside_off_desc">Gardez votre forfait jusqu\'au %1$s, puis arrêtez de payer.</string>
+    <string name="outside_off_desc_no_date">Gardez votre forfait jusqu\'à la fin du mois, puis arrêtez de payer.</string>
+    <string name="outside_off_ask">Désactiver le renouvellement ?</string>
+    <string name="outside_off_ask_text">Vous gardez %1$s et vos heures jusqu\'au %2$s, et vous ne serez plus débité. Vous ne pourrez pas le réactiver dans cette application, mais vous pourrez ensuite choisir un nouveau forfait dans Google Play.</string>
+    <string name="outside_off_ask_text_no_date">Vous gardez %1$s et vos heures jusqu\'à la fin du mois, et vous ne serez plus débité. Vous ne pourrez pas le réactiver dans cette application, mais vous pourrez ensuite choisir un nouveau forfait dans Google Play.</string>
+    <string name="outside_off_yes">Désactiver</string>
+    <string name="outside_off_no">Laisser activé</string>
+    <string name="outside_ends">Votre forfait se termine le %1$s</string>
+    <string name="outside_off_done">Le renouvellement est désactivé</string>
+    <string name="outside_ends_text">Vous ne serez plus débité. Vous pouvez utiliser vos heures jusque-là, puis choisir un nouveau forfait ici.</string>
+    <string name="outside_late">Votre dernier paiement n\'a pas abouti</string>
+    <string name="outside_late_text">Vous avez acheté ce forfait en dehors de Google Play, vous ne pouvez donc pas changer de carte ici.</string>
+    <string name="outside_late_hold">Vos heures mensuelles sont en pause jusqu\'au paiement.</string>
+    <string name="outside_end">Mettre fin à ce forfait</string>
+    <string name="outside_end_after">Vous pourrez ensuite en choisir un nouveau dans Google Play.</string>
+    <string name="outside_end_ask">Mettre fin à ce forfait ?</string>
+    <string name="outside_end_ask_text">Il se termine maintenant, et vous ne serez plus débité. Vous gardez les heures ajoutées avec une recharge.</string>
+    <string name="outside_end_yes">Mettre fin au forfait</string>
+    <string name="outside_ended">Votre forfait est terminé</string>
+    <string name="outside_two">Vous payez deux forfaits</string>
+    <string name="outside_two_text">Vous avez aussi un forfait acheté en dehors de Google Play : %1$s.</string>
+    <string name="outside_two_renews">Il se renouvelle le %1$s.</string>
+    <string name="outside_two_off">Désactiver son renouvellement</string>
+    <string name="outside_two_ask">Désactiver son renouvellement ?</string>
+    <string name="outside_two_ask_text">Vous ne serez plus débité pour %1$s. Votre forfait Google Play (%2$s) ne change pas.</string>
+    <string name="outside_blocked">Vous avez déjà un forfait acheté en dehors de Google Play. Il doit se terminer avant que vous puissiez en commencer un autre ici.</string>
+    <string name="outside_error">Impossible de modifier votre forfait. Vérifiez votre connexion et réessayez.</string>
+</resources>

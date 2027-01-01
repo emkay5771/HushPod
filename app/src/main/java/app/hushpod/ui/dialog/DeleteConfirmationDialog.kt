@@ -1,5 +1,7 @@
 package app.hushpod.ui.dialog
 
+import app.hushpod.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
@@ -21,9 +23,9 @@ fun DeleteConfirmationDialog(
     onDismiss: () -> Unit,
     itemName: String,
     additionalText: String = "",
-    title: String = "Delete?",
-    confirmLabel: String = "Delete",
-    dismissLabel: String = "Cancel",
+    title: String = stringResource(R.string.player_text_dialog_delete_title),
+    confirmLabel: String = stringResource(R.string.common_action_delete),
+    dismissLabel: String = stringResource(R.string.common_action_cancel),
     onConfirm: () -> Unit
 ) {
     AlertDialog(
@@ -40,7 +42,7 @@ fun DeleteConfirmationDialog(
             Text(title)
         },
         text = {
-            Text(text = deleteConfirmationBody(itemName, additionalText))
+            Text(text = deleteConfirmationBody(itemName, additionalText, stringResource(R.string.player_text_dialog_will_be_deleted, itemName.trim())))
         },
         dismissButton = {
             TextButton(
@@ -75,10 +77,17 @@ fun DeleteConfirmationDialog(
     )
 }
 
-/** "“Name” will be deleted. <extra>", or just the extra text when there's no name. */
-fun deleteConfirmationBody(itemName: String, additionalText: String): String {
+/**
+ * "“Name” will be deleted. <extra>", or just the extra text when there's no name.  The dialog
+ * passes the translated first sentence as [namedLead].
+ */
+fun deleteConfirmationBody(
+    itemName: String,
+    additionalText: String,
+    namedLead: String = "“${itemName.trim()}” will be deleted."
+): String {
     val name = itemName.trim()
     val extra = additionalText.trim()
-    val lead = if (name.isNotEmpty()) "“$name” will be deleted." else ""
+    val lead = if (name.isNotEmpty()) namedLead else ""
     return listOf(lead, extra).filter { it.isNotEmpty() }.joinToString(" ")
 }

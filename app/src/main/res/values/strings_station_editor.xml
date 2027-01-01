@@ -64,8 +64,6 @@
     <string name="station_editor_import_subtitle">Shared Scanner station · %1$s</string>
     <string name="station_editor_import_will_subscribe">Will subscribe and add</string>
     <string name="station_editor_imported_station_name">Imported station</string>
-    <string name="station_editor_keep_ready_offline_description">Downloads and filters what\'s coming up</string>
-    <string name="station_editor_keep_ready_offline_wifi">Keep ready offline on Wi-Fi</string>
     <string name="station_editor_length_20_to_45">20–45 minutes</string>
     <string name="station_editor_length_any">Any length</string>
     <string name="station_editor_length_over_45">Over 45 minutes</string>
@@ -104,7 +102,7 @@
     <string name="station_editor_preset_default">Use default</string>
     <string name="station_editor_preset_default_summary">Follows your HushPod settings and each podcast’s own settings</string>
     <string name="station_editor_preset_family">Family-friendly</string>
-    <string name="station_editor_preset_family_summary">Strict word muting, skips explicit and religious content, skips ads, and waits until episodes are checked</string>
+    <string name="station_editor_preset_family_summary">Strict word muting, skips explicit and religious content, skips ads, and waits until episodes are filtered</string>
     <string name="station_editor_preset_original">Original audio</string>
     <string name="station_editor_preset_original_summary">No muting or sponsor skipping on this station</string>
     <string name="station_editor_preview_count_and_duration">%1$s · %2$s</string>
@@ -150,8 +148,7 @@
     <string name="station_editor_template_quick_listens">Quick Listens</string>
     <string name="station_editor_template_quick_listens_tile">Quick Listens (under 20 minutes)</string>
     <string name="station_editor_unlink">Unlink</string>
-    <string name="station_editor_wait_until_checked">Wait until checked</string>
-    <string name="station_editor_wait_until_checked_description">Never plays unchecked audio on this station. Skips ahead to episodes that are ready.</string>
+    <string name="station_editor_wait_until_checked">Waits until filtered</string>
     <string name="station_editor_when_fresh_episodes_finish">When fresh episodes finish</string>
     <string name="station_editor_wizard_step1_subtitle">Start from a quick starter or choose shows below.</string>
     <string name="station_editor_wizard_step1_title">What should this station play?</string>

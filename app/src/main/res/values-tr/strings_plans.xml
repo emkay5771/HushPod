@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_lite">Lite</string>
+    <string name="plan_standard">Standart</string>
+    <string name="plan_pro">Pro</string>
+    <string name="plan_topup">Ek saatler</string>
+    <string name="plan_free">Ücretsiz sürüm</string>
+    <string name="plan_lite_desc">Haftada birkaç program için ideal</string>
+    <string name="plan_standard_desc">Her gün dinleyenler için ideal</string>
+    <string name="plan_pro_desc">Sürekli bir şey dinleyenler için ideal</string>
+    <string name="plan_topup_desc">Planınızı iptal etseniz bile süreleri dolmaz</string>
+    <string name="plan_free_desc">Bu telefonda filtreleyin veya kendi bilgisayarınızı kullanın</string>
+    <string name="plan_no_limit">Sınırsız</string>
+    <string name="plan_badge_popular">En popüler</string>
+    <string name="plan_badge_value">En avantajlı</string>
+    <string name="plan_price_monthly">%1$s/ay</string>
+    <string name="purchase_not_finished">Satın alma tamamlanamadı. Tekrar deneyin.</string>
+    <string name="purchase_not_available">Bu şu anda satın alınamıyor. Daha sonra tekrar deneyin.</string>
+    <string name="purchase_not_confirmed">Satın alma işleminiz Google Play\'de görünüyor, ancak HushPod henüz onaylayamadı. Bağlantınızı kontrol edip “Satın alımları geri yükle” seçeneğine dokunun.</string>
+    <plurals name="plan_hours_monthly">
+        <item quantity="one">Ayda %1$d saat</item>
+        <item quantity="other">Ayda %1$d saat</item>
+    </plurals>
+    <plurals name="plan_hours_once">
+        <item quantity="one">%1$d saat</item>
+        <item quantity="other">%1$d saat</item>
+    </plurals>
+</resources>

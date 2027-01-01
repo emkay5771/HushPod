@@ -35,7 +35,7 @@
     <string name="billing_compare_self_hosted_note">Self-hosting your own desktop or Modal worker includes AI-titled chapters and remote processing. Cross-device sync and web playback require HushPod Plus.</string>
     <string name="billing_selected">Selected</string>
     <string name="billing_current_badge">Current</string>
-    <string name="billing_grace_suffix"> (Grace)</string>
+    <string name="billing_grace_suffix"> (payment failed)</string>
     <string name="billing_stale_suffix"> (Last known)</string>
     <string name="billing_hours_left">%1$s left</string>
     <string name="billing_quota_exhausted">You\'ve used all your cloud hours.</string>
@@ -56,8 +56,8 @@
     <string name="billing_manage_subscription">Manage subscription</string>
     <string name="billing_privacy_policy">Privacy Policy</string>
     <string name="billing_terms_of_service">Terms of Service</string>
-    <string name="billing_auto_renew_disclosure">Subscriptions renew automatically each month unless cancelled at least 24 hours before the renewal date in Google Play Subscriptions. Top-up hours do not expire while your account is active.</string>
-    <string name="billing_auto_renew_disclosure_web">Subscriptions renew every month until you cancel. You can cancel at any time with Manage subscription. Top-up hours don\'t expire while your account is active.</string>
+    <string name="billing_auto_renew_disclosure">Subscriptions renew every month until you cancel. You can cancel at any time in your Google Play subscriptions. Top-up hours don\'t expire, even if you cancel your plan.</string>
+    <string name="billing_auto_renew_disclosure_web">Subscriptions renew every month until you cancel. You can cancel at any time with Manage subscription. Top-up hours don\'t expire, even if you cancel your plan.</string>
     <string name="billing_section_monthly">Monthly plans</string>
     <string name="billing_section_topup">Extra hours</string>
     <string name="billing_section_free">Or run it yourself</string>
@@ -76,7 +76,7 @@
     <string name="billing_cancelled">Purchase cancelled.</string>
     <string name="billing_restored">Restored %1$s (%2$s left).</string>
     <string name="billing_no_active_sub">No active cloud subscription found.</string>
-    <string name="billing_restore_failed">Restore failed</string>
+    <string name="billing_restore_failed">Couldn\'t restore your purchases. Check your connection and try again.</string>
     <string name="privacy_cloud_web_delete">Delete your account on the web</string>
     <string name="privacy_cloud_web_delete_body">Get a one-time code to use at hushpod.app/delete-account</string>
     <string name="privacy_cloud_web_delete_title">Your deletion code</string>
@@ -104,7 +104,10 @@
     <string name="billing_member_explore_subtitle">Listen on your computer, fast filtering, themes and sounds</string>
     <string name="billing_member_explore_cta">Explore</string>
     <string name="billing_member_status_trial">Trial</string>
-    <string name="billing_member_status_grace">Grace period</string>
+    <string name="billing_member_status_grace">Payment failed</string>
+    <string name="billing_late">Your payment didn\'t go through</string>
+    <string name="billing_late_text">Update your card to keep your %1$s plan.</string>
+    <string name="billing_late_card">Update card</string>
     <string name="billing_member_status_active">Active</string>
     <string name="billing_member_renews_on">Renews %1$s</string>
     <string name="billing_member_active_through">Active through %1$s</string>

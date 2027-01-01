@@ -55,9 +55,8 @@
     <string name="common_episodes">Episodes</string>
     <string name="common_experimental">Experimental</string>
     <string name="common_filter">Filter</string>
-    <string name="common_guid">Id (Guid)</string>
+    <string name="common_guid">Episode ID</string>
     <string name="common_info">Info</string>
-    <string name="common_invalid_credentials">Invalid credentials</string>
     <string name="common_language_code">Language code</string>
     <string name="common_negative">Negative</string>
     <string name="common_new_uppercase">NEW</string>
@@ -65,7 +64,7 @@
     <string name="common_password">Password</string>
     <string name="common_playback_speed">Speed</string>
     <string name="common_queue">Queue</string>
-    <string name="common_rss_feed">Origin (rss feed)</string>
+    <string name="common_rss_feed">Podcast feed</string>
     <string name="common_saved">Saved</string>
     <string name="common_search">Search</string>
     <string name="common_size">Size</string>
@@ -75,7 +74,6 @@
     <string name="common_state">State</string>
     <string name="common_state_played">Played</string>
     <string name="common_streaming">Streaming</string>
-    <string name="common_url">URL</string>
     <string name="common_username">Username</string>
     <string name="common_waiting">Waiting</string>
 
@@ -84,7 +82,7 @@
     <string name="dialog_create_new_list_title">Create new list</string>
     <string name="dialog_delete_confirmation_all_data_will_be_lost">All data will be lost.</string>
     <string name="dialog_delete_confirmation_podcast">All data including play state, history and statistics will be lost.</string>
-    <string name="dialog_delete_confirmation_text">Do you really want to delete » %1$s «?</string>
+    <string name="dialog_delete_confirmation_text">Do you really want to delete “%1$s”?</string>
     <string name="dialog_edit_list_title">Edit list</string>
 
     <string name="filter_downloaded">Downloaded</string>
@@ -114,7 +112,7 @@
 
     <string name="notifications_new_podcast_episodes_channel_description">Get notified when a subscribed podcast publishes a new episode</string>
     <string name="notifications_new_podcast_episodes_channel_name">New Podcast Episodes</string>
-    <string name="notifications_new_podcast_episodes_title">New Episode on » %1$s «</string>
+    <string name="notifications_new_podcast_episodes_title">New episode of “%1$s”</string>
 
     <string name="orderby_date">Date</string>
     <string name="orderby_duration">Duration</string>
@@ -125,7 +123,7 @@
     <string name="route_continue_playing_empty_text">No episodes in progress right now. You’ve finished everything you started — time to find your next obsession!</string>
     <string name="route_continue_playing_empty_title">All caught up</string>
     <string name="route_discover">Discover</string>
-    <string name="route_discover_search_empty_text">No results for this search. You can still add any podcast manually by using its RSS feed link.</string>
+    <string name="route_discover_search_empty_text">No results. You can still add a podcast with its link.</string>
     <string name="route_discover_search_empty_title">End of the road</string>
     <string name="route_discover_search_text">Search for a podcast by name or topic.</string>
     <string name="route_discover_search_title">Ready to explore?</string>
@@ -141,7 +139,7 @@
     <string name="route_history_this_year">This Year</string>
     <string name="route_history_today">Today</string>
     <string name="route_home">Home</string>
-    <string name="route_home_empty_text">Add a podcast via RSS or discover podcasts on the Discover page.</string>
+    <string name="route_home_empty_text">Add a podcast by link, or browse in Discover.</string>
     <string name="route_home_empty_title">Your library is quiet</string>
     <string name="route_import_invalid_file">Invalid file</string>
     <string name="route_import_invalid_file_text_opml">That isn\'t an OPML file.</string>
@@ -185,8 +183,8 @@
     <string name="route_settings_appearance">Appearance</string>
     <string name="route_settings_appearance_enable_artwork_colors">Enable artwork colors</string>
     <string name="route_settings_appearance_enable_artwork_colors_description">Use dynamic theme based off artwork colors in media player and podcast detail pages</string>
-    <string name="route_settings_appearance_use_alternative_branding">Use » Podcasts « branding</string>
-    <string name="route_settings_appearance_use_alternative_branding_description">HushPod will be called » Podcasts « instead</string>
+    <string name="route_settings_appearance_use_alternative_branding">Use “Podcasts” branding</string>
+    <string name="route_settings_appearance_use_alternative_branding_description">HushPod will be called “Podcasts” instead</string>
     <string name="route_settings_background_activity">Background activity</string>
     <string name="route_settings_background_activity_allow_update_while_roaming">Allow updating podcasts while roaming</string>
     <string name="route_settings_background_activity_allow_update_while_roaming_description">Using data on foreign networks can result in significant roaming charges from your carrier</string>
@@ -214,10 +212,10 @@
     <string name="route_settings_downloads_and_storage_delete_downloads_after_value_never">Never</string>
     <string name="route_settings_downloads_and_storage_delete_downloads_after_value_three_days">Three days</string>
     <string name="route_settings_downloads_and_storage_delete_downloads_after_value_week">A week</string>
-    <string name="route_settings_downloads_and_storage_delete_played_downloads">Delete downloads which are marked as » played «</string>
+    <string name="route_settings_downloads_and_storage_delete_played_downloads">Delete downloads marked as played</string>
     <string name="route_settings_downloads_and_storage_delete_played_downloads_description">Automatically delete downloads 24 hours after marking them as played to save storage</string>
     <string name="route_settings_downloads_and_storage_include_automatic_downloads">Include automatic downloads</string>
-    <string name="route_settings_downloads_and_storage_include_automatic_downloads_description">By default, the settings above only apply for manual downloads. Automatic downloads will be processed on WiFi if disabled</string>
+    <string name="route_settings_downloads_and_storage_include_automatic_downloads_description">By default, the settings above only apply to downloads you start yourself. When this is off, automatic downloads only use Wi-Fi.</string>
     <string name="route_settings_import_export">Import &amp; Export</string>
     <string name="route_settings_import_export_export_as_opml">Export for another app (OPML)</string>
     <string name="route_settings_import_export_export_as_opml_description">Transfer your podcasts to another podcast app</string>
@@ -242,12 +240,12 @@
     <string name="route_up_next">Up Next</string>
     <string name="route_subscriptions">Subscriptions</string>
 
-    <string name="snackbar_added_to_hear_later">Added to » Hear later «</string>
+    <string name="snackbar_added_to_hear_later">Added to “Hear later”</string>
     <string name="snackbar_element_deleted">Element deleted</string>
     <string name="snackbar_marked_as_played">Marked as played</string>
     <string name="snackbar_marked_as_unplayed">Marked as unplayed</string>
     <string name="snackbar_marked_as_seen">Marked as seen</string>
-    <string name="snackbar_removed_from_hear_later">Removed from » Hear later «</string>
+    <string name="snackbar_removed_from_hear_later">Removed from “Hear later”</string>
     <string name="snackbar_reset_progress">Reset progress</string>
 
     <string name="system_lists_favorites_label">Favorites</string>

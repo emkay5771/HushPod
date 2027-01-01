@@ -461,7 +461,7 @@ class ScannerPhase1RegressionTest {
         val defaultStation = StationAudioProfile(
             stationId = "s1",
             stationName = "Default",
-            holdUntilClean = false
+            wait = app.hushpod.api.db.model.StationWait.SAME_AS_APP
         )
         val originalAudioStation = StationAudioProfile(
             stationId = "s2",
@@ -470,7 +470,7 @@ class ScannerPhase1RegressionTest {
             filterExplicit = false,
             filterReligious = false,
             adPolicy = app.hushpod.automute.dsp.AdPolicyMode.OFF,
-            holdUntilClean = false
+            wait = app.hushpod.api.db.model.StationWait.SAME_AS_APP
         )
         val resolvedDefault = AudioPolicyResolver.resolve(
             episodeId = "e1",

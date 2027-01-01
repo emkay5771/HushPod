@@ -1,5 +1,10 @@
 package app.hushpod.ui.dialog.bottomsheet.media
 
+import app.hushpod.R
+import androidx.compose.ui.res.stringResource
+import java.util.Locale
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -116,6 +121,7 @@ fun PlayerSeekBar(
     }
     val activeAd = activeAdState.value
     val nearMute = nearMuteState.value
+    val activeAdLabel = activeAd?.let { adDisplayLabel(it) }.orEmpty()
 
     LaunchedEffect(isDragging, activeAd?.startMs, nearMute?.startMs) {
         if (isDragging && (activeAd != null || nearMute != null)) {
@@ -202,10 +208,10 @@ fun PlayerSeekBar(
                 MaterialTheme.colorScheme.onSurface
             }
             val speedLabel = when {
-                scrubSpeed <= 0.15f -> "Fine 1/10x"
-                scrubSpeed <= 0.25f -> "Fine 1/5x"
-                scrubSpeed <= 0.55f -> "Fine ½x"
-                else -> "Drag ↓ for fine"
+                scrubSpeed <= 0.15f -> stringResource(R.string.player_text_seek_fine, "1/10×")
+                scrubSpeed <= 0.25f -> stringResource(R.string.player_text_seek_fine, "1/5×")
+                scrubSpeed <= 0.55f -> stringResource(R.string.player_text_seek_fine, "½×")
+                else -> stringResource(R.string.player_text_seek_drag)
             }
 
             Surface(
@@ -237,14 +243,14 @@ fun PlayerSeekBar(
                             )
                             if (activeAd != null) {
                                 Text(
-                                    text = "• ${formatAdDisplayLabel(activeAd)}",
+                                    text = "• $activeAdLabel",
                                     style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             } else if (nearMute != null) {
                                 Text(
-                                    text = "• Muted: ${nearMute.word}",
+                                    text = "• ${stringResource(R.string.player_text_seek_muted, nearMute.word)}",
                                     style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -261,7 +267,11 @@ fun PlayerSeekBar(
                     val scrubChapter = chapters.getOrNull(scrubChapterIndex)
                     if (scrubChapter != null) {
                         Text(
-                            text = "${scrubChapterIndex + 1} of ${chapters.size} · ${scrubChapter.title}",
+                            text = stringResource(
+                                R.string.lineup_meta_join,
+                                stringResource(R.string.local_file_of, scrubChapterIndex + 1, chapters.size),
+                                scrubChapter.title
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -311,10 +321,13 @@ fun PlayerSeekBar(
             }
         }
 
+        val skipAdLabel = stringResource(R.string.lineup_action_skip_episode_named, activeAdLabel)
+        val remainingDesc = stringResource(R.string.player_text_seek_remaining, DateUtils.formatElapsedTime(remainingDisplayMs / 1000L))
+        val inAdDesc = stringResource(R.string.player_text_seek_in_part, activeAdLabel)
         val a11yActions = buildList {
             if (activeAd != null && onSkipAd != null) {
                 add(
-                    CustomAccessibilityAction("Skip ${formatAdDisplayLabel(activeAd)}") {
+                    CustomAccessibilityAction(skipAdLabel) {
                         onSkipAd(activeAd)
                         true
                     }
@@ -325,11 +338,10 @@ fun PlayerSeekBar(
             append(posText)
             if (durationMs > 0L) {
                 append(", ")
-                append(DateUtils.formatElapsedTime(remainingDisplayMs / 1000L))
-                append(" remaining")
+                append(remainingDesc)
             }
             if (activeAd != null) {
-                append(", in ${formatAdDisplayLabel(activeAd)}")
+                append(", $inAdDesc")
             }
         }
 
@@ -547,20 +559,44 @@ fun PlayerSeekBar(
     }
 }
 
-fun formatAdDisplayLabel(ad: AdWindow): String {
-    val customLabel = ad.label.trim().takeIf {
-        it.isNotEmpty() &&
-            it != "Ad" &&
-            it != "Sponsor / Ad" &&
-            it != "Suggested Ad" &&
-            it != "House Promo" &&
-            it != "Membership Pitch" &&
-            it != "Intro / Outro"
+/** Names the scan engines give an ad themselves.  They are never shown; the ad's class names it instead. */
+private val ENGINE_AD_LABELS = setOf(
+    "ad",
+    "sponsor / ad",
+    "suggested ad",
+    "dai ad break",
+    "house promo",
+    "membership pitch",
+    "intro / outro",
+    "boilerplate"
+)
+
+/**
+ * What an ad is called on screen.  Pass a [context] to get it in the user's language; without one
+ * the built-in names are in English.  In Compose, use [adDisplayLabel].
+ */
+fun formatAdDisplayLabel(ad: AdWindow, context: Context? = null): String {
+    val label = ad.label.trim()
+    if (label.isNotEmpty() && label.lowercase(Locale.ROOT) !in ENGINE_AD_LABELS && label != "Sponsor") {
+        // The computer and cloud engines add the sponsor's name: "Sponsor: Name".
+        val sponsorName = label.removePrefix("Sponsor: ")
+        return if (context != null && sponsorName != label) {
+            context.getString(R.string.player_text_label_sponsor_named, sponsorName)
+        } else {
+            label
+        }
     }
-    return customLabel ?: when (ad.adClass) {
-        "house_promo" -> "Show Promo"
-        "membership_pitch" -> "Membership"
-        "boilerplate" -> "Intro / Outro"
-        else -> if (ad.isHighConfidence) "Sponsor" else "Suggested Ad"
+    val (res, english) = when {
+        label == "Sponsor" -> R.string.player_text_label_sponsor to "Sponsor"
+        ad.adClass == "house_promo" -> R.string.player_text_label_promo to "Show Promo"
+        ad.adClass == "membership_pitch" -> R.string.player_text_label_membership to "Membership"
+        ad.adClass == "boilerplate" -> R.string.player_text_label_intro to "Intro / Outro"
+        ad.isHighConfidence -> R.string.player_text_label_sponsor to "Sponsor"
+        else -> R.string.player_text_label_suggested to "Suggested Ad"
     }
+    return context?.getString(res) ?: english
 }
+
+/** [formatAdDisplayLabel] in the user's language. */
+@Composable
+internal fun adDisplayLabel(ad: AdWindow): String = formatAdDisplayLabel(ad, LocalContext.current)

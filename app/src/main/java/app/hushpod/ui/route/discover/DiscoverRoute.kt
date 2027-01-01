@@ -102,17 +102,17 @@ fun DiscoverRoute(
             ) {
                 app.hushpod.ui.component.layout.InfoLayout(
                     icon = Icons.Rounded.Language,
-                    title = { "Apple Podcasts charts disabled" }
+                    title = { stringResource(R.string.library_text_discover_charts_off) }
                 ) {
                     Text(
-                        text = "Search above using Podcast Index, or add a podcast directly by RSS URL.",
+                        text = stringResource(R.string.library_text_discover_charts_off_text),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     androidx.compose.material3.Button(
                         onClick = onClickAddPodcast,
                         modifier = Modifier.padding(top = 12.dp)
                     ) {
-                        Text("Add by RSS URL")
+                        Text(stringResource(R.string.library_text_discover_add_by_link))
                     }
                 }
             }
@@ -260,7 +260,7 @@ fun DiscoverRoute(
 
                                 is State.Error -> {
                                     ErrorLayout {
-                                        Text(state.error)
+                                        Text(stringResource(R.string.error_load), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                     }
                                 }
                             }

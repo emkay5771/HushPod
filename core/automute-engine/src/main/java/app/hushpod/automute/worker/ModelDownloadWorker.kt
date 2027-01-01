@@ -14,6 +14,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import app.hushpod.automute.R
 import app.hushpod.automute.engine.ModelManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,7 +38,7 @@ class ModelDownloadWorker(
         val manager = ModelManager(applicationContext)
 
         runCatching {
-            setForeground(createForegroundInfo("Preparing the download…", 0))
+            setForeground(createForegroundInfo(R.string.model_download_preparing, 0))
         }
 
         // Overall progress for screens that watch this work (the setup wizard): files already on
@@ -80,7 +81,7 @@ class ModelDownloadWorker(
                         lastNotifiedPct = pct
                         lastNotifiedModel = p.modelName
                         runCatching {
-                            setForegroundAsync(createForegroundInfo(p.modelName, pct))
+                            setForegroundAsync(createForegroundInfo(if (p.findsAds) R.string.model_download_ads else R.string.model_download_words, pct))
                         }
                     }
                 }
@@ -102,25 +103,25 @@ class ModelDownloadWorker(
         }
     }
 
-    private fun createForegroundInfo(label: String, progress: Int): ForegroundInfo {
+    private fun createForegroundInfo(label: Int, progress: Int): ForegroundInfo {
         val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "Filter file downloads",
+                applicationContext.getString(R.string.model_download_channel),
                 NotificationManager.IMPORTANCE_LOW
             )
         )
         val cancelIntent = WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
         val clamped = progress.coerceIn(0, 100)
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setContentTitle("Downloading the filter files")
-            .setContentText(label)
+            .setContentTitle(applicationContext.getString(R.string.model_download_title))
+            .setContentText(applicationContext.getString(label))
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(100, clamped, clamped == 0)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cancelIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, applicationContext.getString(R.string.model_download_cancel), cancelIntent)
             .build()
 
         return ForegroundInfo(

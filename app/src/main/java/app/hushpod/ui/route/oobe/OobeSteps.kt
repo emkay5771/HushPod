@@ -85,6 +85,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -1209,9 +1210,13 @@ internal fun OobeScannerStep(
                         color = MaterialTheme.colorScheme.primary
                     )
                     val readinessLine = if (totalShowsReady > 0) {
-                        "$totalShowsReady ${if (totalShowsReady == 1) "show" else "shows"} ready for your stations"
+                        pluralStringResource(
+                            R.plurals.library_text_oobe_shows_ready,
+                            totalShowsReady,
+                            totalShowsReady
+                        )
                     } else {
-                        "Pick shows later or start with dynamic all-shows stations"
+                        stringResource(R.string.library_text_oobe_shows_later)
                     }
                     Text(
                         text = readinessLine,
@@ -1230,10 +1235,16 @@ internal fun OobeScannerStep(
                 val iconVec = remember(tmpl.iconId) {
                     app.hushpod.ui.scanner.ScannerIcons.resolve(tmpl.iconId)
                 }
+                val name = app.hushpod.ui.scanner.starterTemplateTileRes(tmpl.id)?.let { stringResource(it) } ?: tmpl.name
+                val subtitle = starterStationSubtitleRes(tmpl.id)?.let { stringResource(it) } ?: tmpl.subtitle
                 val supportText = if (tmpl.id == "family_carpool" && pickedShowTitles.isNotEmpty()) {
-                    "${tmpl.subtitle} · Includes ${pickedShowTitles.take(3).joinToString(", ")}"
+                    stringResource(
+                        R.string.library_text_oobe_station_includes,
+                        subtitle,
+                        pickedShowTitles.take(3).joinToString(", ")
+                    )
                 } else {
-                    tmpl.subtitle
+                    subtitle
                 }
                 SegmentedListItem(
                     selected = checked,
@@ -1255,7 +1266,7 @@ internal fun OobeScannerStep(
                         }
                     },
                     content = {
-                        Text(tmpl.name, style = MaterialTheme.typography.titleSmall)
+                        Text(name, style = MaterialTheme.typography.titleSmall)
                     },
                     supportingContent = {
                         Text(supportText, style = MaterialTheme.typography.bodySmall)
@@ -1272,3 +1283,12 @@ internal fun OobeScannerStep(
     }
 }
 
+/** What a starter station plays, for its row; null for an unknown template. */
+private fun starterStationSubtitleRes(templateId: String): Int? = when (templateId) {
+    "morning_commute" -> R.string.library_text_oobe_station_morning
+    "afternoon_commute" -> R.string.library_text_oobe_station_afternoon
+    "quick_listens" -> R.string.library_text_oobe_station_quick
+    "family_carpool" -> R.string.library_text_oobe_station_family
+    "offline_ready" -> R.string.library_text_oobe_station_offline
+    else -> null
+}

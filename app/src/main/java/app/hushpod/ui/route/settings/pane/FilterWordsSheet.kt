@@ -27,9 +27,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.hushpod.R
 import app.hushpod.automute.matcher.BuiltInFilters
 import app.hushpod.automute.matcher.FilterSettings
 import app.hushpod.automute.matcher.ProfanityLevel
@@ -42,30 +44,34 @@ enum class FilterWordsSheetKind { PROFANITY, OTHER }
 internal object FilterLabels {
     val levels = listOf(ProfanityLevel.LIGHT, ProfanityLevel.STANDARD, ProfanityLevel.STRICT)
 
+    @Composable
     fun level(level: ProfanityLevel): String = when (level) {
-        ProfanityLevel.OFF -> "Off"
-        ProfanityLevel.LIGHT -> "Light"
-        ProfanityLevel.STANDARD -> "Standard"
-        ProfanityLevel.STRICT -> "Strict"
+        ProfanityLevel.OFF -> stringResource(R.string.oobe_level_off)
+        ProfanityLevel.LIGHT -> stringResource(R.string.oobe_level_light)
+        ProfanityLevel.STANDARD -> stringResource(R.string.oobe_level_standard)
+        ProfanityLevel.STRICT -> stringResource(R.string.oobe_level_strict)
     }
 
+    @Composable
     fun levelDescription(level: ProfanityLevel): String = when (level) {
-        ProfanityLevel.OFF -> "Off. Words you add yourself are still muted."
-        ProfanityLevel.LIGHT -> "The strongest words only"
-        ProfanityLevel.STANDARD -> "Strong and moderate words. Mild ones play."
-        ProfanityLevel.STRICT -> "Every listed word, mild ones too"
+        ProfanityLevel.OFF -> stringResource(R.string.oobe_level_off_body)
+        ProfanityLevel.LIGHT -> stringResource(R.string.oobe_level_light_body)
+        ProfanityLevel.STANDARD -> stringResource(R.string.oobe_level_standard_body)
+        ProfanityLevel.STRICT -> stringResource(R.string.oobe_level_strict_body)
     }
 
+    @Composable
     fun severity(severity: Severity): String = when (severity) {
-        Severity.STRONG -> "Strong"
-        Severity.MODERATE -> "Moderate"
-        Severity.MILD -> "Mild"
+        Severity.STRONG -> stringResource(R.string.settings_text_sheet_strong)
+        Severity.MODERATE -> stringResource(R.string.settings_text_sheet_moderate)
+        Severity.MILD -> stringResource(R.string.settings_text_sheet_mild)
     }
 
+    @Composable
     fun mutedAt(severity: Severity): String = when (severity) {
-        Severity.STRONG -> "Muted at Light, Standard and Strict"
-        Severity.MODERATE -> "Muted at Standard and Strict"
-        Severity.MILD -> "Muted at Strict"
+        Severity.STRONG -> stringResource(R.string.settings_text_sheet_strong_desc)
+        Severity.MODERATE -> stringResource(R.string.settings_text_sheet_moderate_desc)
+        Severity.MILD -> stringResource(R.string.settings_text_sheet_mild_desc)
     }
 }
 
@@ -113,8 +119,9 @@ fun FilterWordsSheet(
                 Text(
                     text = when (kind) {
                         FilterWordsSheetKind.PROFANITY ->
-                            if (filters.profanity == ProfanityLevel.OFF) "Profanity" else "Muted at ${FilterLabels.level(filters.profanity)}"
-                        FilterWordsSheetKind.OTHER -> "Other filters"
+                            if (filters.profanity == ProfanityLevel.OFF) stringResource(R.string.oobe_filter_profanity)
+                            else stringResource(R.string.settings_text_sheet_muted_at, FilterLabels.level(filters.profanity))
+                        FilterWordsSheetKind.OTHER -> stringResource(R.string.settings_text_words_other_filters)
                     },
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier
@@ -128,11 +135,11 @@ fun FilterWordsSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text(if (showWords) "Hide words" else "Show words")
+                    Text(if (showWords) stringResource(R.string.settings_text_sheet_hide_words) else stringResource(R.string.settings_text_sheet_show_words))
                 }
             }
             Text(
-                text = "Variations are muted too: plurals, compounds, and spellings with asterisks.",
+                text = stringResource(R.string.settings_text_sheet_variations),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -141,10 +148,14 @@ fun FilterWordsSheet(
                 FilterWordsSheetKind.PROFANITY -> Severity.entries.forEach { severity ->
                     val active = filters.profanity.mutes(severity)
                     FilterWordsSection(
-                        title = FilterLabels.severity(severity) + when {
-                            active -> " · muted"
-                            filters.profanity == ProfanityLevel.OFF -> ""
-                            else -> " · not muted at ${FilterLabels.level(filters.profanity)}"
+                        title = when {
+                            active -> stringResource(R.string.settings_text_sheet_title_muted, FilterLabels.severity(severity))
+                            filters.profanity == ProfanityLevel.OFF -> FilterLabels.severity(severity)
+                            else -> stringResource(
+                                R.string.settings_text_sheet_title_not_muted,
+                                FilterLabels.severity(severity),
+                                FilterLabels.level(filters.profanity)
+                            )
                         },
                         subtitle = FilterLabels.mutedAt(severity),
                         words = BuiltInFilters.shownProfanity(severity).map { if (showWords) it else maskWord(it) },
@@ -153,14 +164,14 @@ fun FilterWordsSheet(
                 }
                 FilterWordsSheetKind.OTHER -> {
                     FilterWordsSection(
-                        title = "Explicit content · " + if (filters.explicit) "on" else "off",
-                        subtitle = "Sexual terms",
+                        title = if (filters.explicit) stringResource(R.string.settings_text_sheet_explicit_on) else stringResource(R.string.settings_text_sheet_explicit_off),
+                        subtitle = stringResource(R.string.settings_text_words_explicit_desc),
                         words = BuiltInFilters.EXPLICIT.filter { it.shown }.map { if (showWords) it.pattern else maskWord(it.pattern) },
                         active = filters.explicit
                     )
                     FilterWordsSection(
-                        title = "Religious exclamations · " + if (filters.religious) "on" else "off",
-                        subtitle = "Phrases only, never “God” on its own",
+                        title = if (filters.religious) stringResource(R.string.settings_text_sheet_religious_on) else stringResource(R.string.settings_text_sheet_religious_off),
+                        subtitle = stringResource(R.string.settings_text_sheet_religious_desc),
                         words = BuiltInFilters.RELIGIOUS.filter { it.shown }.map { entry ->
                             val phrase = entry.pattern
                             if (' ' in phrase) displayPhrase(phrase) else if (showWords) phrase else maskWord(phrase)

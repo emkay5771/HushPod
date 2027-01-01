@@ -32,7 +32,9 @@ data class ModelPaths(
 data class ModelDownloadProgress(
     val modelName: String,
     val bytesDownloaded: Long,
-    val totalBytes: Long
+    val totalBytes: Long,
+    /** Whether this file finds ads, not words. */
+    val findsAds: Boolean = false
 )
 
 /**
@@ -263,7 +265,7 @@ class ModelManager(private val context: Context) {
                 shouldAbort,
                 verifyExistingSha = true
             ) { done, total ->
-                onProgress(ModelDownloadProgress("Ad Tagger ONNX (12 MB)", done, total))
+                onProgress(ModelDownloadProgress("Ad Tagger ONNX (12 MB)", done, total, findsAds = true))
             }
             Downloads.fetch(
                 Embedder.MODEL_URL,
@@ -272,7 +274,7 @@ class ModelManager(private val context: Context) {
                 shouldAbort,
                 expectedSize = Embedder.MODEL_SIZE
             ) { done, total ->
-                onProgress(ModelDownloadProgress("Qwen3 Embedder Q4 (376 MB)", done, total))
+                onProgress(ModelDownloadProgress("Qwen3 Embedder Q4 (376 MB)", done, total, findsAds = true))
             }
         }
         return p

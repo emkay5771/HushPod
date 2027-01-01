@@ -1,5 +1,6 @@
 package app.hushpod.ui.dialog.bottomsheet.media
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -201,10 +202,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class MediaPlayerTab(val label: String) {
-    PLAYER("Playing"),
-    NOTES("Details"),
-    CHAPTERS("Chapters")
+private enum class MediaPlayerTab(@androidx.annotation.StringRes val labelRes: Int) {
+    PLAYER(R.string.lineup_header_playing),
+    NOTES(R.string.view_podcast_settings_details),
+    CHAPTERS(R.string.player_text_chapters_title)
 }
 
 internal enum class PlayerLayoutMode {
@@ -794,11 +795,14 @@ fun MediaPlayerBottomSheet(
                 } else {
                     stringResource(R.string.scanner_channel_up_next)
                 }
-                val companionTabs = remember(resolvedChapters.isNotEmpty(), upNextLabel, transcriptLocked) {
+                val transcriptLabel = stringResource(R.string.player_text_transcript_title)
+            val chaptersLabel = stringResource(R.string.player_text_chapters_title)
+            val detailsLabel = stringResource(R.string.view_podcast_settings_details)
+            val companionTabs = remember(resolvedChapters.isNotEmpty(), upNextLabel, transcriptLocked) {
                     buildList {
-                        if (!transcriptLocked) add("TRANSCRIPT" to "Transcript")
-                        if (resolvedChapters.isNotEmpty()) add("CHAPTERS" to "Chapters")
-                        add("NOTES" to "Details")
+                        if (!transcriptLocked) add("TRANSCRIPT" to transcriptLabel)
+                        if (resolvedChapters.isNotEmpty()) add("CHAPTERS" to chaptersLabel)
+                        add("NOTES" to detailsLabel)
                         add("UP_NEXT" to upNextLabel)
                     }
                 }
@@ -848,7 +852,7 @@ fun MediaPlayerBottomSheet(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = "Collapse player"
+                                contentDescription = stringResource(R.string.player_text_player_collapse)
                             )
                         }
 
@@ -874,7 +878,7 @@ fun MediaPlayerBottomSheet(
                                         onClick = { selectedTab = tab },
                                         text = {
                                             Text(
-                                                text = tab.label,
+                                                text = stringResource(tab.labelRes),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1628,7 +1632,7 @@ fun MediaPlayerBottomSheet(
                                                 onShareTxt = if (isLocal) null else { lines ->
                                                     playerVm.shareTranscriptTxt(
                                                         context = context,
-                                                        episodeTitle = vm.mediaMetadata?.title?.toString() ?: "Episode",
+                                                        episodeTitle = vm.mediaMetadata?.title?.toString() ?: resources.getString(R.string.player_text_player_episode_fallback),
                                                         lines = lines
                                                     )
                                                 },
@@ -2161,7 +2165,7 @@ fun MediaPlayerBottomSheet(
                                                         ) {
                                                             Icon(
                                                                 imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                                                contentDescription = "Open chapter link"
+                                                                contentDescription = stringResource(R.string.player_text_chapter_open_link)
                                                             )
                                                         }
                                                     }
@@ -2248,7 +2252,7 @@ fun MediaPlayerBottomSheet(
                                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                     ) {
                                                         Text(
-                                                            text = "Streaming",
+                                                            text = stringResource(R.string.common_streaming),
                                                             style = MaterialTheme.typography.labelMedium,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                                         )
@@ -2267,7 +2271,7 @@ fun MediaPlayerBottomSheet(
                                                                 .clip(RoundedCornerShape(50))
                                                                 .clickable(
                                                                     role = androidx.compose.ui.semantics.Role.Button,
-                                                                    onClickLabel = "Download episode"
+                                                                    onClickLabel = stringResource(R.string.player_text_player_download_episode)
                                                                 ) {
                                                                     triggerDownloadNow()
                                                                     downloadBannerDismissedForEp = true
@@ -2286,7 +2290,7 @@ fun MediaPlayerBottomSheet(
                                                                     modifier = Modifier.size(16.dp)
                                                                 )
                                                                 Text(
-                                                                    text = "Download",
+                                                                    text = stringResource(R.string.common_action_download),
                                                                     style = MaterialTheme.typography.labelLarge
                                                                 )
                                                             }
@@ -2370,7 +2374,7 @@ fun MediaPlayerBottomSheet(
                                                 onShareTxt = if (isLocal) null else { lines ->
                                                     playerVm.shareTranscriptTxt(
                                                         context = context,
-                                                        episodeTitle = vm.mediaMetadata?.title?.toString() ?: "Episode",
+                                                        episodeTitle = vm.mediaMetadata?.title?.toString() ?: resources.getString(R.string.player_text_player_episode_fallback),
                                                         lines = lines
                                                     )
                                                 },
@@ -2607,7 +2611,7 @@ fun MediaPlayerBottomSheet(
                                             onClick = { vm.seekBack() },
                                             modifier = Modifier.size(48.dp)
                                         ) {
-                                            Icon(Icons.Rounded.Replay10, contentDescription = "Seek back")
+                                            Icon(Icons.Rounded.Replay10, contentDescription = stringResource(R.string.common_action_seek_back))
                                         }
                                         FilledIconToggleButton(
                                             checked = vm.isPlaying,
@@ -2619,14 +2623,14 @@ fun MediaPlayerBottomSheet(
                                         ) {
                                             Icon(
                                                 imageVector = if (vm.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                                contentDescription = if (vm.isPlaying) "Pause" else "Play"
+                                                contentDescription = if (vm.isPlaying) stringResource(R.string.common_action_pause) else stringResource(R.string.common_action_play)
                                             )
                                         }
                                         IconButton(
                                             onClick = { vm.seekForward() },
                                             modifier = Modifier.size(48.dp)
                                         ) {
-                                            Icon(Icons.Rounded.Forward10, contentDescription = "Seek forward")
+                                            Icon(Icons.Rounded.Forward10, contentDescription = stringResource(R.string.common_action_seek_forward))
                                         }
                                     }
                                 }
@@ -2892,8 +2896,8 @@ fun MediaPlayerBottomSheet(
                 Text(
                     when (ts) {
                         is TranscriptLoadState.Transcribing -> stringResource(R.string.filter_working, ts.progressPercent)
-                        is TranscriptLoadState.NotProcessed -> if (ts.isDownloaded) "No transcript yet" else "Download to get a transcript"
-                        else -> "Transcript"
+                        is TranscriptLoadState.NotProcessed -> if (ts.isDownloaded) stringResource(R.string.player_text_transcript_none) else stringResource(R.string.player_text_transcript_download)
+                        else -> stringResource(R.string.player_text_transcript_title)
                     }
                 )
             },
@@ -2904,7 +2908,7 @@ fun MediaPlayerBottomSheet(
                         is TranscriptLoadState.NotProcessed -> if (ts.isDownloaded) {
                             stringResource(R.string.filter_transcript_offer)
                         } else {
-                            "Download this episode to generate a synced transcript."
+                            stringResource(R.string.player_text_transcript_download_desc)
                         }
                         else -> ""
                     }
@@ -2919,12 +2923,12 @@ fun MediaPlayerBottomSheet(
                                 if (ts.isDownloaded) triggerAnalyzeNow() else triggerDownloadNow()
                             }
                         ) {
-                            Text(if (ts.isDownloaded) stringResource(R.string.filter_action) else "Download")
+                            Text(if (ts.isDownloaded) stringResource(R.string.filter_action) else stringResource(R.string.common_action_download))
                         }
                     }
                     else -> {
                         TextButton(onClick = { transcriptPromptState = null }) {
-                            Text("OK")
+                            Text(stringResource(R.string.player_text_player_ok))
                         }
                     }
                 }
@@ -2932,7 +2936,7 @@ fun MediaPlayerBottomSheet(
             dismissButton = {
                 if (ts is TranscriptLoadState.NotProcessed) {
                     TextButton(onClick = { transcriptPromptState = null }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.common_action_cancel))
                     }
                 }
             }
@@ -2968,7 +2972,7 @@ fun MediaPlayerBottomSheet(
             },
             dismissButton = {
                 TextButton(onClick = { showNotDownloadedDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             }
         )
@@ -2977,8 +2981,8 @@ fun MediaPlayerBottomSheet(
     if (showDeleteDownloadConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteDownloadConfirm = false },
-            title = { Text("Remove download?") },
-            text = { Text("Delete the downloaded audio file from this device?") },
+            title = { Text(stringResource(R.string.player_text_player_remove_download_title)) },
+            text = { Text(stringResource(R.string.player_text_player_remove_download_desc)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -2991,12 +2995,12 @@ fun MediaPlayerBottomSheet(
                         }
                     }
                 ) {
-                    Text("Remove")
+                    Text(stringResource(R.string.lineup_item_remove))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDownloadConfirm = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             }
         )
@@ -3145,10 +3149,12 @@ private fun SegmentNavigationRowContent(
     val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>()
     val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
 
+    val skipSponsorLabel = stringResource(R.string.car_action_skip_sponsor)
+    val undoSkipLabel = stringResource(R.string.car_action_undo_skip)
     val rowActions = buildList {
         if (activeAd != null) {
             add(
-                androidx.compose.ui.semantics.CustomAccessibilityAction("Skip sponsor") {
+                androidx.compose.ui.semantics.CustomAccessibilityAction(skipSponsorLabel) {
                     onSkipAd(activeAd)
                     true
                 }
@@ -3156,7 +3162,7 @@ private fun SegmentNavigationRowContent(
         }
         if (activeUndo != null) {
             add(
-                androidx.compose.ui.semantics.CustomAccessibilityAction("Undo skip") {
+                androidx.compose.ui.semantics.CustomAccessibilityAction(undoSkipLabel) {
                     onUndoSkip(activeUndo)
                     true
                 }
@@ -3205,7 +3211,7 @@ private fun SegmentNavigationRowContent(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text("Undo", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.common_action_undo), style = MaterialTheme.typography.labelLarge)
                     }
                 } else if (chapters.isNotEmpty()) {
                     Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -3219,7 +3225,7 @@ private fun SegmentNavigationRowContent(
                             },
                             modifier = Modifier.size(40.dp)
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous chapter")
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = stringResource(R.string.player_text_chapter_previous))
                         }
                     }
                 }
@@ -3256,7 +3262,7 @@ private fun SegmentNavigationRowContent(
                         val savedMs = (undo.jumpedToMs - undo.jumpedFromMs).coerceAtLeast(0L)
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "Skipped ${formatAdDisplayLabel(undo.adWindow)}",
+                                text = stringResource(R.string.player_text_label_skipped, adDisplayLabel(undo.adWindow)),
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.tertiary,
@@ -3264,7 +3270,7 @@ private fun SegmentNavigationRowContent(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${formatSegmentMmSs(savedMs)} saved",
+                                text = stringResource(R.string.filter_saved_amount, formatSegmentMmSs(savedMs)),
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
@@ -3279,7 +3285,7 @@ private fun SegmentNavigationRowContent(
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "Sponsor · ${formatAdDisplayLabel(ad)}",
+                                text = stringResource(R.string.lineup_meta_join, stringResource(R.string.player_text_label_sponsor), adDisplayLabel(ad)),
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.tertiary,
@@ -3287,7 +3293,7 @@ private fun SegmentNavigationRowContent(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${formatSegmentMmSs(remAdMs)} left",
+                                text = stringResource(R.string.lineup_time_left, formatSegmentMmSs(remAdMs)),
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
@@ -3320,7 +3326,11 @@ private fun SegmentNavigationRowContent(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${idx + 1} of ${chapters.size} · ${remMins}m left",
+                                text = stringResource(
+                                    R.string.lineup_meta_join,
+                                    stringResource(R.string.local_file_of, idx + 1, chapters.size),
+                                    stringResource(R.string.lineup_time_left, stringResource(R.string.car_duration_minutes, remMins))
+                                ),
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
@@ -3365,7 +3375,7 @@ private fun SegmentNavigationRowContent(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text("Skip", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.player_text_player_skip), style = MaterialTheme.typography.labelLarge)
                     }
                 } else if (chapters.isNotEmpty()) {
                     Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -3379,7 +3389,7 @@ private fun SegmentNavigationRowContent(
                             },
                             modifier = Modifier.size(40.dp)
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next chapter")
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = stringResource(R.string.car_action_next_chapter))
                         }
                     }
                 }
@@ -3449,7 +3459,7 @@ private fun PlayerArtworkBlock(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                    contentDescription = "Open chapter link"
+                    contentDescription = stringResource(R.string.player_text_chapter_open_link)
                 )
             }
         }
@@ -3501,7 +3511,7 @@ private fun PlayerStreamingDownloadRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            text = "Streaming",
+            text = stringResource(R.string.common_streaming),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -3518,7 +3528,7 @@ private fun PlayerStreamingDownloadRow(
                     .clip(RoundedCornerShape(50))
                     .clickable(
                         role = androidx.compose.ui.semantics.Role.Button,
-                        onClickLabel = "Download episode",
+                        onClickLabel = stringResource(R.string.player_text_player_download_episode),
                         onClick = onDownload
                     )
             ) {
@@ -3535,7 +3545,7 @@ private fun PlayerStreamingDownloadRow(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "Download",
+                        text = stringResource(R.string.common_action_download),
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
@@ -3579,7 +3589,7 @@ private fun PlayerNotesContent(
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Text(
-                            text = "Summary",
+                            text = stringResource(R.string.player_text_player_summary),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -3604,7 +3614,7 @@ private fun PlayerNotesContent(
                 onClick = onOpenEpisode,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Open full episode page")
+                Text(stringResource(R.string.player_text_player_open_episode))
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -3679,7 +3689,11 @@ private fun PlayerTransportControls(
         ) {
             Icon(
                 imageVector = backIcon,
-                contentDescription = "Seek back ${seekBackMs / 1000L} seconds",
+                contentDescription = pluralStringResource(
+                    R.plurals.player_text_player_seek_back,
+                    (seekBackMs / 1000L).toInt(),
+                    (seekBackMs / 1000L).toInt()
+                ),
                 modifier = Modifier.size(seekIconSize)
             )
         }
@@ -3716,7 +3730,7 @@ private fun PlayerTransportControls(
             ) { playing ->
                 Icon(
                     imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (playing) "Pause" else "Play",
+                    contentDescription = if (playing) stringResource(R.string.common_action_pause) else stringResource(R.string.common_action_play),
                     modifier = Modifier.size(playIconSize)
                 )
             }
@@ -3745,7 +3759,11 @@ private fun PlayerTransportControls(
         ) {
             Icon(
                 imageVector = forwardIcon,
-                contentDescription = "Seek forward ${seekForwardMs / 1000L} seconds",
+                contentDescription = pluralStringResource(
+                    R.plurals.player_text_player_seek_forward,
+                    (seekForwardMs / 1000L).toInt(),
+                    (seekForwardMs / 1000L).toInt()
+                ),
                 modifier = Modifier.size(seekIconSize)
             )
         }
@@ -3903,7 +3921,7 @@ private fun PlayerActionToolbar(
                 }
 
                 val badgeText = when (action) {
-                    PlayerToolbarAction.SLEEP -> sleepTimerMinutes?.let { "${it}m" }
+                    PlayerToolbarAction.SLEEP -> sleepTimerMinutes?.let { stringResource(R.string.car_duration_minutes, it) }
                     else -> null
                 }
                 if (badgeText != null) {
@@ -3920,7 +3938,7 @@ private fun PlayerActionToolbar(
             onClick = { onToggleMoreMenu(true) },
             modifier = Modifier.size(48.dp)
         ) {
-            Icon(Icons.Rounded.MoreHoriz, contentDescription = "More actions")
+            Icon(Icons.Rounded.MoreHoriz, contentDescription = stringResource(R.string.player_text_more_actions))
         }
     }
 }
@@ -4017,7 +4035,7 @@ private fun PlayerMoreActionsSheet(
                 leadingContent = {
                     Icon(Icons.Rounded.Tune, contentDescription = null)
                 },
-                content = { Text("Customize player") },
+                content = { Text(stringResource(R.string.player_text_customize_title)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))

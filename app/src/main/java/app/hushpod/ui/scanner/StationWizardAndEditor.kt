@@ -198,6 +198,7 @@ import app.hushpod.api.db.model.StationModel
 import app.hushpod.api.db.model.StationRecencyFilter
 import app.hushpod.api.db.model.StationScope
 import app.hushpod.api.db.model.StationShowModel
+import app.hushpod.api.db.model.StationWait
 import app.hushpod.api.db.model.StationWithDetails
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.engine.HushCastPrefs
@@ -614,7 +615,7 @@ private data class StationDraftSnapshot(
     val filterReligious: Boolean?,
     val adPolicy: String?,
     val speed: Float?,
-    val holdUntilClean: Boolean,
+    val wait: StationWait,
     val sourceFolderId: String?,
     // In order; priorityRank zeroed (the order is the list's).
     val shows: List<StationShowModel>
@@ -725,7 +726,7 @@ private fun StationSwitchRow(
  * New Station Wizard, one question per step:
  * Step 1: Shows (a quick starter, a folder, or picked shows)
  * Step 2: Play order (play style, show order, what plays when the fresh episodes run out)
- * Step 3: Episodes & sound (length, age, offline; Clean Audio, "Wait until checked", speed)
+ * Step 3: Episodes & sound (length, age, download ahead; Clean Audio, speed)
  * Step 4: Name & look
  * The lineup preview is pinned above the buttons once shows are picked. "All settings" shows every
  * section on one scrolling page in the Editor's order (same content, same Create buttons).
@@ -801,9 +802,9 @@ fun NewStationWizardSheet(
     var filterReligious by remember { mutableStateOf<Boolean?>(null) }
     var adPolicy by remember { mutableStateOf<String?>(null) }
     var speed by remember { mutableStateOf<Float?>(null) }
-    var holdUntilClean by remember { mutableStateOf(false) }
+    var wait by remember { mutableStateOf(StationWait.SAME_AS_APP) }
     var downloadedOnly by remember { mutableStateOf(false) }
-    var keepOfflineCount by remember { mutableStateOf<Int?>(5) }
+    var keepOfflineCount by remember { mutableStateOf<Int?>(StationModel.DEFAULT_HOURS_AHEAD) }
     var sourceFolderId by remember { mutableStateOf(initialFolder?.id) }
 
     var showSearchQuery by remember { mutableStateOf("") }
@@ -861,7 +862,7 @@ fun NewStationWizardSheet(
         filterReligious = filterReligious,
         adPolicy = adPolicy,
         speed = speed,
-        holdUntilClean = holdUntilClean,
+        wait = wait,
         sourceFolderId = sourceFolderId,
         shows = selectedOrigins.map { StationShowModel(stationId = "", origin = it, priorityRank = 0) }
     )
@@ -891,7 +892,8 @@ fun NewStationWizardSheet(
             filterReligious = filterReligious,
             adPolicy = adPolicy,
             speed = speed,
-            holdUntilClean = holdUntilClean,
+            holdUntilClean = wait == StationWait.WAIT,
+            playUnfiltered = wait == StationWait.PLAY,
             sourceFolderId = sourceFolderId,
             createdAt = now,
             updatedAt = now
@@ -933,7 +935,7 @@ fun NewStationWizardSheet(
         filterReligious = d.filterReligious
         adPolicy = d.adPolicy
         speed = d.speed
-        holdUntilClean = d.holdUntilClean
+        wait = d.wait
         sourceFolderId = d.sourceFolderId
         selectedOrigins.clear()
         selectedOrigins.addAll(d.shows.map { it.origin })
@@ -992,7 +994,7 @@ fun NewStationWizardSheet(
                 filterReligious = built.filterReligious
                 adPolicy = built.adPolicy
                 speed = built.speed
-                holdUntilClean = built.holdUntilClean
+                wait = built.wait
                 sourceFolderId = null
                 selectedOrigins.clear()
                 selectedOrigins.addAll(shows.map { it.origin })
@@ -1119,7 +1121,7 @@ fun NewStationWizardSheet(
         filterExplicit,
         filterReligious,
         adPolicy,
-        holdUntilClean,
+        wait,
         speed,
         globalSpeed,
         globalWordMuting,
@@ -1152,7 +1154,8 @@ fun NewStationWizardSheet(
                 filterReligious = filterReligious,
                 adPolicy = adPolicy,
                 speed = speed,
-                holdUntilClean = holdUntilClean
+                holdUntilClean = wait == StationWait.WAIT,
+                playUnfiltered = wait == StationWait.PLAY
             )
             val draftShows = originsSnapshot.mapIndexed { idx, origin ->
                 StationShowModel(stationId = "preview", origin = origin, priorityRank = idx)
@@ -1276,7 +1279,7 @@ fun NewStationWizardSheet(
             filterExplicit = v.filterExplicit
             filterReligious = v.filterReligious
             adPolicy = v.adPolicy
-            v.holdUntilClean?.let { holdUntilClean = it }
+            wait = waitAfterPreset(wizardPreset, preset, wait)
         }
     }
 
@@ -1609,7 +1612,7 @@ fun NewStationWizardSheet(
                     recentEpisodesByOrigin[origin] ?: episodesByOrigin[origin]
                 )
                 val cadenceLabel = if (pod.isLocal) "" else cadence.displayLabel()
-                val needsBleeping = pod.isLocal && holdUntilClean && origin !in bleepedOrigins
+                val needsBleeping = pod.isLocal && wait == StationWait.WAIT && origin !in bleepedOrigins
                 val nextCue = if (pod.isLocal) {
                     localStationCueText(
                         item = nextItemByOrigin[origin],
@@ -1761,17 +1764,20 @@ fun NewStationWizardSheet(
                 onDurationFilter = { durationFilter = it },
                 onRecencyFilter = { recencyFilter = it },
                 onDayStartHour = { dayStartHour = it },
-                onDownloadedOnly = { downloadedOnly = it },
-                keepReady = {
-                    KeepReadySection(
-                        draft = { wizardStation("draft", sortOrder = Int.MAX_VALUE, defaultName = "", now = 0L) },
-                        hours = keepOfflineCount,
-                        db = db,
-                        settingsRepository = settingsRepository,
-                        onHours = { keepOfflineCount = it }
-                    )
-                }
+                onDownloadedOnly = { downloadedOnly = it }
             )
+        }
+        item(key = "step3_ready") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                StationSectionTitle(stringResource(R.string.station_ready_title))
+                ReadyToPlaySection(
+                    draft = { wizardStation("draft", sortOrder = Int.MAX_VALUE, defaultName = "", now = 0L) },
+                    db = db,
+                    settingsRepository = settingsRepository,
+                    onAhead = { keepOfflineCount = it },
+                    onWait = null
+                )
+            }
         }
         item(key = "step3_sound") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1779,13 +1785,11 @@ fun NewStationWizardSheet(
                 SoundSection(
                     preset = wizardPreset,
                     defaultSummary = wizardDefaultSummary,
-                    holdUntilClean = holdUntilClean,
                     speed = speed,
                     globalSpeed = globalSpeed,
                     customSpeedShowsCount = customSpeedShowsCount,
                     palette = palette,
                     onPreset = applyWizardPreset,
-                    onHoldUntilClean = { holdUntilClean = it },
                     onSpeed = { speed = it }
                 )
             }
@@ -1843,6 +1847,7 @@ fun NewStationWizardSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val iconNames = ScannerIcons.CURATED.associate { it.id to stringResource(it.labelRes) }
                     quickIds.forEach { id ->
                         val selected = id.equals(iconId, ignoreCase = true)
                         Box(
@@ -1855,12 +1860,12 @@ fun NewStationWizardSheet(
                                     color = if (selected) palette.accent else MaterialTheme.colorScheme.outlineVariant,
                                     shape = RoundedCornerShape(12.dp)
                                 )
-                                .clickable { iconId = id },
+                                .pickable(selected, iconNames[id] ?: id) { iconId = id },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = ScannerIcons.resolve(id),
-                                contentDescription = id,
+                                contentDescription = null,
                                 tint = if (selected) palette.accentText else MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -1889,7 +1894,7 @@ fun NewStationWizardSheet(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .clickable { accentHex = p.accentHex },
+                                .pickable(selected, stringResource(stationColorName(p.accentHex))) { accentHex = p.accentHex },
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
@@ -1907,7 +1912,7 @@ fun NewStationWizardSheet(
                                 if (selected) {
                                     Icon(
                                         Icons.Rounded.Check,
-                                        contentDescription = p.name,
+                                        contentDescription = null,
                                         tint = p.accentOn,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -2439,7 +2444,7 @@ fun StationEditorSheet(
     var filterReligious by remember(initial.id) { mutableStateOf(initial.filterReligious) }
     var adPolicy by remember(initial.id) { mutableStateOf(initial.adPolicy) }
     var speed by remember(initial.id) { mutableStateOf(initial.speed) }
-    var holdUntilClean by remember(initial.id) { mutableStateOf(initial.holdUntilClean) }
+    var wait by remember(initial.id) { mutableStateOf(initial.wait) }
     var sourceFolderId by remember(initial.id) { mutableStateOf(initial.sourceFolderId) }
     var advancedRulesExpanded by remember(initial.id) { mutableStateOf(false) }
     // See the Wizard's wizardOrderUndo: what a sorted-mode drag/move replaced.
@@ -2547,7 +2552,8 @@ fun StationEditorSheet(
             filterReligious = filterReligious,
             adPolicy = adPolicy,
             speed = speed,
-            holdUntilClean = holdUntilClean,
+            holdUntilClean = wait == StationWait.WAIT,
+            playUnfiltered = wait == StationWait.PLAY,
             sourceFolderId = sourceFolderId
         )
         return details.copy(
@@ -2607,7 +2613,7 @@ fun StationEditorSheet(
         filterExplicit,
         filterReligious,
         adPolicy,
-        holdUntilClean,
+        wait,
         speed,
         globalSpeed,
         globalWordMuting,
@@ -2773,7 +2779,7 @@ fun StationEditorSheet(
             filterReligious = initial.filterReligious,
             adPolicy = initial.adPolicy,
             speed = initial.speed,
-            holdUntilClean = initial.holdUntilClean,
+            wait = initial.wait,
             sourceFolderId = initial.sourceFolderId,
             shows = details.orderedShows.map { it.copy(priorityRank = 0) }
         )
@@ -2796,7 +2802,7 @@ fun StationEditorSheet(
         filterReligious = filterReligious,
         adPolicy = adPolicy,
         speed = speed,
-        holdUntilClean = holdUntilClean,
+        wait = wait,
         sourceFolderId = sourceFolderId,
         shows = orderedShows.map { it.copy(priorityRank = 0) }
     ) != openedEditorDraft || pickedSlotIndex.let { it != null && it != savedSlotIndex }
@@ -3021,7 +3027,7 @@ fun StationEditorSheet(
                                             modifier = Modifier
                                                 .size(48.dp)
                                                 .clip(CircleShape)
-                                                .clickable { accentHex = p.accentHex },
+                                                .pickable(selected, stringResource(stationColorName(p.accentHex))) { accentHex = p.accentHex },
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Box(
@@ -3039,7 +3045,7 @@ fun StationEditorSheet(
                                                 if (selected) {
                                                     Icon(
                                                         Icons.Rounded.Check,
-                                                        contentDescription = p.name,
+                                                        contentDescription = null,
                                                         tint = p.accentOn,
                                                         modifier = Modifier.size(18.dp)
                                                     )
@@ -3168,7 +3174,7 @@ fun StationEditorSheet(
                                 )
                                 val cadenceLabel = if (pod.isLocal) "" else cadence.displayLabel()
                                 val isSerial = resolvedType == ResolvedShowType.SERIAL
-                                val needsBleeping = pod.isLocal && holdUntilClean && pod.origin !in bleepedOrigins
+                                val needsBleeping = pod.isLocal && wait == StationWait.WAIT && pod.origin !in bleepedOrigins
                                 val nextCue = if (pod.isLocal) {
                                     localStationCueText(
                                         item = nextItemByOrigin[pod.origin],
@@ -3309,6 +3315,19 @@ fun StationEditorSheet(
                             }
                         }
 
+                        item(key = "ed_ready") {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                StationSectionTitle(stringResource(R.string.station_ready_title))
+                                ReadyToPlaySection(
+                                    draft = ::currentDraftDetails,
+                                    db = db,
+                                    settingsRepository = settingsRepository,
+                                    onAhead = { keepOfflineCount = it },
+                                    onWait = { wait = it }
+                                )
+                            }
+                        }
+
                         item(key = "ed_advanced_rules") {
                             val activeAdvancedSummary = buildList {
                                 if (durationFilter != StationDurationFilter.ANY) add(stringResource(durationFilter.labelRes()))
@@ -3333,11 +3352,6 @@ fun StationEditorSheet(
                                     }
                                     StationFallback.STOP -> add(stringResource(R.string.station_editor_then_stop))
                                 }
-                                val hours = keepOfflineCount ?: 0
-                                add(
-                                    if (hours <= 0) stringResource(R.string.station_keep_none_short)
-                                    else pluralStringResource(R.plurals.station_keep_summary, hours, hours)
-                                )
                             }.joinToString(" · ")
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
@@ -3399,16 +3413,7 @@ fun StationEditorSheet(
                                                     onDurationFilter = { durationFilter = it },
                                                     onRecencyFilter = { recencyFilter = it },
                                                     onDayStartHour = { dayStartHour = it },
-                                                    onDownloadedOnly = { downloadedOnly = it },
-                                                    keepReady = {
-                                                        KeepReadySection(
-                                                            draft = ::currentDraftDetails,
-                                                            hours = keepOfflineCount,
-                                                            db = db,
-                                                            settingsRepository = settingsRepository,
-                                                            onHours = { keepOfflineCount = it }
-                                                        )
-                                                    }
+                                                    onDownloadedOnly = { downloadedOnly = it }
                                                 )
                                             }
                                         }
@@ -3435,7 +3440,6 @@ fun StationEditorSheet(
                                 SoundSection(
                                     preset = audioPreset,
                                     defaultSummary = defaultSummary,
-                                    holdUntilClean = holdUntilClean,
                                     speed = speed,
                                     globalSpeed = globalSpeed,
                                     customSpeedShowsCount = customSpeedShowsCount,
@@ -3446,10 +3450,9 @@ fun StationEditorSheet(
                                             filterExplicit = v.filterExplicit
                                             filterReligious = v.filterReligious
                                             adPolicy = v.adPolicy
-                                            v.holdUntilClean?.let { holdUntilClean = it }
+                                            wait = waitAfterPreset(audioPreset, preset, wait)
                                         }
                                     },
-                                    onHoldUntilClean = { holdUntilClean = it },
                                     onSpeed = { speed = it }
                                 )
                             }
@@ -3677,24 +3680,29 @@ private data class AudioPresetValues(
     val filterLevel: String?,
     val filterExplicit: Boolean?,
     val filterReligious: Boolean?,
-    val adPolicy: String?,
-    // Family also waits for the check; the others leave "Wait until checked" as it is.
-    val holdUntilClean: Boolean?
+    val adPolicy: String?
 )
 
+/** Family-friendly waits for filtering. Leaving it takes that back; the other presets don't touch the choice. */
+private fun waitAfterPreset(from: AudioPresetChoice, to: AudioPresetChoice, wait: StationWait): StationWait = when {
+    to == AudioPresetChoice.FAMILY -> StationWait.WAIT
+    from == AudioPresetChoice.FAMILY && wait == StationWait.WAIT -> StationWait.SAME_AS_APP
+    else -> wait
+}
+
 private fun audioPresetValues(preset: AudioPresetChoice): AudioPresetValues? = when (preset) {
-    AudioPresetChoice.DEFAULT -> AudioPresetValues(null, null, null, null, null)
+    AudioPresetChoice.DEFAULT -> AudioPresetValues(null, null, null, null)
     AudioPresetChoice.FAMILY -> AudioPresetValues(
-        ProfanityLevel.STRICT.name, true, true, AdPolicyMode.AUTO_SKIP.name, holdUntilClean = true
+        ProfanityLevel.STRICT.name, true, true, AdPolicyMode.AUTO_SKIP.name
     )
     AudioPresetChoice.BALANCED -> AudioPresetValues(
-        ProfanityLevel.STANDARD.name, false, false, AdPolicyMode.AUTO_SKIP.name, null
+        ProfanityLevel.STANDARD.name, false, false, AdPolicyMode.AUTO_SKIP.name
     )
     AudioPresetChoice.ADS_ONLY -> AudioPresetValues(
-        ProfanityLevel.OFF.name, false, false, AdPolicyMode.AUTO_SKIP.name, null
+        ProfanityLevel.OFF.name, false, false, AdPolicyMode.AUTO_SKIP.name
     )
     AudioPresetChoice.ORIGINAL -> AudioPresetValues(
-        ProfanityLevel.OFF.name, false, false, AdPolicyMode.OFF.name, null
+        ProfanityLevel.OFF.name, false, false, AdPolicyMode.OFF.name
     )
     AudioPresetChoice.CUSTOM -> null
 }
@@ -3841,8 +3849,7 @@ private fun EpisodesSection(
     onDurationFilter: (StationDurationFilter) -> Unit,
     onRecencyFilter: (StationRecencyFilter) -> Unit,
     onDayStartHour: (Int) -> Unit,
-    onDownloadedOnly: (Boolean) -> Unit,
-    keepReady: @Composable () -> Unit
+    onDownloadedOnly: (Boolean) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.station_editor_episode_length), style = MaterialTheme.typography.labelLarge)
@@ -3881,23 +3888,19 @@ private fun EpisodesSection(
             checked = downloadedOnly,
             onCheckedChange = onDownloadedOnly
         )
-
-        keepReady()
     }
 }
 
-/** Clean Audio preset, "Wait until checked" and the station's speed. */
+/** Clean Audio preset and the station's speed. */
 @Composable
 private fun SoundSection(
     preset: AudioPresetChoice,
     defaultSummary: String,
-    holdUntilClean: Boolean,
     speed: Float?,
     globalSpeed: Float,
     customSpeedShowsCount: Int,
     palette: TonalStationPalette,
     onPreset: (AudioPresetChoice) -> Unit,
-    onHoldUntilClean: (Boolean) -> Unit,
     onSpeed: (Float?) -> Unit
 ) {
     var speedMenuOpen by remember { mutableStateOf(false) }
@@ -3947,13 +3950,6 @@ private fun SoundSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-
-        StationSwitchRow(
-            title = stringResource(R.string.station_editor_wait_until_checked),
-            description = stringResource(R.string.station_editor_wait_until_checked_description),
-            checked = holdUntilClean,
-            onCheckedChange = onHoldUntilClean
-        )
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
@@ -4495,7 +4491,7 @@ internal fun CustomStationColorDialog(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .clickable { rawHex = hex },
+                                .pickable(selected, stringResource(stationColorName(hex))) { rawHex = hex },
                             contentAlignment = Alignment.Center
                         ) {
                             Box(

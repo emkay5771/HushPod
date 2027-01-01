@@ -50,7 +50,7 @@
     <string name="common_duration">Durata</string>
     <string name="common_episodes">Episodi</string>
     <string name="common_filter">Filtro</string>
-    <string name="common_guid">ID (GUID)</string>
+    <string name="common_guid">ID episodio</string>
     <string name="common_info">Info</string>
     <string name="common_language_code">Codice lingua</string>
     <string name="common_negative">Negativo</string>
@@ -58,7 +58,7 @@
     <string name="common_order_by">Ordina per</string>
     <string name="common_playback_speed">Velocità</string>
     <string name="common_queue">Coda</string>
-    <string name="common_rss_feed">Origine (feed RSS)</string>
+    <string name="common_rss_feed">Feed del podcast</string>
     <string name="common_saved">Salvati</string>
     <string name="common_search">Cerca</string>
     <string name="common_size">Dimensioni</string>
@@ -68,7 +68,6 @@
     <string name="common_state">Stato</string>
     <string name="common_state_played">Riprodotto</string>
     <string name="common_streaming">Streaming</string>
-    <string name="common_url">URL</string>
     <string name="common_waiting">In attesa</string>
 
     <string name="dialog_artwork_not_analyzed_yet_text">Questo podcast userà i colori di HushPod.</string>
@@ -76,7 +75,7 @@
     <string name="dialog_create_new_list_title">Crea nuova lista</string>
     <string name="dialog_delete_confirmation_all_data_will_be_lost">Tutti i dati andranno persi.</string>
     <string name="dialog_delete_confirmation_podcast">Tutti i dati, inclusi stato di riproduzione, cronologia e statistiche, andranno persi.</string>
-    <string name="dialog_delete_confirmation_text">Vuoi davvero eliminare » %1$s «?</string>
+    <string name="dialog_delete_confirmation_text">Vuoi davvero eliminare «%1$s»?</string>
     <string name="dialog_edit_list_title">Modifica lista</string>
 
     <string name="filter_downloaded">Scaricati</string>
@@ -106,7 +105,7 @@
 
     <string name="notifications_new_podcast_episodes_channel_description">Ricevi una notifica quando un podcast a cui sei iscritto pubblica un nuovo episodio</string>
     <string name="notifications_new_podcast_episodes_channel_name">Nuovi episodi dei podcast</string>
-    <string name="notifications_new_podcast_episodes_title">Nuovo episodio su » %1$s «</string>
+    <string name="notifications_new_podcast_episodes_title">Nuovo episodio su «%1$s»</string>
 
     <string name="orderby_date">Data</string>
     <string name="orderby_duration">Durata</string>
@@ -117,7 +116,7 @@
     <string name="route_continue_playing_empty_text">Al momento non ci sono episodi in riproduzione. Hai finito tutto quello che avevi iniziato — è ora di trovare la tua prossima ossessione!</string>
     <string name="route_continue_playing_empty_title">Sei in pari</string>
     <string name="route_discover">Scopri</string>
-    <string name="route_discover_search_empty_text">Nessun risultato per questa ricerca. Puoi comunque aggiungere un podcast manualmente usando il link del feed RSS.</string>
+    <string name="route_discover_search_empty_text">Nessun risultato. Puoi comunque aggiungere un podcast con il suo link.</string>
     <string name="route_discover_search_empty_title">Fine della strada</string>
     <string name="route_discover_search_text">Cerca un podcast per nome o argomento.</string>
     <string name="route_discover_search_title">Pronto per esplorare?</string>
@@ -133,7 +132,7 @@
     <string name="route_history_this_year">Quest’anno</string>
     <string name="route_history_today">Oggi</string>
     <string name="route_home">Home</string>
-    <string name="route_home_empty_text">Aggiungi un podcast tramite RSS o scopri nuovi podcast nella pagina Scopri.</string>
+    <string name="route_home_empty_text">Aggiungi un podcast con il link o sfoglia Scopri.</string>
     <string name="route_home_empty_title">La tua libreria è silenziosa</string>
     <string name="route_import_invalid_file">File non valido</string>
     <string name="route_import_invalid_file_text_opml">Questo non è un file OPML.</string>
@@ -177,8 +176,8 @@
     <string name="route_settings_appearance">Aspetto</string>
     <string name="route_settings_appearance_enable_artwork_colors">Abilita colori copertina</string>
     <string name="route_settings_appearance_enable_artwork_colors_description">Usa un tema dinamico basato sui colori della copertina nelle pagine del lettore e dei dettagli del podcast</string>
-    <string name="route_settings_appearance_use_alternative_branding">Usa il branding » Podcasts «</string>
-    <string name="route_settings_appearance_use_alternative_branding_description">HushPod sarà chiamato » Podcasts «</string>
+    <string name="route_settings_appearance_use_alternative_branding">Usa il branding «Podcasts»</string>
+    <string name="route_settings_appearance_use_alternative_branding_description">HushPod sarà chiamato «Podcasts»</string>
     <string name="route_settings_background_activity">Attività in background</string>
     <string name="route_settings_background_activity_allow_update_while_roaming">Aggiorna podcast in roaming</string>
     <string name="route_settings_background_activity_allow_update_while_roaming_description">Usare dati su reti estere può comportare costi significativi dal tuo operatore</string>
@@ -205,7 +204,7 @@
     <string name="route_settings_downloads_and_storage_delete_downloads_after_value_never">Mai</string>
     <string name="route_settings_downloads_and_storage_delete_downloads_after_value_three_days">Tre giorni</string>
     <string name="route_settings_downloads_and_storage_delete_downloads_after_value_week">Una settimana</string>
-    <string name="route_settings_downloads_and_storage_delete_played_downloads">Elimina i download segnati come » riprodotti «</string>
+    <string name="route_settings_downloads_and_storage_delete_played_downloads">Elimina i download segnati come «riprodotti»</string>
     <string name="route_settings_downloads_and_storage_delete_played_downloads_description">Elimina automaticamente i download dopo la riproduzione per risparmiare spazio</string>
     <string name="route_settings_downloads_and_storage_include_automatic_downloads">Includi i download automatici</string>
     <string name="route_settings_downloads_and_storage_include_automatic_downloads_description">Per impostazione predefinita, le impostazioni sopra si applicano solo ai download manuali. I download automatici verranno comunque processati su Wi-Fi se disabilitati</string>
@@ -225,11 +224,11 @@
     <string name="route_settings_roaming_warning_title">Attenzione</string>
     <string name="route_subscriptions">Iscrizioni</string>
 
-    <string name="snackbar_added_to_hear_later">Aggiunto a » Ascolta più tardi «</string>
+    <string name="snackbar_added_to_hear_later">Aggiunto a «Ascolta più tardi»</string>
     <string name="snackbar_element_deleted">Elemento eliminato</string>
     <string name="snackbar_marked_as_played">Segnato come riprodotto</string>
     <string name="snackbar_marked_as_seen">Segnato come visto</string>
-    <string name="snackbar_removed_from_hear_later">Rimosso da » Ascolta più tardi «</string>
+    <string name="snackbar_removed_from_hear_later">Rimosso da «Ascolta più tardi»</string>
     <string name="snackbar_reset_progress">Progresso azzerato</string>
 
     <string name="system_lists_favorites_label">Preferiti</string>
@@ -279,7 +278,6 @@
     <string name="common_action_logout">Esci</string>
     <string name="common_action_retry">Riprova</string>
     <string name="common_experimental">Sperimentale</string>
-    <string name="common_invalid_credentials">Credenziali non valide</string>
     <string name="common_password">Password</string>
     <string name="common_username">Nome utente</string>
     <string name="route_settings_database_and_backup">Database e backup</string>

@@ -143,6 +143,7 @@ export async function withCurrentFilters(record, sync, api) {
 export function scanProblem(err) {
   if (err?.status === 402) return "You don't have enough hours of cloud filtering left for this episode.";
   if (err?.code === "TOO_MANY_CONCURRENT_JOBS") return "Several episodes are being filtered already. Try again when one of them is done.";
+  if (err?.code === "TOO_MANY_UNPAID_JOBS") return "Many episodes were stopped or couldn't be filtered today. Try again tomorrow.";
   if (err?.code === "FEATURE_DISABLED") return "Filtering here needs HushPod Plus. You can get it in the app on your phone.";
   if (err?.code === "SCAN_GONE") return "This episode couldn't be filtered. Try again.";
   if (err?.code === "SCAN_FAILED") return "This episode couldn't be filtered, so no hours were used. Try again later.";
