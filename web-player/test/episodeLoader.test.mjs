@@ -53,6 +53,22 @@ test("a different file without a fingerprint isn't called ready", async () => {
   const result = await loadEpisode(episode, record("b".repeat(64)), options());
   assert.equal(result.state, "unscanned");
   assert.match(result.message, /still sending/);
+  assert.equal(await result.waiting.arrived(), false);
+  assert.deepEqual(result.waiting.download.bytes, audio);
+});
+
+test("waiting for the phone doesn't download the episode again", async () => {
+  let downloads = 0;
+  const fetchImpl = async () => {
+    downloads++;
+    return new Response(audio, { headers: { "content-type": "audio/mpeg" } });
+  };
+  const first = await loadEpisode(episode, record("b".repeat(64)), options({ fetchImpl }));
+  const again = await loadEpisode(episode, record(sha), { ...options({ fetchImpl }), download: first.waiting.download });
+  assert.equal(downloads, 1);
+  assert.equal(again.kind, "identical");
+  const fromCloud = await loadEpisode(episode, { ...record("b".repeat(64)), made_by: "web" }, options());
+  assert.equal(fromCloud.waiting, undefined); // No phone will ever send these.
 });
 
 test("a host that blocks browsers gets a plain explanation", async () => {

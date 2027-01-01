@@ -33,7 +33,8 @@ afterEach(() => engines.splice(0).forEach((engine) => engine._stopScheduler()));
 
 function setup(results, { playback = null } = {}) {
   const audio = new FakeAudio();
-  const seen = { status: "", state: "", saved: [], title: "", finished: null };
+  const timers = [];
+  const seen = { status: "", state: "", saved: [], title: "", finished: null, downloads: [], filters: 0 };
   let controller = null;
   const engine = new HushAudioEngine(audio, {
     onStateChange: (s) => (seen.state = s),
@@ -51,7 +52,8 @@ function setup(results, { playback = null } = {}) {
       findPlayback: () => playback,
       savePlayback: (episode, record) => seen.saved.push({ guid: episode.guid, ...record }),
     },
-    load: async (episode, _record, { signal }) => {
+    load: async (episode, _record, { signal, download }) => {
+      seen.downloads.push(download);
       const result = results[episode.guid];
       const value = typeof result === "function" ? await result(signal) : result;
       if (value instanceof Error) throw value;
@@ -60,9 +62,22 @@ function setup(results, { playback = null } = {}) {
     onStatus: (s) => (seen.status = s),
     onEpisode: (e) => (seen.title = e.title),
     onFinished: (e) => (seen.finished = e),
+    onFilters: () => seen.filters++,
     now: () => time,
+    setTimer: (fn, ms) => {
+      const timer = { fn, ms };
+      timers.push(timer);
+      return timer;
+    },
+    clearTimer: (timer) => timers.splice(timers.indexOf(timer), timers.includes(timer) ? 1 : 0),
   });
-  return { audio, engine, controller, seen, tick: (ms) => (time += ms) };
+  /** Lets the next check for the phone's filters happen. */
+  const nextCheck = async () => {
+    const timer = timers.shift();
+    time += timer.ms;
+    await timer.fn();
+  };
+  return { audio, engine, controller, seen, timers, nextCheck, tick: (ms) => (time += ms) };
 }
 
 test("picking an episode with no audio stops the one that was playing (#32)", async () => {
@@ -359,4 +374,63 @@ test("Play right away starts an episode that isn't filtered yet, and only that k
 
   assert.equal(await controller.open(B, { autoplay: true }), false);
   assert.equal(audio.paused, true);
+});
+
+test("an episode whose filters are still coming from the phone turns ready by itself", async () => {
+  const file = { bytes: new Uint8Array(3), type: "audio/mpeg" };
+  let arrived = false;
+  const coming = { ...unscanned("https://a.example/a.mp3", "Still sending"), waiting: { arrived: async () => arrived, download: file } };
+  const results = { a: coming };
+  const { audio, controller, seen, timers, nextCheck } = setup(results);
+  assert.equal(await controller.open(A, { autoplay: true }), false);
+  assert.equal(controller.almostReady, true);
+  // Pressing play doesn't swap the explanation for a vaguer one, and nothing unfiltered starts.
+  assert.equal(await controller.play(), false);
+  assert.equal(seen.status, "Still sending");
+  await nextCheck();
+  assert.equal(controller.hasNewFilters, false);
+  assert.equal(seen.filters, 0);
+
+  arrived = true;
+  await nextCheck();
+  assert.equal(seen.filters, 1);
+  assert.equal(controller.hasNewFilters, true);
+  assert.equal(timers.length, 0);
+  results.a = matched("blob:a");
+  assert.equal(await controller.open(A), true);
+  assert.equal(seen.downloads.at(-1), file); // not downloaded twice
+  assert.equal(controller.almostReady, false);
+  assert.equal(audio.paused, true);
+});
+
+test("waiting for the phone slows down, says so after two minutes, and ends", async () => {
+  const slow = { ...unscanned("https://a.example/a.mp3", "Still sending"), waiting: { arrived: async () => Promise.reject(new Error("offline")), download: null } };
+  const { controller, seen, timers, nextCheck } = setup({ a: slow });
+  await controller.open(A);
+  for (let i = 0; i < 23; i++) await nextCheck();
+  assert.equal(controller.almostReady, true);
+  await nextCheck();
+  assert.equal(controller.almostReady, false);
+  assert.match(seen.status, /hasn't sent the filters/);
+  assert.equal(timers[0].ms, 30_000);
+  let checks = 0;
+  while (timers.length) {
+    await nextCheck();
+    assert.ok(++checks < 100);
+  }
+});
+
+test("opening another episode stops waiting for the last one", async () => {
+  let finish;
+  const coming = { ...unscanned("https://a.example/a.mp3"), waiting: { arrived: () => new Promise((resolve) => (finish = resolve)), download: { bytes: new Uint8Array(1) } } };
+  const { controller, seen, timers, nextCheck } = setup({ a: coming, b: matched("blob:b") });
+  await controller.open(A);
+  const checking = nextCheck();
+  await controller.open(B);
+  finish(true);
+  await checking;
+  assert.equal(seen.filters, 0);
+  assert.equal(timers.length, 0);
+  assert.equal(seen.downloads.at(-1), null);
+  assert.equal(controller.hasNewFilters, false);
 });

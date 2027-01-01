@@ -62,8 +62,9 @@ export function skippedLine(segment) {
 }
 
 /** Beside the title: whether what you hear is filtered. Turning a filter off here counts too. */
-export function filterBadge(state, { skipAds = true, filterWords = true } = {}) {
+export function filterBadge(state, { skipAds = true, filterWords = true, almostReady = false } = {}) {
   if (state === "error") return { text: "Couldn't load", ok: false };
+  if (state === "unscanned" && almostReady) return { text: "Almost ready", ok: false };
   if (state !== "matched") return { text: "Not filtered", ok: false };
   if (skipAds && filterWords) return { text: "Filtered", ok: true };
   if (!skipAds && !filterWords) return { text: "Filters off", ok: false };

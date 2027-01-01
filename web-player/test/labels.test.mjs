@@ -64,6 +64,8 @@ test("the badge says which filter is off", () => {
   const badge = (skipAds, filterWords) => filterBadge("matched", { skipAds, filterWords }).text;
   assert.deepEqual([badge(true, true), badge(true, false), badge(false, true), badge(false, false)], ["Filtered", "Words not filtered", "Ads not skipped", "Filters off"]);
   assert.deepEqual([filterBadge("unscanned").text, filterBadge("error").text], ["Not filtered", "Couldn't load"]);
+  // While the phone is still sending the filters, unless the listener plays it without them.
+  assert.deepEqual(["unscanned", "unfiltered"].map((state) => filterBadge(state, { almostReady: true }).text), ["Almost ready", "Not filtered"]);
 });
 
 test("the list says what plays when a filter is off or changed here", () => {

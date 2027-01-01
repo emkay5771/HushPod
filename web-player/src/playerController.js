@@ -7,6 +7,12 @@ import { loadEpisode } from "./episodeLoader.js";
 const SAVE_EVERY_MS = 15_000;
 /** R2 signed URLs last 15 minutes; renew proactively before resuming if older than 12 minutes. */
 const SIGNED_URL_REFRESH_MS = 12 * 60 * 1000;
+/** How often to look for filters the phone is still sending, and for how long it's called "almost ready". */
+const WAIT_CHECK_MS = 5_000;
+const WAIT_SLOW_CHECK_MS = 30_000;
+const WAIT_ALMOST_READY_MS = 2 * 60 * 1000;
+const WAIT_GIVE_UP_MS = 30 * 60 * 1000;
+const WAIT_TOO_LONG = "Your phone hasn't sent the filters for this episode yet. Open HushPod on your phone to send them.";
 /** Played to within this much of the end counts as finished. */
 const FINISHED_MARGIN_MS = 5_000;
 
@@ -16,7 +22,7 @@ export class PlayerController {
   /**
    * @param sync { findSegments(episode), findPlayback(episode), savePlayback(episode, record), keys } or null
    */
-  constructor({ engine, api, sync = null, load = loadEpisode, onStatus = () => {}, onEpisode = () => {}, onFinished = () => {}, now = Date.now }) {
+  constructor({ engine, api, sync = null, load = loadEpisode, onStatus = () => {}, onEpisode = () => {}, onFinished = () => {}, onFilters = () => {}, now = Date.now, setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = (id) => clearTimeout(id) }) {
     this.engine = engine;
     this.api = api;
     this.sync = sync;
@@ -24,6 +30,10 @@ export class PlayerController {
     this.onStatus = onStatus;
     this.onEpisode = onEpisode;
     this.onFinished = onFinished;
+    /** Called when the phone's filters have arrived, or are taking too long. */
+    this.onFilters = onFilters;
+    this.setTimer = setTimer;
+    this.clearTimer = clearTimer;
     this.now = now;
     /** Play episodes the phone hasn't filtered yet without asking first. */
     this.playRightAway = false;
@@ -32,6 +42,8 @@ export class PlayerController {
     /** Which result the open episode was loaded with, so a newer one can be told apart from it. */
     this.loadedWith = null;
     this._abort = null;
+    /** While the phone is still sending the filters: { since, arrived, late, timer }. */
+    this._wait = null;
     this._lastSavedAt = 0;
     this._lastSavedMs = -1;
     this._lastSyncedListenedAt = 0;
@@ -58,14 +70,52 @@ export class PlayerController {
 
   /** Whether filters have arrived since the open episode was loaded without them. */
   get hasNewFilters() {
+    if (this._wait?.arrived) return true;
     const id = this.loaded?.state === "unscanned" ? resultId(this.sync?.findSegments(this.episode) ?? null) : null;
     return id !== null && id !== this.loadedWith;
+  }
+
+  /** Whether the open episode's filters are on their way from the phone. */
+  get almostReady() {
+    return Boolean(this._wait) && !this._wait.late;
+  }
+
+  _waitForPhone() {
+    const wait = { since: this.now(), arrived: false, late: false, timer: null };
+    this._wait = wait;
+    const { waiting } = this.loaded;
+    const check = async () => {
+      const arrived = await waiting.arrived().catch(() => false);
+      if (this._wait !== wait) return; // Another episode was opened meanwhile.
+      if (arrived) {
+        wait.arrived = true;
+        this.onFilters();
+        return;
+      }
+      if (!wait.late && this.now() - wait.since >= WAIT_ALMOST_READY_MS) {
+        wait.late = true;
+        this.loaded.message = WAIT_TOO_LONG;
+        if (this.engine.filterState === "unscanned") this.onStatus(WAIT_TOO_LONG);
+        this.onFilters();
+      }
+      if (this.now() - wait.since >= WAIT_GIVE_UP_MS) return; // Opening the episode again starts over.
+      wait.timer = this.setTimer(check, wait.late ? WAIT_SLOW_CHECK_MS : WAIT_CHECK_MS);
+    };
+    wait.timer = this.setTimer(check, WAIT_CHECK_MS);
+  }
+
+  _stopWaiting() {
+    if (this._wait) this.clearTimer(this._wait.timer);
+    this._wait = null;
   }
 
   /** Stops whatever is playing at once, then loads `episode`. Resolves to true if it's ready to play. */
   async open(episode, { autoplay = false } = {}) {
     this._abort?.abort();
     this.savePosition();
+    const isSame = this.episode?.guid === episode.guid && this.episode?.feedUrl === episode.feedUrl;
+    const waited = isSame ? { download: this.loaded?.waiting?.download ?? null, with: this.loadedWith } : null;
+    this._stopWaiting();
     this.loaded?.release();
     this.loaded = null;
     this.episode = episode;
@@ -89,6 +139,7 @@ export class PlayerController {
         api: this.api,
         keys: this.sync?.keys,
         signal: abort.signal,
+        download: waited?.with === this.loadedWith ? waited?.download ?? null : null,
         onStage: (text) => {
           if (!abort.signal.aborted) this.onStatus(text);
         },
@@ -109,6 +160,7 @@ export class PlayerController {
     this.engine.setEpisode({ src: result.src, segments: result.segments, state: result.state, ...about });
     this._resume();
     const ready = result.state === "matched" || this.playsUnfiltered;
+    if (result.waiting) this._waitForPhone();
     this.onStatus(ready ? "" : result.message);
     if (autoplay && ready) await this.play();
     return ready;
@@ -149,7 +201,8 @@ export class PlayerController {
       if (started || episode !== this.episode) return started;
       const state = this.engine.filterState;
       if (state === "unscanned" && this.engine.hasAudio) {
-        this.onStatus("This episode isn't filtered. To hear it anyway, choose Play without filtering.");
+        // While the phone is sending the filters, that explains it better.
+        this.onStatus(this._wait ? this.loaded.message : "This episode isn't filtered. To hear it anyway, choose Play without filtering.");
       } else if (state === "error" && this.episode) {
         this.onStatus("This episode couldn't be loaded. Choose it again to retry.");
       }

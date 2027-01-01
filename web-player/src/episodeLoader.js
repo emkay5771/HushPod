@@ -162,7 +162,9 @@ export async function compareWithPhone(bytes, phoneFingerprint, { durationMs, si
 /**
  * @param episode { audioUrl, durationMs }
  * @param record  the synced segments record, or null if the episode wasn't scanned
- * @returns { state: "matched"|"unscanned", src, segments, alignment, kind, message, release() }
+ * @param options.download  the file an earlier try downloaded, so waiting for the phone doesn't download it again
+ * @returns { state: "matched"|"unscanned", src, segments, alignment, kind, message, release(), waiting? }
+ *   `waiting` { arrived(), download } is set when only the phone's fingerprint is missing.
  */
 export async function loadEpisode(
   episode,
@@ -178,6 +180,7 @@ export async function loadEpisode(
     createObjectURL = (blob) => URL.createObjectURL(blob),
     revokeObjectURL = (url) => URL.revokeObjectURL(url),
     canFilterHere = false,
+    download: earlier = null,
   }
 ) {
   // The cloud makes a copy that plays here, whatever is wrong with this one.
@@ -217,9 +220,9 @@ export async function loadEpisode(
 
   const urls = [...new Set([secureUrl(record.final_audio_url), directUrl])].filter(Boolean);
   if (urls.length === 0) return unscanned("This episode has no audio link. Open it on your phone once to sync it again.");
-  let file = null;
+  let file = earlier;
   let failure = null;
-  for (const url of urls) {
+  for (const url of file ? [] : urls) {
     try {
       file = await download(url, {
         signal,
@@ -257,7 +260,10 @@ export async function loadEpisode(
     const blob = await api.getBlob("fingerprints", keyHash);
     if (!blob && record.made_by === "web") return unscanned("The filtered copy of this episode was only kept for a week.");
     if (!blob) {
-      return unscanned("Your phone is still sending the filters for this episode. Try again in a few minutes.");
+      return {
+        ...unscanned("Your phone is still sending the filters for this episode. They'll turn on here as soon as they arrive."),
+        waiting: { arrived: async () => Boolean(await api.getBlob("fingerprints", keyHash)), download: file },
+      };
     }
     const phoneFingerprint = await decryptBlob(keys.aesKey, blob, `fingerprint|${keyHash}`);
     const alignment = await compareWithPhone(file.bytes, phoneFingerprint, {

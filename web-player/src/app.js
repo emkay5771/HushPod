@@ -125,6 +125,10 @@ const player = new PlayerController({
   onStatus: setMessage,
   onEpisode: renderEpisode,
   onFinished: playNext,
+  onFilters: () => {
+    switchToNewFilters();
+    sayFiltersReady();
+  },
 });
 const popout = new Popout(audioEl, {
   read: () => ({ episode: player.episode, state: player.playsUnfiltered ? "unfiltered" : engine.filterState, hasAudio: engine.hasAudio, paused: audioEl.paused }),
@@ -530,6 +534,10 @@ function renderSnapshot(next) {
     // Load the phone's currently playing episode paused so Play resumes it instead of skipping to queue #2.
     openEpisode(next.currentEpisode, { autoplay: false, stay: true });
   }
+  switchToNewFilters();
+}
+
+function switchToNewFilters() {
   // The episode that's open has just been filtered, so it can start properly now.
   if (player.hasNewFilters && engine.filterState === "unscanned") {
     openEpisode(player.episode, { autoplay: false, stay: true });
@@ -1042,8 +1050,12 @@ function onScanDone(episode, error) {
   loadPlan();
   if (error) return showToast(`${episode.title || "Episode"}: ${scanProblem(error)}`);
   if (!isCurrent(episode)) return showToast(`${episode.title || "Your episode"} is ready with filters`, "Play", () => openEpisode(episode));
-  // On the player page, the box above the player says so already.
-  if (engine.filterState === "unfiltered" && !$("tab-player").offsetParent) showToast(FILTERS_READY, "Use filters", useNewFilters);
+  sayFiltersReady();
+}
+
+/** For an episode that's already playing without them. On the player page, the box above the player says so. */
+function sayFiltersReady() {
+  if (player.hasNewFilters && engine.filterState === "unfiltered" && !$("tab-player").offsetParent) showToast(FILTERS_READY, "Use filters", useNewFilters);
 }
 
 function useNewFilters() {
@@ -1464,9 +1476,10 @@ function renderFilterState(state) {
   if (!episode) return;
   const busy = state === "preparing";
   const unfiltered = state === "unscanned" && engine.hasAudio && !player.playsUnfiltered;
+  const onItsWay = Boolean(episode.scanned) && !syncLoop?.findSegments(episode); // Called the same in the lists.
   const badge = $("filterBadge");
   badge.hidden = busy;
-  const { text: label, ok } = filterBadge(state, engine);
+  const { text: label, ok } = filterBadge(state, { skipAds: engine.skipAds, filterWords: engine.filterWords, almostReady: player.almostReady || onItsWay });
   badge.className = `chip${ok ? " ok" : ""}`;
   badge.textContent = label;
 
@@ -1474,7 +1487,8 @@ function renderFilterState(state) {
   // Switching stops the sound for a moment, so offer it instead of cutting in.
   const canSwitch = state === "unfiltered" && player.hasNewFilters;
   const notFiltered = player.loaded?.state === "unscanned" && engine.hasAudio && !canSwitch;
-  const canFilter = notFiltered && !scan && canFilterHere(episode);
+  // Don't offer to spend cloud hours while the phone is about to send the filters. They usually take seconds.
+  const canFilter = notFiltered && !scan && !player.almostReady && canFilterHere(episode);
   const status = canSwitch ? FILTERS_READY : scan && !busy ? "Filtering this episode…" : statusText || (canFilter && !busy ? "This episode is playing without filters." : "");
   $("playerStatus").textContent = status;
   $("message").hidden = !status;
