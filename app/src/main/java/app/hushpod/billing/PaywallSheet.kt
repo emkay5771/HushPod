@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,6 +120,18 @@ fun PaywallSheet(
     val manageSubscription = rememberManageSubscription(entitlement)
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var findingPlan by rememberSaveable { mutableStateOf(false) }
+    if (findingPlan) {
+        HushCastBillingGraph.findPlanDialog?.invoke(
+            { found ->
+                findingPlan = false
+                useCloudAfterPurchase(context)
+                statusMessage = restoredText(resources, found)
+                onPlanActivated(found)
+            },
+            { findingPlan = false }
+        )
+    }
 
     LaunchedEffect(Unit) {
         billingProvider.refreshCatalog()
@@ -435,6 +448,8 @@ fun PaywallSheet(
                                     if (restored.hasPlan) {
                                         statusMessage = restoredText(resources, restored)
                                         if (restored.hasActiveCloudAccess) onPlanActivated(restored)
+                                    } else if (HushCastBillingGraph.findPlanDialog != null) {
+                                        findingPlan = true
                                     } else {
                                         statusMessage = resources.getString(R.string.billing_no_active_sub)
                                     }

@@ -4,4 +4,19 @@
     <string name="qr_camera_refused">HushPod needs the camera to scan the code. Pictures are never saved or sent.</string>
     <string name="qr_camera_allow">Allow camera</string>
     <string name="qr_scan_close">Close</string>
+    <string name="find_plan_title">Find your plan</string>
+    <string name="find_plan_message">We couldn\'t find a plan on this phone. If you\'ve paid for one before, enter the email address you used, and we\'ll send you a code.</string>
+    <string name="find_plan_email">Email address</string>
+    <string name="find_plan_send">Send code</string>
+    <string name="find_plan_sent">If there\'s a plan for %1$s, we\'ve just sent a code there. It can take a minute, and it might be in your spam folder.</string>
+    <string name="find_plan_moves">Your plan will move to this phone and stop working on your old one.</string>
+    <string name="find_plan_code">6-digit code</string>
+    <string name="find_plan_use">Use my plan</string>
+    <string name="find_plan_other_address">Change address</string>
+    <string name="find_plan_wrong_address">Check the address and try again.</string>
+    <string name="find_plan_wrong_code">That code isn\'t right, or it\'s too old.</string>
+    <string name="find_plan_none">There\'s no plan for this address anymore.</string>
+    <string name="find_plan_has_plan">This phone already has a plan.</string>
+    <string name="find_plan_too_many">You\'ve tried this a few times. Wait a while, then try again.</string>
+    <string name="find_plan_failed">That didn\'t work. Check your connection and try again.</string>
 </resources>

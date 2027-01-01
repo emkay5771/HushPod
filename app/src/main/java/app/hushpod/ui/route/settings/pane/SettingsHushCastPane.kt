@@ -1031,6 +1031,16 @@ fun SettingsHushCastPane(
                     }
                 }
                 var cloudStatus by remember { mutableStateOf<String?>(null) }
+                var findingPlan by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                if (findingPlan) {
+                    app.hushpod.billing.HushCastBillingGraph.findPlanDialog?.invoke(
+                        { found ->
+                            findingPlan = false
+                            cloudStatus = app.hushpod.billing.restoredText(resources, found)
+                        },
+                        { findingPlan = false }
+                    )
+                }
                 var cloudBusy by remember { mutableStateOf(false) }
                 var autoDownloadMethod by remember { mutableStateOf(HushCastPrefs.getAutoDownloadMethod(context)) }
                 val desktopActive = workerMode == WorkerMode.HUSHCAST_CLOUD ||
@@ -1157,6 +1167,9 @@ fun SettingsHushCastPane(
                                                             onSuccess = { restored ->
                                                                 cloudStatus = if (restored.hasPlan) {
                                                                     app.hushpod.billing.restoredText(resources, restored)
+                                                                } else if (app.hushpod.billing.HushCastBillingGraph.findPlanDialog != null) {
+                                                                    findingPlan = true
+                                                                    null
                                                                 } else {
                                                                     resources.getString(R.string.billing_no_active_sub)
                                                                 }

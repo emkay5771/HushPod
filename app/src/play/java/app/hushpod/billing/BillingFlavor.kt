@@ -16,4 +16,7 @@ internal object BillingFlavor {
 
     /** Subscriptions bought here are managed on Google Play's subscriptions page. */
     const val MANAGES_SUBSCRIPTIONS_IN_PLAY: Boolean = true
+
+    /** Google knows what was bought, so Restore finds it by itself. */
+    val findPlanDialog: FindPlanContent? = null
 }

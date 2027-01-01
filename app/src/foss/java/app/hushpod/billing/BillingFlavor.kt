@@ -5,8 +5,8 @@ import app.hushpod.automute.desktop.CloudEntitlementRepository
 
 /**
  * GitHub (foss) build: web checkout through Stripe.  No Google Play Billing library: the
- * GitHub APK must work on phones without Play services, and Restore just re-reads the
- * entitlement from HushCast Cloud.
+ * GitHub APK must work on phones without Play services. Restore re-reads the entitlement from
+ * HushCast Cloud, and [findPlanDialog] brings back a plan from another phone.
  */
 internal object BillingFlavor {
     @Suppress("UNUSED_PARAMETER")
@@ -15,4 +15,6 @@ internal object BillingFlavor {
 
     /** Stripe subscriptions are not on Google Play's subscriptions page. */
     const val MANAGES_SUBSCRIPTIONS_IN_PLAY: Boolean = false
+
+    val findPlanDialog: FindPlanContent? = { onFound, onDismiss -> FindPlanDialog(onFound, onDismiss) }
 }

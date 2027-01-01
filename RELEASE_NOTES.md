@@ -1,3 +1,35 @@
+# HushPod v1.2.9
+
+Play your own audiobooks and mute words in them, keep stations ready without filling up your phone, and try HushPod Plus: listening in your browser and fast filtering in the cloud. Filtering on your phone or your own computer stays free.
+
+## Audiobooks and your own audio
+- **Add a folder from your phone**: each folder becomes a show, with its parts in order, chapters from M4B files, and your place remembered.
+- **Mute words in books**: turn on **Bleep words** for a book. It's free, uses your word list and works in English. HushPod can wait until your phone is charging.
+- **Your files stay on your phone**: they aren't uploaded, synced or shared.
+- Books also work in Up Next, playlists and stations.
+
+## HushPod Plus (optional)
+- **HushPod in your browser**: link your computer with a code, and your shows, stations, Up Next and place in each episode are on both. Start on one and carry on with the other.
+- **Fast filtering in the cloud**: nothing to set up or download for podcasts. See where your hours went, and keep the last ones for what you choose to play.
+- **Chapters with clear names**, and **Read along** with the words of your audiobooks.
+- **Themes, app icons and sounds**: choose from more of them, mix your own colors, or add your own sound.
+
+## Stations
+- **Ready to play**: choose how many hours each station gets ready ahead of time.
+- **Storage for stations**: one limit for what stations download by themselves. Finished episodes are cleaned up, and your own downloads are never touched.
+- **One episode a day** now really stops after one for story podcasts. To keep going, set the show to **All in order**.
+
+## Playback and filtering
+- **Better bleep timing**, especially in M4A files. M4A episodes you've already filtered on your phone need to be filtered again to get it.
+- When playback catches up with filtering and stops, it now goes on by itself once the next part is ready.
+- **Share cards**: share a station, or the time you've saved, as a picture.
+
+## Settings and languages
+- Filtering settings are in one place, with plainer names.
+- Everything new is in English, German, Spanish, French, Italian and Turkish.
+
+---
+
 # HushPod v1.2.8
 
 Populates episode details when tapping an unsubscribed episode in Discover preview and preserves Library search results when navigating back.

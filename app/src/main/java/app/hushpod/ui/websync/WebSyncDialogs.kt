@@ -37,6 +37,7 @@ import app.hushpod.api.sync.websync.WebSyncCrypto
 import app.hushpod.api.sync.websync.WebSyncKeyStore
 import app.hushpod.api.sync.websync.WebSyncManager
 import app.hushpod.api.sync.websync.WebSyncRecovery
+import app.hushpod.api.sync.websync.mayRemindAboutRecoveryKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,7 +80,8 @@ fun RecoveryKeyDialog(recoveryKey: String, isNew: Boolean, onSaved: () -> Unit, 
 }
 
 /**
- * Once a browser is linked, asks again each time the app opens until the recovery key is saved.
+ * Once a browser is linked, asks when the app opens until the recovery key is saved. After "Later",
+ * it waits a few days before asking again.
  * The key itself shows only after the phone's screen lock.
  */
 @Composable
@@ -90,8 +92,15 @@ fun RecoveryKeyReminder() {
     var recoveryKey by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         asking = withContext(Dispatchers.IO) {
-            keyStore.isOn && keyStore.recoveryKeyDue && !keyStore.recoveryKeySaved && keyStore.loadAccountSecret() != null
+            keyStore.isOn && keyStore.recoveryKeyDue && !keyStore.recoveryKeySaved &&
+                mayRemindAboutRecoveryKey(keyStore.recoveryKeyLaterAtMs, System.currentTimeMillis()) &&
+                keyStore.loadAccountSecret() != null
         }
+    }
+    val later = {
+        keyStore.recoveryKeyLaterAtMs = System.currentTimeMillis()
+        asking = false
+        recoveryKey = null
     }
     val showKey = rememberScreenLockCheck {
         recoveryKey = keyStore.loadAccountSecret()?.let(WebSyncCrypto::encodeRecoveryKey)
@@ -99,11 +108,11 @@ fun RecoveryKeyReminder() {
     }
     if (asking) {
         AlertDialog(
-            onDismissRequest = { asking = false },
+            onDismissRequest = later,
             title = { Text(stringResource(R.string.web_sync_recovery_key_title)) },
             text = { Text(stringResource(R.string.web_sync_recovery_key_message)) },
             confirmButton = { Button(onClick = showKey) { Text(stringResource(R.string.web_sync_show_key)) } },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.web_sync_later)) } },
+            dismissButton = { TextButton(onClick = later) { Text(stringResource(R.string.web_sync_later)) } },
         )
     }
     recoveryKey?.let { key ->
@@ -114,7 +123,7 @@ fun RecoveryKeyReminder() {
                 keyStore.recoveryKeySaved = true
                 recoveryKey = null
             },
-            onLater = { recoveryKey = null },
+            onLater = later,
         )
     }
 }

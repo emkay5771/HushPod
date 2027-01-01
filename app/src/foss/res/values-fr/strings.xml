@@ -4,4 +4,19 @@
     <string name="qr_camera_refused">HushPod a besoin de l’appareil photo pour scanner le code. Les images ne sont jamais enregistrées ni envoyées.</string>
     <string name="qr_camera_allow">Autoriser l’appareil photo</string>
     <string name="qr_scan_close">Fermer</string>
+    <string name="find_plan_title">Retrouver votre abonnement</string>
+    <string name="find_plan_message">Aucun abonnement trouvé sur ce téléphone. Si vous en avez déjà payé un, saisissez l\'adresse e-mail utilisée et nous vous enverrons un code.</string>
+    <string name="find_plan_email">Adresse e-mail</string>
+    <string name="find_plan_send">Envoyer le code</string>
+    <string name="find_plan_sent">S\'il existe un abonnement pour %1$s, nous venons d\'y envoyer un code. Cela peut prendre une minute. Regardez aussi dans vos spams.</string>
+    <string name="find_plan_moves">Votre abonnement passera sur ce téléphone et ne fonctionnera plus sur l\'ancien.</string>
+    <string name="find_plan_code">Code à 6 chiffres</string>
+    <string name="find_plan_use">Utiliser mon abonnement</string>
+    <string name="find_plan_other_address">Changer d\'adresse</string>
+    <string name="find_plan_wrong_address">Vérifiez l\'adresse et réessayez.</string>
+    <string name="find_plan_wrong_code">Ce code est incorrect ou trop ancien.</string>
+    <string name="find_plan_none">Il n\'y a plus d\'abonnement pour cette adresse.</string>
+    <string name="find_plan_has_plan">Ce téléphone a déjà un abonnement.</string>
+    <string name="find_plan_too_many">Vous avez déjà essayé plusieurs fois. Attendez un peu, puis réessayez.</string>
+    <string name="find_plan_failed">Cela n\'a pas fonctionné. Vérifiez la connexion et réessayez.</string>
 </resources>

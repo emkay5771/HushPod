@@ -156,6 +156,7 @@ class WebSyncManager(
         val outcome = WebSyncRecovery(server, pending).recover(typedKey)
         if (outcome is WebSyncRecovery.Outcome.Recovered) {
             keyStore.recoveryKeySaved = false
+            keyStore.recoveryKeyLaterAtMs = 0 // This is a new key, so an earlier "Later" doesn't count.
             keyStore.recoveryKeyDue = true
             keyStore.purgeFilesBeforeMs = outcome.recoveredAtMs ?: System.currentTimeMillis()
             // The saved login belongs to this phone's earlier account.

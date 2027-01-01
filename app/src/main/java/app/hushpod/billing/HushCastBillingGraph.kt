@@ -1,7 +1,9 @@
 package app.hushpod.billing
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import app.hushpod.automute.desktop.CloudEntitlementRepository
+import app.hushpod.automute.desktop.CloudEntitlementState
 import app.hushpod.automute.desktop.DesktopWorkerClient
 import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.engine.WorkerMode
@@ -54,7 +56,12 @@ object HushCastBillingGraph {
 
     /** Whether "Manage subscription" should open Google Play's subscriptions page. */
     val managesSubscriptionsInPlay: Boolean get() = BillingFlavor.MANAGES_SUBSCRIPTIONS_IN_PLAY
+
+    /** Shown when Restore finds nothing. Null when the store already knows everything that was bought. */
+    internal val findPlanDialog: FindPlanContent? get() = BillingFlavor.findPlanDialog
 }
+
+internal typealias FindPlanContent = @Composable (onFound: (CloudEntitlementState) -> Unit, onDismiss: () -> Unit) -> Unit
 
 /**
  * HushCast Cloud is built but not launched: the server still needs the fixes in the release

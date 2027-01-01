@@ -4,4 +4,19 @@
     <string name="qr_camera_refused">HushPod kodu taramak için kameraya ihtiyaç duyar. Görüntüler asla kaydedilmez veya gönderilmez.</string>
     <string name="qr_camera_allow">Kameraya izin ver</string>
     <string name="qr_scan_close">Kapat</string>
+    <string name="find_plan_title">Aboneliğinizi bulun</string>
+    <string name="find_plan_message">Bu telefonda bir abonelik bulamadık. Daha önce ödeme yaptıysanız kullandığınız e-posta adresini yazın, size bir kod gönderelim.</string>
+    <string name="find_plan_email">E-posta adresi</string>
+    <string name="find_plan_send">Kodu gönder</string>
+    <string name="find_plan_sent">%1$s için bir abonelik varsa oraya az önce bir kod gönderdik. Gelmesi bir dakika sürebilir. Spam klasörüne de bakın.</string>
+    <string name="find_plan_moves">Aboneliğiniz bu telefona taşınacak ve eski telefonunuzda artık çalışmayacak.</string>
+    <string name="find_plan_code">6 haneli kod</string>
+    <string name="find_plan_use">Aboneliğimi kullan</string>
+    <string name="find_plan_other_address">Adresi değiştir</string>
+    <string name="find_plan_wrong_address">Adresi kontrol edip yeniden deneyin.</string>
+    <string name="find_plan_wrong_code">Kod yanlış ya da süresi dolmuş.</string>
+    <string name="find_plan_none">Bu adres için artık bir abonelik yok.</string>
+    <string name="find_plan_has_plan">Bu telefonda zaten bir abonelik var.</string>
+    <string name="find_plan_too_many">Birkaç kez denediniz. Biraz bekleyip yeniden deneyin.</string>
+    <string name="find_plan_failed">Olmadı. Bağlantınızı kontrol edip yeniden deneyin.</string>
 </resources>

@@ -4,4 +4,19 @@
     <string name="qr_camera_refused">HushPod ha bisogno della fotocamera per scansionare il codice. Le immagini non vengono mai salvate né inviate.</string>
     <string name="qr_camera_allow">Consenti fotocamera</string>
     <string name="qr_scan_close">Chiudi</string>
+    <string name="find_plan_title">Trova il tuo abbonamento</string>
+    <string name="find_plan_message">Non abbiamo trovato nessun abbonamento su questo telefono. Se ne hai già pagato uno, scrivi l\'indirizzo email che hai usato e ti manderemo un codice.</string>
+    <string name="find_plan_email">Indirizzo email</string>
+    <string name="find_plan_send">Invia codice</string>
+    <string name="find_plan_sent">Se c\'è un abbonamento per %1$s, abbiamo appena inviato un codice a quell\'indirizzo. Può volerci un minuto. Controlla anche nello spam.</string>
+    <string name="find_plan_moves">Il tuo abbonamento passerà a questo telefono e smetterà di funzionare su quello vecchio.</string>
+    <string name="find_plan_code">Codice di 6 cifre</string>
+    <string name="find_plan_use">Usa il mio abbonamento</string>
+    <string name="find_plan_other_address">Cambia indirizzo</string>
+    <string name="find_plan_wrong_address">Controlla l\'indirizzo e riprova.</string>
+    <string name="find_plan_wrong_code">Il codice non è corretto o è troppo vecchio.</string>
+    <string name="find_plan_none">Non c\'è più nessun abbonamento per questo indirizzo.</string>
+    <string name="find_plan_has_plan">Questo telefono ha già un abbonamento.</string>
+    <string name="find_plan_too_many">Hai già provato più volte. Aspetta un po\' e riprova.</string>
+    <string name="find_plan_failed">Non ha funzionato. Controlla la connessione e riprova.</string>
 </resources>

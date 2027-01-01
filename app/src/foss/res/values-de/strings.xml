@@ -4,4 +4,19 @@
     <string name="qr_camera_refused">HushPod braucht die Kamera, um den Code zu scannen. Bilder werden nie gespeichert oder gesendet.</string>
     <string name="qr_camera_allow">Kamera erlauben</string>
     <string name="qr_scan_close">Schließen</string>
+    <string name="find_plan_title">Abo finden</string>
+    <string name="find_plan_message">Auf diesem Handy ist kein Abo. Wenn du schon eins bezahlt hast, gib die E-Mail-Adresse ein, die du dabei benutzt hast. Wir schicken dir dann einen Code.</string>
+    <string name="find_plan_email">E-Mail-Adresse</string>
+    <string name="find_plan_send">Code senden</string>
+    <string name="find_plan_sent">Wenn es für %1$s ein Abo gibt, haben wir gerade einen Code dorthin geschickt. Das kann eine Minute dauern. Sieh auch im Spam-Ordner nach.</string>
+    <string name="find_plan_moves">Dein Abo zieht auf dieses Handy um und funktioniert auf dem alten dann nicht mehr.</string>
+    <string name="find_plan_code">6-stelliger Code</string>
+    <string name="find_plan_use">Mein Abo nutzen</string>
+    <string name="find_plan_other_address">Adresse ändern</string>
+    <string name="find_plan_wrong_address">Prüfe die Adresse und versuche es noch einmal.</string>
+    <string name="find_plan_wrong_code">Der Code stimmt nicht oder ist zu alt.</string>
+    <string name="find_plan_none">Für diese Adresse gibt es kein Abo mehr.</string>
+    <string name="find_plan_has_plan">Auf diesem Handy gibt es schon ein Abo.</string>
+    <string name="find_plan_too_many">Du hast es schon einige Male versucht. Warte ein wenig und versuche es dann noch einmal.</string>
+    <string name="find_plan_failed">Das hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal.</string>
 </resources>

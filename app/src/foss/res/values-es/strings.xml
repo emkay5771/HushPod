@@ -4,4 +4,19 @@
     <string name="qr_camera_refused">HushPod necesita la cámara para escanear el código. Las imágenes nunca se guardan ni se envían.</string>
     <string name="qr_camera_allow">Permitir cámara</string>
     <string name="qr_scan_close">Cerrar</string>
+    <string name="find_plan_title">Encuentra tu plan</string>
+    <string name="find_plan_message">No hemos encontrado ningún plan en este teléfono. Si ya pagaste uno, escribe el correo que usaste y te enviaremos un código.</string>
+    <string name="find_plan_email">Correo electrónico</string>
+    <string name="find_plan_send">Enviar código</string>
+    <string name="find_plan_sent">Si hay un plan para %1$s, acabamos de enviar un código a ese correo. Puede tardar un minuto. Mira también en la carpeta de spam.</string>
+    <string name="find_plan_moves">Tu plan pasará a este teléfono y dejará de funcionar en el anterior.</string>
+    <string name="find_plan_code">Código de 6 cifras</string>
+    <string name="find_plan_use">Usar mi plan</string>
+    <string name="find_plan_other_address">Cambiar correo</string>
+    <string name="find_plan_wrong_address">Revisa el correo e inténtalo de nuevo.</string>
+    <string name="find_plan_wrong_code">El código no es correcto o ha caducado.</string>
+    <string name="find_plan_none">Ya no hay ningún plan para este correo.</string>
+    <string name="find_plan_has_plan">Este teléfono ya tiene un plan.</string>
+    <string name="find_plan_too_many">Lo has intentado varias veces. Espera un rato y vuelve a intentarlo.</string>
+    <string name="find_plan_failed">No ha funcionado. Comprueba la conexión e inténtalo de nuevo.</string>
 </resources>

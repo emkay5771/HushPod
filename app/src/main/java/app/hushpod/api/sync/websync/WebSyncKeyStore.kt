@@ -126,6 +126,11 @@ class WebSyncKeyStore(context: Context) {
         get() = prefs.getBoolean(KEY_RECOVERY_DUE, false)
         set(value) = prefs.edit().putBoolean(KEY_RECOVERY_DUE, value).apply()
 
+    /** When "Later" was last chosen for saving the recovery key. 0 = not yet, for this key. */
+    var recoveryKeyLaterAtMs: Long
+        get() = prefs.getLong(KEY_RECOVERY_LATER_AT, 0)
+        set(value) = prefs.edit().putLong(KEY_RECOVERY_LATER_AT, value).apply()
+
     /** The browsers that were linked when the list was last read, for the Settings row. */
     var linkedBrowserNames: List<String>
         get() = runCatching { JSONArray(prefs.getString(KEY_BROWSER_NAMES, null)).let { a -> List(a.length(), a::getString) } }
@@ -192,6 +197,13 @@ class WebSyncKeyStore(context: Context) {
         private const val KEY_PURGE_BEFORE = "purge_files_before"
         private const val KEY_RECOVERY_SAVED = "recovery_key_saved"
         private const val KEY_RECOVERY_DUE = "recovery_key_due"
+        private const val KEY_RECOVERY_LATER_AT = "recovery_key_later_at"
         private const val KEY_BROWSER_NAMES = "linked_browser_names"
     }
 }
+
+private const val RECOVERY_KEY_REMINDER_GAP_MS = 3 * 24 * 60 * 60 * 1000L
+
+/** "Later" is respected for three days. A time in the future means the clock was changed, so it doesn't count. */
+internal fun mayRemindAboutRecoveryKey(laterAtMs: Long, nowMs: Long): Boolean =
+    laterAtMs <= 0 || laterAtMs > nowMs || nowMs - laterAtMs >= RECOVERY_KEY_REMINDER_GAP_MS
