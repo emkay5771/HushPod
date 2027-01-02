@@ -41,6 +41,8 @@
     <string name="scanner_status_paused_ads">En pause · Publicités ignorées</string>
     <string name="scanner_status_on_air_ready">À l’antenne · Prêt</string>
     <string name="scanner_status_paused_ready">En pause · Prêt</string>
+    <string name="scanner_status_on_air_not_filtered">À l’antenne · Pas encore filtré</string>
+    <string name="scanner_status_paused_not_filtered">En pause · Pas encore filtré</string>
     <plurals name="scanner_status_up_next_episodes">
         <item quantity="one">À suivre · %1$d épisode</item>
         <item quantity="many">À suivre · %1$d épisodes</item>

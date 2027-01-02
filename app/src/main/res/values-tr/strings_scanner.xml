@@ -41,6 +41,8 @@
     <string name="scanner_status_paused_ads">Duraklatıldı · Reklamlar atlandı</string>
     <string name="scanner_status_on_air_ready">Yayında · Hazır</string>
     <string name="scanner_status_paused_ready">Duraklatıldı · Hazır</string>
+    <string name="scanner_status_on_air_not_filtered">Yayında · Henüz filtrelenmedi</string>
+    <string name="scanner_status_paused_not_filtered">Duraklatıldı · Henüz filtrelenmedi</string>
     <plurals name="scanner_status_up_next_episodes">
         <item quantity="one">Sıradaki · %1$d bölüm</item>
         <item quantity="other">Sıradaki · %1$d bölüm</item>

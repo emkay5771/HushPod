@@ -41,6 +41,8 @@
     <string name="scanner_status_paused_ads">En pausa · Anuncios omitidos</string>
     <string name="scanner_status_on_air_ready">En el aire · Listo</string>
     <string name="scanner_status_paused_ready">En pausa · Listo</string>
+    <string name="scanner_status_on_air_not_filtered">En el aire · Aún sin filtrar</string>
+    <string name="scanner_status_paused_not_filtered">En pausa · Aún sin filtrar</string>
     <plurals name="scanner_status_up_next_episodes">
         <item quantity="one">A continuación · %1$d episodio</item>
         <item quantity="many">A continuación · %1$d episodios</item>

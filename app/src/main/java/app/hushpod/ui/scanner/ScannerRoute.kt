@@ -220,7 +220,6 @@ import app.hushpod.api.db.model.StationScope
 import app.hushpod.api.db.model.StationWithDetails
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.storage.loadResolvedMuteWindowsByEpisode
-import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.matcher.ProfanityLevel
 import app.hushpod.background.ActivePlaybackSource
 import app.hushpod.background.HushCastEngineBridge
@@ -3711,6 +3710,7 @@ private fun OnAirEditorialCard(
     // The brief's status lines, the same words as Now Playing ("On air · Checking audio…" while the hold
     // waits, even though the player is technically paused).
     val waitingForWifi by HushCastEngineBridge.waitingForWifiFlow.collectAsState()
+    val shownShield = rememberShieldStatus(sharedEpId)
     val res = LocalResources.current
     val statusText = when {
         !filteringError.isNullOrBlank() -> stringResource(R.string.scanner_status_check_failed)
@@ -3724,13 +3724,7 @@ private fun OnAirEditorialCard(
             val n = activeChannel.badgeCountText.toIntOrNull() ?: 0
             res.getQuantityString(R.plurals.scanner_status_playlist_episodes, n, n)
         }
-        resolvedPolicy?.isAnyProtectionActive == false ->
-            stringResource(if (isActivelyPlaying) R.string.scanner_status_on_air_original else R.string.scanner_status_paused_original)
-        resolvedPolicy?.wordMutingEnabled == true ->
-            stringResource(if (isActivelyPlaying) R.string.scanner_status_on_air_clean else R.string.scanner_status_paused_clean)
-        resolvedPolicy?.adPolicy == AdPolicyMode.AUTO_SKIP ->
-            stringResource(if (isActivelyPlaying) R.string.scanner_status_on_air_ads else R.string.scanner_status_paused_ads)
-        else -> stringResource(if (isActivelyPlaying) R.string.scanner_status_on_air_ready else R.string.scanner_status_paused_ready)
+        else -> stringResource(onAirFilterLabel(resolvedPolicy, shownShield.state).textRes(isActivelyPlaying))
     }
 
     val sharedScope = LocalSharedTransitionScope.current

@@ -41,6 +41,8 @@
     <string name="scanner_status_paused_ads">In pausa · Pubblicità saltata</string>
     <string name="scanner_status_on_air_ready">In onda · Pronto</string>
     <string name="scanner_status_paused_ready">In pausa · Pronto</string>
+    <string name="scanner_status_on_air_not_filtered">In onda · Non ancora filtrato</string>
+    <string name="scanner_status_paused_not_filtered">In pausa · Non ancora filtrato</string>
     <plurals name="scanner_status_up_next_episodes">
         <item quantity="one">In coda · %1$d episodio</item>
         <item quantity="many">In coda · %1$d episodi</item>
